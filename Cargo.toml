@@ -1,6 +1,9 @@
 [workspace]
 resolver = "3"
-members = []
+members = [
+    "tests/allocators",
+    "tests/testing",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,6 +13,8 @@ license = "MIT"
 publish = false
 
 [workspace.dependencies]
+allocators = { path = "tests/allocators" }
+testing = { path = "tests/testing" }
 
 # plainstyle:begin  The lint tables and profiles of PlainStyle, replaced by `plainstyle update`.
 
