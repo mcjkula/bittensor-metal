@@ -1,0 +1,11 @@
+**/.DS_Store
+
+*.o
+*.dylib
+*.so
+*.dll
+*.a
+
+references/
+
+target/
