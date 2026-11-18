@@ -18,8 +18,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "timing"
+version = "0.1.0"
+
+[[package]]
 name = "vectors"
 version = "0.1.0"
 dependencies = [
  "subtensor_metadata",
 ]
+
+[[package]]
+name = "weight_types"
+version = "0.1.0"

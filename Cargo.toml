@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = [
+    "core/timing",
+    "core/weight_types",
     "metadata",
     "tests/allocators",
     "tests/testing",
@@ -18,7 +20,9 @@ publish = false
 allocators = { path = "tests/allocators" }
 subtensor_metadata = { path = "metadata" }
 testing = { path = "tests/testing" }
+timing = { path = "core/timing" }
 vectors = { path = "tests/vectors" }
+weight_types = { path = "core/weight_types" }
 
 # plainstyle:begin  The lint tables and profiles of PlainStyle, replaced by `plainstyle update`.
 
