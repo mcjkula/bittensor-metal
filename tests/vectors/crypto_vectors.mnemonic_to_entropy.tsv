@@ -1,0 +1,5 @@
+id	mnemonic	entropy	valid
+bip39.mnemonic.zero_128	abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	00000000000000000000000000000000	true
+bip39.mnemonic.invalid.checksum	abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon		false
+bip39.mnemonic.invalid.word	abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon nope		false
+bip39.mnemonic.invalid.length	abandon abandon abandon		false

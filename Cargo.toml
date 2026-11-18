@@ -1,8 +1,10 @@
 [workspace]
 resolver = "3"
 members = [
+    "metadata",
     "tests/allocators",
     "tests/testing",
+    "tests/vectors",
 ]
 
 [workspace.package]
@@ -14,7 +16,9 @@ publish = false
 
 [workspace.dependencies]
 allocators = { path = "tests/allocators" }
+subtensor_metadata = { path = "metadata" }
 testing = { path = "tests/testing" }
+vectors = { path = "tests/vectors" }
 
 # plainstyle:begin  The lint tables and profiles of PlainStyle, replaced by `plainstyle update`.
 

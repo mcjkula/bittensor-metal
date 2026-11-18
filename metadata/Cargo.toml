@@ -1,0 +1,11 @@
+[package]
+name = "subtensor_metadata"
+version.workspace = true
+description = "The pinned Subtensor metadata fixture and its identity."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

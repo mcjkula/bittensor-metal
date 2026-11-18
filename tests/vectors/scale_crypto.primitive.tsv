@@ -1,0 +1,20 @@
+producer	type	value	bytes
+parity-scale-codec SCALE Encode for fixed-width primitives	bool	false	00
+parity-scale-codec SCALE Encode for fixed-width primitives	bool	true	01
+parity-scale-codec SCALE Encode for fixed-width primitives	u8	0	00
+parity-scale-codec SCALE Encode for fixed-width primitives	u8	1	01
+parity-scale-codec SCALE Encode for fixed-width primitives	u8	255	ff
+parity-scale-codec SCALE Encode for fixed-width primitives	i8	-1	ff
+parity-scale-codec SCALE Encode for fixed-width primitives	i8	-128	80
+parity-scale-codec SCALE Encode for fixed-width primitives	i8	127	7f
+parity-scale-codec SCALE Encode for fixed-width primitives	u16	0	0000
+parity-scale-codec SCALE Encode for fixed-width primitives	u16	258	0201
+parity-scale-codec SCALE Encode for fixed-width primitives	u16	65535	ffff
+parity-scale-codec SCALE Encode for fixed-width primitives	i16	-1	ffff
+parity-scale-codec SCALE Encode for fixed-width primitives	u32	0	00000000
+parity-scale-codec SCALE Encode for fixed-width primitives	u32	16909060	04030201
+parity-scale-codec SCALE Encode for fixed-width primitives	u32	4294967295	ffffffff
+parity-scale-codec SCALE Encode for fixed-width primitives	i32	-1	ffffffff
+parity-scale-codec SCALE Encode for fixed-width primitives	u64	0	0000000000000000
+parity-scale-codec SCALE Encode for fixed-width primitives	u64	255	ff00000000000000
+parity-scale-codec SCALE Encode for fixed-width primitives	u64	18446744073709551615	ffffffffffffffff

@@ -1,0 +1,2 @@
+ark-bls12-381	ark-ec	ark-ff	ark-serialize	blake2	chacha20poly1305	fips203	ml-kem	python-hashlib-shake256	quicknet-dst	rfc9380	schnorrkel	sp-core	stp-shield	subtensor	timelock	w3f-bls-0.1.3
+0.4.0	0.4.2	0.4.2	0.4.2	0.10.6	0.10.1	FIPS 203	0.2.2	CPython 3.12.13 hashlib / OpenSSL 3.6.2	BLS_SIG_BLS12381G1_XMD:SHA-256_SSWU_RO_NUL_	RFC 9380	0.11.5	7cc54bf2d50ae3921d718736dfeb0de9468539c7	7cc54bf2d50ae3921d718736dfeb0de9468539c7	bb51677451dc74f2152d44a9a0c30b18b5e634fc	5416406cfd32799e31e1795393d4916894de4468	4ac443d11a6c9fdebe329d113702ad7387ba1688

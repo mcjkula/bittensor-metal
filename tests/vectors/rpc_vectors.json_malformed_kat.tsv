@@ -1,0 +1,12 @@
+id	input	expected_error
+empty		Malformed
+truncated_object	{"jsonrpc":"2.0"	Malformed
+trailing_garbage	null x	Malformed
+depth_9	{"a":[{"b":[{"c":[{"d":[{"e":null}]}]}]}]}	NestingTooDeep
+bad_escape	"\x"	Malformed
+bad_unicode_hex	"\uZZZZ"	Malformed
+lone_high_surrogate	"\ud83d"	Malformed
+lone_low_surrogate	"\ude80"	Malformed
+unpaired_high_surrogate	"\ud83d\u0041"	Malformed
+unterminated_string	"metal	Malformed
+leading_zero	01	Malformed

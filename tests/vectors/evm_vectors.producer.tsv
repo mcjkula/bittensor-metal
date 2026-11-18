@@ -1,0 +1,2 @@
+python	field_scalar	rfc6979	secp256k1	transactions	transaction_v3	association
+3.12.13	CPython int/pow modular arithmetic	python-ecdsa 0.19.1	coincurve 21.0.0 / libsecp256k1	eth-account 0.13.7 + rlp 4.1.0	ethereum 0.18.2 + k256 0.13.4 + rlp 0.6.1; Frontier d553a1155 (subtree split b5d06a5bcde0e7d99af64d4efb59f598f45d5e1a) in Subtensor 19a6485969253ee9756bc382bac536e0fcb0b72f	Subtensor utils/evm.rs formula reproduced with coincurve/eth-utils

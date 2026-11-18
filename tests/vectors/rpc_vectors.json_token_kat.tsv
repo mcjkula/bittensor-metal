@@ -1,0 +1,4 @@
+id	input	tokens
+envelope_scalars	{"jsonrpc":"2.0","id":14,"ok":true,"cached":false,"data":null,"code":-32602}	begin_object,key,string,key,number,key,boolean,key,boolean,key,null_value,key,number,end_object
+array_scalars	["metal",0,-0,1.25,6.02e23,-2E-3,true,false,null]	begin_array,string,number,number,number,number,number,boolean,boolean,null_value,end_array
+depth_8	{"a":[{"b":[{"c":[{"d":[null]}]}]}]}	begin_object,key,begin_array,begin_object,key,begin_array,begin_object,key,begin_array,begin_object,key,begin_array,null_value,end_array,end_object,end_array,end_object,end_array,end_object,end_array,end_object

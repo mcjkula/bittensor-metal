@@ -1,0 +1,5 @@
+id	op	uri	seed	public	equivalent_uri
+sr25519.alice	sr25519	//Alice	e5be9a5092b81bca64be81d212e7f2f9eba183bb7a90954f7b76361f6edb5c0a	d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d	bottom drive obey lake curtain smoke basket hold race lonely fit walk//Alice
+sr25519.dev_phrase_root	sr25519	bottom drive obey lake curtain smoke basket hold race lonely fit walk	fac7959dbfe72f052e5a0c3c8d6530f202b02fd8f9f5ca3580ec8deb7797479e	46ebddef8cd9bb167dc30878d7113b7e168e6f0646beffd77d69d39bad76b47a	
+sr25519.dev_phrase_password_only	sr25519	///Substrate	254867d4c1786589c24851dde5d29e027f36101541ed4e8251672549d1f8fe2c	d00df213aac1df9da4bb4c9282a896b675feb118414ffbe4a61dda233c35e53f	bottom drive obey lake curtain smoke basket hold race lonely fit walk///Substrate
+ed25519.alice.hard0	ed25519	//Alice//0		de6c1b2cf7076546c493ada471947fbab1f100a31c680ac82ea78c46e33dd3e4	bottom drive obey lake curtain smoke basket hold race lonely fit walk//Alice//0

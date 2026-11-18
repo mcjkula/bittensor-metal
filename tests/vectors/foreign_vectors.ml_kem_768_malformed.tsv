@@ -1,0 +1,5 @@
+id	offset	replacement
+dec_key_hpk_mismatch	2336	a3
+dec_key_noncanonical_embedded_ek	1152	018da1
+dec_key_noncanonical_pke	0	01dda7
+enc_key_noncanonical	0	018da1

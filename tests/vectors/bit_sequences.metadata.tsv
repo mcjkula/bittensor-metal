@@ -1,0 +1,17 @@
+base	base_sha256	call_prefix	call_type_id	extension_index	id	order	store	type_id	version
+tests/fixtures/subtensor_spec_452_v15.scale	875b6571e2d65a2c5d509c9b74ef238dceb9df6c9baed1d5afb9f58aff54ca99	0000	140	13	v15-u8-lsb0	0	8	802	15
+tests/fixtures/subtensor_spec_452_v15.scale	875b6571e2d65a2c5d509c9b74ef238dceb9df6c9baed1d5afb9f58aff54ca99	0000	140	13	v15-u8-msb0	1	8	804	15
+tests/fixtures/subtensor_spec_452_v15.scale	875b6571e2d65a2c5d509c9b74ef238dceb9df6c9baed1d5afb9f58aff54ca99	0000	140	13	v15-u16-lsb0	0	16	806	15
+tests/fixtures/subtensor_spec_452_v15.scale	875b6571e2d65a2c5d509c9b74ef238dceb9df6c9baed1d5afb9f58aff54ca99	0000	140	13	v15-u16-msb0	1	16	807	15
+tests/fixtures/subtensor_spec_452_v15.scale	875b6571e2d65a2c5d509c9b74ef238dceb9df6c9baed1d5afb9f58aff54ca99	0000	140	13	v15-u32-lsb0	0	32	808	15
+tests/fixtures/subtensor_spec_452_v15.scale	875b6571e2d65a2c5d509c9b74ef238dceb9df6c9baed1d5afb9f58aff54ca99	0000	140	13	v15-u32-msb0	1	32	809	15
+tests/fixtures/subtensor_spec_452_v15.scale	875b6571e2d65a2c5d509c9b74ef238dceb9df6c9baed1d5afb9f58aff54ca99	0000	140	13	v15-u64-lsb0	0	64	810	15
+tests/fixtures/subtensor_spec_452_v15.scale	875b6571e2d65a2c5d509c9b74ef238dceb9df6c9baed1d5afb9f58aff54ca99	0000	140	13	v15-u64-msb0	1	64	811	15
+metadata/subtensor.scale	75e028370118606bbc9eb3b9dac6a3265707f9d964db69b28872390240f928f3	0000	140	13	v16-u8-lsb0	0	8	802	16
+metadata/subtensor.scale	75e028370118606bbc9eb3b9dac6a3265707f9d964db69b28872390240f928f3	0000	140	13	v16-u8-msb0	1	8	804	16
+metadata/subtensor.scale	75e028370118606bbc9eb3b9dac6a3265707f9d964db69b28872390240f928f3	0000	140	13	v16-u16-lsb0	0	16	806	16
+metadata/subtensor.scale	75e028370118606bbc9eb3b9dac6a3265707f9d964db69b28872390240f928f3	0000	140	13	v16-u16-msb0	1	16	807	16
+metadata/subtensor.scale	75e028370118606bbc9eb3b9dac6a3265707f9d964db69b28872390240f928f3	0000	140	13	v16-u32-lsb0	0	32	808	16
+metadata/subtensor.scale	75e028370118606bbc9eb3b9dac6a3265707f9d964db69b28872390240f928f3	0000	140	13	v16-u32-msb0	1	32	809	16
+metadata/subtensor.scale	75e028370118606bbc9eb3b9dac6a3265707f9d964db69b28872390240f928f3	0000	140	13	v16-u64-lsb0	0	64	810	16
+metadata/subtensor.scale	75e028370118606bbc9eb3b9dac6a3265707f9d964db69b28872390240f928f3	0000	140	13	v16-u64-msb0	1	64	811	16

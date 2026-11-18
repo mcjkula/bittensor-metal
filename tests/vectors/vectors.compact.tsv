@@ -1,0 +1,5 @@
+id	value	expected
+0	0	00
+1	1	04
+63	63	fc
+64	64	0101

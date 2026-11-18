@@ -1,0 +1,6 @@
+producer	value	bytes
+parity-scale-codec Vec<u8> SCALE Encode		00
+parity-scale-codec Vec<u8> SCALE Encode	01	0401
+parity-scale-codec Vec<u8> SCALE Encode	0102	080102
+parity-scale-codec Vec<u8> SCALE Encode	010203040506070809	24010203040506070809
+parity-scale-codec Vec<u8> SCALE Encode	deadbeef	10deadbeef

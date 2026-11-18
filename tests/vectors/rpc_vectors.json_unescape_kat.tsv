@@ -1,0 +1,5 @@
+id	raw	utf8
+literal	bittensor-metal	62697474656e736f722d6d6574616c
+all_short_escapes	\"\\\/\b\f\n\r\t	225c2f080c0a0d09
+bmp_euro	\u20ac	e282ac
+surrogate_pair_rocket	\ud83d\ude80	f09f9a80

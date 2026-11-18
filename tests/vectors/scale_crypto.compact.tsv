@@ -1,0 +1,18 @@
+producer	value	bytes
+parity-scale-codec Compact integer SCALE Encode	0	00
+parity-scale-codec Compact integer SCALE Encode	1	04
+parity-scale-codec Compact integer SCALE Encode	42	a8
+parity-scale-codec Compact integer SCALE Encode	63	fc
+parity-scale-codec Compact integer SCALE Encode	64	0101
+parity-scale-codec Compact integer SCALE Encode	69	1501
+parity-scale-codec Compact integer SCALE Encode	16383	fdff
+parity-scale-codec Compact integer SCALE Encode	16384	02000100
+parity-scale-codec Compact integer SCALE Encode	65535	feff0300
+parity-scale-codec Compact integer SCALE Encode	1073741823	feffffff
+parity-scale-codec Compact integer SCALE Encode	1073741824	0300000040
+parity-scale-codec Compact integer SCALE Encode	4294967295	03ffffffff
+parity-scale-codec Compact integer SCALE Encode	4294967296	070000000001
+parity-scale-codec Compact integer SCALE Encode	72057594037927935	0fffffffffffffff
+parity-scale-codec Compact integer SCALE Encode	72057594037927936	130000000000000001
+parity-scale-codec Compact integer SCALE Encode	18446744073709551615	13ffffffffffffffff
+parity-scale-codec Compact integer SCALE Encode	340282366920938463463374607431768211455	33ffffffffffffffffffffffffffffffff
