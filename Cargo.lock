@@ -7,6 +7,14 @@ name = "allocators"
 version = "0.1.0"
 
 [[package]]
+name = "scale"
+version = "0.1.0"
+dependencies = [
+ "testing",
+ "vectors",
+]
+
+[[package]]
 name = "subtensor_metadata"
 version = "0.1.0"
 

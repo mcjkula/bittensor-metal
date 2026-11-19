@@ -1,0 +1,15 @@
+[package]
+name = "scale"
+version.workspace = true
+description = "SCALE codec primitives: fixed-width integers, compact integers and sequences."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+testing.workspace = true
+vectors.workspace = true
+
+[lints]
+workspace = true

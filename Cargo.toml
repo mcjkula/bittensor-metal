@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "core/scale",
     "core/timing",
     "core/weight_types",
     "metadata",
@@ -18,6 +19,7 @@ publish = false
 
 [workspace.dependencies]
 allocators = { path = "tests/allocators" }
+scale = { path = "core/scale" }
 subtensor_metadata = { path = "metadata" }
 testing = { path = "tests/testing" }
 timing = { path = "core/timing" }
