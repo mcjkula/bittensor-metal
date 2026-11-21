@@ -1,0 +1,831 @@
+//! SHA-256 and SHA-512 of FIPS 180-4.
+
+use core::fmt;
+
+use timing::DataIndependentTiming;
+use zeroize::Zeroize;
+
+use crate::hash::block::{self, Pending};
+use crate::{cast, wipe};
+
+mod rounds;
+mod rounds32;
+mod rounds_compact;
+
+/// Bytes of a SHA-256 block.
+pub const SHA256_BLOCK_BYTES: usize = 64;
+
+/// Bytes of a SHA-256 digest.
+pub const SHA256_DIGEST_BYTES: usize = 32;
+
+/// Bytes of a SHA-512 block.
+pub const SHA512_BLOCK_BYTES: usize = 128;
+
+/// Bytes of a SHA-512 digest.
+pub const SHA512_DIGEST_BYTES: usize = 64;
+
+/// Bytes of the input of [`Sha512::hash32`]: an Ed25519 seed or an sr25519 mini secret.
+pub const SEED_BYTES: usize = 32;
+
+/// Words of the chaining value, and working variables of a round.
+const CHAINING_WORDS: usize = 8;
+
+/// Words of the message schedule that a block holds, and the size of its ring.
+const SCHEDULE_WORDS: usize = block::WRAPPED_WORDS;
+
+/// Keeps a position inside the ring of [`SCHEDULE_WORDS`] words.
+const RING_MASK: usize = SCHEDULE_WORDS - 1;
+
+/// Distance back to the ring word that the small sigma 0 reads: `round - 15` modulo 16.
+const SIGMA0_DISTANCE: usize = SCHEDULE_WORDS - 15;
+
+/// Distance back to the ring word that is added unchanged: `round - 7` modulo 16.
+const ADDEND_DISTANCE: usize = SCHEDULE_WORDS - 7;
+
+/// Distance back to the ring word that the small sigma 1 reads: `round - 2` modulo 16.
+const SIGMA1_DISTANCE: usize = SCHEDULE_WORDS - 2;
+
+/// Rounds of SHA-512 that one pass of its round loop holds.
+const SHA512_ROUNDS_PER_GROUP: usize = 8;
+
+/// The rotations of the big sigma 0 of SHA-256.
+const SHA256_BIG_SIGMA0: [u32; 3] = [2, 13, 22];
+
+/// The rotations of the big sigma 1 of SHA-256.
+const SHA256_BIG_SIGMA1: [u32; 3] = [6, 11, 25];
+
+/// The two rotations of the small sigma 0 of SHA-256.
+const SHA256_SMALL_SIGMA0: [u32; 2] = [7, 18];
+
+/// The shift of the small sigma 0 of SHA-256.
+const SHA256_SMALL_SIGMA0_SHIFT: u32 = 3;
+
+/// The two rotations of the small sigma 1 of SHA-256.
+const SHA256_SMALL_SIGMA1: [u32; 2] = [17, 19];
+
+/// The shift of the small sigma 1 of SHA-256.
+const SHA256_SMALL_SIGMA1_SHIFT: u32 = 10;
+
+/// The rotations of the big sigma 0 of SHA-512.
+const SHA512_BIG_SIGMA0: [u32; 3] = [28, 34, 39];
+
+/// The rotations of the big sigma 1 of SHA-512.
+const SHA512_BIG_SIGMA1: [u32; 3] = [14, 18, 41];
+
+/// The two rotations of the small sigma 0 of SHA-512.
+const SHA512_SMALL_SIGMA0: [u32; 2] = [1, 8];
+
+/// The shift of the small sigma 0 of SHA-512.
+const SHA512_SMALL_SIGMA0_SHIFT: u32 = 7;
+
+/// The two rotations of the small sigma 1 of SHA-512.
+const SHA512_SMALL_SIGMA1: [u32; 2] = [19, 61];
+
+/// The shift of the small sigma 1 of SHA-512.
+const SHA512_SMALL_SIGMA1_SHIFT: u32 = 6;
+
+/// Bits in a byte, the unit of the message length the padding records.
+const BITS_PER_BYTE: u64 = 8;
+
+/// The SHA-256 chaining value before any block.
+const SHA256_INITIAL: [u32; CHAINING_WORDS] = [
+    0x6A09_E667,
+    0xBB67_AE85,
+    0x3C6E_F372,
+    0xA54F_F53A,
+    0x510E_527F,
+    0x9B05_688C,
+    0x1F83_D9AB,
+    0x5BE0_CD19,
+];
+
+/// The constant of each of the 64 SHA-256 rounds.
+const SHA256_ROUND_CONSTANTS: [u32; 64] = [
+    0x428A_2F98,
+    0x7137_4491,
+    0xB5C0_FBCF,
+    0xE9B5_DBA5,
+    0x3956_C25B,
+    0x59F1_11F1,
+    0x923F_82A4,
+    0xAB1C_5ED5,
+    0xD807_AA98,
+    0x1283_5B01,
+    0x2431_85BE,
+    0x550C_7DC3,
+    0x72BE_5D74,
+    0x80DE_B1FE,
+    0x9BDC_06A7,
+    0xC19B_F174,
+    0xE49B_69C1,
+    0xEFBE_4786,
+    0x0FC1_9DC6,
+    0x240C_A1CC,
+    0x2DE9_2C6F,
+    0x4A74_84AA,
+    0x5CB0_A9DC,
+    0x76F9_88DA,
+    0x983E_5152,
+    0xA831_C66D,
+    0xB003_27C8,
+    0xBF59_7FC7,
+    0xC6E0_0BF3,
+    0xD5A7_9147,
+    0x06CA_6351,
+    0x1429_2967,
+    0x27B7_0A85,
+    0x2E1B_2138,
+    0x4D2C_6DFC,
+    0x5338_0D13,
+    0x650A_7354,
+    0x766A_0ABB,
+    0x81C2_C92E,
+    0x9272_2C85,
+    0xA2BF_E8A1,
+    0xA81A_664B,
+    0xC24B_8B70,
+    0xC76C_51A3,
+    0xD192_E819,
+    0xD699_0624,
+    0xF40E_3585,
+    0x106A_A070,
+    0x19A4_C116,
+    0x1E37_6C08,
+    0x2748_774C,
+    0x34B0_BCB5,
+    0x391C_0CB3,
+    0x4ED8_AA4A,
+    0x5B9C_CA4F,
+    0x682E_6FF3,
+    0x748F_82EE,
+    0x78A5_636F,
+    0x84C8_7814,
+    0x8CC7_0208,
+    0x90BE_FFFA,
+    0xA450_6CEB,
+    0xBEF9_A3F7,
+    0xC671_78F2,
+];
+
+/// The SHA-512 chaining value before any block, also shared with `BLAKE2b`.
+pub(crate) const SHA512_INITIAL: [u64; CHAINING_WORDS] = [
+    0x6A09_E667_F3BC_C908,
+    0xBB67_AE85_84CA_A73B,
+    0x3C6E_F372_FE94_F82B,
+    0xA54F_F53A_5F1D_36F1,
+    0x510E_527F_ADE6_82D1,
+    0x9B05_688C_2B3E_6C1F,
+    0x1F83_D9AB_FB41_BD6B,
+    0x5BE0_CD19_137E_2179,
+];
+
+/// The constant of each of the 80 SHA-512 rounds, eight rounds to a group.
+const SHA512_ROUND_CONSTANTS: [[u64; SHA512_ROUNDS_PER_GROUP]; 10] = [
+    [
+        0x428A_2F98_D728_AE22,
+        0x7137_4491_23EF_65CD,
+        0xB5C0_FBCF_EC4D_3B2F,
+        0xE9B5_DBA5_8189_DBBC,
+        0x3956_C25B_F348_B538,
+        0x59F1_11F1_B605_D019,
+        0x923F_82A4_AF19_4F9B,
+        0xAB1C_5ED5_DA6D_8118,
+    ],
+    [
+        0xD807_AA98_A303_0242,
+        0x1283_5B01_4570_6FBE,
+        0x2431_85BE_4EE4_B28C,
+        0x550C_7DC3_D5FF_B4E2,
+        0x72BE_5D74_F27B_896F,
+        0x80DE_B1FE_3B16_96B1,
+        0x9BDC_06A7_25C7_1235,
+        0xC19B_F174_CF69_2694,
+    ],
+    [
+        0xE49B_69C1_9EF1_4AD2,
+        0xEFBE_4786_384F_25E3,
+        0x0FC1_9DC6_8B8C_D5B5,
+        0x240C_A1CC_77AC_9C65,
+        0x2DE9_2C6F_592B_0275,
+        0x4A74_84AA_6EA6_E483,
+        0x5CB0_A9DC_BD41_FBD4,
+        0x76F9_88DA_8311_53B5,
+    ],
+    [
+        0x983E_5152_EE66_DFAB,
+        0xA831_C66D_2DB4_3210,
+        0xB003_27C8_98FB_213F,
+        0xBF59_7FC7_BEEF_0EE4,
+        0xC6E0_0BF3_3DA8_8FC2,
+        0xD5A7_9147_930A_A725,
+        0x06CA_6351_E003_826F,
+        0x1429_2967_0A0E_6E70,
+    ],
+    [
+        0x27B7_0A85_46D2_2FFC,
+        0x2E1B_2138_5C26_C926,
+        0x4D2C_6DFC_5AC4_2AED,
+        0x5338_0D13_9D95_B3DF,
+        0x650A_7354_8BAF_63DE,
+        0x766A_0ABB_3C77_B2A8,
+        0x81C2_C92E_47ED_AEE6,
+        0x9272_2C85_1482_353B,
+    ],
+    [
+        0xA2BF_E8A1_4CF1_0364,
+        0xA81A_664B_BC42_3001,
+        0xC24B_8B70_D0F8_9791,
+        0xC76C_51A3_0654_BE30,
+        0xD192_E819_D6EF_5218,
+        0xD699_0624_5565_A910,
+        0xF40E_3585_5771_202A,
+        0x106A_A070_32BB_D1B8,
+    ],
+    [
+        0x19A4_C116_B8D2_D0C8,
+        0x1E37_6C08_5141_AB53,
+        0x2748_774C_DF8E_EB99,
+        0x34B0_BCB5_E19B_48A8,
+        0x391C_0CB3_C5C9_5A63,
+        0x4ED8_AA4A_E341_8ACB,
+        0x5B9C_CA4F_7763_E373,
+        0x682E_6FF3_D6B2_B8A3,
+    ],
+    [
+        0x748F_82EE_5DEF_B2FC,
+        0x78A5_636F_4317_2F60,
+        0x84C8_7814_A1F0_AB72,
+        0x8CC7_0208_1A64_39EC,
+        0x90BE_FFFA_2363_1E28,
+        0xA450_6CEB_DE82_BDE9,
+        0xBEF9_A3F7_B2C6_7915,
+        0xC671_78F2_E372_532B,
+    ],
+    [
+        0xCA27_3ECE_EA26_619C,
+        0xD186_B8C7_21C0_C207,
+        0xEADA_7DD6_CDE0_EB1E,
+        0xF57D_4F7F_EE6E_D178,
+        0x06F0_67AA_7217_6FBA,
+        0x0A63_7DC5_A2C8_98A6,
+        0x113F_9804_BEF9_0DAE,
+        0x1B71_0B35_131C_471B,
+    ],
+    [
+        0x28DB_77F5_2304_7D84,
+        0x32CA_AB7B_40C7_2493,
+        0x3C9E_BE0A_15C9_BEBC,
+        0x431D_67C4_9C10_0D4C,
+        0x4CC5_D4BE_CB3E_42B6,
+        0x597F_299C_FC65_7E2A,
+        0x5FCB_6FAB_3AD6_FAEC,
+        0x6C44_198C_4A47_5817,
+    ],
+];
+
+/// The SHA-256 state of a message being hashed; `finalize` wipes it.
+pub struct Sha256 {
+    /// The chaining value.
+    state: [u32; CHAINING_WORDS],
+    /// Input that does not yet fill a block.
+    pending: Pending<SHA256_BLOCK_BYTES>,
+    /// Bytes of the message so far, modulo 2^64.
+    message_len: u64,
+}
+
+/// The SHA-512 state of a message being hashed; `finalize` wipes it.
+pub struct Sha512 {
+    /// The chaining value.
+    state: [u64; CHAINING_WORDS],
+    /// Input that does not yet fill a block.
+    pending: Pending<SHA512_BLOCK_BYTES>,
+    /// Bytes of the message so far, modulo 2^128.
+    message_len: u128,
+}
+
+impl Sha256 {
+    /// The hash of no input yet.
+    pub const EMPTY: Self = Self { state: SHA256_INITIAL, pending: Pending::EMPTY, message_len: 0 };
+
+    /// Absorbs `input`; nothing of it is kept borrowed.
+    // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
+    // of the timing mode.
+    #[inline(never)]
+    pub fn update(&mut self, input: &[u8]) {
+        let _timing_guard = DataIndependentTiming::enable();
+        self.update_in_timing(input);
+    }
+
+    /// Absorbs public `input` without changing processor timing mode.
+    pub fn update_public(&mut self, input: &[u8]) {
+        self.update_in_timing(input);
+    }
+
+    /// Writes the digest and wipes the state.
+    // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
+    // of the timing mode.
+    #[inline(never)]
+    pub fn finalize(&mut self, output: &mut [u8; SHA256_DIGEST_BYTES]) {
+        let _timing_guard = DataIndependentTiming::enable();
+        self.finalize_in_timing(output);
+    }
+
+    /// Writes the digest of public input without changing processor timing mode or wiping.
+    pub fn finalize_public(&mut self, output: &mut [u8; SHA256_DIGEST_BYTES]) {
+        self.finalize_raw(output);
+    }
+
+    /// Copies the state of `source` into this one, in place.
+    pub(crate) const fn assign_state(&mut self, source: &Self) {
+        self.state = source.state;
+        self.pending.assign(&source.pending);
+        self.message_len = source.message_len;
+    }
+
+    /// [`Sha256::update`] for a caller that holds the timing mode.
+    pub(crate) fn update_in_timing(&mut self, input: &[u8]) {
+        self.message_len = self.message_len.wrapping_add(cast::widen_usize_to_u64(input.len()));
+        let state = &mut self.state;
+        self.pending.absorb(input, |block| sha256_compress(block, state));
+    }
+
+    /// [`Sha256::finalize`] for a caller that holds the timing mode.
+    pub(crate) fn finalize_in_timing(&mut self, output: &mut [u8; SHA256_DIGEST_BYTES]) {
+        self.finalize_raw(output);
+        self.zeroize();
+    }
+
+    /// Pads, compresses the tail, and writes the big-endian digest without wiping `self`.
+    fn finalize_raw(&mut self, output: &mut [u8; SHA256_DIGEST_BYTES]) {
+        let bits = self.message_len.wrapping_mul(BITS_PER_BYTE);
+        let state = &mut self.state;
+        self.pending.pad_with_length(bits.to_be_bytes(), |block| sha256_compress(block, state));
+        let (words, _) = output.as_chunks_mut::<{ size_of::<u32>() }>();
+        // reason: the digest holds one word per word of the chaining value, by their types.
+        for (word, value) in words.iter_mut().zip(&self.state) {
+            *word = value.to_be_bytes();
+        }
+    }
+}
+
+/// Writes the FIPS 180-4 SHA-256 digest of public `input` without enabling DIT or wiping state.
+pub fn sha256_public(input: &[u8], output: &mut [u8; SHA256_DIGEST_BYTES]) {
+    let mut state = Sha256::EMPTY;
+    state.update_public(input);
+    state.finalize_public(output);
+}
+
+impl Default for Sha256 {
+    fn default() -> Self {
+        Self::EMPTY
+    }
+}
+
+impl Zeroize for Sha256 {
+    fn zeroize(&mut self) {
+        wipe::u32s(&mut self.state);
+        self.pending.zeroize();
+        self.message_len.zeroize();
+    }
+}
+
+impl fmt::Debug for Sha256 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Sha256(<redacted>)")
+    }
+}
+
+impl Sha512 {
+    /// The hash of no input yet.
+    pub const EMPTY: Self = Self { state: SHA512_INITIAL, pending: Pending::EMPTY, message_len: 0 };
+
+    /// Writes the digest of `input`.
+    // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
+    // of the timing mode.
+    #[inline(never)]
+    pub fn hash(input: &[u8], output: &mut [u8; SHA512_DIGEST_BYTES]) {
+        let _timing_guard = DataIndependentTiming::enable();
+        let mut digest = Self::EMPTY;
+        digest.update_in_timing(input);
+        digest.finalize_in_timing(output);
+    }
+
+    /// Writes the digest of public `input` without enabling DIT or wiping state.
+    pub fn hash_public(input: &[u8], output: &mut [u8; SHA512_DIGEST_BYTES]) {
+        let mut digest = Self::EMPTY;
+        digest.update_in_timing(input);
+        let words = digest.finalize_words();
+        write_sha512_digest(&words, output);
+    }
+
+    /// Writes the digest of a 32-byte seed.
+    pub fn hash32(input: &[u8; SEED_BYTES], output: &mut [u8; SHA512_DIGEST_BYTES]) {
+        Self::hash(input, output);
+    }
+
+    /// The chaining value, which after exactly one absorbed block is a keyed prefix of HMAC.
+    pub(crate) const fn chaining_value(&self) -> &[u64; CHAINING_WORDS] {
+        &self.state
+    }
+
+    /// Absorbs `input`; nothing of it is kept borrowed.
+    // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
+    // of the timing mode.
+    #[inline(never)]
+    pub fn update(&mut self, input: &[u8]) {
+        let _timing_guard = DataIndependentTiming::enable();
+        self.update_in_timing(input);
+    }
+
+    /// Absorbs public `input` without changing processor timing mode.
+    pub fn update_public(&mut self, input: &[u8]) {
+        self.update_in_timing(input);
+    }
+
+    /// Writes the digest and wipes the state.
+    // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
+    // of the timing mode.
+    #[inline(never)]
+    pub fn finalize(&mut self, output: &mut [u8; SHA512_DIGEST_BYTES]) {
+        let _timing_guard = DataIndependentTiming::enable();
+        self.finalize_in_timing(output);
+    }
+
+    /// Writes the digest of public input without changing processor timing mode or wiping.
+    pub fn finalize_public(&mut self, output: &mut [u8; SHA512_DIGEST_BYTES]) {
+        let words = self.finalize_words();
+        write_sha512_digest(&words, output);
+    }
+
+    /// Copies the state of `source` into this one, in place.
+    pub(crate) const fn assign_state(&mut self, source: &Self) {
+        self.state = source.state;
+        self.pending.assign(&source.pending);
+        self.message_len = source.message_len;
+    }
+
+    /// [`Sha512::update`] for a caller that holds the timing mode.
+    pub(crate) fn update_in_timing(&mut self, input: &[u8]) {
+        self.message_len = self.message_len.wrapping_add(cast::widen_usize_to_u128(input.len()));
+        let state = &mut self.state;
+        self.pending.absorb(input, |block| sha512_compress(block, state));
+    }
+
+    /// Pads and compresses the final block, leaving the digest words in `self.state`.
+    pub(crate) fn finalize_words(&mut self) -> [u64; CHAINING_WORDS] {
+        let bits = self.message_len.wrapping_mul(u128::from(BITS_PER_BYTE));
+        let state = &mut self.state;
+        self.pending.pad_with_length(bits.to_be_bytes(), |block| sha512_compress(block, state));
+        self.state
+    }
+
+    /// [`Sha512::finalize`] for a caller that holds the timing mode.
+    pub(crate) fn finalize_in_timing(&mut self, output: &mut [u8; SHA512_DIGEST_BYTES]) {
+        let words = self.finalize_words();
+        write_sha512_digest(&words, output);
+        self.zeroize();
+    }
+}
+
+impl Default for Sha512 {
+    fn default() -> Self {
+        Self::EMPTY
+    }
+}
+
+impl Zeroize for Sha512 {
+    fn zeroize(&mut self) {
+        wipe::u64s(&mut self.state);
+        self.pending.zeroize();
+        self.message_len.zeroize();
+    }
+}
+
+impl fmt::Debug for Sha512 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Sha512(<redacted>)")
+    }
+}
+
+/// Compresses one block into the SHA-256 chaining value.
+#[cfg(target_pointer_width = "64")]
+fn sha256_compress(block: &[u8; SHA256_BLOCK_BYTES], state: &mut [u32; CHAINING_WORDS]) {
+    let mut schedule = [0_u32; SCHEDULE_WORDS];
+    let (chunks, _) = block.as_chunks::<{ size_of::<u32>() }>();
+    // reason: a block holds `SCHEDULE_WORDS` words, by the types of both sides.
+    for (slot, chunk) in schedule.iter_mut().zip(chunks) {
+        *slot = u32::from_be_bytes(*chunk);
+    }
+    let mut work = *state;
+    let (k_groups, _) = SHA256_ROUND_CONSTANTS.as_chunks::<CHAINING_WORDS>();
+    // reason: eight groups of eight round constants cover all 64 rounds.
+    for (group_idx, constants) in k_groups.iter().enumerate() {
+        let base = group_idx.wrapping_mul(CHAINING_WORDS);
+        let [k0, k1, k2, k3, k4, k5, k6, k7] = *constants;
+        let addends = if group_idx < 2 {
+            [
+                k0.wrapping_add(block::wrapped(&schedule, base)),
+                k1.wrapping_add(block::wrapped(&schedule, base.wrapping_add(1))),
+                k2.wrapping_add(block::wrapped(&schedule, base.wrapping_add(2))),
+                k3.wrapping_add(block::wrapped(&schedule, base.wrapping_add(3))),
+                k4.wrapping_add(block::wrapped(&schedule, base.wrapping_add(4))),
+                k5.wrapping_add(block::wrapped(&schedule, base.wrapping_add(5))),
+                k6.wrapping_add(block::wrapped(&schedule, base.wrapping_add(6))),
+                k7.wrapping_add(block::wrapped(&schedule, base.wrapping_add(7))),
+            ]
+        } else {
+            [
+                k0.wrapping_add(sha256_schedule(base, &mut schedule)),
+                k1.wrapping_add(sha256_schedule(base.wrapping_add(1), &mut schedule)),
+                k2.wrapping_add(sha256_schedule(base.wrapping_add(2), &mut schedule)),
+                k3.wrapping_add(sha256_schedule(base.wrapping_add(3), &mut schedule)),
+                k4.wrapping_add(sha256_schedule(base.wrapping_add(4), &mut schedule)),
+                k5.wrapping_add(sha256_schedule(base.wrapping_add(5), &mut schedule)),
+                k6.wrapping_add(sha256_schedule(base.wrapping_add(6), &mut schedule)),
+                k7.wrapping_add(sha256_schedule(base.wrapping_add(7), &mut schedule)),
+            ]
+        };
+        sha256_round_group(&addends, &mut work);
+    }
+    // reason: both sides hold the eight words of the chaining value, by their types.
+    for (state_word, work_word) in state.iter_mut().zip(work) {
+        // reason: the barrier keeps each chaining word one stored value, so the optimizer cannot
+        // fold the addition into the rounds of the next block.
+        *state_word = timing::opaque_u32(state_word.wrapping_add(work_word));
+    }
+}
+
+/// Runs one SHA-256 round with statically assigned role references.
+#[cfg(target_pointer_width = "64")]
+const fn sha256_round(roles: [&mut u32; CHAINING_WORDS], addend: u32) {
+    let [va, vb, vc, vd, ve, vf, vg, vh] = roles;
+    let [e1, e2, e3] = SHA256_BIG_SIGMA1;
+    let sum1 = ve.rotate_right(e1) ^ ve.rotate_right(e2) ^ ve.rotate_right(e3);
+    let choice = *vg ^ (*ve & (*vf ^ *vg));
+    *vh = vh.wrapping_add(sum1).wrapping_add(choice).wrapping_add(addend);
+    *vd = vd.wrapping_add(*vh);
+    let [a1, a2, a3] = SHA256_BIG_SIGMA0;
+    let sum0 = va.rotate_right(a1) ^ va.rotate_right(a2) ^ va.rotate_right(a3);
+    let majority = (*va & (*vb | *vc)) | (*vb & *vc);
+    *vh = vh.wrapping_add(sum0).wrapping_add(majority);
+}
+
+/// Runs eight SHA-256 rounds, rotating roles statically across registers.
+#[cfg(target_pointer_width = "64")]
+const fn sha256_round_group(addends: &[u32; CHAINING_WORDS], work: &mut [u32; CHAINING_WORDS]) {
+    let [a0, a1, a2, a3, a4, a5, a6, a7] = *addends;
+    let [v0, v1, v2, v3, v4, v5, v6, v7] = work;
+    sha256_round(
+        [&mut *v0, &mut *v1, &mut *v2, &mut *v3, &mut *v4, &mut *v5, &mut *v6, &mut *v7],
+        a0,
+    );
+    sha256_round(
+        [&mut *v7, &mut *v0, &mut *v1, &mut *v2, &mut *v3, &mut *v4, &mut *v5, &mut *v6],
+        a1,
+    );
+    sha256_round(
+        [&mut *v6, &mut *v7, &mut *v0, &mut *v1, &mut *v2, &mut *v3, &mut *v4, &mut *v5],
+        a2,
+    );
+    sha256_round(
+        [&mut *v5, &mut *v6, &mut *v7, &mut *v0, &mut *v1, &mut *v2, &mut *v3, &mut *v4],
+        a3,
+    );
+    sha256_round(
+        [&mut *v4, &mut *v5, &mut *v6, &mut *v7, &mut *v0, &mut *v1, &mut *v2, &mut *v3],
+        a4,
+    );
+    sha256_round(
+        [&mut *v3, &mut *v4, &mut *v5, &mut *v6, &mut *v7, &mut *v0, &mut *v1, &mut *v2],
+        a5,
+    );
+    sha256_round(
+        [&mut *v2, &mut *v3, &mut *v4, &mut *v5, &mut *v6, &mut *v7, &mut *v0, &mut *v1],
+        a6,
+    );
+    sha256_round([v1, v2, v3, v4, v5, v6, v7, v0], a7);
+}
+
+/// Compresses one block into the SHA-256 chaining value.
+#[cfg(not(target_pointer_width = "64"))]
+fn sha256_compress(block: &[u8; SHA256_BLOCK_BYTES], state: &mut [u32; CHAINING_WORDS]) {
+    let mut schedule = [0_u32; SCHEDULE_WORDS];
+    let (chunks, _) = block.as_chunks::<{ size_of::<u32>() }>();
+    // reason: a block holds `SCHEDULE_WORDS` words, by the types of both sides.
+    for (slot, chunk) in schedule.iter_mut().zip(chunks) {
+        *slot = u32::from_be_bytes(*chunk);
+    }
+    let mut work = *state;
+    for (round, constant) in (0_usize..).zip(&SHA256_ROUND_CONSTANTS) {
+        let message = if round < SCHEDULE_WORDS {
+            block::wrapped(&schedule, round)
+        } else {
+            sha256_schedule(round, &mut schedule)
+        };
+        sha256_round_at(round, constant.wrapping_add(message), &mut work);
+    }
+    // reason: both sides hold the eight words of the chaining value, by their types.
+    for (state_word, work_word) in state.iter_mut().zip(work) {
+        // reason: the barrier keeps each chaining word one stored value, so the optimizer cannot
+        // fold the addition into the rounds of the next block.
+        *state_word = timing::opaque_u32(state_word.wrapping_add(work_word));
+    }
+    wipe::u32s(&mut schedule);
+}
+
+/// Runs `round` over the working variables `work` with `addend`, the round constant plus the
+/// message word; the roles `a` to `h` move over the variables by index.
+// reason: moving the roles by index rather than the eight variables takes the frame of
+// `sha256_compress` on Cortex-M33 from 188 to 136 bytes, for 48 bytes of code.
+#[cfg(not(target_pointer_width = "64"))]
+fn sha256_round_at(round: usize, addend: u32, work: &mut [u32; CHAINING_WORDS]) {
+    let mut roles = [0_u32; CHAINING_WORDS];
+    // reason: both arrays hold the eight working variables.
+    for (offset, role) in (0_usize..).zip(roles.iter_mut()) {
+        *role = rounds_compact::role_value(work, offset, round);
+    }
+    let [va, vb, vc, vd, ve, vf, vg, vh] = roles;
+    let [e1, e2, e3] = SHA256_BIG_SIGMA1;
+    let sum1 = ve.rotate_right(e1) ^ ve.rotate_right(e2) ^ ve.rotate_right(e3);
+    let choice = vg ^ (ve & (vf ^ vg));
+    let first = vh.wrapping_add(sum1).wrapping_add(choice).wrapping_add(addend);
+    let [a1, a2, a3] = SHA256_BIG_SIGMA0;
+    let sum0 = va.rotate_right(a1) ^ va.rotate_right(a2) ^ va.rotate_right(a3);
+    let majority = (va & (vb | vc)) | (vb & vc);
+    rounds_compact::store_role(rounds_compact::ROLE_D, round, vd.wrapping_add(first), work);
+    rounds_compact::store_role(
+        rounds_compact::ROLE_H,
+        round,
+        first.wrapping_add(sum0).wrapping_add(majority),
+        work,
+    );
+}
+
+/// Extends the SHA-256 message schedule in its ring to `round`, and returns the new word.
+fn sha256_schedule(round: usize, words: &mut [u32; SCHEDULE_WORDS]) -> u32 {
+    let sigma0_word = block::wrapped(words, round.wrapping_add(SIGMA0_DISTANCE));
+    let sigma1_word = block::wrapped(words, round.wrapping_add(SIGMA1_DISTANCE));
+    let [r1, r2] = SHA256_SMALL_SIGMA0;
+    let sigma0 = sigma0_word.rotate_right(r1)
+        ^ sigma0_word.rotate_right(r2)
+        ^ (sigma0_word >> SHA256_SMALL_SIGMA0_SHIFT);
+    let [r3, r4] = SHA256_SMALL_SIGMA1;
+    let sigma1 = sigma1_word.rotate_right(r3)
+        ^ sigma1_word.rotate_right(r4)
+        ^ (sigma1_word >> SHA256_SMALL_SIGMA1_SHIFT);
+    let addend = block::wrapped(words, round.wrapping_add(ADDEND_DISTANCE));
+    let word =
+        block::wrapped(words, round).wrapping_add(sigma0).wrapping_add(addend).wrapping_add(sigma1);
+    if let Some(slot) = words.get_mut(round & RING_MASK) {
+        *slot = word;
+    }
+    word
+}
+
+/// Compresses one block into the SHA-512 chaining value.
+fn sha512_compress(block: &[u8; SHA512_BLOCK_BYTES], state: &mut [u64; CHAINING_WORDS]) {
+    let mut words = [0_u64; SCHEDULE_WORDS];
+    let (chunks, _) = block.as_chunks::<{ size_of::<u64>() }>();
+    // reason: a block holds `SCHEDULE_WORDS` words, by the types of both sides.
+    for (word, chunk) in words.iter_mut().zip(chunks) {
+        *word = u64::from_be_bytes(*chunk);
+    }
+    sha512_compress_words(&mut words, state);
+}
+
+/// Compresses one pre-loaded 16-word message schedule into the SHA-512 chaining value.
+pub(crate) fn sha512_compress_words(
+    words: &mut [u64; SCHEDULE_WORDS],
+    state: &mut [u64; CHAINING_WORDS],
+) {
+    let mut work = *state;
+    // The 32-bit split-word schedule is faster and smaller on 32-bit targets; on 64-bit targets
+    // the unrolled rounds are faster and the compact rounds smaller.
+    if cfg!(target_pointer_width = "32") {
+        rounds32::rounds(words, &mut work);
+    } else if cfg!(target_os = "none") {
+        rounds_compact::rounds(words, &mut work);
+    } else {
+        rounds::rounds(words, &mut work);
+    }
+    // reason: both sides hold the eight words of the chaining value, by their types.
+    for (state_word, work_word) in state.iter_mut().zip(work) {
+        // reason: as in SHA-256, the barrier keeps each chaining word one stored value.
+        *state_word = timing::opaque_u64(state_word.wrapping_add(work_word));
+    }
+}
+
+/// One SHA-512 round, whose `addend` is the round constant plus the message word. The roles `a` to `h` rotate over the working variables from round to
+/// round, so that no value moves.
+const fn sha512_round(roles: [&mut u64; CHAINING_WORDS], addend: u64) {
+    let [va, vb, vc, vd, ve, vf, vg, vh] = roles;
+    let [e1, e2, e3] = SHA512_BIG_SIGMA1;
+    let sum1 = ve.rotate_right(e1) ^ ve.rotate_right(e2) ^ ve.rotate_right(e3);
+    let choice = *vg ^ (*ve & (*vf ^ *vg));
+    *vh = vh.wrapping_add(sum1).wrapping_add(choice).wrapping_add(addend);
+    *vd = vd.wrapping_add(*vh);
+    let [a1, a2, a3] = SHA512_BIG_SIGMA0;
+    let sum0 = va.rotate_right(a1) ^ va.rotate_right(a2) ^ va.rotate_right(a3);
+    let majority = (*va & (*vb | *vc)) | (*vb & *vc);
+    *vh = vh.wrapping_add(sum0).wrapping_add(majority);
+}
+
+/// The SHA-512 message word of `round`: a word of the block for the first sixteen rounds, and
+/// after them the schedule extended in its ring.
+fn sha512_word(round: usize, words: &mut [u64; SCHEDULE_WORDS]) -> u64 {
+    if round >= SCHEDULE_WORDS {
+        sha512_extend(round, words);
+    }
+    ring_word(words, round)
+}
+
+/// Extends the SHA-512 message schedule in its ring to `round`, from `SCHEDULE_WORDS` on.
+fn sha512_extend(round: usize, words: &mut [u64; SCHEDULE_WORDS]) {
+    let sigma0_word = ring_word(words, round.wrapping_add(SIGMA0_DISTANCE));
+    let sigma1_word = ring_word(words, round.wrapping_add(SIGMA1_DISTANCE));
+    let [r1, r2] = SHA512_SMALL_SIGMA0;
+    let sigma0 = sigma0_word.rotate_right(r1)
+        ^ sigma0_word.rotate_right(r2)
+        ^ (sigma0_word >> SHA512_SMALL_SIGMA0_SHIFT);
+    let [r3, r4] = SHA512_SMALL_SIGMA1;
+    let sigma1 = sigma1_word.rotate_right(r3)
+        ^ sigma1_word.rotate_right(r4)
+        ^ (sigma1_word >> SHA512_SMALL_SIGMA1_SHIFT);
+    let addend = ring_word(words, round.wrapping_add(ADDEND_DISTANCE));
+    let word =
+        ring_word(words, round).wrapping_add(sigma0).wrapping_add(addend).wrapping_add(sigma1);
+    if let Some(slot) = words.get_mut(round & RING_MASK) {
+        *slot = word;
+    }
+}
+
+/// The schedule word at `position` of the ring.
+fn ring_word(words: &[u64; SCHEDULE_WORDS], position: usize) -> u64 {
+    block::wrapped(words, position)
+}
+
+/// Writes the SHA-512 chaining value as the digest.
+// reason: one out-of-line copy serves every 64-byte SHA-512 digest caller, keeping callers small.
+#[inline(never)]
+pub(crate) fn write_sha512_digest(
+    state: &[u64; CHAINING_WORDS],
+    output: &mut [u8; SHA512_DIGEST_BYTES],
+) {
+    let (words, _) = output.as_chunks_mut::<{ size_of::<u64>() }>();
+    // reason: the digest holds one word per word of the chaining value, by their types.
+    for (word, value) in words.iter_mut().zip(state) {
+        *word = value.to_be_bytes();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use core::{array, slice};
+
+    use super::*;
+
+    #[test]
+    fn finalize_wipes_the_state() {
+        let mut sha256 = Sha256::EMPTY;
+        sha256.update(b"secret");
+        sha256.finalize(&mut [0; SHA256_DIGEST_BYTES]);
+        assert_eq!(sha256.state, [0; CHAINING_WORDS]);
+        assert_eq!(sha256.pending.input(), []);
+        assert_eq!(sha256.message_len, 0);
+
+        let mut sha512 = Sha512::EMPTY;
+        sha512.update(b"secret");
+        sha512.finalize(&mut [0; SHA512_DIGEST_BYTES]);
+        assert_eq!(sha512.state, [0; CHAINING_WORDS]);
+        assert_eq!(sha512.pending.input(), []);
+        assert_eq!(sha512.message_len, 0);
+    }
+
+    #[test]
+    fn hash32_matches_the_streaming_digest() {
+        let seed: [u8; SEED_BYTES] = array::from_fn(|index| index.to_le_bytes()[0]);
+        let mut expected = [0; SHA512_DIGEST_BYTES];
+        let mut state = Sha512::EMPTY;
+        state.update(&seed);
+        state.finalize(&mut expected);
+        let mut digest = [0; SHA512_DIGEST_BYTES];
+        Sha512::hash32(&seed, &mut digest);
+        assert_eq!(digest, expected);
+    }
+
+    #[test]
+    fn the_padding_spills_into_a_block_of_its_own_exactly_when_the_length_does_not_fit() {
+        for len in 0..=(2 * SHA512_BLOCK_BYTES) {
+            let input = [0x61; 2 * SHA512_BLOCK_BYTES];
+            let mut whole = [0; SHA512_DIGEST_BYTES];
+            Sha512::hash(&input[..len], &mut whole);
+            let mut state = Sha512::EMPTY;
+            for byte in &input[..len] {
+                state.update(slice::from_ref(byte));
+            }
+            let mut bytewise = [0; SHA512_DIGEST_BYTES];
+            state.finalize(&mut bytewise);
+            assert_eq!(whole, bytewise, "length {len}");
+        }
+    }
+}

@@ -1,0 +1,20 @@
+[package]
+name = "crypto"
+version.workspace = true
+description = "Hashes, curves, signatures, mnemonics and account identifiers."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+scale.workspace = true
+timing.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+testing.workspace = true
+vectors.workspace = true
+
+[lints]
+workspace = true

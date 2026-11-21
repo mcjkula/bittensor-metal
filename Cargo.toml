@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "core/crypto",
     "core/scale",
     "core/timing",
     "core/weight_types",
@@ -19,12 +20,14 @@ publish = false
 
 [workspace.dependencies]
 allocators = { path = "tests/allocators" }
+crypto = { path = "core/crypto" }
 scale = { path = "core/scale" }
 subtensor_metadata = { path = "metadata" }
 testing = { path = "tests/testing" }
 timing = { path = "core/timing" }
 vectors = { path = "tests/vectors" }
 weight_types = { path = "core/weight_types" }
+zeroize = { version = "1.9.1", default-features = false }
 
 # plainstyle:begin  The lint tables and profiles of PlainStyle, replaced by `plainstyle update`.
 
