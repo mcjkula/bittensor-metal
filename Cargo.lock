@@ -18,6 +18,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "metadata"
+version = "0.1.0"
+dependencies = [
+ "crypto",
+ "scale",
+ "subtensor_metadata",
+ "testing",
+ "vectors",
+]
+
+[[package]]
 name = "scale"
 version = "0.1.0"
 dependencies = [

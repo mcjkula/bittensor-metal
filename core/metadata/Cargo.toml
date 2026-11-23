@@ -1,0 +1,20 @@
+[package]
+name = "metadata"
+version.workspace = true
+description = "Metadata V16 decoding, traversal, encoding and RFC-0078 proofs."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+crypto.workspace = true
+scale.workspace = true
+
+[dev-dependencies]
+subtensor_metadata.workspace = true
+testing.workspace = true
+vectors.workspace = true
+
+[lints]
+workspace = true

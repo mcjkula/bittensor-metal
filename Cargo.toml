@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "core/crypto",
+    "core/metadata",
     "core/scale",
     "core/timing",
     "core/weight_types",
@@ -21,6 +22,7 @@ publish = false
 [workspace.dependencies]
 allocators = { path = "tests/allocators" }
 crypto = { path = "core/crypto" }
+metadata = { path = "core/metadata" }
 scale = { path = "core/scale" }
 subtensor_metadata = { path = "metadata" }
 testing = { path = "tests/testing" }
