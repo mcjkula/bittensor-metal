@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "core/crypto",
     "core/metadata",
+    "core/runtime",
     "core/scale",
     "core/timing",
     "core/weight_types",
@@ -23,6 +24,7 @@ publish = false
 allocators = { path = "tests/allocators" }
 crypto = { path = "core/crypto" }
 metadata = { path = "core/metadata" }
+runtime = { path = "core/runtime" }
 scale = { path = "core/scale" }
 subtensor_metadata = { path = "metadata" }
 testing = { path = "tests/testing" }

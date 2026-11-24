@@ -29,6 +29,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "runtime"
+version = "0.1.0"
+dependencies = [
+ "crypto",
+ "metadata",
+ "scale",
+ "subtensor_metadata",
+ "testing",
+ "vectors",
+ "zeroize",
+]
+
+[[package]]
 name = "scale"
 version = "0.1.0"
 dependencies = [

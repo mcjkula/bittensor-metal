@@ -1,0 +1,22 @@
+[package]
+name = "runtime"
+version.workspace = true
+description = "Substrate extrinsic construction and decoding, including Era."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+crypto.workspace = true
+metadata.workspace = true
+scale.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+subtensor_metadata.workspace = true
+testing.workspace = true
+vectors.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,397 @@
+//! Signing a transaction with a secret key the caller lends, and checking a signature made
+//! elsewhere against the account that signs.
+//!
+//! Spec: `sp_runtime::MultiSignature::verify` and `sp_io::crypto` for each scheme.
+
+use crypto::ed25519::{self, Seed};
+use crypto::secp256k1::ecdsa::{self, RecoverError};
+use crypto::secp256k1::scalar::{self, Scalar};
+use crypto::secp256k1::{self, PrivateKey};
+use crypto::sr25519::{self, Keypair, SignInput};
+use crypto::wipe::{self, SecretBytes};
+use crypto::{hash, ss58};
+use metadata::decode::open::{Metadata, MetadataView};
+use metadata::value::{WalkError, walk};
+use zeroize::Zeroizing;
+
+use crate::extrinsic::encoding::{self, TagError};
+use crate::extrinsic::message::{self, Payload, SignedExtensions, SignedExtensionsError};
+use crate::extrinsic::signed::{self, Lengths, MultiSignature, Signer, WriteError};
+use crate::extrinsic::{self, SigningScheme};
+
+/// The recovery ids Ethereum offsets by 27, which `sp_io` accepts beside the bare ones.
+const RECOVERY_ID_OFFSET: u8 = 27;
+
+/// Reasons a transaction is not signed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SignError<E> {
+    /// The metadata gives no tag for an account address.
+    InvalidAddressTag(TagError),
+    /// The call is not a value of the metadata's call type.
+    InvalidCall(WalkError),
+    /// The metadata gives no tag for the signature's scheme.
+    InvalidSignatureTag(TagError),
+    /// The extension or implicit values do not fit the metadata.
+    InvalidSignedExtensions(SignedExtensionsError),
+    /// The output is shorter than the extrinsic.
+    OutputTooSmall {
+        /// Bytes of the extrinsic.
+        required: usize,
+    },
+    /// The key makes no signature.
+    Sign(E),
+    /// The payload's or the extrinsic's length overflows, or exceeds `u32::MAX`.
+    TooLarge,
+}
+
+/// Reasons a signature is not judged against an account.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VerifyError {
+    /// The ECDSA signature recovers no public key.
+    InvalidEcdsaSignature(RecoverError),
+    /// The Ed25519 signature or public key is not well formed.
+    InvalidEd25519Signature(ed25519::VerifyError),
+    /// r or s of the ECDSA signature is not below the group order.
+    InvalidScalar(scalar::DecodeError),
+    /// The sr25519 signature or public key is not well formed.
+    InvalidSr25519Signature(sr25519::VerifyError),
+}
+
+/// Signs the transaction `payload` with `seed`, and writes the signed extrinsic to `output`.
+///
+/// The account is the seed's public key. Returns the extrinsic's length.
+pub fn ed25519(
+    metadata: &Metadata<'_>,
+    payload: &Payload<'_>,
+    seed: &Seed,
+    output: &mut [u8],
+) -> Result<usize, SignError<ed25519::SignError>> {
+    ed25519_in_view(&metadata.view(), payload, seed, output)
+}
+
+/// Signs the transaction `payload` with `seed` using a borrowed [`MetadataView`].
+pub fn ed25519_in_view(
+    metadata: &MetadataView<'_, '_>,
+    payload: &Payload<'_>,
+    seed: &Seed,
+    output: &mut [u8],
+) -> Result<usize, SignError<ed25519::SignError>> {
+    transaction(
+        metadata,
+        payload,
+        SigningScheme::Ed25519,
+        |bytes: &[u8; ed25519::SIGNATURE_BYTES]| MultiSignature::Ed25519(bytes),
+        |message, account, signature| ed25519_message(seed, message, account, signature),
+        output,
+    )
+}
+
+/// Signs the transaction `payload` with `keypair`, and writes the signed extrinsic to `output`.
+///
+/// The signing context is `substrate`, the witness is drawn with `entropy`, and the account is
+/// the keypair's public key. The keypair is read as it is, unvalidated. Returns the extrinsic's
+/// length.
+pub fn sr25519(
+    metadata: &Metadata<'_>,
+    payload: &Payload<'_>,
+    keypair: &Keypair,
+    entropy: &[u8; sr25519::ENTROPY_BYTES],
+    output: &mut [u8],
+) -> Result<usize, SignError<sr25519::SignError>> {
+    sr25519_in_view(&metadata.view(), payload, keypair, entropy, output)
+}
+
+/// Signs the transaction `payload` with `keypair` using a borrowed [`MetadataView`].
+pub fn sr25519_in_view(
+    metadata: &MetadataView<'_, '_>,
+    payload: &Payload<'_>,
+    keypair: &Keypair,
+    entropy: &[u8; sr25519::ENTROPY_BYTES],
+    output: &mut [u8],
+) -> Result<usize, SignError<sr25519::SignError>> {
+    transaction(
+        metadata,
+        payload,
+        SigningScheme::Sr25519,
+        |bytes: &[u8; sr25519::SIGNATURE_BYTES]| MultiSignature::Sr25519(bytes),
+        |message, account, signature| {
+            sr25519_message(keypair, entropy, message, account, signature)
+        },
+        output,
+    )
+}
+
+/// Signs the transaction `payload` with `private_key`, and writes the signed extrinsic to
+/// `output`.
+///
+/// The signed hash is the BLAKE2b-256 of the signing message, and the account the BLAKE2b-256 of
+/// the compressed public key. Returns the extrinsic's length.
+pub fn ecdsa(
+    metadata: &Metadata<'_>,
+    payload: &Payload<'_>,
+    private_key: &PrivateKey,
+    output: &mut [u8],
+) -> Result<usize, SignError<ecdsa::SignError>> {
+    ecdsa_in_view(&metadata.view(), payload, private_key, output)
+}
+
+/// Signs the transaction `payload` with `private_key` using a borrowed [`MetadataView`].
+pub fn ecdsa_in_view(
+    metadata: &MetadataView<'_, '_>,
+    payload: &Payload<'_>,
+    private_key: &PrivateKey,
+    output: &mut [u8],
+) -> Result<usize, SignError<ecdsa::SignError>> {
+    transaction(
+        metadata,
+        payload,
+        SigningScheme::Ecdsa,
+        |bytes: &[u8; ecdsa::SIGNATURE_BYTES]| MultiSignature::Ecdsa(bytes),
+        |message, account, signature| ecdsa_message(private_key, message, account, signature),
+        output,
+    )
+}
+
+/// Writes the account and signature of an Ed25519 signing message.
+pub fn ed25519_message(
+    seed: &Seed,
+    message: &[u8],
+    account: &mut [u8; ss58::ACCOUNT_ID_BYTES],
+    signature: &mut [u8; ed25519::SIGNATURE_BYTES],
+) -> Result<(), ed25519::SignError> {
+    let mut signed = seed.sign_with_public_key(message)?;
+    *account = signed.public_key.bytes;
+    *signature = signed.signature.bytes;
+    wipe::bytes(&mut signed.signature.bytes);
+    Ok(())
+}
+
+/// Writes the account and signature of an sr25519 signing message in the Substrate context.
+pub fn sr25519_message(
+    keypair: &Keypair,
+    entropy: &[u8; sr25519::ENTROPY_BYTES],
+    message: &[u8],
+    account: &mut [u8; ss58::ACCOUNT_ID_BYTES],
+    signature: &mut [u8; sr25519::SIGNATURE_BYTES],
+) -> Result<(), sr25519::SignError> {
+    keypair.sign(&SignInput { context: extrinsic::SUBSTRATE, message }, entropy, signature)?;
+    *account = keypair.public_key().bytes;
+    Ok(())
+}
+
+/// Writes the account and recoverable ECDSA signature of a signing message.
+pub fn ecdsa_message(
+    private_key: &PrivateKey,
+    message: &[u8],
+    account: &mut [u8; ss58::ACCOUNT_ID_BYTES],
+    signature: &mut [u8; ecdsa::SIGNATURE_BYTES],
+) -> Result<(), ecdsa::SignError> {
+    let mut message_hash = Zeroizing::new(SecretBytes::<{ hash::BLAKE2_256_BYTES }>::ZERO);
+    hash::blake2_256(message, message_hash.expose_secret_mut());
+    let mut signed = secp256k1::sign_with_public_key(private_key, message_hash.expose_secret())?;
+    hash::blake2_256(&signed.public_key, account);
+    *signature = signed.signature.encode();
+    wipe::bytes(&mut signed.public_key);
+    Ok(())
+}
+
+/// Returns whether `signature` signs `message` for `account_id`.
+///
+/// The account is the public key for Ed25519 and sr25519, and for ECDSA the account of the
+/// recovered key, whose recovery id may be offset by 27.
+pub fn verify_constructed_signature(
+    account_id: &[u8; ss58::ACCOUNT_ID_BYTES],
+    signature: MultiSignature<'_>,
+    message: &[u8],
+) -> Result<bool, VerifyError> {
+    match signature {
+        MultiSignature::Ed25519(bytes) => verify_ed25519(account_id, bytes, message),
+        MultiSignature::Sr25519(bytes) => verify_sr25519(account_id, bytes, message),
+        MultiSignature::Ecdsa(bytes) => verify_ecdsa(account_id, bytes, message),
+    }
+}
+
+/// Returns whether the Ed25519 `signature` signs `message` for `account_id`, its public key.
+pub fn verify_ed25519(
+    account_id: &[u8; ss58::ACCOUNT_ID_BYTES],
+    signature: &[u8; ed25519::SIGNATURE_BYTES],
+    message: &[u8],
+) -> Result<bool, VerifyError> {
+    ed25519::verify(
+        &ed25519::Signature { bytes: *signature },
+        &ed25519::PublicKey { bytes: *account_id },
+        message,
+    )
+    .map_err(VerifyError::InvalidEd25519Signature)
+}
+
+/// Returns whether the sr25519 `signature` signs `message` in the Substrate context for
+/// `account_id`, its public key.
+pub fn verify_sr25519(
+    account_id: &[u8; ss58::ACCOUNT_ID_BYTES],
+    signature: &[u8; sr25519::SIGNATURE_BYTES],
+    message: &[u8],
+) -> Result<bool, VerifyError> {
+    sr25519::verify(
+        &sr25519::Signature { bytes: *signature },
+        &sr25519::PublicKey { bytes: *account_id },
+        &SignInput { context: extrinsic::SUBSTRATE, message },
+    )
+    .map_err(VerifyError::InvalidSr25519Signature)
+}
+
+/// Returns whether the ECDSA `signature` of `message` recovers the key of `account_id`, whose
+/// recovery id may be offset by 27.
+pub fn verify_ecdsa(
+    account_id: &[u8; ss58::ACCOUNT_ID_BYTES],
+    signature: &[u8; ecdsa::SIGNATURE_BYTES],
+    message: &[u8],
+) -> Result<bool, VerifyError> {
+    let mut r_bytes = [0_u8; scalar::ENCODED_BYTES];
+    let mut s_bytes = [0_u8; scalar::ENCODED_BYTES];
+    // reason: the signature is r, then s, then the recovery id.
+    for (slot, byte) in r_bytes.iter_mut().chain(&mut s_bytes).zip(signature) {
+        *slot = *byte;
+    }
+    let [.., recovery_byte] = *signature;
+    let r_scalar = Scalar::decode(&r_bytes).map_err(VerifyError::InvalidScalar)?;
+    let s_scalar = Scalar::decode(&s_bytes).map_err(VerifyError::InvalidScalar)?;
+    let mut message_hash = Zeroizing::new(SecretBytes::<{ hash::BLAKE2_256_BYTES }>::ZERO);
+    hash::blake2_256(message, message_hash.expose_secret_mut());
+    let recovery_id = if recovery_byte >= RECOVERY_ID_OFFSET {
+        recovery_byte.wrapping_sub(RECOVERY_ID_OFFSET)
+    } else {
+        recovery_byte
+    };
+    let public_key = Zeroizing::new(
+        ecdsa::recover(message_hash.expose_secret(), &r_scalar, &s_scalar, recovery_id)
+            .map_err(VerifyError::InvalidEcdsaSignature)?,
+    );
+    let compressed = Zeroizing::new(SecretBytes::new(public_key.to_compressed()));
+    let mut recovered = Zeroizing::new(SecretBytes::<{ ss58::ACCOUNT_ID_BYTES }>::ZERO);
+    hash::blake2_256(compressed.expose_secret(), recovered.expose_secret_mut());
+    Ok(recovered.expose_secret() == account_id)
+}
+
+/// Signs `payload` with the signature that `sign` writes for the signing message, of `scheme`,
+/// and writes the signed extrinsic to `output`.
+fn transaction<
+    const N: usize,
+    E,
+    F: FnOnce(&[u8], &mut [u8; ss58::ACCOUNT_ID_BYTES], &mut [u8; N]) -> Result<(), E>,
+>(
+    metadata: &MetadataView<'_, '_>,
+    payload: &Payload<'_>,
+    scheme: SigningScheme,
+    multi_signature: fn(&[u8; N]) -> MultiSignature<'_>,
+    sign: F,
+    output: &mut [u8],
+) -> Result<usize, SignError<E>> {
+    let signed = SignedExtensions::validate_in_view(metadata, payload.extension, payload.implicit)
+        .map_err(SignError::InvalidSignedExtensions)?;
+    walk::validate(metadata, metadata.call_ty(), payload.call).map_err(SignError::InvalidCall)?;
+    let validated = signed.payload(payload.call);
+    let mut message = Zeroizing::new(SecretBytes::<{ extrinsic::MAX_SIGNING_MESSAGE_BYTES }>::ZERO);
+    let signed_message = message::write_transaction_fixed(&validated, message.expose_secret_mut())
+        .ok_or(SignError::TooLarge)?;
+    let address_tag =
+        encoding::address_tag_in_view(metadata).map_err(SignError::InvalidAddressTag)?;
+    let signature_tag = encoding::signature_tag_in_view(metadata, scheme)
+        .map_err(SignError::InvalidSignatureTag)?;
+    let mut account_id = Zeroizing::new(SecretBytes::<{ ss58::ACCOUNT_ID_BYTES }>::ZERO);
+    let mut signature = Zeroizing::new(SecretBytes::<N>::ZERO);
+    sign(signed_message, account_id.expose_secret_mut(), signature.expose_secret_mut())
+        .map_err(SignError::Sign)?;
+    let signer = Signer {
+        address_tag,
+        account_id: account_id.expose_secret(),
+        signature_tag,
+        signature: multi_signature(signature.expose_secret()),
+    };
+    let lengths = Lengths::signed(scheme, validated.extension.len(), validated.call.len())
+        .ok_or(SignError::TooLarge)?;
+    signed::write(lengths, &signer, validated.extension, validated.call, output)
+        .map_err(|WriteError::OutputTooSmall { required }| SignError::OutputTooSmall { required })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hex32(text: &str) -> [u8; 32] {
+        let mut bytes = [0_u8; 32];
+        let (pairs, _) = text.as_bytes().as_chunks::<2>();
+        // reason: the hex text holds the 32 pairs.
+        for (slot, pair) in bytes.iter_mut().zip(pairs) {
+            *slot = u8::from_str_radix(str::from_utf8(pair).unwrap(), 16).unwrap();
+        }
+        bytes
+    }
+
+    #[test]
+    fn ecdsa_recovery_byte_follows_sp_io_normalization() {
+        let message = b"Bittensor Metal runtime recovery normalization";
+        let accounts = [
+            "87445d506d21c91618341ea68d933894fc133023cd8c6b430bb83ac2406e6ec3",
+            "6964c835bbeeb5d7c4a1ff481bdf8eb694c84f2586576ed2a755c494e815967f",
+            "98993262e2f0fcb8f365b1f20ccb99f9b2545cb21595c816dfb1c52d4705953f",
+            "1ca99f85af4f2fa791e40afe9cae16ae2a949bef8f59290c4c31c57eaa8adafd",
+        ];
+        let mut signature = [0_u8; ecdsa::SIGNATURE_BYTES];
+        signature[31] = 2;
+        signature[63] = 1;
+        for (recovery_id, encoded) in (0_u8..).zip(accounts) {
+            let mut account = hex32(encoded);
+            for byte in [recovery_id, recovery_id + 27] {
+                signature[64] = byte;
+                let multi = MultiSignature::Ecdsa(&signature);
+                assert_eq!(verify_constructed_signature(&account, multi, message), Ok(true));
+                account[0] ^= 1;
+                assert_eq!(verify_constructed_signature(&account, multi, message), Ok(false));
+                account[0] ^= 1;
+            }
+        }
+        let account = [0_u8; 32];
+        for byte in [4, 26, 31, 255] {
+            signature[64] = byte;
+            assert_eq!(
+                verify_constructed_signature(&account, MultiSignature::Ecdsa(&signature), message),
+                Err(VerifyError::InvalidEcdsaSignature(RecoverError::InvalidSignature))
+            );
+        }
+    }
+
+    #[test]
+    fn verification_reports_each_malformed_signature() {
+        let account = [0_u8; 32];
+        let mut ecdsa_signature = [0xFF_u8; ecdsa::SIGNATURE_BYTES];
+        assert_eq!(
+            verify_constructed_signature(&account, MultiSignature::Ecdsa(&ecdsa_signature), b""),
+            Err(VerifyError::InvalidScalar(scalar::DecodeError::NonCanonical))
+        );
+        ecdsa_signature[..32].fill(0);
+        ecdsa_signature[31] = 1;
+        assert_eq!(
+            verify_constructed_signature(&account, MultiSignature::Ecdsa(&ecdsa_signature), b""),
+            Err(VerifyError::InvalidScalar(scalar::DecodeError::NonCanonical))
+        );
+        let ed25519_signature = [0xFF_u8; ed25519::SIGNATURE_BYTES];
+        assert_eq!(
+            verify_constructed_signature(
+                &account,
+                MultiSignature::Ed25519(&ed25519_signature),
+                b""
+            ),
+            Err(VerifyError::InvalidEd25519Signature(ed25519::VerifyError::NonCanonical))
+        );
+        let sr25519_signature = [0_u8; sr25519::SIGNATURE_BYTES];
+        assert_eq!(
+            verify_constructed_signature(
+                &account,
+                MultiSignature::Sr25519(&sr25519_signature),
+                b""
+            ),
+            Err(VerifyError::InvalidSr25519Signature(sr25519::VerifyError::MissingMarker))
+        );
+    }
+}
