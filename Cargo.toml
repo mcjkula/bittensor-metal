@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "core/crypto",
+    "core/evm",
     "core/metadata",
     "core/runtime",
     "core/scale",
@@ -23,6 +24,7 @@ publish = false
 [workspace.dependencies]
 allocators = { path = "tests/allocators" }
 crypto = { path = "core/crypto" }
+evm = { path = "core/evm" }
 metadata = { path = "core/metadata" }
 runtime = { path = "core/runtime" }
 scale = { path = "core/scale" }

@@ -18,6 +18,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "evm"
+version = "0.1.0"
+dependencies = [
+ "crypto",
+ "testing",
+ "timing",
+ "vectors",
+ "zeroize",
+]
+
+[[package]]
 name = "metadata"
 version = "0.1.0"
 dependencies = [

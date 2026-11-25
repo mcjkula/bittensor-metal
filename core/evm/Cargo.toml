@@ -1,0 +1,20 @@
+[package]
+name = "evm"
+version.workspace = true
+description = "EVM transactions, RLP, H160 addresses and account association."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+crypto.workspace = true
+timing.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+testing.workspace = true
+vectors.workspace = true
+
+[lints]
+workspace = true
