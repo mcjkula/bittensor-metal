@@ -1,0 +1,22 @@
+[package]
+name = "timelock"
+version.workspace = true
+description = "Drand timelock encryption over BLS12-381 with AES-GCM."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+crypto.workspace = true
+scale.workspace = true
+timing.workspace = true
+weight_types.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+testing.workspace = true
+vectors.workspace = true
+
+[lints]
+workspace = true

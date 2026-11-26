@@ -6,6 +6,7 @@ members = [
     "core/metadata",
     "core/runtime",
     "core/scale",
+    "core/timelock",
     "core/timing",
     "core/weight_types",
     "metadata",
@@ -30,6 +31,7 @@ runtime = { path = "core/runtime" }
 scale = { path = "core/scale" }
 subtensor_metadata = { path = "metadata" }
 testing = { path = "tests/testing" }
+timelock = { path = "core/timelock" }
 timing = { path = "core/timing" }
 vectors = { path = "tests/vectors" }
 weight_types = { path = "core/weight_types" }

@@ -72,6 +72,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "timelock"
+version = "0.1.0"
+dependencies = [
+ "crypto",
+ "scale",
+ "testing",
+ "timing",
+ "vectors",
+ "weight_types",
+ "zeroize",
+]
+
+[[package]]
 name = "timing"
 version = "0.1.0"
 
