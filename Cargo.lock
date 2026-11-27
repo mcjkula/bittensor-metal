@@ -40,6 +40,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rpc"
+version = "0.1.0"
+dependencies = [
+ "crypto",
+ "testing",
+ "vectors",
+]
+
+[[package]]
 name = "runtime"
 version = "0.1.0"
 dependencies = [

@@ -4,6 +4,7 @@ members = [
     "core/crypto",
     "core/evm",
     "core/metadata",
+    "core/rpc",
     "core/runtime",
     "core/scale",
     "core/timelock",
@@ -27,6 +28,7 @@ allocators = { path = "tests/allocators" }
 crypto = { path = "core/crypto" }
 evm = { path = "core/evm" }
 metadata = { path = "core/metadata" }
+rpc = { path = "core/rpc" }
 runtime = { path = "core/runtime" }
 scale = { path = "core/scale" }
 subtensor_metadata = { path = "metadata" }

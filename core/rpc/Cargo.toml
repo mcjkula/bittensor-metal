@@ -1,0 +1,18 @@
+[package]
+name = "rpc"
+version.workspace = true
+description = "JSON-RPC requests and responses for Subtensor nodes."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+crypto.workspace = true
+
+[dev-dependencies]
+testing.workspace = true
+vectors.workspace = true
+
+[lints]
+workspace = true
