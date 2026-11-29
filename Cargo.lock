@@ -70,6 +70,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "subtensor"
+version = "0.1.0"
+dependencies = [
+ "crypto",
+ "metadata",
+ "runtime",
+ "scale",
+ "subtensor_metadata",
+ "testing",
+ "vectors",
+ "weight_types",
+]
+
+[[package]]
 name = "subtensor_metadata"
 version = "0.1.0"
 

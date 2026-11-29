@@ -1,0 +1,23 @@
+[package]
+name = "subtensor"
+version.workspace = true
+description = "Subtensor weights, signing transactions, call preimages and versioned orders."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+crypto.workspace = true
+metadata.workspace = true
+runtime.workspace = true
+scale.workspace = true
+weight_types.workspace = true
+
+[dev-dependencies]
+subtensor_metadata.workspace = true
+testing.workspace = true
+vectors.workspace = true
+
+[lints]
+workspace = true

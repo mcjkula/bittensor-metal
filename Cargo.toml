@@ -7,6 +7,7 @@ members = [
     "core/rpc",
     "core/runtime",
     "core/scale",
+    "core/subtensor",
     "core/timelock",
     "core/timing",
     "core/weight_types",
@@ -31,6 +32,7 @@ metadata = { path = "core/metadata" }
 rpc = { path = "core/rpc" }
 runtime = { path = "core/runtime" }
 scale = { path = "core/scale" }
+subtensor = { path = "core/subtensor" }
 subtensor_metadata = { path = "metadata" }
 testing = { path = "tests/testing" }
 timelock = { path = "core/timelock" }
