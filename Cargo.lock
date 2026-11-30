@@ -70,6 +70,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "shield"
+version = "0.1.0"
+dependencies = [
+ "crypto",
+ "metadata",
+ "runtime",
+ "scale",
+ "subtensor",
+ "subtensor_metadata",
+ "testing",
+ "timing",
+ "vectors",
+ "zeroize",
+]
+
+[[package]]
 name = "subtensor"
 version = "0.1.0"
 dependencies = [

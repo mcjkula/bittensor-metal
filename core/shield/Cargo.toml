@@ -1,0 +1,25 @@
+[package]
+name = "shield"
+version.workspace = true
+description = "MEV Shield encryption: ML-KEM-768 and XChaCha20-Poly1305 transactions."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+crypto.workspace = true
+metadata.workspace = true
+runtime.workspace = true
+scale.workspace = true
+subtensor.workspace = true
+timing.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+subtensor_metadata.workspace = true
+testing.workspace = true
+vectors.workspace = true
+
+[lints]
+workspace = true
