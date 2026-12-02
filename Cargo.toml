@@ -1,8 +1,10 @@
 [workspace]
 resolver = "3"
 members = [
+    "core/c",
     "core/crypto",
     "core/evm",
+    "core/link_root",
     "core/metadata",
     "core/rpc",
     "core/runtime",
@@ -27,6 +29,7 @@ publish = false
 
 [workspace.dependencies]
 allocators = { path = "tests/allocators" }
+c = { path = "core/c" }
 crypto = { path = "core/crypto" }
 evm = { path = "core/evm" }
 metadata = { path = "core/metadata" }

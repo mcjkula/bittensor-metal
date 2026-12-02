@@ -7,6 +7,26 @@ name = "allocators"
 version = "0.1.0"
 
 [[package]]
+name = "c"
+version = "0.1.0"
+dependencies = [
+ "crypto",
+ "evm",
+ "metadata",
+ "rpc",
+ "runtime",
+ "scale",
+ "shield",
+ "subtensor",
+ "subtensor_metadata",
+ "timelock",
+ "timing",
+ "vectors",
+ "weight_types",
+ "zeroize",
+]
+
+[[package]]
 name = "crypto"
 version = "0.1.0"
 dependencies = [
@@ -26,6 +46,13 @@ dependencies = [
  "timing",
  "vectors",
  "zeroize",
+]
+
+[[package]]
+name = "link_root"
+version = "0.1.0"
+dependencies = [
+ "c",
 ]
 
 [[package]]

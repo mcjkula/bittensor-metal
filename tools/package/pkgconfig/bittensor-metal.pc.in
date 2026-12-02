@@ -1,0 +1,11 @@
+prefix=${pcfiledir}/../..
+exec_prefix=${prefix}
+libdir=${prefix}/@BITTENSOR_METAL_LIBDIR@
+includedir=${prefix}/include
+target=@BITTENSOR_METAL_TARGET@
+
+Name: Bittensor Metal
+Description: C library for Subtensor SCALE, metadata, proofs, transactions, and JSON-RPC
+Version: @BITTENSOR_METAL_VERSION@
+Libs: -L${libdir} -l@BITTENSOR_METAL_LINK_NAME@
+Cflags: -I${includedir} @BITTENSOR_METAL_CFLAGS@

@@ -1,0 +1,386 @@
+//! Shield Release 499 authorization bounds and successor-authority validation exports.
+//!
+//! Pure arithmetic and commitment-chain validation; links zero post-quantum cryptographic code.
+
+use core::ptr::NonNull;
+
+use runtime::extrinsic::SigningScheme;
+use shield::transaction::{
+    self, AccountAuthority, AuthorizationMode, Bounds, BoundsError, BoundsInput, HashedAuthority,
+    PostQuantumAuthority, SuccessorAuthority, SuccessorAuthorityError, TransactionAuthority,
+    ValidatedSuccessor,
+};
+use subtensor::authorization::Profile;
+use subtensor::authorization::hashed::{self, HashedScheme};
+use subtensor::authorization::pq_descriptor::{self, PqProfile};
+
+use crate::crypto::account_ids::AccountId32;
+use crate::range::{Extent, Separated};
+use crate::status::Status;
+use crate::{admission, slice};
+
+/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_CLASSICAL_ED25519`.
+pub const AUTHORIZATION_CLASSICAL_ED25519: u32 = 0;
+
+/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_CLASSICAL_SR25519`.
+pub const AUTHORIZATION_CLASSICAL_SR25519: u32 = 1;
+
+/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_CLASSICAL_ECDSA`.
+pub const AUTHORIZATION_CLASSICAL_ECDSA: u32 = 2;
+
+/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_HASHED_SR25519`.
+pub const AUTHORIZATION_HASHED_SR25519: u32 = 3;
+
+/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_HASHED_ED25519`.
+pub const AUTHORIZATION_HASHED_ED25519: u32 = 4;
+
+/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_MLDSA65_ROTATING`.
+pub const AUTHORIZATION_MLDSA65_ROTATING: u32 = 5;
+
+/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_MLDSA65_FIXED`.
+pub const AUTHORIZATION_MLDSA65_FIXED: u32 = 6;
+
+/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_FALCON512_ROTATING`.
+pub const AUTHORIZATION_FALCON512_ROTATING: u32 = 7;
+
+/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_FALCON512_FIXED`.
+pub const AUTHORIZATION_FALCON512_FIXED: u32 = 8;
+
+/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_FALCON1024_ROTATING`.
+pub const AUTHORIZATION_FALCON1024_ROTATING: u32 = 9;
+
+/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_FALCON1024_FIXED`.
+pub const AUTHORIZATION_FALCON1024_FIXED: u32 = 10;
+
+/// The header's `BittensorMetalShieldTransactionBoundsInput`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(C)]
+pub struct ShieldTransactionBoundsInput {
+    /// Bytes of the inner transaction's encoded extension values.
+    pub inner_extension_len: usize,
+    /// Bytes of the inner transaction's encoded call.
+    pub inner_call_len: usize,
+    /// Bytes of the outer transaction's encoded extension values.
+    pub outer_extension_len: usize,
+    /// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_*` mode of the inner transaction.
+    pub inner_mode: u32,
+    /// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_*` mode of the outer transaction.
+    pub outer_mode: u32,
+}
+
+/// The header's `BittensorMetalShieldTransactionBounds`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(C)]
+pub struct ShieldTransactionBounds {
+    /// Bytes of the inner signed extrinsic.
+    pub inner_extrinsic: usize,
+    /// Bytes of the outer `MevShield::submit_encrypted` call.
+    pub outer_call: usize,
+    /// Bytes of the outer signed extrinsic.
+    pub final_extrinsic: usize,
+}
+
+/// The header's `BittensorMetalShieldTransactionAuthority`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(C)]
+pub struct ShieldTransactionAuthority {
+    /// Active signing generation (`0` for classical or fixed post-quantum profiles).
+    pub generation: u64,
+    /// Transaction nonce from `CheckNonce`.
+    pub nonce: u32,
+    /// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_*` mode.
+    pub mode: u32,
+    /// Permanent 32-byte account identifier.
+    pub account: AccountId32,
+    /// Active commitment (32 bytes zero-padded for Hashed v1; 64 bytes for PQ; ignored for
+    /// classical).
+    pub current_commitment: [u8; pq_descriptor::COMMITMENT_BYTES],
+    /// Next commitment (32 bytes zero-padded for Hashed v1; 64 bytes for PQ; ignored for
+    /// classical).
+    pub next_commitment: [u8; pq_descriptor::COMMITMENT_BYTES],
+}
+
+const _: () = assert!(
+    size_of::<ShieldTransactionBoundsInput>() == 3 * size_of::<usize>() + 2 * size_of::<u32>()
+        && size_of::<ShieldTransactionBounds>() == 3 * size_of::<usize>()
+        && size_of::<ShieldTransactionAuthority>()
+            == size_of::<u64>() + 2 * size_of::<u32>() + 32 + 2 * pq_descriptor::COMMITMENT_BYTES
+        && align_of::<ShieldTransactionAuthority>() == align_of::<u64>(),
+    "Shield authorization carrier layouts have no implicit padding",
+);
+
+/// Computes exact Shield transaction wire bounds for selected inner and outer authorization modes.
+///
+/// # Safety
+///
+/// `input`, when not null and aligned, is readable; `output_bounds`, when not null and aligned,
+/// is writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bittensor_metal_shield_transaction_bounds_for(
+    input: Option<NonNull<ShieldTransactionBoundsInput>>,
+    output_bounds: Option<NonNull<ShieldTransactionBounds>>,
+) -> Status {
+    // SAFETY: the caller's guarantees pass on unchanged.
+    Status::from_result(unsafe { compute(input, output_bounds) })
+}
+
+/// Validates outer-to-inner authority composition for a Shield transaction, writing whether both
+/// transactions share one permanent account to `output_same_account`.
+///
+/// # Safety
+///
+/// `outer` and `inner`, when not null and aligned, are readable; `output_same_account`, when not
+/// null, is writable for one byte.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bittensor_metal_shield_transaction_validate_successor_authority(
+    outer: Option<NonNull<ShieldTransactionAuthority>>,
+    inner: Option<NonNull<ShieldTransactionAuthority>>,
+    output_same_account: Option<NonNull<u8>>,
+) -> Status {
+    // SAFETY: the caller's guarantees pass on unchanged.
+    Status::from_result(unsafe { validate_successor_authority(outer, inner, output_same_account) })
+}
+
+/// Parses a C `BITTENSOR_METAL_SHIELD_AUTHORIZATION_*` value into [`AuthorizationMode`].
+const fn parse_mode(value: u32) -> Option<AuthorizationMode> {
+    match value {
+        AUTHORIZATION_CLASSICAL_ED25519 => {
+            Some(AuthorizationMode::Classical(SigningScheme::Ed25519))
+        }
+        AUTHORIZATION_CLASSICAL_SR25519 => {
+            Some(AuthorizationMode::Classical(SigningScheme::Sr25519))
+        }
+        AUTHORIZATION_CLASSICAL_ECDSA => Some(AuthorizationMode::Classical(SigningScheme::Ecdsa)),
+        AUTHORIZATION_HASHED_SR25519 => Some(AuthorizationMode::Profile(Profile::HashedSr25519)),
+        AUTHORIZATION_HASHED_ED25519 => Some(AuthorizationMode::Profile(Profile::HashedEd25519)),
+        AUTHORIZATION_MLDSA65_ROTATING => {
+            Some(AuthorizationMode::Profile(Profile::MlDsa65Rotating))
+        }
+        AUTHORIZATION_MLDSA65_FIXED => Some(AuthorizationMode::Profile(Profile::MlDsa65Fixed)),
+        AUTHORIZATION_FALCON512_ROTATING => {
+            Some(AuthorizationMode::Profile(Profile::Falcon512Rotating))
+        }
+        AUTHORIZATION_FALCON512_FIXED => Some(AuthorizationMode::Profile(Profile::Falcon512Fixed)),
+        AUTHORIZATION_FALCON1024_ROTATING => {
+            Some(AuthorizationMode::Profile(Profile::Falcon1024Rotating))
+        }
+        AUTHORIZATION_FALCON1024_FIXED => {
+            Some(AuthorizationMode::Profile(Profile::Falcon1024Fixed))
+        }
+        _ => None,
+    }
+}
+
+/// Extracts the leading 32-byte Hashed v1 commitment, requiring trailing bytes to be zero.
+fn hashed_commitment(
+    bytes: &[u8; pq_descriptor::COMMITMENT_BYTES],
+) -> Result<&[u8; hashed::COMMITMENT_BYTES], Status> {
+    let Some((head, tail)) = bytes.split_first_chunk::<{ hashed::COMMITMENT_BYTES }>() else {
+        return Err(Status::InvalidArgument);
+    };
+    if tail.iter().any(|&byte| byte != 0) {
+        return Err(Status::InvalidArgument);
+    }
+    Ok(head)
+}
+
+/// Converts a C [`ShieldTransactionAuthority`] into a Rust [`TransactionAuthority`].
+fn parse_authority(raw: &ShieldTransactionAuthority) -> Result<TransactionAuthority<'_>, Status> {
+    let authority = match raw.mode {
+        AUTHORIZATION_CLASSICAL_ED25519 => AccountAuthority::Classical(SigningScheme::Ed25519),
+        AUTHORIZATION_CLASSICAL_SR25519 => AccountAuthority::Classical(SigningScheme::Sr25519),
+        AUTHORIZATION_CLASSICAL_ECDSA => AccountAuthority::Classical(SigningScheme::Ecdsa),
+        AUTHORIZATION_HASHED_SR25519 => AccountAuthority::Hashed(HashedAuthority {
+            scheme: HashedScheme::Sr25519,
+            generation: raw.generation,
+            current_commitment: hashed_commitment(&raw.current_commitment)?,
+            next_commitment: hashed_commitment(&raw.next_commitment)?,
+        }),
+        AUTHORIZATION_HASHED_ED25519 => AccountAuthority::Hashed(HashedAuthority {
+            scheme: HashedScheme::Ed25519,
+            generation: raw.generation,
+            current_commitment: hashed_commitment(&raw.current_commitment)?,
+            next_commitment: hashed_commitment(&raw.next_commitment)?,
+        }),
+        AUTHORIZATION_MLDSA65_ROTATING => pq_authority(PqProfile::MlDsaRotating, raw),
+        AUTHORIZATION_MLDSA65_FIXED => pq_authority(PqProfile::MlDsaFixed, raw),
+        AUTHORIZATION_FALCON512_ROTATING => pq_authority(PqProfile::Falcon512Rotating, raw),
+        AUTHORIZATION_FALCON512_FIXED => pq_authority(PqProfile::Falcon512Fixed, raw),
+        AUTHORIZATION_FALCON1024_ROTATING => pq_authority(PqProfile::Falcon1024Rotating, raw),
+        AUTHORIZATION_FALCON1024_FIXED => pq_authority(PqProfile::Falcon1024Fixed, raw),
+        _ => return Err(Status::InvalidArgument),
+    };
+    Ok(TransactionAuthority { account: &raw.account.bytes, nonce: raw.nonce, authority })
+}
+
+/// Builds a [`AccountAuthority::PostQuantum`] borrowing `raw`'s 64-byte commitments.
+const fn pq_authority(
+    profile: PqProfile,
+    raw: &ShieldTransactionAuthority,
+) -> AccountAuthority<'_> {
+    AccountAuthority::PostQuantum(PostQuantumAuthority {
+        profile,
+        generation: raw.generation,
+        current_commitment: &raw.current_commitment,
+        next_commitment: &raw.next_commitment,
+    })
+}
+
+/// Maps successor-authority validation failures to C API statuses.
+const fn successor_status(failure: SuccessorAuthorityError) -> Status {
+    match failure {
+        SuccessorAuthorityError::NonceMismatch => Status::ShieldNonceMismatch,
+        SuccessorAuthorityError::CommitmentMismatch
+        | SuccessorAuthorityError::FixedCommitmentChanged
+        | SuccessorAuthorityError::GenerationMismatch
+        | SuccessorAuthorityError::ProfileMismatch => Status::ShieldValidityMismatch,
+        SuccessorAuthorityError::GenerationOverflow
+        | SuccessorAuthorityError::NonZeroFixedGeneration
+        | SuccessorAuthorityError::NonceOverflow
+        | SuccessorAuthorityError::UnchangedCommitment
+        | SuccessorAuthorityError::ZeroCommitment => Status::InvalidArgument,
+    }
+}
+
+/// [`bittensor_metal_shield_transaction_bounds_for`] with `?`.
+///
+/// # Safety
+///
+/// As [`bittensor_metal_shield_transaction_bounds_for`].
+unsafe fn compute(
+    input: Option<NonNull<ShieldTransactionBoundsInput>>,
+    output_bounds: Option<NonNull<ShieldTransactionBounds>>,
+) -> Result<(), Status> {
+    let input = slice::aligned(input).map_err(Status::pointer)?;
+    let output = slice::aligned(output_bounds).map_err(Status::pointer)?;
+    let _: Separated =
+        admission::separate([Extent::pointee(Some(output))], [Extent::pointee(Some(input))])?;
+    // SAFETY: `input` is admitted aligned and separated from `output`.
+    let raw = unsafe { input.read() };
+    let inner_mode = parse_mode(raw.inner_mode).ok_or(Status::InvalidArgument)?;
+    let outer_mode = parse_mode(raw.outer_mode).ok_or(Status::InvalidArgument)?;
+    let Bounds { inner_extrinsic, outer_call, final_extrinsic } =
+        transaction::bounds_for(&BoundsInput {
+            inner_mode,
+            inner_extension_len: raw.inner_extension_len,
+            inner_call_len: raw.inner_call_len,
+            outer_mode,
+            outer_extension_len: raw.outer_extension_len,
+        })
+        .map_err(|BoundsError::TooLarge| Status::InvalidArgument)?;
+    // SAFETY: `output` is admitted aligned and separated from `input`.
+    unsafe {
+        output.write(ShieldTransactionBounds { inner_extrinsic, outer_call, final_extrinsic });
+    }
+    Ok(())
+}
+
+/// [`bittensor_metal_shield_transaction_validate_successor_authority`] with `?`.
+///
+/// # Safety
+///
+/// As [`bittensor_metal_shield_transaction_validate_successor_authority`].
+unsafe fn validate_successor_authority(
+    outer: Option<NonNull<ShieldTransactionAuthority>>,
+    inner: Option<NonNull<ShieldTransactionAuthority>>,
+    output_same_account: Option<NonNull<u8>>,
+) -> Result<(), Status> {
+    let outer = slice::aligned(outer).map_err(Status::pointer)?;
+    let inner = slice::aligned(inner).map_err(Status::pointer)?;
+    let output = admission::admitted(output_same_account)?;
+    let _: Separated = admission::separate(
+        [Extent::pointee(Some(output))],
+        [Extent::pointee(Some(outer)), Extent::pointee(Some(inner))],
+    )?;
+    // SAFETY: `outer` and `inner` are admitted aligned and separated from `output`.
+    let outer_raw = unsafe { outer.read() };
+    // SAFETY: as above.
+    let inner_raw = unsafe { inner.read() };
+    let pair = SuccessorAuthority {
+        outer: parse_authority(&outer_raw)?,
+        inner: parse_authority(&inner_raw)?,
+    };
+    let validated = transaction::validate_successor_authority(&pair).map_err(successor_status)?;
+    let same_account = match validated {
+        ValidatedSuccessor::SameAccount { mode: _ } => 1_u8,
+        ValidatedSuccessor::DifferentAccount { outer_mode: _, inner_mode: _ } => 0_u8,
+    };
+    // SAFETY: `output` is admitted and separated from both inputs.
+    unsafe { admission::put(output, same_account) };
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use core::mem;
+
+    use super::*;
+
+    #[test]
+    #[expect(clippy::disallowed_types, reason = "tests uninitialized C caller outputs under Miri")]
+    fn shield_bounds_for_and_successor_authority_validate_and_accept_uninit() {
+        let input = ShieldTransactionBoundsInput {
+            inner_extension_len: 20,
+            inner_call_len: 64,
+            outer_extension_len: 20,
+            inner_mode: AUTHORIZATION_MLDSA65_ROTATING,
+            outer_mode: AUTHORIZATION_MLDSA65_ROTATING,
+        };
+        let mut bounds_uninit = mem::MaybeUninit::<ShieldTransactionBounds>::uninit();
+        // SAFETY: distinct aligned buffers.
+        let status = unsafe {
+            bittensor_metal_shield_transaction_bounds_for(
+                Some(NonNull::from(&input)),
+                NonNull::new(bounds_uninit.as_mut_ptr()),
+            )
+        };
+        assert_eq!(status, Status::Ok);
+        // SAFETY: initialized on `Ok`.
+        let bounds = unsafe { bounds_uninit.assume_init() };
+        assert!(bounds.inner_extrinsic > 5_367);
+        assert!(bounds.outer_call > bounds.inner_extrinsic);
+        assert!(bounds.final_extrinsic > bounds.outer_call + 5_367);
+
+        let outer = ShieldTransactionAuthority {
+            generation: 5,
+            nonce: 10,
+            mode: AUTHORIZATION_MLDSA65_ROTATING,
+            account: AccountId32 { bytes: [0x11; 32] },
+            current_commitment: [0xAA; 64],
+            next_commitment: [0xBB; 64],
+        };
+        let inner = ShieldTransactionAuthority {
+            generation: 6,
+            nonce: 11,
+            mode: AUTHORIZATION_MLDSA65_ROTATING,
+            account: AccountId32 { bytes: [0x11; 32] },
+            current_commitment: [0xBB; 64],
+            next_commitment: [0xCC; 64],
+        };
+        let mut same = mem::MaybeUninit::<u8>::uninit();
+        // SAFETY: distinct aligned buffers.
+        let ok_status = unsafe {
+            bittensor_metal_shield_transaction_validate_successor_authority(
+                Some(NonNull::from(&outer)),
+                Some(NonNull::from(&inner)),
+                NonNull::new(same.as_mut_ptr()),
+            )
+        };
+        assert_eq!(ok_status, Status::Ok);
+        // SAFETY: initialized on `Ok`.
+        assert_eq!(unsafe { same.assume_init() }, 1);
+
+        let mut bad_nonce = inner;
+        bad_nonce.nonce = 10;
+        let mut flag = 0xA5_u8;
+        // SAFETY: distinct aligned buffers.
+        let bad_status = unsafe {
+            bittensor_metal_shield_transaction_validate_successor_authority(
+                Some(NonNull::from(&outer)),
+                Some(NonNull::from(&bad_nonce)),
+                Some(NonNull::from(&mut flag)),
+            )
+        };
+        assert_eq!((bad_status, flag), (Status::ShieldNonceMismatch, 0xA5));
+    }
+}

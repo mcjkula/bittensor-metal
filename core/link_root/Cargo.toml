@@ -1,0 +1,19 @@
+[package]
+name = "link_root"
+version.workspace = true
+description = "The root of the Bittensor Metal static library."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+c.workspace = true
+
+[lints]
+workspace = true
