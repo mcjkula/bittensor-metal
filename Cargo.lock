@@ -89,6 +89,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "runtime_compile"
+version = "0.1.0"
+dependencies = [
+ "allocators",
+ "metadata",
+ "runtime_compiler",
+]
+
+[[package]]
+name = "runtime_compiler"
+version = "0.1.0"
+dependencies = [
+ "allocators",
+ "crypto",
+ "metadata",
+ "runtime",
+ "scale",
+ "subtensor_metadata",
+ "vectors",
+]
+
+[[package]]
 name = "scale"
 version = "0.1.0"
 dependencies = [

@@ -18,6 +18,8 @@ members = [
     "tests/allocators",
     "tests/testing",
     "tests/vectors",
+    "tools/runtime/compile",
+    "tools/runtime/compiler",
 ]
 
 [workspace.package]
@@ -35,6 +37,7 @@ evm = { path = "core/evm" }
 metadata = { path = "core/metadata" }
 rpc = { path = "core/rpc" }
 runtime = { path = "core/runtime" }
+runtime_compiler = { path = "tools/runtime/compiler" }
 scale = { path = "core/scale" }
 shield = { path = "core/shield" }
 subtensor = { path = "core/subtensor" }
