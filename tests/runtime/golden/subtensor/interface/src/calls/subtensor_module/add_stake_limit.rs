@@ -1,0 +1,82 @@
+//! The call `SubtensorModule::add_stake_limit`.
+
+use scale::output::EncodeError;
+use scale::primitive::{self, Primitive as _};
+
+use crate::check::CheckedEncodeError;
+use crate::registry::sp_core::crypto::account_id32::AccountId32;
+use crate::registry::subtensor_runtime_common::currency::tao_balance::TaoBalance;
+use crate::registry::subtensor_runtime_common::net_uid::NetUid;
+
+/// The index of the pallet `SubtensorModule` in the runtime.
+pub const PALLET_INDEX: u8 = 7;
+
+/// The index of the call `SubtensorModule::add_stake_limit` in its pallet.
+pub const CALL_INDEX: u8 = 88;
+
+/// The layout of the arguments of the call `SubtensorModule::add_stake_limit`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(C)]
+pub struct Arguments {
+    /// The field `hotkey`, of type `sp_core::crypto::AccountId32`.
+    pub hotkey: AccountId32,
+    /// The field `netuid`, of type `subtensor_runtime_common::NetUid`.
+    pub netuid: NetUid,
+    /// The field `amount_staked`, of type `subtensor_runtime_common::currency::TaoBalance`.
+    pub amount_staked: TaoBalance,
+    /// The field `limit_price`, of type `subtensor_runtime_common::currency::TaoBalance`.
+    pub limit_price: TaoBalance,
+    /// The field `allow_partial`, of type `bool`. A `bool`, held as its byte, which is 0 or 1.
+    pub allow_partial: u8,
+}
+
+const _: () = assert!(
+    size_of::<Arguments>() == 64,
+    "`BittensorMetalNodeSubtensorSubtensorModuleAddStakeLimitArguments` is 64 bytes"
+);
+const _: () = assert!(
+    align_of::<Arguments>() == 8,
+    "`BittensorMetalNodeSubtensorSubtensorModuleAddStakeLimitArguments` is aligned to 8"
+);
+
+impl Arguments {
+    /// The bytes of the encoded call: the pallet index, the call index and the arguments.
+    pub const ENCODED_BYTES: usize = 53;
+
+    /// Writes the encoded call to the front of `output`, and returns the rest of `output`.
+    ///
+    /// Nothing is written on failure.
+    pub fn encode_into<'output>(
+        &self,
+        output: &'output mut [u8],
+    ) -> Result<&'output mut [u8], CheckedEncodeError> {
+        let _ = self.check()?;
+        if output.len() < Self::ENCODED_BYTES {
+            return Err(CheckedEncodeError::Output(EncodeError::OutputTooSmall));
+        }
+        let mut rest = output;
+        let (prefix_wire, after_prefix) = rest
+            .split_first_chunk_mut()
+            .ok_or(CheckedEncodeError::Output(EncodeError::OutputTooSmall))?;
+        *prefix_wire = [PALLET_INDEX, CALL_INDEX];
+        rest = after_prefix;
+        rest = self.hotkey.encode_into(rest).map_err(CheckedEncodeError::Output)?;
+        rest = self.netuid.encode_into(rest).map_err(CheckedEncodeError::Output)?;
+        rest = self.amount_staked.encode_into(rest).map_err(CheckedEncodeError::Output)?;
+        rest = self.limit_price.encode_into(rest).map_err(CheckedEncodeError::Output)?;
+        let (allow_partial_wire, after_allow_partial) = rest
+            .split_first_chunk_mut()
+            .ok_or(CheckedEncodeError::Output(EncodeError::OutputTooSmall))?;
+        *allow_partial_wire = self.allow_partial.to_wire();
+        rest = after_allow_partial;
+        Ok(rest)
+    }
+
+    /// Validates every `bool` and `char` field of this layout.
+    pub(crate) fn check(&self) -> Result<&Self, CheckedEncodeError> {
+        if primitive::bool_from_byte(self.allow_partial).is_none() {
+            return Err(CheckedEncodeError::Bool);
+        }
+        Ok(self)
+    }
+}

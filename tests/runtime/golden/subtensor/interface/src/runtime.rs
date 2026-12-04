@@ -1,0 +1,16 @@
+//! The identity of the runtime the interface is generated for.
+
+/// The runtime's `spec_name`.
+pub const NAME: &str = "node-subtensor";
+
+/// The runtime's `spec_version`.
+pub const SPEC_VERSION: u32 = 499;
+
+/// The runtime's `transaction_version`.
+pub const TRANSACTION_VERSION: u32 = 2;
+
+/// The BLAKE2b-256 digest of the exact metadata bytes the interface is generated from.
+pub const METADATA_HASH: [u8; 32] = [
+    0x11, 0x48, 0x22, 0xF6, 0x4C, 0x58, 0x9A, 0x86, 0xB9, 0x9F, 0x20, 0xA9, 0x96, 0x30, 0xBD, 0x30,
+    0x2E, 0xC0, 0x4B, 0x68, 0xB3, 0xB0, 0x2F, 0xA0, 0xC7, 0x31, 0x07, 0x5E, 0x46, 0xEF, 0xAB, 0x64,
+];

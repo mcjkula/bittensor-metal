@@ -1,0 +1,10 @@
+//! The C carriers of compact sequence items.
+
+pub mod delegate_info_runtime_api_get_delegated_item_field1_field1;
+pub mod frame_system_last_runtime_upgrade_spec_version;
+pub mod pallet_contracts_wasm_code_deposit;
+pub mod pallet_subtensor_pallet_event_view_batch_weights_completed_field0_item;
+pub mod pallet_subtensor_rpc_info_delegate_info_delegate_take;
+pub mod pallet_subtensor_rpc_info_dynamic_info_dynamic_subnet_name_item;
+pub mod pallet_subtensor_rpc_info_neuron_info_neuron_uid;
+pub mod sp_weights_weight_v2_weight_ref_time;

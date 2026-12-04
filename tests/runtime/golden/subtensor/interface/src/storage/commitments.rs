@@ -1,0 +1,29 @@
+//! The storage entries of `Commitments`.
+
+pub mod channel_commitment_of;
+pub mod channel_last_commitment;
+pub mod channel_mechanism_config_purge_cursor;
+pub mod channel_mechanism_purge_queue;
+pub mod channel_mechanism_rows_drained;
+pub mod channel_mechanism_targets_of;
+pub mod channel_netuid_purge_mechanism;
+pub mod channel_neuron_purge_queue;
+pub mod channel_purge_pending;
+pub mod channel_reserve_payer_of;
+pub mod channel_revealed_commitments;
+pub mod channel_swap_origins;
+pub mod channel_swap_pending_hotkeys;
+pub mod channel_targets_of;
+pub mod channel_timelock_reveal_cursor;
+pub mod channel_timelocked_index;
+pub mod channel_used_space_of;
+pub mod commit_burn_config;
+pub mod commit_burn_sequence;
+pub mod commitment_of;
+pub mod last_bonds_reset;
+pub mod last_commitment;
+pub mod max_space;
+pub mod revealed_commitments;
+pub mod timelock_reveal_cursor;
+pub mod timelocked_index;
+pub mod used_space_of;

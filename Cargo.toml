@@ -16,6 +16,10 @@ members = [
     "core/weight_types",
     "metadata",
     "tests/allocators",
+    "tests/runtime/golden/subtensor/c",
+    "tests/runtime/golden/subtensor/interface",
+    "tests/runtime/golden/subtensor/link_root",
+    "tests/runtime/kat",
     "tests/testing",
     "tests/vectors",
     "tools/runtime/compile",
@@ -38,6 +42,8 @@ metadata = { path = "core/metadata" }
 rpc = { path = "core/rpc" }
 runtime = { path = "core/runtime" }
 runtime_compiler = { path = "tools/runtime/compiler" }
+runtime_interface = { path = "tests/runtime/golden/subtensor/interface" }
+runtime_interface_c = { path = "tests/runtime/golden/subtensor/c" }
 scale = { path = "core/scale" }
 shield = { path = "core/shield" }
 subtensor = { path = "core/subtensor" }

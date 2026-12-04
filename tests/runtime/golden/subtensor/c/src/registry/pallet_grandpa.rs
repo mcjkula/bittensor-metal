@@ -1,0 +1,3 @@
+//! The types of the scale-info module `pallet_grandpa`.
+
+pub mod stored_pending_change;

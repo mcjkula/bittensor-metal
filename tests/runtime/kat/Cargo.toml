@@ -1,0 +1,23 @@
+[package]
+name = "runtime_kat"
+version.workspace = true
+description = "Known-answer and failure-atomicity tests of the generated Subtensor runtime interface."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+c.workspace = true
+crypto.workspace = true
+metadata.workspace = true
+runtime.workspace = true
+runtime_compiler.workspace = true
+runtime_interface.workspace = true
+runtime_interface_c.workspace = true
+scale.workspace = true
+subtensor_metadata.workspace = true
+vectors.workspace = true
+
+[lints]
+workspace = true

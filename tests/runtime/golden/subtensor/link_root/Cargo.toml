@@ -1,0 +1,20 @@
+[package]
+name = "runtime_interface_link_root"
+version.workspace = true
+description = "The static library root of the runtime node-subtensor, generated from its metadata."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+c.workspace = true
+runtime_interface_c.workspace = true
+
+[lints]
+workspace = true

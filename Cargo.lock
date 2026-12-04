@@ -111,6 +111,51 @@ dependencies = [
 ]
 
 [[package]]
+name = "runtime_interface"
+version = "0.1.0"
+dependencies = [
+ "metadata",
+ "runtime",
+ "scale",
+]
+
+[[package]]
+name = "runtime_interface_c"
+version = "0.1.0"
+dependencies = [
+ "c",
+ "crypto",
+ "runtime",
+ "runtime_interface",
+ "scale",
+ "zeroize",
+]
+
+[[package]]
+name = "runtime_interface_link_root"
+version = "0.1.0"
+dependencies = [
+ "c",
+ "runtime_interface_c",
+]
+
+[[package]]
+name = "runtime_kat"
+version = "0.1.0"
+dependencies = [
+ "c",
+ "crypto",
+ "metadata",
+ "runtime",
+ "runtime_compiler",
+ "runtime_interface",
+ "runtime_interface_c",
+ "scale",
+ "subtensor_metadata",
+ "vectors",
+]
+
+[[package]]
 name = "scale"
 version = "0.1.0"
 dependencies = [

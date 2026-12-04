@@ -1,0 +1,19 @@
+[package]
+name = "runtime_interface_c"
+version.workspace = true
+description = "The C exports of the runtime node-subtensor, generated from its metadata."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+c.workspace = true
+crypto.workspace = true
+runtime.workspace = true
+runtime_interface.workspace = true
+scale.workspace = true
+zeroize.workspace = true
+
+[lints]
+workspace = true
