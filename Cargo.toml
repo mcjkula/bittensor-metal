@@ -22,6 +22,7 @@ members = [
     "tests/runtime/kat",
     "tests/testing",
     "tests/vectors",
+    "tools/release/c_fixtures",
     "tools/runtime/compile",
     "tools/runtime/compiler",
 ]

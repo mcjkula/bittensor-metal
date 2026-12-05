@@ -27,6 +27,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "c_fixtures"
+version = "0.1.0"
+dependencies = [
+ "allocators",
+ "metadata",
+ "subtensor_metadata",
+ "vectors",
+]
+
+[[package]]
 name = "crypto"
 version = "0.1.0"
 dependencies = [
