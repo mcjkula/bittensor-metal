@@ -23,6 +23,11 @@ members = [
     "tests/testing",
     "tests/vectors",
     "tools/release/c_fixtures",
+    "tools/release/constant_time",
+    "tools/release/constant_time_analyze",
+    "tools/release/constant_time_host",
+    "tools/release/constant_time_c",
+    "tools/release/constant_time_link_root",
     "tools/runtime/compile",
     "tools/runtime/compiler",
 ]
@@ -37,6 +42,8 @@ publish = false
 [workspace.dependencies]
 allocators = { path = "tests/allocators" }
 c = { path = "core/c" }
+constant_time = { path = "tools/release/constant_time" }
+constant_time_c = { path = "tools/release/constant_time_c" }
 crypto = { path = "core/crypto" }
 evm = { path = "core/evm" }
 metadata = { path = "core/metadata" }

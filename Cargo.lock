@@ -37,6 +37,47 @@ dependencies = [
 ]
 
 [[package]]
+name = "constant_time"
+version = "0.1.0"
+dependencies = [
+ "crypto",
+ "shield",
+ "timelock",
+ "timing",
+]
+
+[[package]]
+name = "constant_time_analyze"
+version = "0.1.0"
+dependencies = [
+ "allocators",
+]
+
+[[package]]
+name = "constant_time_c"
+version = "0.1.0"
+dependencies = [
+ "constant_time",
+ "timing",
+ "zeroize",
+]
+
+[[package]]
+name = "constant_time_host"
+version = "0.1.0"
+dependencies = [
+ "allocators",
+ "constant_time",
+]
+
+[[package]]
+name = "constant_time_link_root"
+version = "0.1.0"
+dependencies = [
+ "constant_time_c",
+]
+
+[[package]]
 name = "crypto"
 version = "0.1.0"
 dependencies = [

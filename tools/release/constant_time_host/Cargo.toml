@@ -1,0 +1,17 @@
+[package]
+name = "constant_time_host"
+version.workspace = true
+description = "Measures the constant-time programs on the host and writes their samples."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+constant_time.workspace = true
+
+[dev-dependencies]
+allocators = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

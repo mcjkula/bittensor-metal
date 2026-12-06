@@ -1,0 +1,16 @@
+[package]
+name = "constant_time_c"
+version.workspace = true
+description = "C entry points of the constant-time programs for firmware."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+constant_time = { workspace = true }
+timing = { workspace = true }
+zeroize = { workspace = true }
+
+[lints]
+workspace = true

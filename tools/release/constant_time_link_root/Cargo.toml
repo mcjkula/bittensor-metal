@@ -1,0 +1,19 @@
+[package]
+name = "constant_time_link_root"
+version.workspace = true
+description = "The root of the constant-time firmware static library."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+constant_time_c = { workspace = true }
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[lints]
+workspace = true

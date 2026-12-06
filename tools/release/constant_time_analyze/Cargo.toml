@@ -1,0 +1,14 @@
+[package]
+name = "constant_time_analyze"
+version.workspace = true
+description = "Welch's t statistic over constant-time timing captures, with the verdict of each row."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+allocators = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true
