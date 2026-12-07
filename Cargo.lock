@@ -248,6 +248,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "source_package"
+version = "0.1.0"
+dependencies = [
+ "allocators",
+]
+
+[[package]]
 name = "subtensor"
 version = "0.1.0"
 dependencies = [
