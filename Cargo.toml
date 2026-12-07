@@ -28,6 +28,8 @@ members = [
     "tools/release/constant_time_host",
     "tools/release/constant_time_c",
     "tools/release/constant_time_link_root",
+    "tools/release/measure",
+    "tools/release/pico2",
     "tools/runtime/compile",
     "tools/runtime/compiler",
 ]

@@ -107,6 +107,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "measure"
+version = "0.1.0"
+dependencies = [
+ "allocators",
+ "crypto",
+]
+
+[[package]]
 name = "metadata"
 version = "0.1.0"
 dependencies = [
@@ -115,6 +123,15 @@ dependencies = [
  "subtensor_metadata",
  "testing",
  "vectors",
+]
+
+[[package]]
+name = "pico2"
+version = "0.1.0"
+dependencies = [
+ "allocators",
+ "crypto",
+ "shield",
 ]
 
 [[package]]

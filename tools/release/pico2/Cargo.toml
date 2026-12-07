@@ -1,0 +1,18 @@
+[package]
+name = "pico2"
+version.workspace = true
+description = "Checks Pico 2 firmware, flashes it, and captures its reports over USB serial."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+crypto.workspace = true
+shield.workspace = true
+
+[dev-dependencies]
+allocators = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

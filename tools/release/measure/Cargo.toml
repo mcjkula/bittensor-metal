@@ -1,0 +1,17 @@
+[package]
+name = "measure"
+version.workspace = true
+description = "Links the retained signing closures against a Cortex-M33 archive and reports their allocated sections."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+crypto.workspace = true
+
+[dev-dependencies]
+allocators = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true
