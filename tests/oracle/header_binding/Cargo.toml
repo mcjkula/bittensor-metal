@@ -1,0 +1,26 @@
+[package]
+name = "header_binding"
+version.workspace = true
+description = "Binds the C header to the Rust mirrors and the static archive."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+c.workspace = true
+
+[dev-dependencies]
+crypto.workspace = true
+evm.workspace = true
+metadata.workspace = true
+rpc.workspace = true
+runtime.workspace = true
+scale.workspace = true
+shield.workspace = true
+subtensor.workspace = true
+timelock.workspace = true
+weight_types.workspace = true
+
+[build-dependencies]
+bindgen.workspace = true

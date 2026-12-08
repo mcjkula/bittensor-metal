@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["header_binding", "upstream"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.0"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+bindgen = { version = "0.72.1", default-features = false, features = ["runtime"] }
+c = { path = "../../core/c" }
+crypto = { path = "../../core/crypto" }
+evm = { path = "../../core/evm" }
+metadata = { path = "../../core/metadata" }
+rpc = { path = "../../core/rpc" }
+runtime = { path = "../../core/runtime" }
+scale = { path = "../../core/scale" }
+shield = { path = "../../core/shield" }
+subtensor = { path = "../../core/subtensor" }
+subtensor_metadata = { path = "../../metadata" }
+testing = { path = "../testing" }
+timelock = { path = "../../core/timelock" }
+vectors = { path = "../vectors" }
+weight_types = { path = "../../core/weight_types" }
+
+# The checks of the shipped release profile, without its whole-program
+# optimization.
+[profile.release]
+codegen-units = 16
+debug = "line-tables-only"
+incremental = false
+opt-level = 3
+overflow-checks = true

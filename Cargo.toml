@@ -35,7 +35,7 @@ members = [
     "tools/runtime/compile",
     "tools/runtime/compiler",
 ]
-exclude = ["tests/bench/compare", "tests/bench/compare/runner"]
+exclude = ["tests/bench/compare", "tests/bench/compare/runner", "tests/oracle"]
 
 [workspace.package]
 version = "0.1.0"
