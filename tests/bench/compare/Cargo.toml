@@ -1,0 +1,32 @@
+[package]
+name = "bittensor-metal-bench-compare"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+alloy = { version = "=2.1.1", default-features = false, features = ["consensus", "eips", "k256", "signer-local"] }
+bittensor-core = { git = "https://github.com/opentensor/subtensor.git", rev = "19a6485969253ee9756bc382bac536e0fcb0b72f", default-features = false }
+chacha20poly1305 = "=0.10.1"
+hex = "=0.4.3"
+ml-kem = "=0.2.3"
+parity-scale-codec = { version = "=3.7.5", features = ["derive"] }
+rand_core = { version = "=0.6.4", features = ["getrandom"] }
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.149"
+subxt = { version = "=0.50.2", default-features = false, features = ["native"] }
+
+[workspace]
+
+[profile.release]
+opt-level = 3
+debug = false
+strip = false
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+incremental = false
+overflow-checks = false
+
+[patch.crates-io]
+w3f-bls = { git = "https://github.com/opentensor/subtensor.git", rev = "19a6485969253ee9756bc382bac536e0fcb0b72f" }

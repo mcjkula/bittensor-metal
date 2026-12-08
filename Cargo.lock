@@ -7,6 +7,26 @@ name = "allocators"
 version = "0.1.0"
 
 [[package]]
+name = "bench"
+version = "0.1.0"
+dependencies = [
+ "crypto",
+ "evm",
+ "metadata",
+ "rpc",
+ "runtime",
+ "runtime_interface",
+ "scale",
+ "shield",
+ "subtensor",
+ "subtensor_metadata",
+ "timelock",
+ "vectors",
+ "weight_types",
+ "zeroize",
+]
+
+[[package]]
 name = "c"
 version = "0.1.0"
 dependencies = [
