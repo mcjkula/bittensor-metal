@@ -1,0 +1,344 @@
+[package]
+name = "fuzz"
+version = "0.1.0"
+description = "Fuzz targets over the parsers of external input, and the canary."
+edition = "2024"
+rust-version = "1.100.0"
+license = "MIT"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+c = { path = "../../core/c" }
+crypto = { path = "../../core/crypto" }
+evm = { path = "../../core/evm" }
+libfuzzer-sys = "0.4"
+metadata = { path = "../../core/metadata" }
+rpc = { path = "../../core/rpc" }
+runtime = { path = "../../core/runtime" }
+scale = { path = "../../core/scale" }
+shield = { path = "../../core/shield" }
+subtensor = { path = "../../core/subtensor" }
+subtensor_metadata = { path = "../../metadata" }
+timelock = { path = "../../core/timelock" }
+vectors = { path = "../vectors" }
+weight_types = { path = "../../core/weight_types" }
+
+[workspace]
+
+[[bin]]
+name = "c_ffi"
+path = "fuzz_targets/c_ffi.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "c_scale_u64"
+path = "fuzz_targets/c_scale_u64.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "canary"
+path = "fuzz_targets/canary.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "crypto_bip39"
+path = "fuzz_targets/crypto_bip39.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "crypto_bip39_mnemonic"
+path = "fuzz_targets/crypto_bip39_mnemonic.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "crypto_keypair"
+path = "fuzz_targets/crypto_keypair.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "crypto_secp256k1_point"
+path = "fuzz_targets/crypto_secp256k1_point.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "crypto_signature"
+path = "fuzz_targets/crypto_signature.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "crypto_ss58"
+path = "fuzz_targets/crypto_ss58.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "crypto_ss58_decode"
+path = "fuzz_targets/crypto_ss58_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "crypto_suri"
+path = "fuzz_targets/crypto_suri.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "evm_association"
+path = "fuzz_targets/evm_association.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "evm_rlp"
+path = "fuzz_targets/evm_rlp.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "evm_transaction_sender"
+path = "fuzz_targets/evm_transaction_sender.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "metadata_encoder"
+path = "fuzz_targets/metadata_encoder.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "metadata_frame"
+path = "fuzz_targets/metadata_frame.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "metadata_proof"
+path = "fuzz_targets/metadata_proof.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "metadata_proof_value"
+path = "fuzz_targets/metadata_proof_value.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "metadata_storage_key"
+path = "fuzz_targets/metadata_storage_key.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "metadata_trie_leaf"
+path = "fuzz_targets/metadata_trie_leaf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "metadata_trie_storage_proof"
+path = "fuzz_targets/metadata_trie_storage_proof.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "metadata_value"
+path = "fuzz_targets/metadata_value.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rpc_hex"
+path = "fuzz_targets/rpc_hex.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rpc_hex_decode"
+path = "fuzz_targets/rpc_hex_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rpc_response"
+path = "fuzz_targets/rpc_response.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "runtime_call"
+path = "fuzz_targets/runtime_call.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "runtime_era"
+path = "fuzz_targets/runtime_era.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "runtime_extrinsic"
+path = "fuzz_targets/runtime_extrinsic.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "runtime_signing_extensions"
+path = "fuzz_targets/runtime_signing_extensions.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "runtime_storage_value"
+path = "fuzz_targets/runtime_storage_value.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "scale_compact_bounded"
+path = "fuzz_targets/scale_compact_bounded.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "scale_compact_encoding"
+path = "fuzz_targets/scale_compact_encoding.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "scale_primitive"
+path = "fuzz_targets/scale_primitive.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "scale_sequence_bytes"
+path = "fuzz_targets/scale_sequence_bytes.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "scale_sequence_elements"
+path = "fuzz_targets/scale_sequence_elements.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "scale_sequence_length"
+path = "fuzz_targets/scale_sequence_length.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "shield_ciphertext"
+path = "fuzz_targets/shield_ciphertext.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "shield_ciphertext_extent"
+path = "fuzz_targets/shield_ciphertext_extent.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "shield_transaction"
+path = "fuzz_targets/shield_transaction.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "subtensor"
+path = "fuzz_targets/subtensor.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "subtensor_weights"
+path = "fuzz_targets/subtensor_weights.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "timelock_ciphertext"
+path = "fuzz_targets/timelock_ciphertext.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "timelock_pulse"
+path = "fuzz_targets/timelock_pulse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "timelock_quicknet"
+path = "fuzz_targets/timelock_quicknet.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "timelock_weights"
+path = "fuzz_targets/timelock_weights.rs"
+test = false
+doc = false
+bench = false
