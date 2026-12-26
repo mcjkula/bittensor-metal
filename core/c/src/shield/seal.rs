@@ -3,7 +3,7 @@
 //! They write its proof, seal its signed inner extrinsic into the outer call, write the outer
 //! signing message, and write the outer extrinsic in place once its signature verifies.
 
-use core::ptr::NonNull;
+use core::ptr::{self, NonNull};
 
 use crypto::{hash, ss58, wipe};
 use metadata::decode::QueryError;
@@ -26,7 +26,7 @@ use crate::crypto::sr25519::Sr25519Signature;
 use crate::metadata::generate::{self, AdmittedOutputs, ProofOutputs};
 use crate::metadata::handle::{AdmittedMetadata, Metadata};
 use crate::metadata::query;
-use crate::range::{Extent, Range, Separated};
+use crate::range::{Extent, Range, Separated, SingleCheck};
 use crate::runtime::SchemeSignature;
 use crate::shield::handle::{self, AdmittedShield};
 use crate::shield::{ShieldEncryptSeed, ShieldEncryptedTransaction, ShieldTransaction};
@@ -373,9 +373,8 @@ unsafe fn encrypt_signed(
     // SAFETY: the caller guarantees a Shield transaction the init export wrote.
     let (mut shield, _) =
         unsafe { handle::admit_initial(carrier.map(NonNull::cast), writable, lent) }?;
-    // The signature is read before the workspace is written, so it may alias the workspace;
-    // the seed is read while the outer call is written.
-    let _: Separated = admission::separate([shield.workspace()], [Extent::pointee(Some(seed))])?;
+    let _: Separated =
+        admission::separate([shield.workspace()], [signature_extent, Extent::pointee(Some(seed))])?;
     // SAFETY: `signature` is admitted and separated from every writable buffer; header signatures
     // are byte arrays with alignment 1 where every bit pattern is valid.
     let carried = unsafe { &*signature };
@@ -484,27 +483,29 @@ unsafe fn outer_signing_message(
     let written_out = admission::admitted(out_written)?;
     let writable = [output.extent(), Extent::pointee(out_written)];
     // SAFETY: the caller guarantees an encrypted Shield transaction.
-    let (shield, separated) =
-        unsafe { handle::admit_encrypted(carrier.map(NonNull::cast), writable, []) }?;
+    let (shield, _) = unsafe { handle::admit_encrypted(carrier.map(NonNull::cast), writable, []) }?;
     // SAFETY: the transaction's buffers stay as init and encrypt left them.
     let payload = unsafe { outer_payload(&shield) }?;
-    let required = match message::write_transaction(&payload, &mut []) {
-        Ok(len) => len,
-        Err(TransactionMessageError::OutputTooSmall { required }) => required,
-        Err(TransactionMessageError::TooLarge) => return Err(Status::InvalidArgument),
-    };
-    if output.len < required {
-        // SAFETY: the out-parameter is admitted and separated from every buffer.
-        unsafe { admission::put(written_out, required) };
-        return Err(Status::OutputTooSmall);
+    match message::write_transaction_with(&payload, output.len, |offset, bytes| {
+        // SAFETY: `output` is validated and separated from every buffer of the call;
+        // `write_transaction_with` only invokes this callback with non-empty `bytes` fitting inside
+        // `output.len`.
+        unsafe {
+            ptr::copy_nonoverlapping(bytes.as_ptr(), output.ptr.wrapping_add(offset), bytes.len());
+        }
+    }) {
+        Ok(len) => {
+            // SAFETY: the out-parameter is admitted and separated from every buffer.
+            unsafe { admission::put(written_out, len) };
+            Ok(())
+        }
+        Err(TransactionMessageError::OutputTooSmall { required }) => {
+            // SAFETY: as above.
+            unsafe { admission::put(written_out, required) };
+            Err(Status::OutputTooSmall)
+        }
+        Err(TransactionMessageError::TooLarge) => Err(Status::InvalidArgument),
     }
-    // SAFETY: the output is separated from every buffer of the call and holds `required` bytes.
-    let room = unsafe { admission::output_zeroed(output, required, separated) }?;
-    let len =
-        message::write_transaction(&payload, room).map_err(|_failure| Status::InvalidArgument)?;
-    // SAFETY: as above.
-    unsafe { admission::put(written_out, len) };
-    Ok(())
 }
 
 /// The outer transaction's payload: the outer call and the outer values.
@@ -548,14 +549,7 @@ unsafe fn encode_final<T: SchemeSignature + Copy>(
             [lent_signature],
         )
     }?;
-    let terminal = [output.extent(), Extent::pointee(Some(written_out))];
-    let separated = admission::validate_writable(&terminal)?;
-    let separated = admission::check_one_borrowed(&terminal, shield.workspace(), separated)?;
-    let separated =
-        admission::check_one_borrowed(&terminal, shield.signing().workspace(), separated)?;
-    let separated =
-        admission::check_one_borrowed(&terminal, shield.signing().proof_workspace(), separated)?;
-    let separated = admission::check_one_borrowed(&terminal, lent_signature, separated)?;
+    let separated = separate_encode_final(&shield, output, written_out, lent_signature)?;
     // SAFETY: `signature` is admitted and separated from every writable buffer; `T` has alignment
     // 1 and every bit pattern is valid.
     let multi = unsafe { signature.as_ref() }.multi();
@@ -588,6 +582,36 @@ unsafe fn encode_final<T: SchemeSignature + Copy>(
     // SAFETY: the out-parameter is admitted and separated from every buffer.
     unsafe { admission::put(written_out, len) };
     Ok(())
+}
+
+/// Separates `output`, `written_out`, all three retained workspaces, and `signature` in its own
+/// frame using four register arguments so temporary extent arrays and outgoing arguments stay off
+/// `encode_final`'s stack during verification.
+// reason: stack-frame barrier keeping temporary `Extent` and `SingleCheck` state off
+// `encode_final`'s peak stack during `sr25519::verify` on Cortex-M33.
+#[inline(never)]
+fn separate_encode_final(
+    shield: &AdmittedShield,
+    output: MutSlice,
+    written_out: NonNull<usize>,
+    signature: Extent,
+) -> Result<Separated, Status> {
+    let shield_workspace = shield.workspace();
+    let signing_workspace = shield.signing().workspace();
+    let proof_workspace = shield.signing().proof_workspace();
+    let terminal = [output.extent(), Extent::pointee(Some(written_out))];
+    let separated = admission::validate_writable(&terminal)?;
+    let separated = admission::check_one_borrowed(&terminal, shield_workspace, separated)?;
+    let separated = admission::check_one_borrowed(&terminal, signing_workspace, separated)?;
+    let separated = admission::check_one_borrowed(&terminal, proof_workspace, separated)?;
+    let separated = admission::check_one_borrowed(&terminal, signature, separated)?;
+    let _: Separated = SingleCheck::new(signature)
+        .and_then(|check| check.without(shield_workspace))
+        .and_then(|check| check.without(signing_workspace))
+        .and_then(|check| check.without(proof_workspace))
+        .map(SingleCheck::finish)
+        .map_err(Status::ranges)?;
+    Ok(separated)
 }
 
 /// Signature verification callback shared across all three schemes.

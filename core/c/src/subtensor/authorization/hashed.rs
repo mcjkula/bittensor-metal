@@ -283,7 +283,7 @@ unsafe fn derive_seed(
     let mut derived = DerivedSeed::ZERO;
     hashed::derive_seed(master_seed, scheme, generation, &mut derived);
     // SAFETY: `output` is admitted and separated from `master`; `derived` wipes on drop.
-    unsafe { admission::put(output, SubtensorDerivedSeed { bytes: *derived.expose_secret() }) };
+    unsafe { admission::copy_bytes(output, derived.expose_secret()) };
     Ok(())
 }
 
@@ -320,7 +320,7 @@ unsafe fn sign_sr25519(
     let tx = unsafe { transaction.read() };
     let _: Separated = admission::check_borrowed_slices(&writable, &tx.extents(), separated)?;
     // SAFETY: `authority` is admitted aligned and separated from writable buffers.
-    let auth = unsafe { authority.read() };
+    let auth = unsafe { authority.as_ref() };
     // SAFETY: `tx` slices are admitted and readable.
     let payload = unsafe { tx.payload() }?;
     // SAFETY: `keypair` and `entropy` are admitted and separated; alignment is 1.
@@ -380,7 +380,7 @@ unsafe fn sign_ed25519(
     let tx = unsafe { transaction.read() };
     let _: Separated = admission::check_borrowed_slices(&writable, &tx.extents(), separated)?;
     // SAFETY: `authority` is admitted aligned and separated from writable buffers.
-    let auth = unsafe { authority.read() };
+    let auth = unsafe { authority.as_ref() };
     // SAFETY: `tx` slices are admitted and readable.
     let payload = unsafe { tx.payload() }?;
     // SAFETY: `ed25519::Seed` is `#[repr(transparent)]` over `[u8; 32]`; `seed` is admitted and
@@ -439,7 +439,7 @@ unsafe fn verify_sr25519(
     let tx = unsafe { transaction.read() };
     let _: Separated = admission::check_borrowed_slices(&writable, &tx.extents(), separated)?;
     // SAFETY: `authority` is admitted aligned and separated from `output_next`.
-    let auth = decode_authority(&unsafe { authority.read() })?;
+    let auth = decode_authority(unsafe { authority.as_ref() })?;
     // SAFETY: `tx` slices are readable.
     let payload = unsafe { tx.payload() }?;
     // SAFETY: `signer_address` and `signature` are admitted and separated; alignment is 1.
@@ -485,7 +485,7 @@ unsafe fn verify_ed25519(
     let tx = unsafe { transaction.read() };
     let _: Separated = admission::check_borrowed_slices(&writable, &tx.extents(), separated)?;
     // SAFETY: `authority` is admitted aligned and separated from `output_next`.
-    let auth = decode_authority(&unsafe { authority.read() })?;
+    let auth = decode_authority(unsafe { authority.as_ref() })?;
     // SAFETY: `tx` slices are readable.
     let payload = unsafe { tx.payload() }?;
     // SAFETY: `signer_address` and `signature` are admitted and separated; alignment is 1.

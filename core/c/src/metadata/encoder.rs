@@ -372,7 +372,6 @@ unsafe fn type_init(
     let selected = TypeId::new(type_id);
     let _: Path<'_> = metadata.path(selected).map_err(path_status)?;
     let Separated { .. } = separated;
-    let _: Option<_> = output.extent().range().map_err(Status::extent)?;
     let destination = carrier_of(out_cursor)?;
     // SAFETY: carrier_of checked alignment and the separated extent holds the state.
     unsafe { ValueEncoding::write_type(destination, bound.address(), output, selected) };
@@ -421,7 +420,6 @@ unsafe fn admit_named_init<'call>(
     // SAFETY: the caller guarantees the names are readable.
     let (first, second) = unsafe { pair.names() }?;
     let Separated { .. } = separated;
-    let _: Option<_> = output.extent().range().map_err(Status::extent)?;
     let destination = carrier_of(out_cursor)?;
     Ok(AdmittedNamedEncoder { bound, first, second, destination })
 }
@@ -1199,5 +1197,100 @@ mod tests {
         let mut field = u32::MAX;
         assert_eq!((encode(&mut cursor, &mut written, &mut field), written), (Status::Ok, 1));
         assert_eq!(output.bytes().get(..1), Some(&[42][..]));
+    }
+
+    #[test]
+    #[expect(clippy::disallowed_types, reason = "tests uninitialized C caller buffers under Miri")]
+    fn value_encoder_accepts_uninit_output_for_call() {
+        let opened = Opened::pinned();
+        let mut raw_call_out = [mem::MaybeUninit::<u8>::uninit(); 32];
+        let mut call_cursor = Carrier::of::<ValueEncoderCursor>(0);
+        let pair =
+            MetadataCall { pallet_name: tests::lent(b"System"), call_name: tests::lent(b"remark") };
+        // SAFETY: `raw_call_out` holds 32 writable bytes separated from `call_cursor`.
+        let init_status = unsafe {
+            bittensor_metal_metadata_value_encoder_cursor_call_init(
+                opened.handle(),
+                Some(NonNull::from(&pair)),
+                MutSlice { ptr: raw_call_out.as_mut_ptr().cast(), len: raw_call_out.len() },
+                call_cursor.as_ptr(),
+            )
+        };
+        assert_eq!(init_status, Status::Ok);
+        let mut written = UNTOUCHED;
+        // SAFETY: `call_cursor` is initialized and separated from `written`.
+        let seq_status = unsafe {
+            bittensor_metal_metadata_value_encoder_cursor_sequence_push(
+                call_cursor.as_ptr(),
+                2,
+                Some(NonNull::from(&mut written)),
+            )
+        };
+        assert_eq!(seq_status, Status::Ok);
+        for byte in [0xAA_u8, 0xBB_u8] {
+            let mut held = Primitive { u256: [0; 32] };
+            held.u8 = byte;
+            assert_eq!(
+                primitive(&mut call_cursor, node::PRIMITIVE_U8, &held, &mut written),
+                Status::Ok
+            );
+        }
+        let mut field = u32::MAX;
+        assert_eq!((encode(&mut call_cursor, &mut written, &mut field), written), (Status::Ok, 5));
+        // SAFETY: `written` bytes were initialized; tail bytes remain uninitialized.
+        let call_encoded =
+            unsafe { core::slice::from_raw_parts(raw_call_out.as_ptr().cast::<u8>(), written) };
+        assert_eq!(call_encoded, &[0, 0, 8, 0xAA, 0xBB]);
+    }
+
+    #[test]
+    #[expect(clippy::disallowed_types, reason = "tests uninitialized C caller buffers under Miri")]
+    fn value_encoder_accepts_uninit_output_for_storage_key() {
+        let opened = Opened::pinned();
+        let mut raw_key_out = [mem::MaybeUninit::<u8>::uninit(); 128];
+        let mut key_cursor = Carrier::of::<ValueEncoderCursor>(0);
+        let entry = MetadataStorageEntry {
+            pallet_name: tests::lent(b"System"),
+            entry_name: tests::lent(b"Account"),
+        };
+        // SAFETY: `raw_key_out` holds 128 writable bytes separated from `key_cursor`.
+        let key_init = unsafe {
+            bittensor_metal_metadata_value_encoder_cursor_storage_key_init(
+                opened.handle(),
+                Some(NonNull::from(&entry)),
+                MutSlice { ptr: raw_key_out.as_mut_ptr().cast(), len: raw_key_out.len() },
+                key_cursor.as_ptr(),
+            )
+        };
+        assert_eq!(key_init, Status::Ok);
+        let mut written = UNTOUCHED;
+        assert_eq!(composite(&mut key_cursor, &mut written), Status::Ok);
+        // SAFETY: `key_cursor` is initialized and separated from `written`.
+        let arr_status = unsafe {
+            bittensor_metal_metadata_value_encoder_cursor_array_push(
+                key_cursor.as_ptr(),
+                Some(NonNull::from(&mut written)),
+            )
+        };
+        assert_eq!(arr_status, Status::Ok);
+        for index in 0_u8..32 {
+            let mut held = Primitive { u256: [0; 32] };
+            held.u8 = index;
+            assert_eq!(
+                primitive(&mut key_cursor, node::PRIMITIVE_U8, &held, &mut written),
+                Status::Ok
+            );
+        }
+        let mut field = u32::MAX;
+        assert_eq!(
+            (encode(&mut key_cursor, &mut written, &mut field), written),
+            (Status::Ok, ACCOUNT_KEY_BYTES)
+        );
+        // SAFETY: `ACCOUNT_KEY_BYTES` bytes were initialized by the storage-key encoder.
+        let key_encoded =
+            unsafe { core::slice::from_raw_parts(raw_key_out.as_ptr().cast::<u8>(), written) };
+        assert_eq!(&key_encoded[..32], &ACCOUNT_PREFIX);
+        let expected_tail: Vec<u8> = (0..32).collect();
+        assert_eq!(&key_encoded[48..ACCOUNT_KEY_BYTES], expected_tail.as_slice());
     }
 }

@@ -436,13 +436,17 @@ unsafe fn sign_tx(
     written: NonNull<usize>,
     separated: Separated,
 ) -> Result<(), Status> {
-    // SAFETY: the bytes are separated from every other buffer of the call, and the caller
-    // guarantees they are valid for writes.
-    let encoded = unsafe { admission::output(output, separated) }?;
     // SAFETY: the pointer is admitted and separated from the outputs, and the caller guarantees
     // the reads.
     let signer = unsafe { crate::evm::lent_key(key) };
-    let signed = transaction::sign(lent, signer, encoded);
+    let signed = transaction::sign_with(lent, signer, output.len, |required| {
+        if output.len < required {
+            return None;
+        }
+        // SAFETY: `output` is separated from every other buffer, holds `required` bytes, and
+        // signing has already succeeded; zeroing initializes caller memory before `&mut [u8]`.
+        unsafe { admission::output_zeroed(output, required, separated) }.ok()
+    });
     let (size, outcome) = match signed {
         Ok(size) => (size, Ok(())),
         Err(SignError::OutputTooSmall { required }) => (required, Err(Status::OutputTooSmall)),
@@ -558,23 +562,12 @@ unsafe fn signed_encode_tx(
     // guarantees they are valid for writes; zeroing the prefix initializes caller memory before
     // forming `&mut [u8]`.
     let encoded = unsafe { admission::output_zeroed(output, required, separated) }?;
-    let (size, outcome) = match transaction::signed_encode(lent, bytes, encoded) {
-        Ok(size) => (size, Ok(())),
-        Err(SignedEncodeError::OutputTooSmall { required: needed }) => {
-            (needed, Err(Status::OutputTooSmall))
-        }
-        Err(SignedEncodeError::InvalidChainId | SignedEncodeError::InvalidScalar(_)) => {
-            return Err(Status::EvmInvalidInput);
-        }
-        Err(SignedEncodeError::InvalidSignature) => return Err(Status::EvmInvalidSignature),
-        Err(SignedEncodeError::InvalidTransaction(_) | SignedEncodeError::LengthOverflow) => {
-            return Err(Status::EvmTransactionMalformed);
-        }
-    };
+    let size = transaction::signed_encode(lent, bytes, encoded)
+        .map_err(|_failure| Status::OutputTooSmall)?;
     // SAFETY: the pointer is admitted, separated from the other buffers, and the caller
     // guarantees the write.
     unsafe { admission::put(written, size) };
-    outcome
+    Ok(())
 }
 
 /// Writes to `out_sender` the sender of the signed EIP-155 legacy or EIP-2718 typed transaction

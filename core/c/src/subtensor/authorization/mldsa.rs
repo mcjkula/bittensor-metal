@@ -234,7 +234,7 @@ unsafe fn derive_seed(
     let mut derived = DerivedSeed::ZERO;
     mldsa::derive_seed(master_seed, profile, role, index, &mut derived).map_err(derive_status)?;
     // SAFETY: `output` is admitted and separated from `master`; `derived` wipes on drop.
-    unsafe { admission::put(output, SubtensorDerivedSeed { bytes: *derived.expose_secret() }) };
+    unsafe { admission::copy_bytes(output, derived.expose_secret()) };
     Ok(())
 }
 
@@ -268,7 +268,7 @@ unsafe fn sign(
         ],
     )?;
     // SAFETY: `request` is admitted aligned and separated from writable buffers.
-    let request_value = unsafe { request.read() };
+    let request_value = unsafe { request.as_ref() };
     let _: Separated = admission::check_borrowed_slices(
         &writable,
         &request_value.transaction.extents(),
@@ -303,7 +303,7 @@ unsafe fn sign(
     working.zeroize();
     outcome.map_err(sign_status)?;
     // SAFETY: `output_address` is admitted and separated; written only on Ok.
-    unsafe { admission::put(output_address, MlDsa65SignerAddress { bytes: encoded }) };
+    unsafe { admission::copy_bytes(output_address, &encoded) };
     Ok(())
 }
 
@@ -339,7 +339,7 @@ unsafe fn verify(
     let _: Separated = admission::check_borrowed_slices(&writable, &tx.extents(), separated)?;
     let decoded_authority = match authority {
         // SAFETY: `authority` is admitted aligned and separated from `scratch`.
-        Some(ptr) => Some(authorization::decode_pq_authority(&unsafe { ptr.read() })?),
+        Some(ptr) => Some(authorization::decode_pq_authority(unsafe { ptr.as_ref() })?),
         None => None,
     };
     // SAFETY: `tx` slices are readable.
@@ -347,18 +347,16 @@ unsafe fn verify(
     // SAFETY: `signer_address` is admitted and separated from `scratch`; alignment is 1.
     let MlDsa65SignerAddress { bytes: addr_bytes } = unsafe { signer_address.as_ref() };
     let parsed = SignerAddressRef::parse(addr_bytes).map_err(parse_status)?;
+    if decoded_authority.is_none() && parsed.header().profile() != MlDsaProfile::Fixed {
+        return Err(Status::InvalidArgument);
+    }
     // SAFETY: `working` is admitted aligned and separated; zeroing initializes caller scratch.
     unsafe { working.as_ptr().write_bytes(0, 1) };
     // SAFETY: `working` is now initialized and exclusively lent.
     let working = unsafe { working.as_mut() };
     let outcome = match &decoded_authority {
         Some(auth) => mldsa::verify_authorization(parsed, &payload, auth, working),
-        None => {
-            if parsed.header().profile() != MlDsaProfile::Fixed {
-                return Err(Status::InvalidArgument);
-            }
-            mldsa::verify_proof(parsed, &payload, working)
-        }
+        None => mldsa::verify_proof(parsed, &payload, working),
     };
     working.zeroize();
     outcome.map_err(verify_status)

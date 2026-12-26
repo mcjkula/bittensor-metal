@@ -1345,3 +1345,42 @@ fn c_extrinsic_signing_rejects_every_output_alias_of_the_retained_inputs() {
         }
     }
 }
+
+#[test]
+#[expect(clippy::disallowed_types, reason = "tests uninitialized C caller buffers under Miri")]
+fn runtime_extrinsic_sign_accepts_uninit_output_and_preserves_output_on_failure() {
+    let opened = Opened::of(vectors::metadata::SUBTENSOR_SPEC432);
+    let vector = Vector::read();
+    let keys = Keys::sample();
+    let parts = RuntimeTransaction {
+        call: lent(&vector.call),
+        extension: lent(&EXTENSION),
+        implicit: lent(&vector.implicit),
+    };
+    for scheme in [SigningScheme::Ed25519, SigningScheme::Sr25519, SigningScheme::Ecdsa] {
+        let mut raw_out = [core::mem::MaybeUninit::<u8>::uninit(); OUTPUT_BYTES];
+        let mut written = 0_usize;
+        let output = MutSlice { ptr: raw_out.as_mut_ptr().cast(), len: raw_out.len() };
+        let status =
+            sign(scheme, &opened, &keys, &parts, output, Some(NonNull::from(&mut written)));
+        assert_eq!(status, Status::Ok, "{scheme:?}");
+        assert!(written > 0);
+        // SAFETY: `written` bytes were initialized by the sign export.
+        let encoded =
+            unsafe { core::slice::from_raw_parts(raw_out.as_ptr().cast::<u8>(), written) };
+        assert_ne!(encoded, []);
+    }
+    let bad_ecdsa = Keys { private_key: EcdsaPrivateKey { bytes: [0; 32] }, ..keys };
+    let mut sentinel = [MARKER; OUTPUT_BYTES];
+    let mut written = UNWRITTEN;
+    let failed = sign(
+        SigningScheme::Ecdsa,
+        &opened,
+        &bad_ecdsa,
+        &parts,
+        MutSlice { ptr: sentinel.as_mut_ptr(), len: sentinel.len() },
+        Some(NonNull::from(&mut written)),
+    );
+    assert_eq!(failed, Status::CryptoMalformed);
+    assert_eq!((written, sentinel), (UNWRITTEN, [MARKER; OUTPUT_BYTES]));
+}

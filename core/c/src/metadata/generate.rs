@@ -247,15 +247,15 @@ unsafe fn hash(
     // SAFETY: the caller guarantees the symbol is readable.
     let symbol = unsafe { admission::input(token_symbol) }?;
     let output = admission::admitted(out_metadata_hash)?;
-    // SAFETY: the scratch is separated from every buffer of the call; zeroing initializes caller
-    // scratch memory before forming `&mut [u8]`.
-    let working = unsafe { admission::output_zeroed(scratch.bytes(), scratch.len, separated) }?;
+    if str::from_utf8(symbol).is_err() {
+        return Err(Status::InvalidArgument);
+    }
     let mut roots = merkle::DigestInput {
         type_information_tree_root: [0_u8; open::DIGEST_BYTES],
         extrinsic_metadata_hash: [0_u8; open::DIGEST_BYTES],
     };
-    // SAFETY: the handle is admitted and its bytes stay as init left them.
-    let spec_name = unsafe { build_hash_inputs(&bound, symbol, working, &mut roots) }?;
+    // SAFETY: the handle is admitted and its bytes stay as init left them; `scratch` is separated.
+    let spec_name = unsafe { build_hash_inputs(&bound, scratch, separated, &mut roots) }?;
     // SAFETY: `out` is admitted and separated from every buffer of the call.
     unsafe { write_digest(&bound, spec_name, decimals, symbol, &roots, output) }
 }
@@ -304,16 +304,20 @@ unsafe fn write_digest(
 #[inline(never)]
 unsafe fn build_hash_inputs<'call>(
     bound: &'call AdmittedMetadata,
-    symbol: &[u8],
-    working: &mut [u8],
+    scratch: Scratch,
+    separated: Separated,
     roots: &mut merkle::DigestInput,
 ) -> Result<&'call [u8], Status> {
-    if str::from_utf8(symbol).is_err() {
-        return Err(Status::InvalidArgument);
-    }
     // SAFETY: the handle is admitted and its bytes stay as init left them.
     let metadata = unsafe { bound.metadata() }?;
     let measurement = merkle::measure_tree(&metadata).map_err(proof_encode_status)?;
+    if scratch.len < measurement.scratch {
+        return Err(Status::InsufficientScratch);
+    }
+    // SAFETY: `scratch` is separated and holds `measurement.scratch` bytes; zero only the prefix
+    // the Merkle builder actually uses.
+    let working =
+        unsafe { admission::output_zeroed(scratch.bytes(), measurement.scratch, separated) }?;
     let built =
         merkle::write_tree(&metadata, &measurement, working).map_err(proof_encode_status)?;
     *roots = built.roots;
@@ -454,9 +458,7 @@ pub(crate) fn admit_outputs(
     separated: Separated,
 ) -> Result<AdmittedOutputs, Status> {
     let scratch = outputs.scratch.bytes();
-    let _: Option<_> = scratch.extent().range().map_err(Status::extent)?;
     let scratch_required = admission::admitted(outputs.scratch_required)?;
-    let _: Option<_> = outputs.output.extent().range().map_err(Status::extent)?;
     let written = admission::admitted(outputs.written)?;
     let metadata_hash = admission::admitted(outputs.metadata_hash)?;
     Ok(AdmittedOutputs {
@@ -1664,8 +1666,9 @@ mod tests {
         let digest = bit_digest(set);
         let [_, base_extension, mut base_implicit] = current();
         let meta = set.opened.metadata();
-        base_implicit[..4].copy_from_slice(&meta.spec_version().to_le_bytes());
-        base_implicit[4..8].copy_from_slice(&meta.transaction_version().to_le_bytes());
+        *base_implicit.first_chunk_mut::<4>().unwrap() = meta.spec_version().to_le_bytes();
+        *base_implicit[4..].first_chunk_mut::<4>().unwrap() =
+            meta.transaction_version().to_le_bytes();
         let index = tests::unsigned(&set.row, "extension_index");
         let mut cases = 0_usize;
         for vector in bit_vectors(set).iter().filter(|vector| vector.bit_len == bit_len) {

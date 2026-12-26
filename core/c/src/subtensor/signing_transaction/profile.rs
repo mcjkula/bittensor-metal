@@ -151,27 +151,26 @@ pub(crate) struct RawEncodeSpec {
     pub output_written: NonNull<usize>,
 }
 
-/// Admits `transaction`, checks availability, separates `writable` from all retained buffers and
-/// `borrowed` slices (plus optional `spec.proof_nodes`), resolves `MultiAddress::Raw`, and checks
-/// `spec.output` capacity (writing `required` to `spec.output_written` on `OutputTooSmall`).
+/// Admits `transaction`, checks availability, separates `writable` (already validated and
+/// separated from caller inputs by `separated`) from all retained buffers and optional
+/// `spec.proof_nodes`, resolves `MultiAddress::Raw`, and checks `spec.output` capacity (writing
+/// `required` to `spec.output_written` on `OutputTooSmall`).
 ///
 /// # Safety
 ///
-/// `transaction` addresses a signing transaction its init export wrote; `writable` and `borrowed`
-/// describe caller buffers; `spec.proof_nodes`, when `Some`, lends readable `Slice` descriptors
-/// and node bytes; `spec.output_written` is admitted and included in `writable`.
+/// `transaction` addresses a signing transaction its init export wrote; `writable` was admitted
+/// with `separated`; `spec.proof_nodes`, when `Some`, lends readable `Slice` descriptors and node
+/// bytes; `spec.output_written` is admitted and included in `writable`.
 pub(crate) unsafe fn prepare_raw<'call>(
     transaction: Option<NonNull<SigningTransaction>>,
     writable: &[Extent],
-    borrowed: &[Extent],
+    separated: Separated,
     spec: &RawEncodeSpec,
 ) -> Result<PreparedRaw<'call>, Status> {
-    let separated = admission::validate_writable(writable)?;
     // SAFETY: the caller guarantees a signing transaction its init export wrote.
     let admitted = unsafe { signing_transaction::locate(transaction.map(NonNull::cast)) }?;
     // SAFETY: the signing transaction's workspace stays readable.
-    let separated = unsafe { admitted.separate_from_slices(writable, Some(separated)) }?;
-    let mut separated = admission::check_borrowed_slices(writable, borrowed, separated)?;
+    let mut separated = unsafe { admitted.separate_from_slices(writable, Some(separated)) }?;
     if let Some(nodes) = spec.proof_nodes {
         separated = admission::check_one_borrowed(writable, nodes.extent(), separated)?;
         // SAFETY: the descriptor extent is admitted and the caller lends its slices.

@@ -465,27 +465,29 @@ unsafe fn inner_signing_message_encode(
     let written = admission::admitted(output_written)?;
     let writable = [output.extent(), Extent::pointee(output_written)];
     // SAFETY: the caller guarantees a Shield transaction the init export wrote.
-    let (shield, separated) =
-        unsafe { handle::admit_review(carrier.map(NonNull::cast), writable, []) }?;
+    let (shield, _) = unsafe { handle::admit_review(carrier.map(NonNull::cast), writable, []) }?;
     // SAFETY: the signing transaction and its proof transaction stay as init left them.
     let payload = unsafe { shield.signing().payload() }?;
-    let required = match message::write_transaction(&payload, &mut []) {
-        Ok(len) => len,
-        Err(TransactionMessageError::OutputTooSmall { required }) => required,
-        Err(TransactionMessageError::TooLarge) => return Err(Status::InvalidArgument),
-    };
-    if output.len < required {
-        // SAFETY: the out-parameter is admitted and separated from every buffer.
-        unsafe { admission::put(written, required) };
-        return Err(Status::OutputTooSmall);
+    match message::write_transaction_with(&payload, output.len, |offset, bytes| {
+        // SAFETY: `output` is validated and separated from every buffer of the call;
+        // `write_transaction_with` only invokes this callback with non-empty `bytes` fitting inside
+        // `output.len`.
+        unsafe {
+            ptr::copy_nonoverlapping(bytes.as_ptr(), output.ptr.wrapping_add(offset), bytes.len());
+        }
+    }) {
+        Ok(len) => {
+            // SAFETY: the out-parameter is admitted and separated from every buffer.
+            unsafe { admission::put(written, len) };
+            Ok(())
+        }
+        Err(TransactionMessageError::OutputTooSmall { required }) => {
+            // SAFETY: as above.
+            unsafe { admission::put(written, required) };
+            Err(Status::OutputTooSmall)
+        }
+        Err(TransactionMessageError::TooLarge) => Err(Status::InvalidArgument),
     }
-    // SAFETY: the output is separated from every buffer of the call and holds `required` bytes.
-    let room = unsafe { admission::output_zeroed(output, required, separated) }?;
-    let len =
-        message::write_transaction(&payload, room).map_err(|_failure| Status::InvalidArgument)?;
-    // SAFETY: as above.
-    unsafe { admission::put(written, len) };
-    Ok(())
 }
 
 /// Writes a hash of the outer header to `output_hash`.

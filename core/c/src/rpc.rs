@@ -81,7 +81,6 @@ fn request_output(
     separated: Separated,
 ) -> Result<RequestOutput, Status> {
     let written = admission::admitted(out_written)?;
-    let _: Option<_> = output.extent().range().map_err(Status::extent)?;
     Ok(RequestOutput { output, separated, written })
 }
 

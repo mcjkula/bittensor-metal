@@ -150,14 +150,21 @@ const fn keypair_status(failure: KeypairError) -> Status {
 /// # Safety
 ///
 /// `pointer` is valid for a write of the keypair and separated from every borrowed buffer.
-unsafe fn publish(keypair: &Keypair, mut pointer: NonNull<Sr25519Keypair>) {
-    // SAFETY: the caller guarantees the write; zeroing initializes caller storage before `&mut`.
-    unsafe { pointer.as_ptr().write_bytes(0, 1) };
-    // SAFETY: the carrier is now initialized, exclusively lent, and needs no alignment.
-    let output = unsafe { pointer.as_mut() };
-    // reason: a keypair is three parts of 32 bytes, the 96 bytes of the carrier.
-    for (slot, byte) in output.bytes.iter_mut().zip(keypair.expose_secret().as_flattened()) {
-        *slot = *byte;
+unsafe fn publish(keypair: &Keypair, pointer: NonNull<Sr25519Keypair>) {
+    const {
+        assert!(
+            align_of::<Sr25519Keypair>() == 1
+                && size_of::<Sr25519Keypair>() == sr25519::KEYPAIR_BYTES,
+            "Sr25519Keypair is a 96-byte alignment-1 carrier",
+        );
+    }
+    // SAFETY: `pointer` is separated from `keypair`, alignment 1, and writable for 96 bytes.
+    unsafe {
+        core::ptr::copy_nonoverlapping(
+            keypair.expose_secret().as_flattened().as_ptr(),
+            pointer.as_ptr().cast::<u8>(),
+            sr25519::KEYPAIR_BYTES,
+        );
     }
 }
 

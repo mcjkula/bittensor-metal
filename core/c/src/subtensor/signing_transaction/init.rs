@@ -126,11 +126,14 @@ unsafe fn admit(
     // SAFETY: the caller guarantees a handle the proof transaction init export wrote.
     let (bound, separated) =
         unsafe { proof_transaction::admitted_transaction(transaction, extents) }?;
-    let _: Separated = admission::separate_slices(&extents, &[Extent::pointee(Some(input_ptr))])?;
-    // SAFETY: `input_ptr` is admitted aligned, separated from every writable buffer, and readable.
+    let [scratch_ext, workspace_ext, measurement_ext, signing_ext] = extents;
+    let mutated = [scratch_ext, workspace_ext, measurement_ext, signing_ext, bound.workspace()];
+    let separated =
+        admission::check_one_borrowed(&mutated, Extent::pointee(Some(input_ptr)), separated)?;
+    // SAFETY: `input_ptr` is admitted aligned, separated from every mutated buffer, and readable.
     let carrier = unsafe { input_ptr.read() };
     // SAFETY: the caller guarantees the lent descriptors are readable.
-    let _: Separated = unsafe { separate_lent(&extents, &carrier) }?;
+    let separated = unsafe { separate_lent(&mutated, &carrier, separated) }?;
     // SAFETY: the proof transaction's workspace stays readable.
     let bound = unsafe { bound.require_available() }?;
     Ok((bound, carrier, separated))
@@ -206,6 +209,40 @@ pub(crate) unsafe fn init(
     // SAFETY: `address` is aligned and holds `TRANSACTION_END` writable separated bytes; `account`
     // is admitted and readable. `write_handle` initializes `address` only after `bind` succeeds.
     unsafe { bind_and_write_handle(&proven, &binding, index_scratch) }?;
+    // SAFETY: `address` holds the freshly written handle and the trailing workspace bytes after
+    // `TRANSACTION_END` are separated and writable.
+    unsafe { finish_preimages(&proven, preimages, &required, address, separated) }?;
+    // SAFETY: the proof transaction's workspace is writable, as its init export required, and
+    // the owner byte lies outside every borrow of the transaction.
+    let retention: Result<ProofTransactionRetention, Status> = unsafe { bound.retain() };
+    if let Err(failure) = retention {
+        // SAFETY: `address` holds the freshly written `SigningHandle` in separated writable
+        // memory; wiping it ensures a failed init leaves no locatable handle header behind.
+        unsafe { address.write_bytes(0, size_of::<SigningHandle>()) };
+        return Err(failure);
+    }
+    // SAFETY: the out-parameters are admitted and separated from every buffer.
+    unsafe { measurement_out.write(required.measurement) };
+    let handle = NonNull::new(writable.workspace.ptr).map(NonNull::cast);
+    // SAFETY: as above.
+    unsafe { admission::put(signing_out, handle) };
+    Ok(())
+}
+
+/// Binds call preimages into the trailing workspace, wiping the newly written [`SigningHandle`] if
+/// binding fails.
+///
+/// # Safety
+///
+/// `address` holds a freshly written [`SigningHandle`] followed by the remaining workspace bytes
+/// admitted by `separated`.
+unsafe fn finish_preimages(
+    proven: &Transaction<'_>,
+    preimages: &[CallPreimageInput],
+    required: &Layout,
+    address: *mut u8,
+    separated: Separated,
+) -> Result<(), Status> {
     let rest_len = required
         .measurement
         .workspace
@@ -216,15 +253,12 @@ pub(crate) unsafe fn init(
     };
     // SAFETY: the trailing workspace bytes after `TRANSACTION_END` are separated and writable.
     let rest = unsafe { admission::output_zeroed(tail, rest_len, separated) }?;
-    bind_preimages(&proven, preimages, &required, rest)?;
-    // SAFETY: the proof transaction's workspace is writable, as its init export required, and
-    // the owner byte lies outside every borrow of the transaction.
-    let _: ProofTransactionRetention = unsafe { bound.retain() }?;
-    // SAFETY: the out-parameters are admitted and separated from every buffer.
-    unsafe { measurement_out.write(required.measurement) };
-    let handle = NonNull::new(writable.workspace.ptr).map(NonNull::cast);
-    // SAFETY: as above.
-    unsafe { admission::put(signing_out, handle) };
+    if let Err(failure) = bind_preimages(proven, preimages, required, rest) {
+        // SAFETY: `address` holds the freshly written `SigningHandle` in separated writable
+        // memory; wiping it ensures a failed init leaves no locatable handle header behind.
+        unsafe { address.write_bytes(0, size_of::<SigningHandle>()) };
+        return Err(failure);
+    }
     Ok(())
 }
 
@@ -641,10 +675,11 @@ fn value_bytes(envelope: &[u8]) -> Result<usize, ProofError> {
 unsafe fn separate_lent(
     extents: &[Extent],
     lent: &SigningTransactionInput,
+    mut separated: Separated,
 ) -> Result<Separated, Status> {
     let header_and_lists =
         [lent.encoded_header.extent(), lent.last_runtime_upgrade_proof_nodes.extent()];
-    let _: Separated = admission::separate_slices(extents, &header_and_lists)?;
+    separated = admission::check_borrowed_slices(extents, &header_and_lists, separated)?;
     // SAFETY: the descriptor extent is admitted, and the caller lends its slices.
     let nodes = unsafe {
         UnalignedElements::try_new(
@@ -654,18 +689,19 @@ unsafe fn separate_lent(
     }
     .map_err(Status::extent)?;
     for node in nodes {
-        let _: Separated = admission::separate_slices(extents, &[node.extent()])?;
+        separated = admission::check_one_borrowed(extents, node.extent(), separated)?;
     }
     let calls = lent.preimage_calls;
-    let mut separated =
-        admission::separate_slices(extents, &[Extent::elements(calls.ptr, calls.len)])?;
+    separated =
+        admission::check_one_borrowed(extents, Extent::elements(calls.ptr, calls.len), separated)?;
     // SAFETY: the input extent is admitted, and the caller lends its inputs.
     let inputs =
         unsafe { UnalignedElements::try_new(calls.ptr, calls.len) }.map_err(Status::extent)?;
     for preimage in inputs {
-        separated = admission::separate_slices(
+        separated = admission::check_borrowed_slices(
             extents,
             &[preimage.envelope.extent(), preimage.call.extent()],
+            separated,
         )?;
     }
     Ok(separated)

@@ -1,7 +1,7 @@
 //! The encode exports: the signing message, and the signed extrinsic written in place once its
 //! signature verifies.
 
-use core::ptr::NonNull;
+use core::ptr::{self, NonNull};
 use core::{ops, slice};
 
 use crypto::ss58;
@@ -12,7 +12,7 @@ use runtime::extrinsic::signed::{self, MultiSignature, Signer};
 use subtensor::signing_transaction;
 
 use crate::admission;
-use crate::range::{Extent, Range, Separated, SingleCheck};
+use crate::range::{self, Extent, Range, Separated, SingleCheck};
 use crate::runtime::SchemeSignature;
 use crate::slice::{MutSlice, Slice};
 use crate::status::Status;
@@ -29,7 +29,7 @@ pub(crate) unsafe fn signing_message(
     out_written: Option<NonNull<usize>>,
 ) -> Result<(), Status> {
     let written = admission::admitted(out_written)?;
-    let writable = [output.extent(), Extent::pointee(out_written)];
+    let writable = [output.extent(), Extent::pointee(Some(written))];
     let validated = SingleCheck::new(writable[0])
         .and_then(|check| check.without(writable[1]))
         .map(SingleCheck::finish)
@@ -58,28 +58,22 @@ pub(crate) unsafe fn signing_message(
         // SAFETY: as above.
         implicit: unsafe { validated_slice(implicit_slice) },
     };
-    let required = match message::write_transaction(&payload, &mut []) {
-        Ok(len) => len,
-        Err(TransactionMessageError::OutputTooSmall { required }) => required,
-        Err(TransactionMessageError::TooLarge) => return Err(Status::RuntimeEncodeMismatch),
-    };
-    if output.len < required {
-        // SAFETY: the out-parameter is admitted and separated from every buffer.
-        unsafe { admission::put(written, required) };
-        return Err(Status::OutputTooSmall);
-    }
-    // SAFETY: `SingleCheck::new` and `separate_from_slices` validated and separated `out`, which
-    // holds at least `required` bytes.
-    let room = unsafe { admission::output_zeroed(output, required, validated) }?;
-    match message::write_transaction(&payload, room) {
+    match message::write_transaction_with(&payload, output.len, |offset, bytes| {
+        // SAFETY: `SingleCheck::new` and `separate_from_slices` validated and separated `output`;
+        // `write_transaction_with` only invokes this callback with non-empty `bytes` fitting inside
+        // `output.len`.
+        unsafe {
+            ptr::copy_nonoverlapping(bytes.as_ptr(), output.ptr.wrapping_add(offset), bytes.len());
+        }
+    }) {
         Ok(len) => {
             // SAFETY: the out-parameter is admitted and separated from every buffer.
             unsafe { admission::put(written, len) };
             Ok(())
         }
-        Err(TransactionMessageError::OutputTooSmall { required: needed }) => {
+        Err(TransactionMessageError::OutputTooSmall { required }) => {
             // SAFETY: as above.
-            unsafe { admission::put(written, needed) };
+            unsafe { admission::put(written, required) };
             Err(Status::OutputTooSmall)
         }
         Err(TransactionMessageError::TooLarge) => Err(Status::RuntimeEncodeMismatch),
@@ -128,11 +122,13 @@ pub(crate) unsafe fn signed_extrinsic<T: SchemeSignature + Copy>(
             [lent_signature],
         )
     }?;
-    let terminal = [output.extent(), Extent::pointee(Some(written))];
     let bound = admitted_signing.proof_transaction();
-    let separated = admission::separate(
-        terminal,
-        [admitted_signing.workspace(), bound.workspace(), lent_signature],
+    let separated = separate_signed(
+        output.extent(),
+        Extent::pointee(Some(written)),
+        admitted_signing.workspace(),
+        bound.workspace(),
+        lent_signature,
     )?;
     if admitted_signing.handle().available != crate::subtensor::signing_transaction::AVAILABLE {
         return Err(Status::InvalidArgument);
@@ -167,6 +163,25 @@ pub(crate) unsafe fn signed_extrinsic<T: SchemeSignature + Copy>(
     // SAFETY: the out-parameter is admitted and separated from every buffer.
     unsafe { admission::put(written, len) };
     Ok(())
+}
+
+/// Separates `output`, `written`, both retained workspaces, and `signature` in its own frame so
+/// temporary extent arrays drop before verification runs.
+// reason: keeps 40 bytes of temporary `Extent` arrays off `signed_extrinsic`'s peak stack during
+// `sr25519::verify` on Cortex-M33.
+#[inline(never)]
+fn separate_signed(
+    output: Extent,
+    written: Extent,
+    signing_workspace: Extent,
+    proof_workspace: Extent,
+    signature: Extent,
+) -> Result<Separated, Status> {
+    let separated =
+        admission::separate([output, written], [signing_workspace, proof_workspace, signature])?;
+    range::check_disjoint_validated(signature, &[signing_workspace, proof_workspace])
+        .map_err(Status::ranges)?;
+    Ok(separated)
 }
 
 /// Signature verification callback shared across all three schemes.
@@ -239,7 +254,6 @@ pub(crate) unsafe fn in_place_room<'call>(
     separated: Separated,
 ) -> Result<&'call mut [u8], Status> {
     let Separated { .. } = separated;
-    let _: Option<Range> = output.extent().range().map_err(Status::extent)?;
     if output.len < required {
         return Err(Status::OutputTooSmall);
     }

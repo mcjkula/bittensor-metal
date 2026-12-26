@@ -350,9 +350,9 @@ unsafe fn transaction_count(
     let account = admission::admitted(address)?;
     let selector = slice::aligned(selector).map_err(Status::pointer)?;
     // SAFETY: the selector is admitted and aligned, and the caller guarantees it is readable.
-    let value = unsafe { selector.read() };
+    let value = unsafe { selector.as_ref() };
     // SAFETY: the caller initialized the member the selector's kind names.
-    let selected = unsafe { block(&value) }?;
+    let selected = unsafe { block(value) }?;
     let mut output = crate::rpc::request_output(output, out_written, separated)?;
     // SAFETY: the address is admitted and readable; `H160` has alignment 1.
     let account = &unsafe { account.as_ref() }.bytes;

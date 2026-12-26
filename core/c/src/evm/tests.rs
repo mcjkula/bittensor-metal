@@ -1291,3 +1291,98 @@ fn evm_signed_encode_accepts_uninit_output() {
     let signed_bytes = unsafe { slice::from_raw_parts(raw_signed.as_ptr().cast::<u8>(), written) };
     assert_ne!(signed_bytes, &[]);
 }
+
+#[expect(clippy::disallowed_types, reason = "tests uninitialized C caller buffers under Miri")]
+fn init_absent_to_legacy_tx(raw_tx: &mut mem::MaybeUninit<EvmLegacyTransaction>) {
+    let base = raw_tx.as_mut_ptr();
+    let zero_u256 = U256 { bytes: [0; 32] };
+    let empty = Slice { ptr: ptr::null(), len: 0 };
+    // SAFETY: initializes active fields while leaving `to.value` uninitialized (`to.present == 0`).
+    unsafe {
+        admission::tests::write_field(base, mem::offset_of!(EvmLegacyTransaction, chain_id), &1_u64)
+    };
+    // SAFETY: as above.
+    unsafe {
+        admission::tests::write_field(
+            base,
+            mem::offset_of!(EvmLegacyTransaction, nonce_le),
+            &zero_u256,
+        );
+    }
+    // SAFETY: as above.
+    unsafe {
+        admission::tests::write_field(
+            base,
+            mem::offset_of!(EvmLegacyTransaction, gas_price_le),
+            &zero_u256,
+        );
+    }
+    // SAFETY: as above.
+    unsafe {
+        admission::tests::write_field(
+            base,
+            mem::offset_of!(EvmLegacyTransaction, gas_limit_le),
+            &zero_u256,
+        );
+    }
+    // SAFETY: as above.
+    unsafe {
+        admission::tests::write_field(
+            base,
+            mem::offset_of!(EvmLegacyTransaction, to.present),
+            &0_u8,
+        );
+    }
+    // SAFETY: as above.
+    unsafe {
+        admission::tests::write_field(
+            base,
+            mem::offset_of!(EvmLegacyTransaction, value_le),
+            &zero_u256,
+        );
+    }
+    // SAFETY: as above.
+    unsafe {
+        admission::tests::write_field(base, mem::offset_of!(EvmLegacyTransaction, data), &empty)
+    };
+}
+
+#[test]
+#[expect(clippy::disallowed_types, reason = "tests uninitialized C caller buffers under Miri")]
+fn evm_sign_accepts_uninit_output_and_uninit_absent_optional_h160() {
+    let key = key_one();
+    let mut raw_tx = mem::MaybeUninit::<EvmLegacyTransaction>::uninit();
+    init_absent_to_legacy_tx(&mut raw_tx);
+    let base = raw_tx.as_mut_ptr();
+    let mut raw_out = [mem::MaybeUninit::<u8>::uninit(); SIGNED_CAPACITY];
+    let mut written = 0_usize;
+    // SAFETY: `raw_tx` has all active fields initialized; `raw_out` is separated and writable.
+    let status = unsafe {
+        transaction::bittensor_metal_evm_legacy_transaction_sign(
+            NonNull::new(base),
+            at(&key),
+            MutSlice { ptr: raw_out.as_mut_ptr().cast(), len: raw_out.len() },
+            at_mut(&mut written),
+        )
+    };
+    assert_eq!(status, Status::Ok);
+    assert!(written > 0);
+    // SAFETY: `written` bytes were initialized by `sign`.
+    let signed_bytes = unsafe { slice::from_raw_parts(raw_out.as_ptr().cast::<u8>(), written) };
+    assert_eq!(recover_sender(lent(signed_bytes)), (Status::Ok, KEY_ONE_ADDRESS));
+
+    let bad_key = EcdsaPrivateKey { bytes: [0; 32] };
+    let mut sentinel = [MARKER; SIGNED_CAPACITY];
+    let mut bad_written = 0xDEAD_usize;
+    // SAFETY: `raw_tx` remains valid with active fields initialized; `sentinel` is separated.
+    let bad_status = unsafe {
+        transaction::bittensor_metal_evm_legacy_transaction_sign(
+            NonNull::new(base),
+            at(&bad_key),
+            writable(&mut sentinel),
+            at_mut(&mut bad_written),
+        )
+    };
+    assert_eq!(bad_status, Status::EvmInvalidInput);
+    assert_eq!((bad_written, sentinel), (0xDEAD, [MARKER; SIGNED_CAPACITY]));
+}

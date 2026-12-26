@@ -25,7 +25,6 @@ use crate::metadata::tests::{self, Carrier};
 use crate::metadata::{handle, open};
 use crate::shield::seal::{self, ShieldProofInput};
 use crate::shield::view;
-use crate::slice::SliceSlice;
 use crate::subtensor::signing_transaction::tests::{Era, Header, Signing};
 
 /// A measurement filled with marker bytes to detect unwanted writes.
@@ -1059,4 +1058,45 @@ fn shield_init_accepts_uninit_buffers_and_rejects_oversized_forged_handle() {
     unsafe { len_ptr.write(usize::MAX / 2 + 1) };
     let forged_handle = NonNull::new(forged.as_mut_ptr().cast());
     assert_eq!(inner_message(forged_handle, &mut message), (Status::InvalidArgument, 0xA5));
+}
+
+#[test]
+fn shield_init_rejects_outer_inputs_overlapping_signing_workspace() {
+    let mut outer = OuterValues::vector(&signing_transaction::tests::ZERO_ACCOUNT);
+    let inner = inner_of(
+        vectors::metadata::SUBTENSOR_SPEC452_V16,
+        &signing_transaction::tests::ZERO_ACCOUNT,
+        Era::Immortal,
+        &outer,
+    );
+    let signing_before = signing_transaction::tests::bytes_of(inner.workspace());
+    let signing_base = inner.workspace().as_ptr().cast::<u8>();
+    let mut carrier = outer.carrier();
+    carrier.extension = Slice { ptr: signing_base, len: 16 };
+    let mut measurement = UNTOUCHED;
+    let mut output = None;
+    let ext_overlap =
+        init(&inner, &carrier, NO_SCRATCH, NO_WORKSPACE, &mut measurement, Some(&mut output));
+    assert_eq!(ext_overlap, Status::OverlappingRanges);
+    assert_eq!(measurement, UNTOUCHED);
+    assert!(output.is_none());
+
+    let carrier_in_signing =
+        NonNull::new(inner.workspace().as_ptr().cast_mut().cast::<ShieldOuterTransactionInput>());
+    // SAFETY: `carrier_in_signing` is 8-byte aligned and aliases the signing workspace.
+    let carrier_overlap = unsafe {
+        bittensor_metal_shield_transaction_init(
+            inner.handle(),
+            carrier_in_signing,
+            NO_SCRATCH,
+            NO_WORKSPACE,
+            Some(NonNull::from(&mut measurement)),
+            Some(NonNull::from(&mut output)),
+        )
+    };
+    assert_eq!(carrier_overlap, Status::OverlappingRanges);
+    assert_eq!(measurement, UNTOUCHED);
+    assert!(output.is_none());
+    assert!(signing_available(&inner));
+    assert_eq!(signing_transaction::tests::bytes_of(inner.workspace()), signing_before);
 }

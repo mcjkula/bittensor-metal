@@ -147,8 +147,8 @@ unsafe fn mini_secret_from_mnemonic(
     bip39::mnemonic_to_mini_secret(phrase, salt, &mut bytes)
         .map_err(|_malformed| Status::CryptoMalformed)?;
     // SAFETY: the pointer is admitted, separated from both inputs, needs no alignment, and the
-    // caller guarantees it is valid for a write.
-    unsafe { admission::put(output, Sr25519MiniSecret { bytes: *bytes }) };
+    // caller guarantees it is valid for a write; `copy_bytes` avoids an un-zeroized stack copy.
+    unsafe { admission::copy_bytes(output, &bytes) };
     Ok(())
 }
 
@@ -190,8 +190,8 @@ unsafe fn standard_seed(
     let mut bytes = Zeroizing::new([0_u8; bip39::SEED_BYTES]);
     bip39::standard_seed(phrase, salt, &mut bytes).map_err(|_malformed| Status::CryptoMalformed)?;
     // SAFETY: `output` is admitted, separated from both inputs, needs no alignment, and is
-    // written only on success.
-    unsafe { admission::put(output, Bip39Seed { bytes: *bytes }) };
+    // written only on success; `copy_bytes` avoids an un-zeroized stack copy.
+    unsafe { admission::copy_bytes(output, &bytes) };
     Ok(())
 }
 
@@ -225,24 +225,31 @@ unsafe fn mnemonic_from_entropy(
     let written = admission::admitted(out_written)?;
     // SAFETY: the caller guarantees `entropy` is valid for the call.
     let secret = unsafe { admission::input(entropy) }?;
-    let separated =
+    let Separated { .. } =
         admission::separate([output.extent(), Extent::pointee(Some(written))], [entropy.extent()])?;
-    let required = match bip39::entropy_to_mnemonic(secret, &mut []) {
+    let len = match bip39::entropy_to_mnemonic_with(secret, output.len, |offset, bytes| {
+        if !bytes.is_empty() {
+            // SAFETY: `separate` validated `output` as non-null, non-overflowing, and disjoint
+            // from `entropy` and `written`; `entropy_to_mnemonic_with` checks `output.len` before
+            // invoking this callback so `offset + bytes.len() <= output.len`.
+            unsafe {
+                ptr::copy_nonoverlapping(
+                    bytes.as_ptr(),
+                    output.ptr.wrapping_add(offset),
+                    bytes.len(),
+                );
+            }
+        }
+    }) {
         Ok(len) => len,
         Err(EntropyError::InvalidLength) => return Err(Status::CryptoMalformed),
-        Err(EntropyError::OutputTooSmall { required }) => required,
+        Err(EntropyError::OutputTooSmall { required }) => {
+            // SAFETY: the pointer is admitted, separated from the other buffers, and the caller
+            // guarantees it is valid for a write.
+            unsafe { admission::put(written, required) };
+            return Err(Status::OutputTooSmall);
+        }
     };
-    if output.len < required {
-        // SAFETY: the pointer is admitted, separated from the other buffers, and the caller
-        // guarantees it is valid for a write.
-        unsafe { admission::put(written, required) };
-        return Err(Status::OutputTooSmall);
-    }
-    // SAFETY: the caller guarantees `out` is valid and exclusively lent for the call, and holds
-    // `required` bytes.
-    let phrase = unsafe { admission::output_zeroed(output, required, separated) }?;
-    let len =
-        bip39::entropy_to_mnemonic(secret, phrase).map_err(|_failure| Status::OutputTooSmall)?;
     // SAFETY: as above.
     unsafe { admission::put(written, len) };
     Ok(())

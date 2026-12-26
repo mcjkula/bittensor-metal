@@ -256,7 +256,7 @@ unsafe fn compute(
     let _: Separated =
         admission::separate([Extent::pointee(Some(output))], [Extent::pointee(Some(input))])?;
     // SAFETY: `input` is admitted aligned and separated from `output`.
-    let raw = unsafe { input.read() };
+    let raw = unsafe { input.as_ref() };
     let inner_mode = parse_mode(raw.inner_mode).ok_or(Status::InvalidArgument)?;
     let outer_mode = parse_mode(raw.outer_mode).ok_or(Status::InvalidArgument)?;
     let Bounds { inner_extrinsic, outer_call, final_extrinsic } =
@@ -293,12 +293,12 @@ unsafe fn validate_successor_authority(
         [Extent::pointee(Some(outer)), Extent::pointee(Some(inner))],
     )?;
     // SAFETY: `outer` and `inner` are admitted aligned and separated from `output`.
-    let outer_raw = unsafe { outer.read() };
+    let outer_raw = unsafe { outer.as_ref() };
     // SAFETY: as above.
-    let inner_raw = unsafe { inner.read() };
+    let inner_raw = unsafe { inner.as_ref() };
     let pair = SuccessorAuthority {
-        outer: parse_authority(&outer_raw)?,
-        inner: parse_authority(&inner_raw)?,
+        outer: parse_authority(outer_raw)?,
+        inner: parse_authority(inner_raw)?,
     };
     let validated = transaction::validate_successor_authority(&pair).map_err(successor_status)?;
     let same_account = match validated {
@@ -382,5 +382,76 @@ mod tests {
             )
         };
         assert_eq!((bad_status, flag), (Status::ShieldNonceMismatch, 0xA5));
+    }
+
+    #[test]
+    #[expect(clippy::disallowed_types, reason = "tests uninitialized C caller fields under Miri")]
+    fn shield_successor_authority_ignores_uninit_classical_fields() {
+        let mut outer = mem::MaybeUninit::<ShieldTransactionAuthority>::uninit();
+        let mut inner = mem::MaybeUninit::<ShieldTransactionAuthority>::uninit();
+        let outer_ptr = outer.as_mut_ptr();
+        let inner_ptr = inner.as_mut_ptr();
+        let account = AccountId32 { bytes: [0x22; 32] };
+        // SAFETY: initializes only fields active in classical mode, leaving generation and
+        // commitments uninitialized.
+        unsafe {
+            admission::tests::write_field(
+                outer_ptr,
+                mem::offset_of!(ShieldTransactionAuthority, nonce),
+                &7_u32,
+            );
+        }
+        // SAFETY: as above.
+        unsafe {
+            admission::tests::write_field(
+                outer_ptr,
+                mem::offset_of!(ShieldTransactionAuthority, mode),
+                &AUTHORIZATION_CLASSICAL_ED25519,
+            );
+        }
+        // SAFETY: as above.
+        unsafe {
+            admission::tests::write_field(
+                outer_ptr,
+                mem::offset_of!(ShieldTransactionAuthority, account),
+                &account,
+            );
+        }
+        // SAFETY: as above.
+        unsafe {
+            admission::tests::write_field(
+                inner_ptr,
+                mem::offset_of!(ShieldTransactionAuthority, nonce),
+                &8_u32,
+            );
+        }
+        // SAFETY: as above.
+        unsafe {
+            admission::tests::write_field(
+                inner_ptr,
+                mem::offset_of!(ShieldTransactionAuthority, mode),
+                &AUTHORIZATION_CLASSICAL_ED25519,
+            );
+        }
+        // SAFETY: as above.
+        unsafe {
+            admission::tests::write_field(
+                inner_ptr,
+                mem::offset_of!(ShieldTransactionAuthority, account),
+                &account,
+            );
+        }
+        let mut same = mem::MaybeUninit::<u8>::uninit();
+        // SAFETY: active fields of `outer` and `inner` are initialized; `same` is distinct.
+        let status = unsafe {
+            bittensor_metal_shield_transaction_validate_successor_authority(
+                NonNull::new(outer_ptr),
+                NonNull::new(inner_ptr),
+                NonNull::new(same.as_mut_ptr()),
+            )
+        };
+        assert_eq!(status, Status::Ok);
+        // SAFETY: initialized on `Ok`.
+        assert_eq!(unsafe { same.assume_init() }, 1);
     }
 }

@@ -119,9 +119,9 @@ unsafe fn encode_sr25519(
         Extent::pointee(Some(signature)),
         Extent::pointee(Some(authority_ptr)),
     ];
-    let _ = admission::separate_slices(&writable, &borrowed)?;
+    let separated = admission::separate_slices(&writable, &borrowed)?;
     // SAFETY: `authority_ptr` is admitted aligned and separated from writable buffers.
-    let auth = unsafe { authority_ptr.read() };
+    let auth = unsafe { authority_ptr.as_ref() };
     let nodes = if auth.kind == profile::SIGNING_AUTHORITY_STORAGE_PROOF {
         Some(auth.proof_nodes)
     } else {
@@ -135,9 +135,9 @@ unsafe fn encode_sr25519(
         output_written: written,
     };
     // SAFETY: `transaction` is admitted and all writable/borrowed buffers are checked.
-    let prepared = unsafe { profile::prepare_raw(transaction, &writable, &borrowed, &spec) }?;
+    let prepared = unsafe { profile::prepare_raw(transaction, &writable, separated, &spec) }?;
     // SAFETY: `auth` and any proof nodes were separated and remain readable.
-    let resolved = unsafe { resolve_authority(&prepared.signing, &auth) }?;
+    let resolved = unsafe { resolve_authority(&prepared.signing, auth) }?;
     // SAFETY: `signer_address` and `signature` are admitted and separated; alignment is 1.
     let HashedSignerAddress { bytes: addr_bytes } = unsafe { signer_address.as_ref() };
     // SAFETY: as above.
@@ -181,9 +181,9 @@ unsafe fn encode_ed25519(
         Extent::pointee(Some(signature)),
         Extent::pointee(Some(authority_ptr)),
     ];
-    let _ = admission::separate_slices(&writable, &borrowed)?;
+    let separated = admission::separate_slices(&writable, &borrowed)?;
     // SAFETY: `authority_ptr` is admitted aligned and separated from writable buffers.
-    let auth = unsafe { authority_ptr.read() };
+    let auth = unsafe { authority_ptr.as_ref() };
     let nodes = if auth.kind == profile::SIGNING_AUTHORITY_STORAGE_PROOF {
         Some(auth.proof_nodes)
     } else {
@@ -197,9 +197,9 @@ unsafe fn encode_ed25519(
         output_written: written,
     };
     // SAFETY: `transaction` is admitted and all writable/borrowed buffers are checked.
-    let prepared = unsafe { profile::prepare_raw(transaction, &writable, &borrowed, &spec) }?;
+    let prepared = unsafe { profile::prepare_raw(transaction, &writable, separated, &spec) }?;
     // SAFETY: `auth` and any proof nodes were separated and remain readable.
-    let resolved = unsafe { resolve_authority(&prepared.signing, &auth) }?;
+    let resolved = unsafe { resolve_authority(&prepared.signing, auth) }?;
     // SAFETY: `signer_address` and `signature` are admitted and separated; alignment is 1.
     let HashedSignerAddress { bytes: addr_bytes } = unsafe { signer_address.as_ref() };
     // SAFETY: as above.

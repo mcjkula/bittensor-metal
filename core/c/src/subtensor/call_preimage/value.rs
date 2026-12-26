@@ -181,8 +181,8 @@ unsafe fn walk_target<'call>(
         let leaf_view = unsafe { admitted_relation.signing.leaf_view() }?;
         Ok((leaf_view, containing))
     } else {
-        // SAFETY: as above.
-        let bound = unsafe { admitted_relation.signing.preimage(found) }
+        // SAFETY: `admit_walk` already separated and validated `found`'s preimage buffers.
+        let bound = unsafe { admitted_relation.signing.preimage_admitted(found) }
             .map_err(|_unreadable| Status::InvalidArgument)?;
         // SAFETY: as above.
         let call = unsafe { admission::input(bound.encoded()) }?;

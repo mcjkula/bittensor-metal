@@ -472,9 +472,9 @@ unsafe fn keygen_512(
     falcon::keygen_512_from_seed(seed_bytes, working, &mut public, &mut secret)
         .map_err(|KeygenError::AttemptLimitExceeded| Status::CryptoMalformed)?;
     // SAFETY: outputs are admitted and separated; written only after keygen succeeds.
-    unsafe { admission::put(output_public, Falcon512PublicKey { bytes: public }) };
+    unsafe { admission::copy_bytes(output_public, &public) };
     // SAFETY: as above; `secret` wipes itself on drop.
-    unsafe { admission::put(output_secret, Falcon512SecretKey { bytes: *secret.expose_secret() }) };
+    unsafe { admission::copy_bytes(output_secret, secret.expose_secret()) };
     Ok(())
 }
 
@@ -506,7 +506,7 @@ unsafe fn public_key_512(
     falcon::public_key_512(secret, working, &mut public)
         .map_err(|SecretKeyError::InvalidEncoding| Status::CryptoMalformed)?;
     // SAFETY: `output_public` is admitted and separated; written only on Ok.
-    unsafe { admission::put(output_public, Falcon512PublicKey { bytes: public }) };
+    unsafe { admission::copy_bytes(output_public, &public) };
     Ok(())
 }
 
@@ -544,7 +544,7 @@ unsafe fn sign_512(
     falcon::sign_512_original(secret, message_bytes, entropy_bytes, working, &mut signature)
         .map_err(sign_status)?;
     // SAFETY: `output_signature` is admitted and separated; written only on Ok.
-    unsafe { admission::put(output_signature, Falcon512Signature { bytes: signature }) };
+    unsafe { admission::copy_bytes(output_signature, &signature) };
     Ok(())
 }
 
@@ -617,11 +617,9 @@ unsafe fn keygen_1024(
     falcon::keygen_1024_from_seed(seed_bytes, working, &mut public, &mut secret)
         .map_err(|KeygenError::AttemptLimitExceeded| Status::CryptoMalformed)?;
     // SAFETY: outputs are admitted and separated; written only after keygen succeeds.
-    unsafe { admission::put(output_public, Falcon1024PublicKey { bytes: public }) };
+    unsafe { admission::copy_bytes(output_public, &public) };
     // SAFETY: as above; `secret` wipes itself on drop.
-    unsafe {
-        admission::put(output_secret, Falcon1024SecretKey { bytes: *secret.expose_secret() });
-    }
+    unsafe { admission::copy_bytes(output_secret, secret.expose_secret()) };
     Ok(())
 }
 
@@ -653,7 +651,7 @@ unsafe fn public_key_1024(
     falcon::public_key_1024(secret, working, &mut public)
         .map_err(|SecretKeyError::InvalidEncoding| Status::CryptoMalformed)?;
     // SAFETY: `output_public` is admitted and separated; written only on Ok.
-    unsafe { admission::put(output_public, Falcon1024PublicKey { bytes: public }) };
+    unsafe { admission::copy_bytes(output_public, &public) };
     Ok(())
 }
 
@@ -691,7 +689,7 @@ unsafe fn sign_1024(
     falcon::sign_1024_original(secret, message_bytes, entropy_bytes, working, &mut signature)
         .map_err(sign_status)?;
     // SAFETY: `output_signature` is admitted and separated; written only on Ok.
-    unsafe { admission::put(output_signature, Falcon1024Signature { bytes: signature }) };
+    unsafe { admission::copy_bytes(output_signature, &signature) };
     Ok(())
 }
 

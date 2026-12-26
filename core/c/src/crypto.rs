@@ -1,13 +1,13 @@
 //! The crypto exports: hashes, zeroization, constant-time comparison, account identifiers,
 //! mnemonics, sr25519, ed25519 and secp256k1 ECDSA.
 
-use core::ptr::NonNull;
+use core::ptr::{self, NonNull};
+use core::sync::atomic::{self, Ordering};
 
 use crypto::hash;
-use zeroize::Zeroize as _;
 
 use crate::admission;
-use crate::range::Extent;
+use crate::range::{Extent, Separated};
 use crate::slice::{MutSlice, Slice};
 use crate::status::Status;
 
@@ -66,14 +66,21 @@ pub unsafe extern "C" fn bittensor_metal_crypto_zeroize(value: MutSlice) -> Stat
 ///
 /// As [`bittensor_metal_crypto_zeroize`].
 unsafe fn zeroize_slice(value: MutSlice) -> Result<(), Status> {
-    let separated = admission::separate([value.extent()], [])?;
-    // SAFETY: the caller guarantees `value` is valid and exclusively lent for the call.
-    let secret = unsafe { value.bytes(separated) }.map_err(Status::extent)?;
-    // reason: byte by byte the wipe needs no callee-saved register, so a refused call returns
-    // before any is saved: on Cortex-M33 the KAT's null pointer takes no stack, against 16 bytes
-    // with the wipe of the whole slice.
-    for byte in secret.iter_mut() {
-        byte.zeroize();
+    let Separated { .. } = admission::separate([value.extent()], [])?;
+    // reason: per-byte volatile store + compiler fence matches `u8::zeroize()` so LLVM emits a
+    // compact loop with no callee-saved registers on Cortex-M33 while accepting uninitialized
+    // caller memory without forming `&mut [u8]`.
+    let mut cursor = value.ptr;
+    let end = value.ptr.wrapping_add(value.len);
+    // Bound: advances `cursor` by 1 byte per iteration for `value.len` bytes.
+    while cursor != end {
+        // SAFETY: `separate` checked non-null when `len != 0`, `len <= isize::MAX`, and no address
+        // wrap; the caller lends `value` exclusively for the call.
+        unsafe { ptr::write_volatile(cursor, 0) };
+        // reason: compiler barrier prevents dead-store elimination of the volatile wipe without
+        // emitting a hardware memory barrier on single-core Cortex-M33.
+        atomic::compiler_fence(Ordering::SeqCst);
+        cursor = cursor.wrapping_add(1);
     }
     Ok(())
 }
@@ -110,7 +117,7 @@ unsafe fn timing_safe_equal(
     // SAFETY: the caller guarantees `right` is valid for the call.
     let right_bytes = unsafe { admission::input(right) }?;
     let output_equal = admission::admitted(output_equal)?;
-    let _: crate::range::Separated = admission::separate(
+    let _: Separated = admission::separate(
         [Extent::pointee(Some(output_equal))],
         [left.extent(), right.extent()],
     )?;
@@ -159,7 +166,7 @@ mod tests {
     extern crate alloc;
 
     use alloc::format;
-    use core::{mem, ptr, slice};
+    use core::{mem, slice};
 
     use super::*;
     use crate::crypto::ecdsa::{self, EcdsaPrivateKey, EcdsaSignature, H256};
@@ -413,5 +420,18 @@ mod tests {
         let mnemonic_bytes =
             unsafe { slice::from_raw_parts(mnemonic.as_ptr().cast::<u8>(), written) };
         assert_ne!(mnemonic_bytes, &[]);
+
+        let mut uninit_secret = [mem::MaybeUninit::<u8>::uninit(); 17];
+        // SAFETY: `uninit_secret` holds 17 writable bytes lent exclusively for the call.
+        let wipe_status = unsafe {
+            bittensor_metal_crypto_zeroize(MutSlice {
+                ptr: uninit_secret.as_mut_ptr().cast(),
+                len: uninit_secret.len(),
+            })
+        };
+        assert_eq!(wipe_status, Status::Ok);
+        // SAFETY: `bittensor_metal_crypto_zeroize` wrote zero to all 17 bytes.
+        let wiped = unsafe { slice::from_raw_parts(uninit_secret.as_ptr().cast::<u8>(), 17) };
+        assert_eq!(wiped, &[0_u8; 17]);
     }
 }

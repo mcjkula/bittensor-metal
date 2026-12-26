@@ -17,6 +17,28 @@ pub(crate) const unsafe fn put<T>(pointer: NonNull<T>, value: T) {
     unsafe { pointer.write_unaligned(value) };
 }
 
+/// Copies `source` directly into an alignment-1 `N`-byte carrier at `destination` without staging
+/// a by-value copy of `T` on the stack.
+///
+/// # Safety
+///
+/// `destination` is valid for a write of `N` bytes and does not overlap `source`.
+pub(crate) const unsafe fn copy_bytes<T, const N: usize>(
+    destination: NonNull<T>,
+    source: &[u8; N],
+) {
+    const {
+        assert!(
+            align_of::<T>() == 1 && size_of::<T>() == N,
+            "destination carrier must be an N-byte alignment-1 wrapper",
+        );
+    }
+    // SAFETY: `destination` holds `N` non-overlapping writable bytes at alignment 1 (asserted).
+    unsafe {
+        core::ptr::copy_nonoverlapping(source.as_ptr(), destination.as_ptr().cast::<u8>(), N);
+    }
+}
+
 /// The status of a sequence of elements that is not admitted.
 const fn elements_status(failure: ElementsError) -> Status {
     match failure {
@@ -58,7 +80,7 @@ pub(crate) fn check_borrowed_slices(
     borrowed: &[Extent],
     separated: Separated,
 ) -> Result<Separated, Status> {
-    range::check_borrowed(writable, borrowed, separated).map_err(Status::ranges)
+    range::check_borrowed_validated(writable, borrowed, separated).map_err(Status::ranges)
 }
 
 /// Checks one `borrowed` extent against `writable` extents already admitted by
@@ -69,7 +91,7 @@ pub(crate) fn check_one_borrowed(
     borrowed: Extent,
     separated: Separated,
 ) -> Result<Separated, Status> {
-    range::check_extent_against(writable, borrowed, separated).map_err(Status::ranges)
+    range::check_extent_against_validated(writable, borrowed, separated).map_err(Status::ranges)
 }
 
 /// Admits an unaligned pointer out-parameter; every failure is an invalid argument.
@@ -173,19 +195,6 @@ pub(crate) unsafe fn input<'call>(value: Slice) -> Result<&'call [u8], Status> {
     unsafe { value.bytes() }.map_err(Status::extent)
 }
 
-/// The bytes a caller lends for writing; every failure is an invalid argument.
-///
-/// # Safety
-///
-/// As [`MutSlice::bytes`].
-pub(crate) unsafe fn output<'call>(
-    value: MutSlice,
-    separated: Separated,
-) -> Result<&'call mut [u8], Status> {
-    // SAFETY: the caller of `output` upholds the contract of `MutSlice::bytes`.
-    unsafe { value.bytes(separated) }.map_err(Status::extent)
-}
-
 /// Zero-initializes the first `len` bytes of `value` and returns them for writing.
 ///
 /// # Safety
@@ -201,12 +210,26 @@ pub(crate) unsafe fn output_zeroed<'call>(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use core::ptr;
 
     use super::*;
     use crate::range::ExtentError;
     use crate::slice::Scratch;
+
+    /// Initializes a single field of an uninitialized `T` at byte `offset` with `value`, leaving
+    /// all other bytes untouched for Miri tests.
+    ///
+    /// # Safety
+    ///
+    /// `base` is writable for `size_of::<T>()` bytes and `offset + size_of::<F>() <= size_of::<T>()`.
+    pub(crate) unsafe fn write_field<T, F>(base: *mut T, offset: usize, value: &F) {
+        let destination = base.cast::<u8>().wrapping_add(offset);
+        let source = ptr::from_ref(value).cast::<u8>();
+        // SAFETY: caller guarantees `destination` is writable for `size_of::<F>()` bytes and
+        // disjoint from `source`.
+        unsafe { ptr::copy_nonoverlapping(source, destination, size_of::<F>()) };
+    }
 
     #[test]
     fn admitted_slice_and_zeroed_mut_slice_reject_overflow_wrap_and_misalignment() {

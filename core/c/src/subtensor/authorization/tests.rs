@@ -619,3 +619,279 @@ fn verify_falcon512_sign(
     };
     assert_eq!(st_v, Status::Ok);
 }
+
+#[test]
+fn authorization_exports_ignore_uninit_reserved_fields() {
+    let ed_seed = Ed25519Seed { bytes: [0x51; 32] };
+    let mut ed_pk = Ed25519PublicKey { bytes: [0; 32] };
+    // SAFETY: buffers are distinct.
+    let pk_st = unsafe {
+        ed25519::bittensor_metal_crypto_ed25519_public_key_derive(
+            Some(NonNull::from(&ed_seed)),
+            Some(NonNull::from(&mut ed_pk)),
+        )
+    };
+    assert_eq!(pk_st, Status::Ok);
+    let mut commit = HashedCommitment { bytes: [0; 32] };
+    let mut acct = AccountId32 { bytes: [0; 32] };
+    // SAFETY: buffers are distinct.
+    let c_st = unsafe {
+        hashed::bittensor_metal_subtensor_hashed_v1_commitment(
+            3,
+            Some(NonNull::from(&ed_pk.bytes)),
+            Some(NonNull::from(&mut commit)),
+        )
+    };
+    assert_eq!(c_st, Status::Ok);
+    // SAFETY: buffers are distinct.
+    let a_st = unsafe {
+        hashed::bittensor_metal_subtensor_hashed_v1_account_id(
+            3,
+            Some(NonNull::from(&commit)),
+            Some(NonNull::from(&mut acct)),
+        )
+    };
+    assert_eq!(a_st, Status::Ok);
+    let tx =
+        RuntimeTransaction { call: lent(b"call"), extension: lent(b"ext"), implicit: lent(b"imp") };
+    assert_hashed_verify_ignores_uninit_reserved(&ed_seed, &commit, &acct, &tx);
+    assert_pq_sign_ignores_uninit_reserved(&tx, &acct);
+    assert_pq_verify_ignores_uninit_reserved(&tx);
+}
+
+#[expect(clippy::disallowed_types, reason = "tests uninitialized C caller fields under Miri")]
+fn assert_hashed_verify_ignores_uninit_reserved(
+    ed_seed: &Ed25519Seed,
+    commit: &HashedCommitment,
+    acct: &AccountId32,
+    tx: &RuntimeTransaction,
+) {
+    let next_commit = HashedCommitment { bytes: [0x77; 32] };
+    let sign_auth =
+        HashedSigningAuthority { generation: 0, account: *acct, next_commitment: next_commit };
+    let mut addr = HashedSignerAddress { bytes: [0; 106] };
+    let mut sig = Ed25519Signature { bytes: [0; 64] };
+    // SAFETY: buffers are distinct.
+    let s_st = unsafe {
+        hashed::bittensor_metal_subtensor_hashed_v1_sign_ed25519(
+            Some(NonNull::from(ed_seed)),
+            Some(NonNull::from(&sign_auth)),
+            Some(NonNull::from(tx)),
+            Some(NonNull::from(&mut addr)),
+            Some(NonNull::from(&mut sig)),
+        )
+    };
+    assert_eq!(s_st, Status::Ok);
+    let mut hashed_auth = mem::MaybeUninit::<HashedAuthority>::uninit();
+    let hashed_ptr = hashed_auth.as_mut_ptr();
+    let desc = hashed_descriptor(3, commit);
+    // SAFETY: initializes active fields while leaving `reserved` uninitialized.
+    unsafe {
+        crate::admission::tests::write_field(
+            hashed_ptr,
+            mem::offset_of!(HashedAuthority, generation),
+            &0_u64,
+        );
+    }
+    // SAFETY: as above.
+    unsafe {
+        crate::admission::tests::write_field(
+            hashed_ptr,
+            mem::offset_of!(HashedAuthority, descriptor),
+            &desc,
+        );
+    }
+    // SAFETY: as above.
+    unsafe {
+        crate::admission::tests::write_field(
+            hashed_ptr,
+            mem::offset_of!(HashedAuthority, expected_commitment),
+            commit,
+        );
+    }
+    let mut out_next = mem::MaybeUninit::<HashedCommitment>::uninit();
+    // SAFETY: active fields of `hashed_auth` are initialized; buffers are distinct.
+    let verify_st = unsafe {
+        hashed::bittensor_metal_subtensor_hashed_v1_verify_ed25519(
+            Some(NonNull::from(&addr)),
+            Some(NonNull::from(&sig)),
+            Some(NonNull::from(tx)),
+            NonNull::new(hashed_ptr),
+            NonNull::new(out_next.as_mut_ptr()),
+        )
+    };
+    assert_eq!(verify_st, Status::Ok);
+    // SAFETY: initialized on `Ok`.
+    assert_eq!(unsafe { out_next.assume_init() }, next_commit);
+}
+
+#[expect(clippy::disallowed_types, reason = "tests uninitialized C caller fields under Miri")]
+fn init_pq_sign_request(
+    pq_req: &mut mem::MaybeUninit<PqSignRequest>,
+    tx: &RuntimeTransaction,
+    acct: &AccountId32,
+) {
+    let req_ptr = pq_req.as_mut_ptr();
+    let next = PqCommitment { bytes: [0x11; 64] };
+    // SAFETY: initializes active fields while leaving `reserved` uninitialized.
+    unsafe {
+        crate::admission::tests::write_field(
+            req_ptr,
+            mem::offset_of!(PqSignRequest, generation),
+            &0_u64,
+        );
+    }
+    // SAFETY: as above.
+    unsafe {
+        crate::admission::tests::write_field(
+            req_ptr,
+            mem::offset_of!(PqSignRequest, transaction),
+            tx,
+        );
+    }
+    // SAFETY: as above.
+    unsafe {
+        crate::admission::tests::write_field(
+            req_ptr,
+            mem::offset_of!(PqSignRequest, account),
+            acct,
+        );
+    }
+    // SAFETY: as above.
+    unsafe {
+        crate::admission::tests::write_field(
+            req_ptr,
+            mem::offset_of!(PqSignRequest, next_commitment),
+            &next,
+        );
+    }
+    // SAFETY: as above.
+    unsafe {
+        crate::admission::tests::write_field(
+            req_ptr,
+            mem::offset_of!(PqSignRequest, profile),
+            &0_u8,
+        );
+    }
+}
+
+#[expect(clippy::disallowed_types, reason = "tests uninitialized C caller fields under Miri")]
+fn assert_pq_sign_ignores_uninit_reserved(tx: &RuntimeTransaction, acct: &AccountId32) {
+    let mut pq_req = mem::MaybeUninit::<PqSignRequest>::uninit();
+    init_pq_sign_request(&mut pq_req, tx, acct);
+    let req_ptr = pq_req.as_mut_ptr();
+    let m_sk = Box::new(MlDsa65SecretKey { bytes: [0; 4_032] });
+    let m_pk = Box::new(MlDsa65PublicKey { bytes: [0; 1_952] });
+    let m_rnd = MlDsa65Randomness { bytes: [0; 32] };
+    let mut m_scratch = vec![0_u32; crate::crypto::mldsa::SIGN_SCRATCH_BYTES / 4];
+    let mut m_addr = Box::new(MlDsa65SignerAddress { bytes: [0; 5_367] });
+    // SAFETY: active fields of `pq_req` are initialized; buffers are distinct.
+    let m_st = unsafe {
+        mldsa::bittensor_metal_subtensor_mldsa65_sign(
+            Some(NonNull::from(&*m_sk)),
+            Some(NonNull::from(&*m_pk)),
+            NonNull::new(req_ptr),
+            Some(NonNull::from(&m_rnd)),
+            Scratch {
+                ptr: m_scratch.as_mut_ptr().cast(),
+                len: crate::crypto::mldsa::SIGN_SCRATCH_BYTES,
+            },
+            Some(NonNull::from(&mut *m_addr)),
+        )
+    };
+    assert_eq!(m_st, Status::InvalidArgument);
+    let derived = SubtensorDerivedSeed { bytes: [0; 32] };
+    let f_sk = Box::new(Falcon512SecretKey { bytes: [0; 1_281] });
+    let f_pk = Box::new(Falcon512PublicKey { bytes: [0; 897] });
+    let f_rnd = FalconRandomness { bytes: [0; 32] };
+    let mut f_scratch = vec![0_u64; crate::crypto::falcon::SIGN_512_SCRATCH_BYTES / 8];
+    let mut f_addr = Box::new(Falcon512SignerAddress { bytes: [0; 1_669] });
+    // SAFETY: active fields of `pq_req` are initialized; buffers are distinct.
+    let f_st = unsafe {
+        falcon::bittensor_metal_subtensor_falcon512_sign(
+            Some(NonNull::from(&derived)),
+            Some(NonNull::from(&*f_sk)),
+            Some(NonNull::from(&*f_pk)),
+            NonNull::new(req_ptr),
+            Some(NonNull::from(&f_rnd)),
+            Scratch {
+                ptr: f_scratch.as_mut_ptr().cast(),
+                len: crate::crypto::falcon::SIGN_512_SCRATCH_BYTES,
+            },
+            Some(NonNull::from(&mut *f_addr)),
+        )
+    };
+    assert_eq!(f_st, Status::InvalidArgument);
+}
+
+#[expect(clippy::disallowed_types, reason = "tests uninitialized C caller fields under Miri")]
+fn assert_pq_verify_ignores_uninit_reserved(tx: &RuntimeTransaction) {
+    let pq_commit = PqCommitment { bytes: [0x22; 64] };
+    let mut pq_auth = mem::MaybeUninit::<PqAuthority>::uninit();
+    let auth_ptr = pq_auth.as_mut_ptr();
+    let m_desc = pq_descriptor(4, &pq_commit);
+    // SAFETY: initializes active fields while leaving `reserved` uninitialized.
+    unsafe {
+        crate::admission::tests::write_field(
+            auth_ptr,
+            mem::offset_of!(PqAuthority, generation),
+            &0_u64,
+        );
+    }
+    // SAFETY: as above.
+    unsafe {
+        crate::admission::tests::write_field(
+            auth_ptr,
+            mem::offset_of!(PqAuthority, descriptor),
+            &m_desc,
+        );
+    }
+    // SAFETY: as above.
+    unsafe {
+        crate::admission::tests::write_field(
+            auth_ptr,
+            mem::offset_of!(PqAuthority, expected_commitment),
+            &pq_commit,
+        );
+    }
+    let m_addr = Box::new(MlDsa65SignerAddress { bytes: [0; 5_367] });
+    let mut m_scratch = vec![0_u32; crate::crypto::mldsa::VERIFY_SCRATCH_BYTES / 4];
+    // SAFETY: active fields of `pq_auth` are initialized; buffers are distinct.
+    let m_ver = unsafe {
+        mldsa::bittensor_metal_subtensor_mldsa65_verify(
+            Some(NonNull::from(&*m_addr)),
+            Some(NonNull::from(tx)),
+            NonNull::new(auth_ptr),
+            Scratch {
+                ptr: m_scratch.as_mut_ptr().cast(),
+                len: crate::crypto::mldsa::VERIFY_SCRATCH_BYTES,
+            },
+        )
+    };
+    assert_eq!(m_ver, Status::CryptoMalformed);
+
+    let f_desc = pq_descriptor(6, &pq_commit);
+    // SAFETY: updates descriptor to Falcon-512 profile while keeping `reserved` uninitialized.
+    unsafe {
+        crate::admission::tests::write_field(
+            auth_ptr,
+            mem::offset_of!(PqAuthority, descriptor),
+            &f_desc,
+        );
+    }
+    let f_addr = Box::new(Falcon512SignerAddress { bytes: [0; 1_669] });
+    let mut f_scratch = vec![0_u16; crate::crypto::falcon::VERIFY_512_SCRATCH_BYTES / 2];
+    // SAFETY: active fields of `pq_auth` are initialized; buffers are distinct.
+    let f_ver = unsafe {
+        falcon::bittensor_metal_subtensor_falcon512_verify(
+            Some(NonNull::from(&*f_addr)),
+            Some(NonNull::from(tx)),
+            NonNull::new(auth_ptr),
+            Scratch {
+                ptr: f_scratch.as_mut_ptr().cast(),
+                len: crate::crypto::falcon::VERIFY_512_SCRATCH_BYTES,
+            },
+        )
+    };
+    assert_eq!(f_ver, Status::CryptoMalformed);
+}

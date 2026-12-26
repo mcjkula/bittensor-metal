@@ -73,8 +73,9 @@ const unsafe fn lent_seed<'call>(pointer: NonNull<Ed25519Seed>) -> &'call Seed {
 ///
 /// `pointer` is valid for a write of the seed and separated from every borrowed buffer.
 const unsafe fn publish(seed: &Seed, pointer: NonNull<Ed25519Seed>) {
-    // SAFETY: the caller guarantees the write; `put` needs no alignment and handles uninit storage.
-    unsafe { admission::put(pointer, Ed25519Seed { bytes: *seed.expose_secret() }) };
+    // SAFETY: the caller guarantees the write; `copy_bytes` copies directly without staging a
+    // by-value secret copy on the stack.
+    unsafe { admission::copy_bytes(pointer, seed.expose_secret()) };
 }
 
 /// The status for a path that derives no seed.
@@ -256,8 +257,8 @@ unsafe fn path_derive(
     let mut child = Zeroizing::new([0_u8; ed25519::SEED_BYTES]);
     suri::derive_seed_path_into(parent, text, &mut child).map_err(path_status)?;
     // SAFETY: the pointer is admitted, separated from the inputs, and the caller guarantees the
-    // write; the carrier needs no alignment.
-    unsafe { admission::put(output, Ed25519Seed { bytes: *child }) };
+    // write; `copy_bytes` avoids staging a by-value secret copy on the stack.
+    unsafe { admission::copy_bytes(output, &child) };
     Ok(())
 }
 

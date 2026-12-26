@@ -2,8 +2,10 @@
 
 use core::ptr::{self, NonNull};
 
+use metadata::cursor::Shape;
 use metadata::decode::open;
 use metadata::encoder::EncodeError;
+use metadata::encoder::cursor::Output;
 use metadata::encoder::cursor::progress::Progress;
 use metadata::value::{self, Compact, CompactKind, Scalar};
 
@@ -14,7 +16,7 @@ use crate::metadata::handle::{AdmittedMetadata, Metadata};
 use crate::metadata::node::{self, Primitive};
 use crate::metadata::query;
 use crate::range::{Extent, Separated};
-use crate::slice::{self, Slice};
+use crate::slice::{self, MutSlice, Slice};
 use crate::status::Status;
 
 /// The writable out-parameters of a step beside its encoder's output and carrier: the length,
@@ -60,24 +62,131 @@ pub(crate) enum Push<'call> {
     Bytes(&'call [u8]),
 }
 
+/// Caller output slice that zero-initializes only the exact byte ranges committed by an encoder
+/// step, avoiding forming `&mut [u8]` over unwritten uninitialized tail bytes.
+struct LentOutput {
+    /// Caller's writable slice.
+    slice: MutSlice,
+    /// Evidence that `slice` is validated and separated from every other buffer of the call.
+    separated: Separated,
+}
+
+impl LentOutput {
+    /// Wraps an admitted, separated output slice.
+    ///
+    /// # Safety
+    ///
+    /// `slice` was validated by `separated` (non-null when `len != 0`, `len <= isize::MAX`, no
+    /// address wrap) and is exclusively lent for the duration of this struct; any range later
+    /// passed to [`Output::read_range`] was already written by an earlier step of the same cursor.
+    const unsafe fn new(slice: MutSlice, separated: Separated) -> Self {
+        Self { slice, separated }
+    }
+}
+
+impl Output for LentOutput {
+    fn capacity(&self) -> usize {
+        self.slice.len
+    }
+
+    fn read_range(&self, start: usize, end: usize) -> Option<&[u8]> {
+        if start > end || end > self.slice.len {
+            return None;
+        }
+        let len = end.saturating_sub(start);
+        if len == 0 {
+            return Some(&[]);
+        }
+        let Separated { .. } = self.separated;
+        // SAFETY: `start..end` lies within the admitted, separated `slice`, and previously staged
+        // bytes in `start..end` were written by earlier steps of this cursor.
+        Some(unsafe { core::slice::from_raw_parts(self.slice.ptr.wrapping_add(start), len) })
+    }
+
+    fn write_range(&mut self, start: usize, end: usize) -> Option<&mut [u8]> {
+        if start > end || end > self.slice.len {
+            return None;
+        }
+        let len = end.saturating_sub(start);
+        if len == 0 {
+            return Some(&mut []);
+        }
+        let Separated { .. } = self.separated;
+        let base = self.slice.ptr.wrapping_add(start);
+        // SAFETY: `start..end` lies within the admitted, separated, exclusively lent `slice`;
+        // zero-writing initializes the exact range before forming `&mut [u8]`.
+        unsafe { base.write_bytes(0, len) };
+        // SAFETY: `base..base + len` is now initialized and exclusively lent.
+        Some(unsafe { core::slice::from_raw_parts_mut(base, len) })
+    }
+
+    fn copy_at(&mut self, bytes: &[u8], offset: usize) -> Result<usize, EncodeError> {
+        let end = offset.checked_add(bytes.len()).ok_or(EncodeError::LengthOverflow)?;
+        if end > self.slice.len {
+            return Err(EncodeError::LengthOverflow);
+        }
+        if !bytes.is_empty() {
+            let Separated { .. } = self.separated;
+            let destination = self.slice.ptr.wrapping_add(offset);
+            // SAFETY: `offset..end` lies within the admitted, separated, exclusively lent `slice`
+            // and is disjoint from `bytes`; copying directly initializes the range without a
+            // prior zero-fill.
+            unsafe { ptr::copy_nonoverlapping(bytes.as_ptr(), destination, bytes.len()) };
+        }
+        Ok(end)
+    }
+
+    fn move_down(
+        &mut self,
+        source: usize,
+        destination: usize,
+        len: usize,
+    ) -> Result<usize, EncodeError> {
+        if destination > source {
+            return Err(EncodeError::Malformed);
+        }
+        let source_end = source.checked_add(len).ok_or(EncodeError::LengthOverflow)?;
+        if source_end > self.slice.len {
+            return Err(EncodeError::Malformed);
+        }
+        if len != 0 {
+            let Separated { .. } = self.separated;
+            let source_ptr = self.slice.ptr.wrapping_add(source);
+            let destination_ptr = self.slice.ptr.wrapping_add(destination);
+            // SAFETY: both `source..source+len` and `destination..destination+len` lie within the
+            // admitted, separated, exclusively lent `slice`; `ptr::copy` permits overlap.
+            unsafe { ptr::copy(source_ptr, destination_ptr, len) };
+        }
+        Ok(destination.saturating_add(len))
+    }
+}
+
 impl Push<'_> {
-    /// Pushes the value in place on `progress`, writing to `output`.
+    /// Pushes the value in place on `progress`, writing committed ranges to `output`.
     fn on_progress(
         &self,
         progress: &mut Progress,
         metadata: &open::MetadataView<'_, '_>,
-        output: &mut [u8],
+        output: &mut LentOutput,
     ) -> Result<usize, EncodeError> {
         match *self {
-            Self::Composite => progress.push_composite_in_place(metadata, output),
-            Self::Variant(index) => progress.push_variant_in_place(metadata, index, output),
-            Self::Sequence(length) => progress.push_sequence_in_place(metadata, length, output),
-            Self::Array => progress.push_array_in_place(metadata, output),
-            Self::Tuple => progress.push_tuple_in_place(metadata, output),
-            Self::Primitive(scalar) => progress.push_primitive_in_place(metadata, &scalar, output),
-            Self::Compact(compact) => progress.push_compact_in_place(metadata, &compact, output),
-            Self::Encoded(value) => progress.push_encoded_in_place(metadata, value, output),
-            Self::Bytes(raw) => progress.push_bytes_in_place(metadata, raw, output),
+            Self::Composite => progress.push_input_into(metadata, &Shape::Composite, 0, output),
+            Self::Variant(index) => {
+                progress.push_input_into(metadata, &Shape::Variant(index), 0, output)
+            }
+            Self::Sequence(length) => {
+                progress.push_input_into(metadata, &Shape::Sequence, length, output)
+            }
+            Self::Array => progress.push_input_into(metadata, &Shape::Array, 0, output),
+            Self::Tuple => progress.push_input_into(metadata, &Shape::Tuple, 0, output),
+            Self::Primitive(scalar) => {
+                progress.push_input_into(metadata, &Shape::Primitive(scalar), 0, output)
+            }
+            Self::Compact(compact) => {
+                progress.push_input_into(metadata, &Shape::Compact(compact), 0, output)
+            }
+            Self::Encoded(value) => progress.push_encoded_into(metadata, value, output),
+            Self::Bytes(raw) => progress.push_bytes_into(metadata, raw, output),
         }
     }
 }
@@ -110,10 +219,10 @@ impl AdmittedEncoder {
         let metadata = unsafe { self.bound.view() }?;
         let state = self.state();
         let lent = state.output();
-        // SAFETY: the output was separated from every buffer of the call.
-        let output = unsafe { admission::output(lent, self.separated) }?;
+        // SAFETY: `lent` was validated and separated from every buffer of the call.
+        let mut output = unsafe { LentOutput::new(lent, self.separated) };
         let progress = state.progress();
-        let required = match progress.finalize_in_place(&metadata, output) {
+        let required = match progress.finalize_into(&metadata, &mut output) {
             Ok(required) => required,
             Err(EncodeError::Incomplete) => {
                 if let Some(field) = error_field {
@@ -147,10 +256,10 @@ impl AdmittedEncoder {
         // to it is live.
         let state = unsafe { self.carrier.cast::<ValueEncoding>().as_mut() };
         let lent = state.output();
-        // SAFETY: the output was separated from every buffer of the call.
-        let output = unsafe { admission::output(lent, self.separated) }?;
+        // SAFETY: `lent` was validated and separated from every buffer of the call.
+        let mut output = unsafe { LentOutput::new(lent, self.separated) };
         let needed = value
-            .on_progress(state.progress_mut(), &metadata, output)
+            .on_progress(state.progress_mut(), &metadata, &mut output)
             .map_err(encoder::encode_status)?;
         // SAFETY: the caller guarantees `written` is writable and separated.
         unsafe { admission::put(written, needed) };
@@ -251,7 +360,7 @@ pub(crate) unsafe fn primitive(
 ) -> Result<(), Status> {
     let lent_value = slice::aligned(value).map_err(Status::pointer)?;
     let carrier = encoder::carrier_of(cursor)?;
-    let lent = [Extent::pointee(Some(lent_value)), Extent::pointee::<u8>(None)];
+    let lent = [Extent::pointee(Some(lent_value))];
     // SAFETY: the carrier holds an encoder state, whose handle the caller guarantees.
     let admitted_encoder = unsafe { encoder(carrier, &written_only(out_written), lent) }?;
     if primitive == node::PRIMITIVE_STRING {
@@ -490,11 +599,11 @@ unsafe fn bit_sequence_admitted(
     // SAFETY: the carrier was admitted aligned, writable and separated from every buffer.
     let state = unsafe { admitted_encoder.carrier.cast::<ValueEncoding>().as_mut() };
     let lent = state.output();
-    // SAFETY: the output was separated from every buffer of the call.
-    let output = unsafe { admission::output(lent, admitted_encoder.separated) }?;
+    // SAFETY: `lent` was validated and separated from every buffer of the call.
+    let mut output = unsafe { LentOutput::new(lent, admitted_encoder.separated) };
     let needed = state
         .progress_mut()
-        .push_bit_sequence_in_place(&metadata, &value, output)
+        .push_input_into(&metadata, &Shape::BitSequence(value), 0, &mut output)
         .map_err(encoder::encode_status)?;
     // SAFETY: the caller guarantees `written` is writable and separated.
     unsafe { admission::put(written, needed) };

@@ -154,40 +154,6 @@ const _: () = assert!(
     "BittensorMetalRpcBtauthRequest layout",
 );
 
-/// The exports of one signature scheme.
-trait Scheme {
-    /// The scheme.
-    const SCHEME: SignatureScheme;
-}
-
-/// The ed25519 exports.
-struct Ed25519;
-
-/// The sr25519 exports.
-struct Sr25519;
-
-/// The hashed v1 sr25519 exports (`"hashed"`).
-struct Hashed;
-
-/// The hashed v1 ed25519 exports (`"hashed-ed25519"`).
-struct HashedEd25519;
-
-impl Scheme for Ed25519 {
-    const SCHEME: SignatureScheme = SignatureScheme::Ed25519;
-}
-
-impl Scheme for Sr25519 {
-    const SCHEME: SignatureScheme = SignatureScheme::Sr25519;
-}
-
-impl Scheme for Hashed {
-    const SCHEME: SignatureScheme = SignatureScheme::Hashed;
-}
-
-impl Scheme for HashedEd25519 {
-    const SCHEME: SignatureScheme = SignatureScheme::HashedEd25519;
-}
-
 /// Writes the btauth/1 payload an ed25519 signer signs to the start of `out` and its length to
 /// `out_written`; on a short `out` only `out_written` changes, to the length.
 ///
@@ -203,7 +169,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_btauth_payload_ed25519_encode(
     out_written: Option<NonNull<usize>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe { payload::<Ed25519>(request, output, out_written) })
+    Status::from_result(unsafe { payload(SignatureScheme::Ed25519, request, output, out_written) })
 }
 
 /// Writes the btauth/1 payload an sr25519 signer signs to the start of `out` and its length to
@@ -219,7 +185,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_btauth_payload_sr25519_encode(
     out_written: Option<NonNull<usize>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe { payload::<Sr25519>(request, output, out_written) })
+    Status::from_result(unsafe { payload(SignatureScheme::Sr25519, request, output, out_written) })
 }
 
 /// Writes the btauth/1 headers of an ed25519 `signature` to the start of `out` and their length
@@ -241,7 +207,8 @@ pub unsafe extern "C" fn bittensor_metal_rpc_btauth_headers_ed25519_encode(
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
     Status::from_result(unsafe {
-        headers::<Ed25519>(
+        headers(
+            SignatureScheme::Ed25519,
             nonce_ns,
             sender,
             receiver,
@@ -269,7 +236,8 @@ pub unsafe extern "C" fn bittensor_metal_rpc_btauth_headers_sr25519_encode(
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
     Status::from_result(unsafe {
-        headers::<Sr25519>(
+        headers(
+            SignatureScheme::Sr25519,
             nonce_ns,
             sender,
             receiver,
@@ -293,7 +261,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_btauth_payload_hashed_encode(
     output_written: Option<NonNull<usize>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe { payload::<Hashed>(request, output, output_written) })
+    Status::from_result(unsafe {
+        payload(SignatureScheme::Hashed, request, output, output_written)
+    })
 }
 
 /// Writes the btauth/1 payload for a Hashed v1 `ed25519` (`"hashed-ed25519"`) signer to `output`
@@ -309,7 +279,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_btauth_payload_hashed_ed25519_encod
     output_written: Option<NonNull<usize>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe { payload::<HashedEd25519>(request, output, output_written) })
+    Status::from_result(unsafe {
+        payload(SignatureScheme::HashedEd25519, request, output, output_written)
+    })
 }
 
 /// Writes the btauth/1 headers carrying a 138-byte `"hashed"` `BTHMSG01` `*envelope` to `output`
@@ -329,7 +301,15 @@ pub unsafe extern "C" fn bittensor_metal_rpc_btauth_headers_hashed_encode(
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
     Status::from_result(unsafe {
-        hashed_headers::<Hashed>(nonce_ns, sender, receiver, envelope, output, output_written)
+        hashed_headers(
+            SignatureScheme::Hashed,
+            nonce_ns,
+            sender,
+            receiver,
+            envelope,
+            output,
+            output_written,
+        )
     })
 }
 
@@ -350,7 +330,8 @@ pub unsafe extern "C" fn bittensor_metal_rpc_btauth_headers_hashed_ed25519_encod
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
     Status::from_result(unsafe {
-        hashed_headers::<HashedEd25519>(
+        hashed_headers(
+            SignatureScheme::HashedEd25519,
             nonce_ns,
             sender,
             receiver,
@@ -448,15 +429,15 @@ unsafe fn receiver_bytes<'call>(
     Ok((Some(unsafe { admission::input(lent) }?), separated))
 }
 
-/// The payload exports of scheme `S` with `?`.
+/// The payload exports of `scheme` with `?`.
 ///
 /// # Safety
 ///
 /// As [`bittensor_metal_rpc_btauth_payload_ed25519_encode`].
-// reason: one copy for each export, which inlines it: on Cortex-M33 the payload peaks at 1,128
-// bytes of stack instead of 1,216 and the headers at 1,032 instead of 1,088, for 1,256 bytes of
-// code with the two copies of `headers`.
-unsafe fn payload<S: Scheme>(
+// reason: 1 shared implementation across the 4 btauth payload exports on Cortex-M33.
+#[inline(never)]
+unsafe fn payload(
+    scheme: SignatureScheme,
     request: Option<NonNull<BtauthRequest>>,
     output: MutSlice,
     out_written: Option<NonNull<usize>>,
@@ -487,15 +468,8 @@ unsafe fn payload<S: Scheme>(
     let body = unsafe { admission::input(fields.body) }?;
     // SAFETY: as above.
     let sender = unsafe { admission::input(fields.sender) }?;
-    let encoded = Payload {
-        scheme: S::SCHEME,
-        method,
-        target,
-        body,
-        nonce_ns: fields.nonce_ns,
-        sender,
-        receiver,
-    };
+    let encoded =
+        Payload { scheme, method, target, body, nonce_ns: fields.nonce_ns, sender, receiver };
     let plan = encoded.measure().map_err(encode_status)?;
     let needed = plan.len();
     if output.output.len < needed {
@@ -513,13 +487,15 @@ unsafe fn payload<S: Scheme>(
     if fits { Ok(()) } else { Err(Status::OutputTooSmall) }
 }
 
-/// The headers exports of scheme `S` with `?`.
+/// The classical headers exports of `scheme` with `?`.
 ///
 /// # Safety
 ///
 /// As [`bittensor_metal_rpc_btauth_headers_ed25519_encode`].
-// reason: one copy for each export, as `payload`.
-unsafe fn headers<S: Scheme>(
+// reason: 1 shared implementation across the 2 classical btauth header exports on Cortex-M33.
+#[inline(never)]
+unsafe fn headers(
+    scheme: SignatureScheme,
     nonce_ns: u64,
     sender: Slice,
     receiver: Option<NonNull<Slice>>,
@@ -545,7 +521,7 @@ unsafe fn headers<S: Scheme>(
     // SAFETY: the signature is admitted, readable and separated from the outputs; it has
     // alignment one, and any bytes are a signature.
     let signature = unsafe { signature.as_ref() };
-    let encoded = Headers { scheme: S::SCHEME, nonce_ns, sender, receiver, signature };
+    let encoded = Headers { scheme, nonce_ns, sender, receiver, signature };
     let plan = encoded.measure().map_err(encode_status)?;
     let needed = plan.len();
     if output.output.len < needed {
@@ -630,12 +606,15 @@ const fn verify_status(failure: VerifyError) -> Status {
     }
 }
 
-/// Encodes `btauth/1` headers for a hashed scheme `S` (`Hashed` or `HashedEd25519`).
+/// Encodes `btauth/1` headers for a hashed `scheme` (`Hashed` or `HashedEd25519`).
 ///
 /// # Safety
 ///
 /// As [`bittensor_metal_rpc_btauth_headers_hashed_encode`].
-unsafe fn hashed_headers<S: Scheme>(
+// reason: 1 shared implementation across the 2 hashed btauth header exports on Cortex-M33.
+#[inline(never)]
+unsafe fn hashed_headers(
+    scheme: SignatureScheme,
     nonce_ns: u64,
     sender: Slice,
     receiver: Option<NonNull<Slice>>,
@@ -660,7 +639,7 @@ unsafe fn hashed_headers<S: Scheme>(
     let sender = unsafe { admission::input(sender) }?;
     // SAFETY: `envelope` is admitted, readable, and separated from outputs; alignment is 1.
     let BtauthHashedSignature { bytes: env_bytes } = unsafe { envelope.as_ref() };
-    let signature = Signature::decode(S::SCHEME, env_bytes).ok_or(Status::InvalidArgument)?;
+    let signature = Signature::decode(scheme, env_bytes).ok_or(Status::InvalidArgument)?;
     let encoded = SignedHeaders { nonce_ns, sender, receiver, signature };
     let plan = encoded.measure().map_err(encode_status)?;
     let needed = plan.len();
@@ -696,7 +675,7 @@ unsafe fn hashed_envelope_encode(
         [Extent::pointee(Some(input))],
     )?;
     // SAFETY: `input` is admitted aligned and separated from writable buffers.
-    let raw = unsafe { input.read() };
+    let raw = unsafe { input.as_ref() };
     let scheme = parse_scheme(raw.scheme).ok_or(Status::InvalidArgument)?;
     let core_input = HashedEnvelopeInput {
         scheme,
@@ -781,9 +760,9 @@ unsafe fn request_verify(
         &[Extent::pointee(Some(request_ptr)), Extent::pointee(Some(headers_ptr))],
     )?;
     // SAFETY: `request_ptr` and `headers_ptr` are admitted aligned and separated from writable.
-    let request_value = unsafe { request_ptr.read() };
+    let request_value = unsafe { request_ptr.as_ref() };
     // SAFETY: as above.
-    let headers_value = unsafe { headers_ptr.read() };
+    let headers_value = unsafe { headers_ptr.as_ref() };
     let receiver_extent = if headers_value.has_receiver == 0 {
         Extent::pointee::<u8>(None)
     } else if headers_value.has_receiver == 1 {
@@ -988,5 +967,157 @@ mod tests {
             )
         };
         assert_eq!(ok_st, Status::Ok);
+    }
+
+    #[test]
+    #[expect(clippy::disallowed_types, reason = "tests uninitialized C caller fields under Miri")]
+    fn btauth_envelope_encode_and_verify_ignore_uninit_inactive_fields() {
+        let mut raw_input = mem::MaybeUninit::<BtauthHashedEnvelopeInput>::uninit();
+        let input_ptr = raw_input.as_mut_ptr();
+        let pk = [0x22_u8; btauth::ACCOUNT_BYTES];
+        let sig = [0x33_u8; btauth::SIGNATURE_BYTES];
+        let mut commit = HashedCommitment { bytes: [0; 32] };
+        // SAFETY: buffers are distinct.
+        let c_st = unsafe {
+            crate::subtensor::authorization::hashed::bittensor_metal_subtensor_hashed_v1_commitment(
+                3,
+                Some(NonNull::from(&pk)),
+                Some(NonNull::from(&mut commit)),
+            )
+        };
+        assert_eq!(c_st, Status::Ok);
+        // SAFETY: initializes active fields while leaving `reserved` uninitialized.
+        unsafe {
+            admission::tests::write_field(
+                input_ptr,
+                mem::offset_of!(BtauthHashedEnvelopeInput, generation),
+                &1_u64,
+            );
+        }
+        // SAFETY: as above.
+        unsafe {
+            admission::tests::write_field(
+                input_ptr,
+                mem::offset_of!(BtauthHashedEnvelopeInput, initial_commitment),
+                &commit,
+            );
+        }
+        // SAFETY: as above.
+        unsafe {
+            admission::tests::write_field(
+                input_ptr,
+                mem::offset_of!(BtauthHashedEnvelopeInput, public_key),
+                &pk,
+            );
+        }
+        // SAFETY: as above.
+        unsafe {
+            admission::tests::write_field(
+                input_ptr,
+                mem::offset_of!(BtauthHashedEnvelopeInput, signature),
+                &sig,
+            );
+        }
+        // SAFETY: as above.
+        unsafe {
+            admission::tests::write_field(
+                input_ptr,
+                mem::offset_of!(BtauthHashedEnvelopeInput, scheme),
+                &BTAUTH_SCHEME_HASHED_ED25519,
+            );
+        }
+        let mut envelope = mem::MaybeUninit::<BtauthHashedSignature>::uninit();
+        let mut account = mem::MaybeUninit::<AccountId32>::uninit();
+        // SAFETY: active fields of `raw_input` are initialized; outputs are distinct.
+        let env_st = unsafe {
+            bittensor_metal_rpc_btauth_hashed_envelope_encode(
+                NonNull::new(input_ptr),
+                NonNull::new(envelope.as_mut_ptr()),
+                NonNull::new(account.as_mut_ptr()),
+            )
+        };
+        assert_eq!(env_st, Status::Ok);
+        assert_verify_ignores_uninit_receiver_and_reserved();
+    }
+
+    #[expect(clippy::disallowed_types, reason = "tests uninitialized C caller fields under Miri")]
+    fn assert_verify_ignores_uninit_receiver_and_reserved() {
+        let (ss58_buf, ss58_len, hdr_buf, hdr_len, _) = build_signed_ed25519_headers();
+        let sender = &ss58_buf[..ss58_len];
+        let mut sig_out = [0_u8; btauth::HASHED_SIGNATURE_BYTES];
+        let mut decoded_uninit = mem::MaybeUninit::<BtauthDecodedHeaders>::uninit();
+        // SAFETY: buffers are distinct.
+        let dec_st = unsafe {
+            bittensor_metal_rpc_btauth_headers_decode(
+                lent(&hdr_buf[..hdr_len]),
+                MutSlice { ptr: sig_out.as_mut_ptr(), len: sig_out.len() },
+                NonNull::new(decoded_uninit.as_mut_ptr()),
+            )
+        };
+        assert_eq!(dec_st, Status::Ok);
+        // SAFETY: initialized above.
+        let decoded = unsafe { decoded_uninit.assume_init() };
+        let mut partial = mem::MaybeUninit::<BtauthDecodedHeaders>::uninit();
+        let hdr_ptr = partial.as_mut_ptr();
+        // SAFETY: initializes active fields while leaving `receiver` and `reserved` uninitialized.
+        unsafe {
+            admission::tests::write_field(
+                hdr_ptr,
+                mem::offset_of!(BtauthDecodedHeaders, nonce_ns),
+                &decoded.nonce_ns,
+            );
+        }
+        // SAFETY: as above.
+        unsafe {
+            admission::tests::write_field(
+                hdr_ptr,
+                mem::offset_of!(BtauthDecodedHeaders, sender),
+                &decoded.sender,
+            );
+        }
+        // SAFETY: as above.
+        unsafe {
+            admission::tests::write_field(
+                hdr_ptr,
+                mem::offset_of!(BtauthDecodedHeaders, signature),
+                &decoded.signature,
+            );
+        }
+        // SAFETY: as above.
+        unsafe {
+            admission::tests::write_field(
+                hdr_ptr,
+                mem::offset_of!(BtauthDecodedHeaders, scheme),
+                &decoded.scheme,
+            );
+        }
+        // SAFETY: as above.
+        unsafe {
+            admission::tests::write_field(
+                hdr_ptr,
+                mem::offset_of!(BtauthDecodedHeaders, has_receiver),
+                &0_u8,
+            );
+        }
+        let verify_req = BtauthVerifyRequest {
+            method: lent(b"POST"),
+            target: lent(b"/test"),
+            body: lent(b"payload"),
+            server_hotkey: lent(sender),
+            expected_scheme: BTAUTH_SCHEME_ED25519,
+            receiver_policy: BTAUTH_RECEIVER_OPTIONAL,
+        };
+        let mut scratch = [0_u8; 256];
+        let mut required = 0_usize;
+        // SAFETY: active fields of `partial` are initialized; buffers are distinct.
+        let verify_st = unsafe {
+            bittensor_metal_rpc_btauth_request_verify(
+                Some(NonNull::from(&verify_req)),
+                NonNull::new(hdr_ptr),
+                Scratch { ptr: scratch.as_mut_ptr(), len: scratch.len() },
+                Some(NonNull::from(&mut required)),
+            )
+        };
+        assert_eq!(verify_st, Status::Ok);
     }
 }

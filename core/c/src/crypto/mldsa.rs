@@ -119,7 +119,7 @@ const _: () = assert!(
     "ML-DSA-65 carriers are exact-size byte arrays with alignment 1",
 );
 
-/// Returns the ML-DSA-65 key-generation scratch size in bytes (`7,168`).
+/// Returns the ML-DSA-65 key-generation scratch size in bytes (`6,144`).
 #[unsafe(no_mangle)]
 // plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor_metal.h returns usize
 pub const extern "C" fn bittensor_metal_crypto_mldsa65_keygen_scratch_len() -> usize {
@@ -133,7 +133,7 @@ pub const extern "C" fn bittensor_metal_crypto_mldsa65_keygen_scratch_align() ->
     KEYGEN_SCRATCH_ALIGNMENT
 }
 
-/// Returns the ML-DSA-65 signing scratch size in bytes (`9,216`).
+/// Returns the ML-DSA-65 signing scratch size in bytes (`8,192`).
 #[unsafe(no_mangle)]
 // plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor_metal.h returns usize
 pub const extern "C" fn bittensor_metal_crypto_mldsa65_sign_scratch_len() -> usize {
@@ -147,7 +147,7 @@ pub const extern "C" fn bittensor_metal_crypto_mldsa65_sign_scratch_align() -> u
     SIGN_SCRATCH_ALIGNMENT
 }
 
-/// Returns the ML-DSA-65 verification scratch size in bytes (`8,192`).
+/// Returns the ML-DSA-65 verification scratch size in bytes (`7,168`).
 #[unsafe(no_mangle)]
 // plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor_metal.h returns usize
 pub const extern "C" fn bittensor_metal_crypto_mldsa65_verify_scratch_len() -> usize {
@@ -438,6 +438,9 @@ unsafe fn sign(
             Extent::pointee(Some(randomness)),
         ],
     )?;
+    if context_bytes.len() > mldsa::MAX_CONTEXT_BYTES {
+        return Err(Status::InvalidArgument);
+    }
     // SAFETY: `secret_key` is admitted and separated from writable buffers; alignment is 1.
     let MlDsa65SecretKey { bytes: sk } = unsafe { secret_key.as_ref() };
     // SAFETY: `randomness` is admitted and separated from writable buffers; alignment is 1.
@@ -451,7 +454,7 @@ unsafe fn sign(
     mldsa::sign_with_context(sk, context_bytes, message_bytes, rnd, working, &mut signature)
         .map_err(sign_status)?;
     // SAFETY: `output_signature` is admitted and separated from every input; written only on Ok.
-    unsafe { admission::put(output_signature, MlDsa65Signature { bytes: signature }) };
+    unsafe { admission::copy_bytes(output_signature, &signature) };
     Ok(())
 }
 
@@ -494,7 +497,7 @@ unsafe fn sign_mu(
     let mut signature = [0_u8; mldsa::SIGNATURE_BYTES];
     mldsa::sign_mu(sk, mu_bytes, rnd, working, &mut signature).map_err(sign_status)?;
     // SAFETY: `output_signature` is admitted and separated; written only on Ok.
-    unsafe { admission::put(output_signature, MlDsa65Signature { bytes: signature }) };
+    unsafe { admission::copy_bytes(output_signature, &signature) };
     Ok(())
 }
 
@@ -608,11 +611,11 @@ mod tests {
         assert_eq!(format!("{seed:?}"), "MlDsa65Seed(<redacted>)");
         assert_eq!(format!("{rnd:?}"), "MlDsa65Randomness(<redacted>)");
         assert_eq!(format!("{sk:?}"), "MlDsa65SecretKey(<redacted>)");
-        assert_eq!(bittensor_metal_crypto_mldsa65_keygen_scratch_len(), 7_168);
+        assert_eq!(bittensor_metal_crypto_mldsa65_keygen_scratch_len(), 6_144);
         assert_eq!(bittensor_metal_crypto_mldsa65_keygen_scratch_align(), 4);
-        assert_eq!(bittensor_metal_crypto_mldsa65_sign_scratch_len(), 9_216);
+        assert_eq!(bittensor_metal_crypto_mldsa65_sign_scratch_len(), 8_192);
         assert_eq!(bittensor_metal_crypto_mldsa65_sign_scratch_align(), 4);
-        assert_eq!(bittensor_metal_crypto_mldsa65_verify_scratch_len(), 8_192);
+        assert_eq!(bittensor_metal_crypto_mldsa65_verify_scratch_len(), 7_168);
         assert_eq!(bittensor_metal_crypto_mldsa65_verify_scratch_align(), 4);
     }
 

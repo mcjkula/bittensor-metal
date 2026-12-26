@@ -407,8 +407,6 @@ unsafe fn encrypt(
         unsafe { admission::put(written, required) };
         return Err(Status::OutputTooSmall);
     }
-    // SAFETY: the output is separated from every buffer of the call and holds `required` bytes.
-    let sealed = unsafe { admission::output_zeroed(output, required, separated) }?;
     // SAFETY: the pointers are admitted and separated from every output; the carriers need no
     // alignment.
     let key = unsafe { key.as_ref() };
@@ -419,6 +417,10 @@ unsafe fn encrypt(
     unsafe { working.as_ptr().write_bytes(0, 1) };
     // SAFETY: the scratch is now initialized and exclusively lent.
     let working = unsafe { working.as_mut() };
+    kem::validate_encapsulation_key(&key.bytes, working.kem()).map_err(encapsulation_key_status)?;
+    // SAFETY: the output is separated from every buffer of the call and holds `required` bytes;
+    // the key has been validated so `encrypt` cannot fail with `InvalidKey` and clobber `output`.
+    let sealed = unsafe { admission::output_zeroed(output, required, separated) }?;
     let len = match ciphertext::encrypt(
         &key.bytes,
         message,
@@ -489,8 +491,6 @@ unsafe fn unshield(
     if encoded.len() > ciphertext::MAX_CIPHERTEXT_BYTES {
         return Err(Status::InvalidArgument);
     }
-    // SAFETY: the output is separated from every buffer of the call.
-    let opened = unsafe { admission::output(output, separated) }?;
     // SAFETY: the pointer is admitted and separated from every output; the carrier needs no
     // alignment.
     let key = unsafe { key.as_ref() };
@@ -499,7 +499,21 @@ unsafe fn unshield(
     unsafe { working.as_ptr().write_bytes(0, 1) };
     // SAFETY: the scratch is now initialized and exclusively lent.
     let working = unsafe { working.as_mut() };
-    let len = match ciphertext::unshield(&key.bytes, encoded, working, opened) {
+    let len = match ciphertext::unshield_with(
+        &key.bytes,
+        encoded,
+        output.len,
+        |needed| {
+            if output.len < needed {
+                return None;
+            }
+            // SAFETY: `output` is separated from every buffer of the call, holds `needed` bytes,
+            // and authentication has already succeeded; zeroing initializes caller memory before
+            // forming `&mut [u8]`.
+            unsafe { admission::output_zeroed(output, needed, separated) }.ok()
+        },
+        working,
+    ) {
         Ok(len) => len,
         Err(UnshieldError::OutputTooSmall { required }) => {
             // SAFETY: the pointer is admitted and separated, and the caller guarantees the write.

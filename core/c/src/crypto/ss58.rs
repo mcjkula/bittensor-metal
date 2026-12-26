@@ -1,8 +1,8 @@
 //! The SS58 address exports.
 
-use core::ptr::NonNull;
+use core::ptr::{self, NonNull};
 
-use crypto::ss58::{self, EncodeError};
+use crypto::ss58;
 
 use crate::admission;
 use crate::crypto::account_ids::AccountId32;
@@ -48,22 +48,21 @@ unsafe fn encode(
     // SAFETY: the pointer is admitted, and the caller guarantees it is valid for a read;
     // `AccountId32` has alignment 1.
     let account = unsafe { account_id.as_ref() };
-    let required = match ss58::encode(&account.bytes, prefix, &mut []) {
-        Ok(len) => len,
-        Err(EncodeError::InvalidPrefix) => return Err(Status::InvalidArgument),
-        Err(EncodeError::OutputTooSmall { required }) => required,
-    };
-    if output.len < required {
+    let mut encoded = [0_u8; ss58::MAX_ADDRESS_BYTES];
+    let len = ss58::encode(&account.bytes, prefix, &mut encoded)
+        .map_err(|_failure| Status::InvalidArgument)?;
+    if output.len < len {
         // SAFETY: the pointer is admitted, separated from the other buffers, and the caller
         // guarantees it is valid for a write.
-        unsafe { admission::put(written, required) };
+        unsafe { admission::put(written, len) };
         return Err(Status::OutputTooSmall);
     }
-    // SAFETY: the caller guarantees `out` is valid and exclusively lent for the call, and holds
-    // `required` bytes.
-    let address = unsafe { admission::output_zeroed(output, required, separated) }?;
-    let len =
-        ss58::encode(&account.bytes, prefix, address).map_err(|_failure| Status::OutputTooSmall)?;
+    let Separated { .. } = separated;
+    if len != 0 {
+        // SAFETY: `output` is separated from every other buffer, non-null (`len != 0`), and holds
+        // at least `len` writable bytes.
+        unsafe { ptr::copy_nonoverlapping(encoded.as_ptr(), output.ptr, len) };
+    }
     // SAFETY: as above.
     unsafe { admission::put(written, len) };
     Ok(())

@@ -23,6 +23,10 @@ use vectors::{shield, signing};
 use super::*;
 use crate::metadata::tests::{self, Opened};
 use crate::metadata::{open, proof_transaction};
+use crate::subtensor::authorization::{
+    HashedCommitment, HashedDescriptor, HashedSignerAddress, MlDsa65SignerAddress,
+};
+use crate::subtensor::signing_transaction::profile::{SigningHashedAuthority, SigningPqAuthority};
 
 /// The byte a test fills an output with, to see that a failed call leaves it.
 pub(crate) const MARKER: u8 = 0xA5;
@@ -1914,4 +1918,275 @@ fn signing_transaction_in_place_encode_handles_edge_placements() {
         assert_eq!(out_written, exact);
         assert_eq!(shared, expected);
     }
+}
+
+#[test]
+fn signing_transaction_in_place_encode_rejects_signature_in_retained_workspaces() {
+    let signer = TestSigner::of(SigningScheme::Ed25519, 0x33);
+    let signing = Signing::of(
+        vectors::metadata::SUBTENSOR_SPEC452_V16,
+        &signer.account(),
+        &REMARK,
+        &[],
+        Era::Immortal,
+    )
+    .unwrap();
+    let required = signing.required(SigningScheme::Ed25519);
+    let mut output = alloc::vec![MARKER; required];
+    let mut written = 0x5A_usize;
+    let out_slice = MutSlice { ptr: output.as_mut_ptr(), len: required };
+    for sig_ptr in [
+        NonNull::new(signing.workspace.as_ptr().cast_mut().cast::<Ed25519Signature>()),
+        NonNull::new(signing.proven.workspace.as_ptr().cast_mut().cast::<Ed25519Signature>()),
+    ] {
+        // SAFETY: handles are valid; `sig_ptr` aliases a retained workspace and must be rejected.
+        let status = unsafe {
+            bittensor_metal_subtensor_signing_transaction_signed_extrinsic_ed25519_in_place_encode(
+                signing.handle(),
+                sig_ptr,
+                out_slice,
+                Some(NonNull::from(&mut written)),
+            )
+        };
+        assert_eq!(status, Status::OverlappingRanges);
+        assert_eq!(written, 0x5A);
+        assert!(output.iter().all(|&byte| byte == MARKER));
+    }
+    assert_eq!(message_of(signing.handle()).0, Status::Ok);
+}
+
+#[test]
+fn signing_transaction_init_rejects_inputs_overlapping_proof_workspace() {
+    let prepared = Signing::prepared(
+        vectors::metadata::SUBTENSOR_SPEC452_V16,
+        &REMARK,
+        &[],
+        Era::Mortal,
+        None,
+    );
+    let proof_before = prepared.proven.workspace.clone();
+    let proof_base = prepared.proven.workspace.as_ptr().cast::<u8>();
+    let mut measurement = UNTOUCHED;
+    let mut output = None;
+    let overlapping_header = SigningTransactionInput {
+        account: ZERO_ACCOUNT,
+        encoded_header: Slice { ptr: proof_base, len: 16 },
+        last_runtime_upgrade_proof_nodes: SliceSlice { ptr: ptr::null(), len: 0 },
+        preimage_calls: NO_PREIMAGES,
+    };
+    // SAFETY: buffers outlive the call; `encoded_header` aliases the proof workspace.
+    let header_status = unsafe {
+        bittensor_metal_subtensor_signing_transaction_init(
+            prepared.proven.handle(),
+            Some(NonNull::from(&overlapping_header)),
+            NO_SCRATCH,
+            NO_WORKSPACE,
+            Some(NonNull::from(&mut measurement)),
+            Some(NonNull::from(&mut output)),
+        )
+    };
+    assert_eq!(header_status, Status::OverlappingRanges);
+    assert_eq!(measurement, UNTOUCHED);
+    assert!(output.is_none());
+
+    let input_in_proof = NonNull::new(
+        prepared.proven.workspace.as_ptr().cast_mut().cast::<SigningTransactionInput>(),
+    );
+    // SAFETY: `input_in_proof` is 8-byte aligned and aliases the proof workspace.
+    let input_status = unsafe {
+        bittensor_metal_subtensor_signing_transaction_init(
+            prepared.proven.handle(),
+            input_in_proof,
+            NO_SCRATCH,
+            NO_WORKSPACE,
+            Some(NonNull::from(&mut measurement)),
+            Some(NonNull::from(&mut output)),
+        )
+    };
+    assert_eq!(input_status, Status::OverlappingRanges);
+    assert_eq!(measurement, UNTOUCHED);
+    assert!(output.is_none());
+    assert!(prepared.proven.available());
+    assert_eq!(prepared.proven.workspace, proof_before);
+}
+
+#[test]
+fn signing_transaction_init_wipes_handle_when_preimage_binding_fails() {
+    let row = vectors::call_preimage::PREIMAGE.rows().next().unwrap();
+    let preimage_call = field(&row, "preimage");
+    let (envelope, _) = tests::recorded_proof(&tests::value_input(
+        vectors::metadata::SUBTENSOR_SPEC452_V16,
+        TypeId::new(140),
+        &preimage_call,
+    ));
+    let preimage = [CallPreimageInput { envelope: lent(&envelope), call: lent(&preimage_call) }];
+    let prepared = Signing::prepared(
+        vectors::metadata::SUBTENSOR_SPEC452_V16,
+        &REMARK,
+        &preimage,
+        Era::Immortal,
+        None,
+    );
+    let mut measured = UNTOUCHED;
+    assert_eq!(
+        prepared.init(&ZERO_ACCOUNT, NO_SCRATCH, NO_WORKSPACE, &mut measured, None),
+        Status::InsufficientWorkspace
+    );
+    let mut abandoned = words(measured.workspace);
+    let room = MutSlice { ptr: abandoned.as_mut_ptr().cast(), len: measured.workspace };
+    let (mut reported, mut abandoned_out) = (UNTOUCHED, None);
+    let failed =
+        prepared.init(&ZERO_ACCOUNT, NO_SCRATCH, room, &mut reported, Some(&mut abandoned_out));
+    assert_eq!(failed, Status::SubtensorCallPreimageUnrelated);
+    assert!(abandoned_out.is_none());
+    assert!(prepared.proven.available());
+
+    let valid_binding = Init {
+        transaction: prepared.proven.handle(),
+        account: &ZERO_ACCOUNT,
+        header: Slice { ptr: ptr::null(), len: 0 },
+        nodes: SliceSlice { ptr: ptr::null(), len: 0 },
+        scratch: NO_SCRATCH,
+        workspace: NO_WORKSPACE,
+    };
+    let mut valid_measured = UNTOUCHED;
+    assert_eq!(valid_binding.call(&mut valid_measured, None), Status::InsufficientWorkspace);
+    let mut valid_workspace = words(valid_measured.workspace);
+    let valid_room = workspace_of(&mut valid_workspace, valid_measured.workspace);
+    let mut valid_handle = None;
+    assert_eq!(
+        valid_binding
+            .within(NO_SCRATCH, valid_room)
+            .call(&mut valid_measured, Some(&mut valid_handle)),
+        Status::Ok
+    );
+    assert_eq!(view(valid_handle).0, Status::Ok);
+    let stale_handle = NonNull::new(abandoned.as_mut_ptr().cast::<SigningTransaction>());
+    assert_eq!(view(stale_handle).0, Status::InvalidArgument);
+}
+
+#[test]
+fn signing_transaction_profile_encoders_ignore_uninit_inactive_authority_fields() {
+    let commit = HashedCommitment { bytes: [0x44; 32] };
+    let mut desc_bytes = [0_u8; 34];
+    desc_bytes[0] = 1;
+    desc_bytes[1] = 3;
+    // reason: `desc_bytes[2..]` and `commit.bytes` are both 32 bytes.
+    for (destination, source) in desc_bytes.iter_mut().skip(2).zip(commit.bytes.iter()) {
+        *destination = *source;
+    }
+    let mut account = AccountId32 { bytes: [0; 32] };
+    // SAFETY: buffers are distinct.
+    let acct_st = unsafe {
+        crate::subtensor::authorization::hashed::bittensor_metal_subtensor_hashed_v1_account_id(
+            3,
+            Some(NonNull::from(&commit)),
+            Some(NonNull::from(&mut account)),
+        )
+    };
+    assert_eq!(acct_st, Status::Ok);
+    let signing = Signing::of(
+        vectors::metadata::SUBTENSOR_SPEC452_V16,
+        &account,
+        &REMARK,
+        &[],
+        Era::Immortal,
+    )
+    .unwrap();
+    let desc = HashedDescriptor { bytes: desc_bytes };
+    assert_hashed_signing_authority_ignores_uninit_fields(&signing, &desc, &commit);
+    assert_pq_signing_authority_ignores_uninit_fields(&signing);
+}
+
+#[expect(clippy::disallowed_types, reason = "tests uninitialized C caller fields under Miri")]
+fn assert_hashed_signing_authority_ignores_uninit_fields(
+    signing: &Signing,
+    desc: &HashedDescriptor,
+    commit: &HashedCommitment,
+) {
+    let mut hashed_auth = mem::MaybeUninit::<SigningHashedAuthority>::uninit();
+    let h_ptr = hashed_auth.as_mut_ptr();
+    // SAFETY: initializes active trusted fields, leaving `reserved`, `trusted.reserved`, and
+    // `proof_nodes` uninitialized.
+    unsafe {
+        admission::tests::write_field(
+            h_ptr,
+            offset_of!(SigningHashedAuthority, kind),
+            &profile::SIGNING_AUTHORITY_TRUSTED,
+        );
+    }
+    // SAFETY: as above.
+    unsafe {
+        admission::tests::write_field(
+            h_ptr,
+            offset_of!(SigningHashedAuthority, trusted.generation),
+            &0_u64,
+        );
+    }
+    // SAFETY: as above.
+    unsafe {
+        admission::tests::write_field(
+            h_ptr,
+            offset_of!(SigningHashedAuthority, trusted.descriptor),
+            desc,
+        );
+    }
+    // SAFETY: as above.
+    unsafe {
+        admission::tests::write_field(
+            h_ptr,
+            offset_of!(SigningHashedAuthority, trusted.expected_commitment),
+            commit,
+        );
+    }
+    let zero_addr = HashedSignerAddress { bytes: [0; 106] };
+    let zero_sig = Ed25519Signature { bytes: [0; 64] };
+    let mut output = [MARKER; 256];
+    let mut written: usize = 0x5A;
+    // SAFETY: active fields of `hashed_auth` are initialized; buffers are distinct.
+    let hashed_st = unsafe {
+        hashed::bittensor_metal_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_encode(
+            signing.handle(),
+            Some(NonNull::from(&zero_addr)),
+            Some(NonNull::from(&zero_sig)),
+            NonNull::new(h_ptr),
+            MutSlice { ptr: output.as_mut_ptr(), len: output.len() },
+            Some(NonNull::from(&mut written)),
+        )
+    };
+    assert_eq!(hashed_st, Status::CryptoMalformed);
+}
+
+#[expect(clippy::disallowed_types, reason = "tests uninitialized C caller fields under Miri")]
+fn assert_pq_signing_authority_ignores_uninit_fields(signing: &Signing) {
+    let mut pq_auth = mem::MaybeUninit::<SigningPqAuthority>::uninit();
+    let p_ptr = pq_auth.as_mut_ptr();
+    // SAFETY: initializes `kind` for stateless fixed mode, leaving `reserved`, `trusted`, and
+    // `proof_nodes` uninitialized.
+    unsafe {
+        admission::tests::write_field(
+            p_ptr,
+            offset_of!(SigningPqAuthority, kind),
+            &profile::SIGNING_AUTHORITY_STATELESS_FIXED,
+        );
+    }
+    let zero_pq = alloc::boxed::Box::new(MlDsa65SignerAddress { bytes: [0; 5_367] });
+    let mut scratch = alloc::vec![0_u32; crate::crypto::mldsa::VERIFY_SCRATCH_BYTES / 4];
+    let mut pq_out = alloc::vec![MARKER; 6_000];
+    let mut written: usize = 0x5A;
+    // SAFETY: active field of `pq_auth` is initialized; buffers are distinct.
+    let pq_st = unsafe {
+        mldsa::bittensor_metal_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode(
+            signing.handle(),
+            Some(NonNull::from(&*zero_pq)),
+            NonNull::new(p_ptr),
+            Scratch {
+                ptr: scratch.as_mut_ptr().cast(),
+                len: crate::crypto::mldsa::VERIFY_SCRATCH_BYTES,
+            },
+            MutSlice { ptr: pq_out.as_mut_ptr(), len: pq_out.len() },
+            Some(NonNull::from(&mut written)),
+        )
+    };
+    assert_eq!(pq_st, Status::CryptoMalformed);
 }

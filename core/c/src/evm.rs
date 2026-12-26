@@ -154,7 +154,7 @@ impl SizeSlice {
 
 impl OptionalH160 {
     /// The address, absent for `BITTENSOR_METAL_FALSE`; any other flag is an invalid argument.
-    const fn address(self) -> Result<Option<[u8; h160::ADDRESS_BYTES]>, Status> {
+    const fn address(&self) -> Result<Option<[u8; h160::ADDRESS_BYTES]>, Status> {
         match self.present {
             0 => Ok(None),
             1 => Ok(Some(self.value.bytes)),

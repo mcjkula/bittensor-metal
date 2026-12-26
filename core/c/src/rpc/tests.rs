@@ -1860,3 +1860,33 @@ fn uninit_outputs_and_storage_changes_succeed() {
     assert_eq!((first.key_size, first.value_size, first.value_present), (1, 1, 1));
     assert_eq!((second.key_size, second.value_size, second.value_present), (1, 0, 0));
 }
+
+#[test]
+#[expect(clippy::disallowed_types, reason = "tests uninitialized C union tail bytes under Miri")]
+fn eth_get_transaction_count_accepts_uninit_inactive_block_selector_union() {
+    let address = H160 { bytes: [0x11; 20] };
+    let mut raw_selector = mem::MaybeUninit::<BlockNumberOrHash>::uninit();
+    // SAFETY: initialize only `kind = BLOCK_LATEST`, leaving padding and inactive union bytes
+    // uninitialized.
+    unsafe {
+        crate::admission::tests::write_field(
+            raw_selector.as_mut_ptr(),
+            mem::offset_of!(BlockNumberOrHash, kind),
+            &evm::BLOCK_LATEST,
+        );
+    }
+    let mut output = [0_u8; 256];
+    let mut written = 0_usize;
+    // SAFETY: `raw_selector` has its active discriminant initialized; buffers are distinct.
+    let status = unsafe {
+        evm::bittensor_metal_rpc_eth_get_transaction_count_request_encode(
+            Some(NonNull::from(&address)),
+            NonNull::new(raw_selector.as_mut_ptr()),
+            9,
+            room(&mut output),
+            Some(NonNull::from(&mut written)),
+        )
+    };
+    assert_eq!(status, Status::Ok);
+    assert!(written > 0);
+}

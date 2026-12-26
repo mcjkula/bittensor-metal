@@ -158,8 +158,6 @@ unsafe fn encrypt(
             Extent::pointee(Some(entropy)),
         ],
     )?;
-    // SAFETY: the caller guarantees `out` is valid and exclusively lent for the call.
-    let ciphertext = unsafe { admission::output(output, separated) }?;
     // SAFETY: the scratch is admitted and separated from every other buffer, and the caller
     // guarantees it is writable for the call.
     let mut memory = unsafe { LentEncryptScratch::new(start, separated) };
@@ -169,7 +167,23 @@ unsafe fn encrypt(
     // SAFETY: as above.
     let EncryptionEntropy { scalar_le, aes_key, nonce } = unsafe { entropy.as_ref() };
     let secrets = Entropy { scalar_le, aes_key, nonce };
-    let len = match ibe::encrypt(key, plaintext, call.round, &secrets, &mut memory, ciphertext) {
+    let len = match ibe::encrypt_with(
+        key,
+        plaintext,
+        call.round,
+        &secrets,
+        output.len,
+        |needed| {
+            if output.len < needed {
+                return None;
+            }
+            // SAFETY: `output` is separated from every other buffer, holds `needed` bytes, and
+            // header sealing has already succeeded; zeroing initializes caller memory before
+            // `&mut [u8]`.
+            unsafe { admission::output_zeroed(output, needed, separated) }.ok()
+        },
+        &mut memory,
+    ) {
         Ok(len) => len,
         Err(EncryptError::OutputTooSmall { required }) => {
             // SAFETY: the pointer is admitted, separated from the other buffers, and the caller
@@ -229,8 +243,6 @@ unsafe fn decrypt(
         [call.scratch.extent(), output.extent(), Extent::pointee(Some(written))],
         [Extent::pointee(Some(pulse)), call.encoded_ciphertext.extent()],
     )?;
-    // SAFETY: the caller guarantees `out` is valid and exclusively lent for the call.
-    let message = unsafe { admission::output(output, separated) }?;
     // SAFETY: the scratch is admitted and separated from every other buffer, and the caller
     // guarantees it is writable for the call.
     let mut phases = unsafe { LentPhases::new(start, separated) };
@@ -242,7 +254,23 @@ unsafe fn decrypt(
         round,
         randomness: DrandRandomness { bytes: randomness },
     } = unsafe { pulse.as_ref() };
-    let opened = ibe::decrypt(key, signature, *round, randomness, ciphertext, &mut phases, message);
+    let drand_pulse =
+        ibe::Pulse { public_key: key, signature_bytes: signature, round: *round, randomness };
+    let opened = ibe::decrypt_with(
+        &drand_pulse,
+        ciphertext,
+        output.len,
+        |needed| {
+            if output.len < needed {
+                return None;
+            }
+            // SAFETY: `output` is separated from every other buffer, holds `needed` bytes, and
+            // authentication has already succeeded; zeroing initializes caller memory before
+            // `&mut [u8]`.
+            unsafe { admission::output_zeroed(output, needed, separated) }.ok()
+        },
+        &mut phases,
+    );
     let len = match opened {
         Ok(len) => len,
         Err(DecryptError::OutputTooSmall { required }) => {

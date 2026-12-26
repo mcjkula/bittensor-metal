@@ -4,7 +4,7 @@
 extern crate alloc;
 
 use alloc::vec::Vec;
-use core::{mem, ptr, slice};
+use core::{mem, slice};
 
 use metadata::proof::verify;
 use metadata::registry::TypeId;
@@ -1133,5 +1133,57 @@ fn shield_in_place_encode_accepts_uninit_disjoint_and_overlapping_outer_extensio
         assert_eq!(encode_final(encrypted, &outer_sig, output, &mut written), Status::Ok);
         assert_eq!(written, required);
         assert_eq!(shared, disjoint);
+    }
+}
+
+#[test]
+fn shield_encrypt_and_final_encode_reject_signature_in_retained_workspaces() {
+    let mut fixture = Immortal::of(SigningScheme::Ed25519, SigningScheme::Ed25519);
+    let mut shield = Shielded::bound(&fixture.inner, &mut fixture.outer);
+    let shield_before = signing_transaction::tests::bytes_of(shield.workspace());
+    let sig_in_shield = shield.handle().unwrap().cast::<Ed25519Signature>();
+    let scratch = shield.scratch();
+    let mut encrypted = None;
+    // SAFETY: buffers outlive the call; `sig_in_shield` aliases the shield workspace.
+    let enc_overlap = unsafe {
+        bittensor_metal_shield_transaction_ed25519_encrypt(
+            shield.handle(),
+            Some(sig_in_shield),
+            Some(NonNull::from(&SEED)),
+            scratch,
+            Some(NonNull::from(&mut encrypted)),
+        )
+    };
+    assert_eq!(enc_overlap, Status::OverlappingRanges);
+    assert!(encrypted.is_none());
+    assert_eq!(signing_transaction::tests::bytes_of(shield.workspace()), shield_before);
+
+    let inner_sig = fixture.inner_signer.sign(&inner_of_shield(shield.handle()));
+    assert_eq!(encrypt(shield.handle(), &inner_sig, scratch, &mut encrypted), Status::Ok);
+    let outer_sig = fixture.outer_signer.sign(&outer_of(encrypted));
+    let mut required = 0_usize;
+    assert_eq!(
+        encode_final(encrypted, &outer_sig, tests::NO_WORKSPACE, &mut required),
+        Status::OutputTooSmall
+    );
+    let mut output = alloc::vec![signing_transaction::tests::MARKER; required];
+    let mut written = 0x5A_usize;
+    for sig_ptr in [
+        shield.handle().unwrap().cast::<Ed25519Signature>(),
+        fixture.inner.handle().unwrap().cast::<Ed25519Signature>(),
+        fixture.inner.proven().handle().unwrap().cast::<Ed25519Signature>(),
+    ] {
+        // SAFETY: buffers outlive the call; `sig_ptr` aliases a retained workspace.
+        let final_overlap = unsafe {
+            bittensor_metal_shield_encrypted_transaction_ed25519_in_place_encode(
+                encrypted,
+                Some(sig_ptr),
+                out_of(&mut output),
+                Some(NonNull::from(&mut written)),
+            )
+        };
+        assert_eq!(final_overlap, Status::OverlappingRanges);
+        assert_eq!(written, 0x5A);
+        assert!(output.iter().all(|&byte| byte == signing_transaction::tests::MARKER));
     }
 }

@@ -30,7 +30,9 @@ struct Signing<'call> {
     /// The written length.
     written: NonNull<usize>,
     /// The output.
-    output: &'call mut [u8],
+    output: MutSlice,
+    /// Evidence that the output and length destination are separated from every other buffer.
+    separated: Separated,
 }
 
 /// Writes the Ed25519 identity of a complete Substrate signing message.
@@ -186,10 +188,18 @@ unsafe fn seed_signed(
     // SAFETY: the seed is admitted, borrowed in place for the call (SECRET-4), and the carrier
     // is its bytes, as `Seed` is (both asserted).
     let signer = unsafe { lent_seed.cast::<Seed>().as_ref() };
-    let Signing { bound, payload, written, output: bytes } = admitted_call;
+    let Signing { bound, payload, written, output, separated } = admitted_call;
     // SAFETY: the handle is admitted and its bytes stay as init left them.
     let opened = unsafe { bound.view() }?;
-    let length = sign::ed25519_in_view(&opened, &payload, signer, bytes).map_err(failure_status);
+    let length = sign::ed25519_in_view_with(&opened, &payload, signer, output.len, |needed| {
+        if output.len < needed {
+            return None;
+        }
+        // SAFETY: `output` is separated from every other buffer, holds `needed` bytes, and signing
+        // has already succeeded; zeroing initializes caller memory before `&mut [u8]`.
+        unsafe { admission::output_zeroed(output, needed, separated) }.ok()
+    })
+    .map_err(failure_status);
     // SAFETY: the out-parameter is admitted and separated from every buffer.
     unsafe { crate::runtime::publish_length(written, length) }
 }
@@ -221,11 +231,19 @@ unsafe fn keypair_signed(
     let signer = unsafe { lent_keypair.cast::<Keypair>().as_ref() };
     // SAFETY: the entropy is admitted, needs no alignment, and the caller guarantees the read.
     let Sr25519SigningEntropy { bytes: randomness } = unsafe { lent_entropy.as_ref() };
-    let Signing { bound, payload, written, output: bytes } = admitted_call;
+    let Signing { bound, payload, written, output, separated } = admitted_call;
     // SAFETY: the handle is admitted and its bytes stay as init left them.
     let opened = unsafe { bound.view() }?;
     let length =
-        sign::sr25519_in_view(&opened, &payload, signer, randomness, bytes).map_err(failure_status);
+        sign::sr25519_in_view_with(&opened, &payload, signer, randomness, output.len, |needed| {
+            if output.len < needed {
+                return None;
+            }
+            // SAFETY: `output` is separated from every other buffer, holds `needed` bytes, and
+            // signing has already succeeded; zeroing initializes caller memory before `&mut [u8]`.
+            unsafe { admission::output_zeroed(output, needed, separated) }.ok()
+        })
+        .map_err(failure_status);
     // SAFETY: the out-parameter is admitted and separated from every buffer.
     unsafe { crate::runtime::publish_length(written, length) }
 }
@@ -248,10 +266,18 @@ unsafe fn private_key_signed(
     // SAFETY: the key is admitted, borrowed in place for the call (SECRET-4), and the carrier
     // is its bytes, as `PrivateKey` is (both asserted).
     let signer = unsafe { lent_key.cast::<PrivateKey>().as_ref() };
-    let Signing { bound, payload, written, output: bytes } = admitted_call;
+    let Signing { bound, payload, written, output, separated } = admitted_call;
     // SAFETY: the handle is admitted and its bytes stay as init left them.
     let opened = unsafe { bound.view() }?;
-    let length = sign::ecdsa_in_view(&opened, &payload, signer, bytes).map_err(failure_status);
+    let length = sign::ecdsa_in_view_with(&opened, &payload, signer, output.len, |needed| {
+        if output.len < needed {
+            return None;
+        }
+        // SAFETY: `output` is separated from every other buffer, holds `needed` bytes, and signing
+        // has already succeeded; zeroing initializes caller memory before `&mut [u8]`.
+        unsafe { admission::output_zeroed(output, needed, separated) }.ok()
+    })
+    .map_err(failure_status);
     // SAFETY: the out-parameter is admitted and separated from every buffer.
     unsafe { crate::runtime::publish_length(written, length) }
 }
@@ -278,9 +304,7 @@ unsafe fn signing<'call, const SECRETS: usize>(
     // SAFETY: the caller guarantees the slices are readable.
     let payload = unsafe { parts.payload() }?;
     let written = admission::admitted(output_written.written)?;
-    // SAFETY: the output is separated from every buffer, and the caller lends it.
-    let bytes = unsafe { admission::output(output_written.output, separated) }?;
-    Ok(Signing { bound, payload, written, output: bytes })
+    Ok(Signing { bound, payload, written, output: output_written.output, separated })
 }
 
 /// The status and required length of a signing export; a key that signs nothing is malformed.

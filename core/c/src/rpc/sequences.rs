@@ -357,7 +357,7 @@ unsafe fn header(
     let Some(value) = parsed.map_err(crate::rpc::result_status)? else {
         // Zero the full struct representation, including padding bytes.
         // SAFETY: the out-parameter is admitted and separated from the other buffers.
-        unsafe { admission::put(result.cast(), [0_u8; size_of::<OptionalHeader>()]) };
+        unsafe { result.as_ptr().write_bytes(0, 1) };
         return Ok(());
     };
     if !holds(value.digest, out_digest_bytes.len, out_digest_lengths.len) {
@@ -444,7 +444,7 @@ unsafe fn block(
     let Some(value) = parsed.map_err(crate::rpc::result_status)? else {
         // Zero the full struct representation, including padding bytes.
         // SAFETY: the out-parameter is admitted and separated from the other buffers.
-        unsafe { admission::put(result.cast(), [0_u8; size_of::<OptionalBlock>()]) };
+        unsafe { result.as_ptr().write_bytes(0, 1) };
         return Ok(());
     };
     if !holds(value.header.digest, out_digest_bytes.len, out_digest_lengths.len)

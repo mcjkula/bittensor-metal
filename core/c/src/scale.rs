@@ -1,9 +1,9 @@
 //! The SCALE exports and the mirrors of the header's wide integers.
 
-use core::ptr::NonNull;
+use core::ptr::{self, NonNull};
 
 use scale::compact::{self, CompactError};
-use scale::primitive::{self, ArrayLenError, BoolError, Primitive};
+use scale::primitive::{self, BoolError, Primitive};
 use scale::sequence::SequenceError;
 
 use crate::admission;
@@ -220,9 +220,6 @@ unsafe fn encode_with<F: FnOnce(&mut [u8]) -> Option<usize>>(
     separated: Separated,
     encode: F,
 ) -> Status {
-    if let Err(failure) = output.extent().range() {
-        return Status::extent(failure);
-    }
     if output.len < size {
         // SAFETY: the caller guarantees `out_written` is valid for a write.
         unsafe { admission::put(out_written, size) };
@@ -651,7 +648,7 @@ unsafe fn array_decode(encoded: Slice, output_value: MutSlice) -> Result<(), Sta
 }
 
 /// Converts a helper [`Status`] into a [`Result`] for `?` callers.
-fn status_result(status: Status) -> Result<(), Status> {
+pub(crate) fn status_result(status: Status) -> Result<(), Status> {
     if status == Status::Ok { Ok(()) } else { Err(status) }
 }
 
@@ -674,13 +671,13 @@ unsafe fn copy_matching_len(
     if source.len() < target.len {
         return Err(shorter);
     }
-    // SAFETY: `separated` admitted `target` disjoint from `source` with matching length.
-    let destination = unsafe { admission::output_zeroed(target, source.len(), separated) }?;
-    match primitive::try_copy_array(source, destination) {
-        Ok(()) => Ok(()),
-        Err(ArrayLenError::SourceLonger) => Err(longer),
-        Err(ArrayLenError::SourceShorter) => Err(shorter),
+    let Separated { .. } = separated;
+    if !source.is_empty() {
+        // SAFETY: `separated` admitted `target` disjoint from `source` with matching length, and
+        // `!source.is_empty()` ensures `target.ptr` is non-null.
+        unsafe { ptr::copy_nonoverlapping(source.as_ptr(), target.ptr, source.len()) };
     }
+    Ok(())
 }
 
 /// Widens `value` to a `BittensorMetalU128`.

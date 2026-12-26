@@ -2,7 +2,7 @@
 
 use core::ptr::NonNull;
 
-use rpc::json::hex::{self, DecodeError, EncodeError};
+use rpc::json::hex::{self, EncodeError};
 
 use crate::admission;
 use crate::range::Extent;
@@ -97,23 +97,15 @@ unsafe fn decode(
         unsafe { admission::put(output.written, needed) };
         return Err(Status::OutputTooSmall);
     }
-    if !hex::digits(digits).iter().all(u8::is_ascii_hexdigit) {
+    let hex_digits = hex::digits(digits);
+    if !hex_digits.iter().all(u8::is_ascii_hexdigit) {
         return Err(Status::RpcResultMalformed);
     }
-    // SAFETY: the caller lends `output.out` exclusively, separated from the input, and it holds
+    // SAFETY: the caller lends `output.output` exclusively, separated from the input, and it holds
     // `needed` bytes.
     let target = unsafe { admission::output_zeroed(output.output, needed, output.separated) }?;
-    match hex::decode(digits, target) {
-        Ok(_) => {
-            // SAFETY: the out-parameter is admitted and separated from the other buffers.
-            unsafe { admission::put(output.written, needed) };
-            Ok(())
-        }
-        Err(DecodeError::OutputTooSmall) => {
-            // SAFETY: as above.
-            unsafe { admission::put(output.written, needed) };
-            Err(Status::OutputTooSmall)
-        }
-        Err(DecodeError::Malformed) => Err(Status::RpcResultMalformed),
-    }
+    hex::decode_valid(hex_digits, target);
+    // SAFETY: the out-parameter is admitted and separated from the other buffers.
+    unsafe { admission::put(output.written, needed) };
+    Ok(())
 }

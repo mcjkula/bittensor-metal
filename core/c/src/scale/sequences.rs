@@ -251,9 +251,6 @@ unsafe fn write_raw_sequence(
     let Some(size) = prefix_len.checked_add(payload.len()) else {
         return Status::InvalidArgument;
     };
-    if let Err(failure) = output.extent().range() {
-        return Status::extent(failure);
-    }
     if output.len < size {
         // SAFETY: the pointer is admitted, and the caller guarantees it is valid for a write.
         unsafe { admission::put(out_written, size) };
@@ -347,12 +344,9 @@ unsafe fn decode_raw_sequence(
         Ok(bytes) => bytes,
         Err(status) => return status,
     };
-    let Some(cap_bytes) = capacity.checked_mul(elem_bytes) else {
+    let Some(_cap_bytes) = capacity.checked_mul(elem_bytes) else {
         return Status::InvalidArgument;
     };
-    if let Err(failure) = (MutSlice { ptr: out_values, len: cap_bytes }).extent().range() {
-        return Status::extent(failure);
-    }
     let (out_length, out_consumed) =
         match (admission::admitted(out_length), admission::admitted(out_consumed)) {
             (Ok(length), Ok(consumed)) => (length, consumed),
@@ -475,11 +469,6 @@ unsafe fn decode_swapped_sequence<T: Primitive>(
     Status::Ok
 }
 
-/// Converts a helper [`Status`] into a [`Result`] for `?` callers.
-fn status_result(status: Status) -> Result<(), Status> {
-    if status == Status::Ok { Ok(()) } else { Err(status) }
-}
-
 /// Encodes UTF-8 `value` as a SCALE string, checking output capacity before UTF-8 validation.
 ///
 /// # Safety
@@ -514,7 +503,6 @@ unsafe fn string_encode(
     let Ok(size) = sequence::byte_len::<u8>(payload.len()) else {
         return Err(Status::InvalidArgument);
     };
-    let _: Option<_> = output.extent().range().map_err(Status::extent)?;
     if output.len < size {
         // SAFETY: the pointer is admitted, and the caller guarantees it is valid for a write.
         unsafe { admission::put(output_written, size) };
@@ -524,7 +512,7 @@ unsafe fn string_encode(
         return Err(Status::InvalidArgument);
     }
     // SAFETY: `separated` admits `output` and `output_written` disjoint from `payload`.
-    status_result(unsafe {
+    crate::scale::status_result(unsafe {
         write_raw_sequence(payload.len(), payload, output, output_written, separated)
     })
 }
@@ -556,7 +544,9 @@ unsafe fn bytes_encode(
     output_written: Option<NonNull<usize>>,
 ) -> Result<(), Status> {
     // SAFETY: the caller's guarantees pass on unchanged.
-    status_result(unsafe { encode_raw_sequence(value.ptr, value.len, 1, output, output_written) })
+    crate::scale::status_result(unsafe {
+        encode_raw_sequence(value.ptr, value.len, 1, output, output_written)
+    })
 }
 
 /// Decodes a byte sequence with `decode` into a slice of `encoded` via a `BittensorMetalSlice`
@@ -584,7 +574,7 @@ unsafe fn decode_slice<F: FnOnce(&[u8]) -> Result<(Slice, &[u8]), Status>>(
         .map_err(Status::ranges)?;
     let output_value = admission::admitted_struct(output_value)?;
     // SAFETY: the caller's guarantees pass on, and the buffers are admitted.
-    status_result(unsafe {
+    crate::scale::status_result(unsafe {
         crate::scale::decode_with(encoded, Some(output_value), output_consumed, decode)
     })
 }
@@ -673,7 +663,7 @@ unsafe fn bool_sequence_encode(
         return Err(Status::InvalidArgument);
     }
     // SAFETY: `separated` admits `output` and `output_written` disjoint from `payload`.
-    status_result(unsafe {
+    crate::scale::status_result(unsafe {
         write_raw_sequence(payload.len(), payload, output, output_written, separated)
     })
 }
@@ -716,10 +706,6 @@ unsafe fn bool_sequence_decode(
     let separated = admission::separate(writable, [encoded.extent()])?;
     // SAFETY: the caller guarantees `encoded` is valid for the call.
     let bytes = unsafe { admission::input(encoded) }?;
-    let _: Option<_> = (MutSlice { ptr: output_values.ptr, len: output_values.len })
-        .extent()
-        .range()
-        .map_err(Status::extent)?;
     let output_length = admission::admitted(output_length)?;
     let output_consumed = admission::admitted(output_consumed)?;
     let (elements, rest) = sequence::decode_bools(bytes).map_err(elements_failure)?;
@@ -780,7 +766,9 @@ unsafe fn char_sequence_encode(
         return Err(Status::InvalidArgument);
     }
     // SAFETY: `values` was validated and `separated` admits `output` and `output_written` disjoint from `values`.
-    status_result(unsafe { write_validated_chars(values, output, output_written, separated) })
+    crate::scale::status_result(unsafe {
+        write_validated_chars(values, output, output_written, separated)
+    })
 }
 
 /// Writes an already-validated Unicode scalar sequence to `output` on little-endian targets.

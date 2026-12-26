@@ -273,3 +273,35 @@ fn shield_exports_accept_uninit_scratch_and_outputs() {
     let opened_bytes = unsafe { slice::from_raw_parts(raw_pt.as_ptr().cast::<u8>(), opened_len) };
     assert_eq!(opened_bytes, PLAINTEXT);
 }
+
+#[test]
+fn shield_encrypt_invalid_key_and_unshield_bad_tag_preserve_output() {
+    let mut scratch = ScratchBytes::MARKED;
+    let (mut invalid_ek, dk) = key_pair(&mut scratch);
+    let size = ciphertext::encoded_len(PLAINTEXT.len()).unwrap();
+    let mut valid_ct = vec![UNWRITTEN; size];
+    assert_eq!(encrypt(&invalid_ek, &mut scratch, &mut valid_ct), (Status::Ok, size));
+
+    invalid_ek.bytes.fill(0xFF);
+    let mut short = [UNWRITTEN; 1];
+    assert_eq!(encrypt(&invalid_ek, &mut scratch, &mut short), (Status::OutputTooSmall, size));
+    assert_eq!(short, [UNWRITTEN]);
+
+    let mut full = vec![UNWRITTEN; size];
+    assert_eq!(
+        encrypt(&invalid_ek, &mut scratch, &mut full),
+        (Status::ShieldInvalidKey, usize::MAX)
+    );
+    assert_eq!(full, vec![UNWRITTEN; size]);
+
+    let mut tampered = valid_ct;
+    if let Some(last) = tampered.last_mut() {
+        *last ^= 1;
+    }
+    let mut opened = vec![UNWRITTEN; PLAINTEXT.len()];
+    assert_eq!(
+        unshield(&dk, &tampered, &mut scratch, &mut opened, 0xA5A5),
+        (Status::ShieldAuthenticationFailed, 0xA5A5)
+    );
+    assert_eq!(opened, vec![UNWRITTEN; PLAINTEXT.len()]);
+}

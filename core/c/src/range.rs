@@ -82,6 +82,16 @@ impl Extent {
 }
 
 impl Range {
+    /// Constructs the non-empty interval of an already-validated extent without re-checking bounds.
+    #[inline]
+    pub(crate) const fn of_validated(extent: Extent) -> Option<Self> {
+        if extent.len == 0 {
+            None
+        } else {
+            Some(Self { start: extent.start, end: extent.start.wrapping_add(extent.len) })
+        }
+    }
+
     /// The interval of `len` bytes from address `start`.
     pub const fn try_new(start: usize, len: usize) -> Result<Self, RangeError> {
         match start.checked_add(len) {
@@ -110,6 +120,12 @@ impl Range {
         shared_start < shared_end
     }
 
+    /// Whether two non-empty intervals (`start < end`) share at least one byte.
+    #[inline]
+    pub(crate) const fn overlaps_nonempty(self, other: Self) -> bool {
+        self.start < other.end && other.start < self.end
+    }
+
     /// Whether `other` lies inside this interval.
     #[must_use]
     pub const fn contains(self, other: Self) -> bool {
@@ -123,7 +139,7 @@ impl Range {
     }
 
     /// Whether the interval overlaps any non-empty interval among already-validated `extents`.
-    fn overlaps_any_extent(self, extents: &[Extent]) -> bool {
+    fn overlaps_any_extent_validated(self, extents: &[Extent]) -> bool {
         for &extent in extents {
             if extent.len != 0
                 && self.start < extent.start.wrapping_add(extent.len)
@@ -133,6 +149,18 @@ impl Range {
             }
         }
         false
+    }
+
+    /// Whether the interval overlaps any non-empty interval among `extents`.
+    fn overlaps_any_extent(self, extents: &[Extent]) -> Result<bool, RangesError> {
+        for &extent in extents {
+            if let Some(other) = extent.range().map_err(RangesError::InvalidExtent)?
+                && self.overlaps(other)
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 }
 
@@ -331,7 +359,7 @@ fn validate_writable_inline(writable: &[Extent]) -> Result<Separated, RangesErro
         if !later.is_empty()
             && first.len != 0
             && (Range { start: first.start, end: first.start.wrapping_add(first.len) })
-                .overlaps_any_extent(later)
+                .overlaps_any_extent_validated(later)
         {
             return Err(RangesError::UnexpectedOverlap);
         }
@@ -361,8 +389,56 @@ pub fn check_extent_against(
     let Some(range) = extent.range().map_err(RangesError::InvalidExtent)? else {
         return Ok(separated);
     };
-    if range.overlaps_any_extent(writable) {
+    if range.overlaps_any_extent(writable)? {
         return Err(RangesError::UnexpectedOverlap);
+    }
+    Ok(separated)
+}
+
+/// Checks one borrowed extent against `writable`, which [`validate_writable`] already admitted
+/// inside this crate.
+#[inline]
+pub(crate) fn check_extent_against_validated(
+    writable: &[Extent],
+    extent: Extent,
+    separated: Separated,
+) -> Result<Separated, RangesError> {
+    let Some(range) = extent.range().map_err(RangesError::InvalidExtent)? else {
+        return Ok(separated);
+    };
+    if range.overlaps_any_extent_validated(writable) {
+        return Err(RangesError::UnexpectedOverlap);
+    }
+    Ok(separated)
+}
+
+/// Checks one `target` extent against `validated` extents that were already validated inside this
+/// crate, without re-validating `validated`.
+pub(crate) fn check_disjoint_validated(
+    target: Extent,
+    validated: &[Extent],
+) -> Result<(), RangesError> {
+    let Some(range) = target.range().map_err(RangesError::InvalidExtent)? else {
+        return Ok(());
+    };
+    if range.overlaps_any_extent_validated(validated) {
+        return Err(RangesError::UnexpectedOverlap);
+    }
+    Ok(())
+}
+
+/// Checks each borrowed extent in `borrowed` against `writable`, which [`validate_writable`]
+/// already admitted inside this crate.
+// reason: avoids re-validating writable extents and O(W^2) pairwise checks across 2+ borrowed
+// groups on crate-internal handle admission.
+#[inline(never)]
+pub(crate) fn check_borrowed_validated(
+    writable: &[Extent],
+    borrowed: &[Extent],
+    mut separated: Separated,
+) -> Result<Separated, RangesError> {
+    for &extent in borrowed {
+        separated = check_extent_against_validated(writable, extent, separated)?;
     }
     Ok(separated)
 }
@@ -393,7 +469,7 @@ pub fn admit_slices(writable: &[Extent], borrowed: &[Extent]) -> Result<Separate
     }
     let mut separated = validate_writable_inline(writable)?;
     for &extent in borrowed {
-        separated = check_extent_against(writable, extent, separated)?;
+        separated = check_extent_against_validated(writable, extent, separated)?;
     }
     Ok(separated)
 }
@@ -610,5 +686,20 @@ mod tests {
         assert_eq!(lent.borrow(bytes_at(10, 2)), Ok(()));
         assert!(!lent.reaches([6, 0]));
         assert!(lent.reaches([7, 0]));
+    }
+
+    #[test]
+    fn check_extent_against_and_check_borrowed_reject_wrapping_writable() {
+        let separated = validate_writable(&[bytes_at(0, 8)]).unwrap();
+        let wrapping = bytes_at(usize::MAX - 3, 8);
+        let borrowed = bytes_at(16, 4);
+        assert_eq!(
+            check_extent_against(&[wrapping], borrowed, separated),
+            Err(RangesError::InvalidExtent(ExtentError::AddressOverflow)),
+        );
+        assert_eq!(
+            check_borrowed(&[wrapping], &[borrowed], separated),
+            Err(RangesError::InvalidExtent(ExtentError::AddressOverflow)),
+        );
     }
 }

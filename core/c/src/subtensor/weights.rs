@@ -345,41 +345,26 @@ unsafe fn derive(
     // SAFETY: the pointer is admitted and aligned, and the caller guarantees the read.
     let Constraint { max_weight_limit, min_allowed_weights } = unsafe { constraint.read() };
     let limits = weights::Constraint { max_weight_limit, min_allowed_weights };
-    let preflight = weights::derive(uids, values, limits, bitmap, &mut [], &mut []);
-    match preflight {
-        Ok(()) => {
-            // SAFETY: the pointer is admitted, separated from every other buffer, and the caller
-            // guarantees it is valid for a write.
-            unsafe { admission::put(count, uids.len()) };
-            return Ok(());
-        }
-        Err(DeriveError::OutputTooSmall) => {}
-        Err(
-            failure @ (DeriveError::CountMismatch
-            | DeriveError::TooLong
-            | DeriveError::DuplicateUid
-            | DeriveError::TooShort
-            | DeriveError::LimitTooSmall),
-        ) => return Err(derive_status(failure)),
-    }
-    if out_uids.len < uids.len() || out_values.len < values.len() {
+    let validated =
+        weights::ValidatedWeights::validate(uids, values, limits, bitmap).map_err(derive_status)?;
+    let len = validated.len();
+    if out_uids.len < len || out_values.len < len {
         // SAFETY: the pointer is admitted, separated from every other buffer, and the caller
         // guarantees it is valid for a write.
-        unsafe { admission::put(count, uids.len()) };
+        unsafe { admission::put(count, len) };
         return Err(Status::OutputTooSmall);
     }
     // SAFETY: the slots are admitted and separated, the caller guarantees they are writable, and
     // zero is a valid `Uid`.
     let out_uids =
-        unsafe { admission::zeroed_mut_slice(out_uids.ptr, out_uids.len, uids.len(), separated) }?;
+        unsafe { admission::zeroed_mut_slice(out_uids.ptr, out_uids.len, len, separated) }?;
     // SAFETY: as above, for `Weight`.
-    let out_values = unsafe {
-        admission::zeroed_mut_slice(out_values.ptr, out_values.len, values.len(), separated)
-    }?;
-    weights::derive(uids, values, limits, bitmap, out_uids, out_values).map_err(derive_status)?;
+    let out_values =
+        unsafe { admission::zeroed_mut_slice(out_values.ptr, out_values.len, len, separated) }?;
+    let written = validated.write(out_uids, out_values).map_err(derive_status)?;
     // SAFETY: the pointer is admitted, separated from every other buffer, and the caller
     // guarantees it is valid for a write.
-    unsafe { admission::put(count, uids.len()) };
+    unsafe { admission::put(count, written) };
     Ok(())
 }
 

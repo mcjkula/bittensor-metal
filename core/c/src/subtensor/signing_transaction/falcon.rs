@@ -212,9 +212,9 @@ unsafe fn encode_512(
     let mut working = crate::crypto::falcon::admit_verify_512_scratch(scratch)?;
     let writable = [scratch.extent(), output.extent(), Extent::pointee(Some(written))];
     let borrowed = [Extent::pointee(Some(signer_address)), Extent::pointee(Some(authority_ptr))];
-    let _ = admission::separate_slices(&writable, &borrowed)?;
+    let separated = admission::separate_slices(&writable, &borrowed)?;
     // SAFETY: `authority_ptr` is admitted aligned and separated from writable buffers.
-    let auth = unsafe { authority_ptr.read() };
+    let auth = unsafe { authority_ptr.as_ref() };
     let nodes = if auth.kind == profile::SIGNING_AUTHORITY_STORAGE_PROOF {
         Some(auth.proof_nodes)
     } else {
@@ -228,7 +228,7 @@ unsafe fn encode_512(
         output_written: written,
     };
     // SAFETY: `transaction` is admitted and all writable/borrowed buffers are checked.
-    let prepared = unsafe { profile::prepare_raw(transaction, &writable, &borrowed, &spec) }?;
+    let prepared = unsafe { profile::prepare_raw(transaction, &writable, separated, &spec) }?;
     // SAFETY: `signer_address` is admitted and separated from writable buffers; alignment is 1.
     let Falcon512SignerAddress { bytes: addr_bytes } = unsafe { signer_address.as_ref() };
     let parsed = SignerAddress512Ref::parse(addr_bytes)
@@ -239,7 +239,7 @@ unsafe fn encode_512(
     let working = unsafe { working.as_mut() };
     // SAFETY: `auth` and any proof nodes were separated and remain readable.
     let outcome = unsafe {
-        verify_512_with_authority(&prepared.signing, parsed, &prepared.payload, &auth, working)
+        verify_512_with_authority(&prepared.signing, parsed, &prepared.payload, auth, working)
     };
     working.zeroize();
     outcome?;
@@ -272,9 +272,9 @@ unsafe fn encode_1024(
     let mut working = crate::crypto::falcon::admit_verify_1024_scratch(scratch)?;
     let writable = [scratch.extent(), output.extent(), Extent::pointee(Some(written))];
     let borrowed = [Extent::pointee(Some(signer_address)), Extent::pointee(Some(authority_ptr))];
-    let _ = admission::separate_slices(&writable, &borrowed)?;
+    let separated = admission::separate_slices(&writable, &borrowed)?;
     // SAFETY: `authority_ptr` is admitted aligned and separated from writable buffers.
-    let auth = unsafe { authority_ptr.read() };
+    let auth = unsafe { authority_ptr.as_ref() };
     let nodes = if auth.kind == profile::SIGNING_AUTHORITY_STORAGE_PROOF {
         Some(auth.proof_nodes)
     } else {
@@ -288,7 +288,7 @@ unsafe fn encode_1024(
         output_written: written,
     };
     // SAFETY: `transaction` is admitted and all writable/borrowed buffers are checked.
-    let prepared = unsafe { profile::prepare_raw(transaction, &writable, &borrowed, &spec) }?;
+    let prepared = unsafe { profile::prepare_raw(transaction, &writable, separated, &spec) }?;
     // SAFETY: `signer_address` is admitted and separated from writable buffers; alignment is 1.
     let Falcon1024SignerAddress { bytes: addr_bytes } = unsafe { signer_address.as_ref() };
     let parsed = SignerAddress1024Ref::parse(addr_bytes)
@@ -299,7 +299,7 @@ unsafe fn encode_1024(
     let working = unsafe { working.as_mut() };
     // SAFETY: `auth` and any proof nodes were separated and remain readable.
     let outcome = unsafe {
-        verify_1024_with_authority(&prepared.signing, parsed, &prepared.payload, &auth, working)
+        verify_1024_with_authority(&prepared.signing, parsed, &prepared.payload, auth, working)
     };
     working.zeroize();
     outcome?;

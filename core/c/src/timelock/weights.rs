@@ -129,7 +129,6 @@ unsafe fn encode(
     let hotkey = admission::admitted(hotkey)?;
     admission::admitted_elements(uids.ptr, uids.len)?;
     admission::admitted_elements(values.ptr, values.len)?;
-    let _: Option<_> = output.extent().range().map_err(Status::extent)?;
     let separated = admission::separate(
         [output.extent(), Extent::pointee(Some(written))],
         [
