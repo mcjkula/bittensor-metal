@@ -131,23 +131,17 @@ fn encode_big_integer_into(value: u128, output: &mut [u8]) -> Result<usize, Enco
     let Some((slot, _)) = rest.split_at_mut_checked(len) else {
         return Err(EncodeError::OutputTooSmall);
     };
-    #[expect(
-        clippy::arithmetic_side_effects,
-        reason = "big-integer mode holds four to sixteen value bytes"
-    )]
+    // reason: `value > MAX_FOUR_BYTE_VALUE`, so `significant_len` is in `4..=16`.
     let length_byte =
-        (cast::truncate_u32_to_u8(significant_len) - BIG_INTEGER_MIN_BYTES) << MODE_BITS;
+        cast::truncate_u32_to_u8(significant_len).wrapping_sub(BIG_INTEGER_MIN_BYTES) << MODE_BITS;
     *first = length_byte | BIG_INTEGER_MODE;
     let le = value.to_le_bytes();
     if let Some((source, _)) = le.split_at_checked(len) {
         #[expect(clippy::disallowed_methods, reason = "both sides were split to `len`")]
         slot.copy_from_slice(source);
     }
-    #[expect(
-        clippy::arithmetic_side_effects,
-        reason = "at most seventeen: one length byte and sixteen value bytes"
-    )]
-    let written = SINGLE_BYTE_LEN + len;
+    // reason: `len` is in `4..=16`, so `SINGLE_BYTE_LEN + len` is in `5..=17`.
+    let written = SINGLE_BYTE_LEN.wrapping_add(len);
     Ok(written)
 }
 

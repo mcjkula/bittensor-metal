@@ -132,6 +132,7 @@ pub fn try_copy_array(source: &[u8], output: &mut [u8]) -> Result<(), ArrayLenEr
 /// zeros above.
 #[must_use]
 pub fn widen_u64<const BYTES: usize>(value: u64) -> [u8; BYTES] {
+    const { assert!(BYTES >= size_of::<u64>(), "widening target must hold at least a u64") };
     let mut bytes = [0_u8; BYTES];
     if let Some(low) = bytes.first_chunk_mut::<{ size_of::<u64>() }>() {
         *low = value.to_le_bytes();
@@ -246,6 +247,18 @@ mod tests {
         };
         assert_eq!(first, unsigned);
         assert_eq!(decode::<[u8; U256_BYTES]>(rest), Ok((signed, &[][..])));
+    }
+
+    #[test]
+    fn widen_and_narrow_u64_round_trip_at_u64_u128_and_u256_widths() {
+        let value = 0x0123_4567_89AB_CDEF_u64;
+        let wide8 = widen_u64::<8>(value);
+        let wide16 = widen_u64::<U128_BYTES>(value);
+        let wide32 = widen_u64::<U256_BYTES>(value);
+        assert_eq!(wide8, value.to_le_bytes());
+        assert_eq!(narrow_u64(&wide8), Some(value));
+        assert_eq!(narrow_u64(&wide16), Some(value));
+        assert_eq!(narrow_u64(&wide32), Some(value));
     }
 
     #[test]

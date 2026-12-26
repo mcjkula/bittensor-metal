@@ -13,26 +13,24 @@ const _: () = assert!(
      or enable +dit,+sb",
 );
 
-/// Sets DIT and issues SB unless DIT is set already, and returns whether
-/// DIT was set before.
+/// Sets DIT and issues SB unconditionally, and returns whether DIT was set
+/// before.
 pub(crate) fn enable() -> bool {
     let previous: u64;
-    // SAFETY: `mrs` copies the DIT register into one general register and writes nothing else.
-    // The block keeps its memory clobber, so no access to a secret moves above the read of the
-    // mode that protects it.
-    unsafe { asm!("mrs {0}, DIT", out(reg) previous, options(nostack, preserves_flags)) };
-    let was_enabled = (previous & DIT_BIT) != 0;
-    if !was_enabled {
-        // SAFETY: setting DIT changes only the timing of later data-processing instructions,
-        // which no longer depends on their operands; no register, flag or memory the program
-        // reads changes. The memory clobber keeps every access to a secret below the switch.
-        unsafe { asm!("msr DIT, #1", options(nostack, preserves_flags)) };
-        // SAFETY: `sb` only stops later instructions from running speculatively until it completes,
-        // so none of them runs before the mode holds. The memory clobber keeps every access to a
-        // secret below the barrier.
-        unsafe { asm!("sb", options(nostack, preserves_flags)) };
+    // SAFETY: `mrs` copies the DIT register into one general register, `msr DIT, #1` changes only
+    // the timing of later data-processing instructions, and `sb` stops later instructions from
+    // running speculatively until it completes; no other register, flag or memory the program
+    // reads changes. The memory clobber keeps every access to a secret below the barrier.
+    unsafe {
+        asm!(
+            "mrs {0}, DIT",
+            "msr DIT, #1",
+            "sb",
+            out(reg) previous,
+            options(nostack, preserves_flags),
+        );
     }
-    was_enabled
+    (previous & DIT_BIT) != 0
 }
 
 /// Clears DIT.

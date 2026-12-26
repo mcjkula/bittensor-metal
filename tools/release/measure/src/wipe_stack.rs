@@ -123,6 +123,8 @@ struct Function {
     push_bytes: u32,
     /// Stack bytes decremented by immediate `sub sp` instructions.
     sub_sp_bytes: u32,
+    /// Distinct direct non-call branch (`b`, `b.w`, `b.n`) target addresses outside this function.
+    tail_branches: BTreeSet<u32>,
 }
 
 /// One monomorphized `timing::wipe_stack::<WORDS>` instantiation found in the ELF.
@@ -199,6 +201,15 @@ enum CalleeScope {
     MulAddInlined,
     /// `crypto::suri::derive_seed_path_into`: checks the documented 20-byte residue floor.
     SuriSeedPath,
+}
+
+/// Whether a direct control-flow transfer preserves or pops the caller's stack frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BranchKind {
+    /// A call with link (`bl`, `bl.w`) that keeps the caller's frame live.
+    Call,
+    /// An unconditional branch (`b`, `b.w`, `b.n`) used for jumps or sibling tail calls.
+    Tail,
 }
 
 /// Runs `measure check-wipe-stack`.
@@ -292,6 +303,7 @@ fn parse_disassembly(disassembly: &str) -> Result<BTreeMap<u32, Function>, RunEr
                     name: String::from(name),
                     push_bytes: 0,
                     sub_sp_bytes: 0,
+                    tail_branches: BTreeSet::new(),
                 });
             }
             current_address = Some(address);
@@ -339,13 +351,16 @@ fn parse_instruction_line(line: &str, function: &mut Function) -> Result<(), Run
     } else if let Some(sub_delta) = parse_sub_sp_bytes(mnemonic, operands) {
         function.sub_sp_bytes =
             function.sub_sp_bytes.checked_add(sub_delta).ok_or(RunError::AddressOverflow)?;
-    } else if let Some(target) = parse_branch_target(mnemonic, operands)
+    } else if let Some((kind, target)) = parse_branch_target(mnemonic, operands)
         && target != function.address
     {
         if !function.calls.contains(&target) && function.calls.len() >= MAX_CALLS_PER_FUNCTION {
             return Err(RunError::TooManyBudgetEntries(Location::ElfImage));
         }
         let _: bool = function.calls.insert(target);
+        if kind == BranchKind::Tail {
+            let _: bool = function.tail_branches.insert(target);
+        }
     }
     Ok(())
 }
@@ -466,16 +481,19 @@ fn parse_immediate_u32(token: &str) -> Option<u32> {
     if let Some(hex) = hex { u32::from_str_radix(hex, 16).ok() } else { token.parse::<u32>().ok() }
 }
 
-/// Extracts the target address of a direct branch or call instruction.
-fn parse_branch_target(mnemonic: &str, operands: &str) -> Option<u32> {
-    if !matches!(mnemonic, "bl" | "bl.w" | "b" | "b.w" | "b.n") {
-        return None;
-    }
+/// Extracts the kind and target address of a direct branch or call instruction.
+fn parse_branch_target(mnemonic: &str, operands: &str) -> Option<(BranchKind, u32)> {
+    let kind = match mnemonic {
+        "bl" | "bl.w" => BranchKind::Call,
+        "b" | "b.w" | "b.n" => BranchKind::Tail,
+        _ => return None,
+    };
     let raw_target = operands.split_ascii_whitespace().next()?;
     if raw_target.is_empty() || !raw_target.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return None;
     }
-    u32::from_str_radix(raw_target, 16).ok()
+    let target = u32::from_str_radix(raw_target, 16).ok()?;
+    Some((kind, target))
 }
 
 /// Parses `WORDS` from a demangled `timing::wipe_stack::<WORDS>` symbol name.
@@ -728,9 +746,13 @@ fn enqueue_parents(
 
 /// Selects the sufficiency scope for `caller_name` calling `timing::wipe_stack::<words>`.
 fn callee_scope(caller_name: &str, words: u32) -> CalleeScope {
-    if caller_name.starts_with("timelock::ibe::decrypt::") {
+    if caller_name.starts_with("timelock::ibe::decrypt::")
+        || caller_name.starts_with("timelock::ibe::decrypt_with::")
+    {
         CalleeScope::IbeDecrypt
-    } else if caller_name.starts_with("timelock::ibe::encrypt::") {
+    } else if caller_name.starts_with("timelock::ibe::encrypt::")
+        || caller_name.starts_with("timelock::ibe::encrypt_with::")
+    {
         CalleeScope::IbeEncrypt
     } else if words == MUL_ADD_WORDS
         && matches!(caller_name, "crypto::ed25519::sign_into" | "<crypto::sr25519::Keypair>::sign")
@@ -770,6 +792,12 @@ fn check_call_site(
     let mut failures: Vec<String> = Vec::new();
     if !inst.calls_wipe_words || inst.sub_sp_bytes < inst.wipe_bytes || inst.words == 0_u32 {
         failures.push(format!("wipe_stack::<{}> instantiation is invalid", inst.words));
+    }
+    if caller.tail_branches.contains(&inst.address) {
+        failures.push(format!(
+            "tail-call branch to wipe_stack::<{}> pops caller frame before wiping",
+            inst.words
+        ));
     }
 
     let callee_depth = check_sufficiency(
@@ -1183,6 +1211,48 @@ mod tests {
         assert_eq!(site.caller_frame, 40);
         assert_eq!(site.entry_depth, 1152);
         assert_eq!(site.callee_depth, 276);
+    }
+
+    #[test]
+    fn verify_functions_rejects_tail_call_branch_to_wipe_stack() {
+        let sample = concat!(
+            "00001000 <secret_op>:\n",
+            "    1000:\tb580      \tpush\t{r7, lr}\n",
+            "    1002:\tf000 f800 \tbl\t2000 <secret_leaf>\n",
+            "    1006:\te8bd 4080 \tldmia.w\tsp!, {r7, lr}\n",
+            "    100a:\tf000 b800 \tb.w\t3000 <timing::wipe_stack::<64>>\n\n",
+            "00002000 <secret_leaf>:\n",
+            "    2000:\tb580      \tpush\t{r7, lr}\n",
+            "    2002:\tb08e      \tsub\tsp, #56\n",
+            "    2004:\tb00e      \tadd\tsp, #56\n",
+            "    2006:\te8bd 4080 \tldmia.w\tsp!, {r7, lr}\n",
+            "    200a:\tf000 b800 \tb.w\t5000 <tail_helper>\n\n",
+            "00003000 <timing::wipe_stack::<64>>:\n",
+            "    3000:\tb580      \tpush\t{r7, lr}\n",
+            "    3002:\tf5ad 7d80 \tsub.w\tsp, sp, #256\n",
+            "    3006:\tf000 f800 \tbl\t4000 <timing::wipe_words>\n",
+            "    300a:\tbd80      \tpop\t{r7, pc}\n\n",
+            "00004000 <timing::wipe_words>:\n",
+            "    4000:\tb580      \tpush\t{r7, lr}\n",
+            "    4002:\tbd80      \tpop\t{r7, pc}\n\n",
+            "00005000 <tail_helper>:\n",
+            "    5000:\tb580      \tpush\t{r7, lr}\n",
+            "    5002:\tb086      \tsub\tsp, #24\n",
+            "    5004:\tb006      \tadd\tsp, #24\n",
+            "    5006:\tbd80      \tpop\t{r7, pc}\n",
+        );
+        let functions = parse_disassembly(sample).unwrap();
+        let report = verify_functions(&functions, DEFAULT_STACK_CEILING).unwrap();
+        assert_eq!(report.failure_count(), 1);
+        let site = report.sites.first().unwrap();
+        // secret_leaf(64) + tail_helper(32) = 96 B, proving non-wipe_stack tail-calls are tracked.
+        assert_eq!(site.callee_depth, 96);
+        assert_eq!(
+            site.failures,
+            vec![String::from(
+                "tail-call branch to wipe_stack::<64> pops caller frame before wiping"
+            )]
+        );
     }
 
     #[test]
