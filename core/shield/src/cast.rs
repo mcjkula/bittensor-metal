@@ -47,18 +47,6 @@ pub(crate) const fn widen_u8_to_usize(value: u8) -> usize {
     wide
 }
 
-/// The low 32 bits of `value`.
-#[cfg(not(target_pointer_width = "64"))]
-pub(crate) const fn truncate_u128_to_u32(value: u128) -> u32 {
-    #[expect(
-        clippy::as_conversions,
-        clippy::cast_possible_truncation,
-        reason = "truncation: the low 32 bits are the result"
-    )]
-    let low = value as u32;
-    low
-}
-
 /// The low 64 bits of `value`.
 #[cfg(target_pointer_width = "64")]
 pub(crate) const fn truncate_u128_to_u64(value: u128) -> u64 {
@@ -133,13 +121,6 @@ mod tests {
         for value in [0, 1, 3, u8::MAX] {
             assert_eq!(widen_u8_to_usize(value), usize::from(value));
         }
-    }
-
-    #[cfg(not(target_pointer_width = "64"))]
-    #[test]
-    fn truncate_u128_to_u32_keeps_the_low_bits() {
-        assert_eq!(truncate_u128_to_u32(u128::MAX), u32::MAX);
-        assert_eq!(truncate_u128_to_u32((1 << 96) | 7), 7);
     }
 
     #[cfg(target_pointer_width = "64")]

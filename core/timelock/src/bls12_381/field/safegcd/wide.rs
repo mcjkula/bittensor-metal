@@ -3,6 +3,7 @@
 use timing::Choice;
 
 use crate::bls12_381::field::{self, montgomery};
+use crate::wipe;
 
 /// Limbs of a 7-limb intermediate signed product (`< 2^447`).
 const EXT_LIMBS: usize = field::FP_LIMBS + 1;
@@ -68,62 +69,6 @@ fn divsteps62(mut delta: i64, mut f: u64, mut g: u64) -> (i64, [i64; MATRIX_LEN]
     (delta, [u, v, q, r])
 }
 
-/// Two's-complement negates an `N`-limb value iff `mask == u64::MAX`.
-fn conditional_negate<const N: usize>(value: &[u64; N], mask: u64) -> [u64; N] {
-    let mut output = [0_u64; N];
-    let mut carry = (mask & 1) != 0;
-    // reason: both arrays hold `N` limbs by their types.
-    for (slot, &word) in output.iter_mut().zip(value) {
-        (*slot, carry) = (word ^ mask).carrying_add(0, carry);
-    }
-    output
-}
-
-/// Multiplies an unsigned 6-limb value by `factor` into 7 limbs.
-fn mul_unsigned_6(value: &[u64; field::FP_LIMBS], factor: u64) -> [u64; EXT_LIMBS] {
-    let mut output = [0_u64; EXT_LIMBS];
-    let mut carry: u64 = 0;
-    let [body @ .., top] = &mut output;
-    // reason: `body` and `value` both hold `FP_LIMBS` limbs.
-    for (slot, &word) in body.iter_mut().zip(value) {
-        *slot = montgomery::multiply_accumulate(0, word, factor, &mut carry);
-    }
-    *top = carry;
-    output
-}
-
-/// Multiplies signed `coeff` (`|coeff| <= 2^62`) by signed 6-limb `value` (`|value| < 2^381`).
-fn signed_mul_signed_6(coeff: i64, value: &[u64; field::FP_LIMBS]) -> [u64; EXT_LIMBS] {
-    let coeff_neg = (coeff >> 63_u32).cast_unsigned();
-    // reason: `|coeff| <= 2^62`, so `abs(coeff)` fits in `u64`.
-    let coeff_abs = (coeff.cast_unsigned() ^ coeff_neg).wrapping_sub(coeff_neg);
-    let [.., top] = *value;
-    let value_neg = (top.cast_signed() >> 63_u32).cast_unsigned();
-    let value_abs = conditional_negate(value, value_neg);
-    let prod = mul_unsigned_6(&value_abs, coeff_abs);
-    conditional_negate(&prod, coeff_neg ^ value_neg)
-}
-
-/// Multiplies signed `coeff` (`|coeff| <= 2^62`) by unsigned 6-limb `value` (`< p`).
-fn signed_mul_unsigned_6(coeff: i64, value: &[u64; field::FP_LIMBS]) -> [u64; EXT_LIMBS] {
-    let coeff_neg = (coeff >> 63_u32).cast_unsigned();
-    // reason: `|coeff| <= 2^62`, so `abs(coeff)` fits in `u64`.
-    let coeff_abs = (coeff.cast_unsigned() ^ coeff_neg).wrapping_sub(coeff_neg);
-    let prod = mul_unsigned_6(value, coeff_abs);
-    conditional_negate(&prod, coeff_neg)
-}
-
-/// Adds two 7-limb two's-complement values.
-fn add_7(left: &[u64; EXT_LIMBS], right: &[u64; EXT_LIMBS]) -> [u64; EXT_LIMBS] {
-    let mut output = [0_u64; EXT_LIMBS];
-    let mut carry = false;
-    // reason: all three arrays hold `EXT_LIMBS` limbs by their types.
-    for ((slot, &left_word), &right_word) in output.iter_mut().zip(left).zip(right) {
-        (*slot, carry) = left_word.carrying_add(right_word, carry);
-    }
-    output
-}
-
 /// Shifts an exact-multiple-of-2^62 signed 7-limb value right by 62 bits into 6 signed limbs.
 const fn shr_62(value: &[u64; EXT_LIMBS]) -> [u64; field::FP_LIMBS] {
     let [w0, w1, w2, w3, w4, w5, w6] = *value;
@@ -137,7 +82,7 @@ const fn shr_62(value: &[u64; EXT_LIMBS]) -> [u64; field::FP_LIMBS] {
     ]
 }
 
-/// Computes `(u * f + v * g) / 2^62` in signed 6-limb two's complement.
+/// Computes `(u * f + v * g) / 2^62` in signed 6-limb two's complement via a single `i128` pass.
 #[expect(clippy::min_ident_chars, reason = "u, v, f, g match Bernstein-Yang matrix row")]
 fn update_fg_row(
     u: i64,
@@ -145,11 +90,74 @@ fn update_fg_row(
     v: i64,
     g: &[u64; field::FP_LIMBS],
 ) -> [u64; field::FP_LIMBS] {
-    let sum = add_7(&signed_mul_signed_6(u, f), &signed_mul_signed_6(v, g));
-    shr_62(&sum)
+    let u_wide = i128::from(u);
+    let v_wide = i128::from(v);
+    let [f_low @ .., f_top] = *f;
+    let [g_low @ .., g_top] = *g;
+    let mut sum_limbs = [0_u64; EXT_LIMBS];
+    let [body @ .., top5, top6] = &mut sum_limbs;
+    let mut carry: i128 = 0;
+    // reason: `body`, `f_low`, and `g_low` all hold the 5 unsigned lower limbs.
+    for ((slot, fl), gl) in body.iter_mut().zip(f_low).zip(g_low) {
+        // reason: `|u| + |v| <= 2^62`, so `|carry + u*fl + v*gl| <= 2^126 < i128::MAX`.
+        let sum = carry
+            .wrapping_add(u_wide.wrapping_mul(i128::from(fl)))
+            .wrapping_add(v_wide.wrapping_mul(i128::from(gl)));
+        *slot = montgomery::low_word(sum.cast_unsigned());
+        carry = sum >> u64::BITS;
+    }
+    // reason: top limbs are signed with magnitude `< 2^61`, so `|top| < 2^124`.
+    let top = carry
+        .wrapping_add(u_wide.wrapping_mul(i128::from(f_top.cast_signed())))
+        .wrapping_add(v_wide.wrapping_mul(i128::from(g_top.cast_signed())));
+    *top5 = montgomery::low_word(top.cast_unsigned());
+    *top6 = montgomery::low_word((top >> u64::BITS).cast_unsigned());
+    shr_62(&sum_limbs)
 }
 
-/// Computes `(u * d + v * e) / 2^62 mod p`, canonical in `[0, p)`.
+/// Finishes `update_de_*`: shifts right by 62 bits and reduces `(-p, 2p)` into `[0, p)`.
+fn finish_de(aligned: &[u64; EXT_LIMBS]) -> [u64; field::FP_LIMBS] {
+    let shifted = shr_62(aligned);
+    let [.., top] = shifted;
+    let is_neg = Choice::from_low_bit(montgomery::low_byte(top >> 63_u32));
+    let addend = timing::select(*montgomery::FP_MODULUS.limbs(), [0; field::FP_LIMBS], is_neg);
+    let nonneg = montgomery::add_unreduced_fp(&shifted, &addend);
+    montgomery::conditional_subtract(&nonneg, &montgomery::FP_MODULUS)
+}
+
+/// Computes `(v * e) / 2^62 mod p`, canonical in `[0, p)`, for batch 0 where `d == 0`.
+#[expect(clippy::min_ident_chars, reason = "v and e match Bernstein-Yang matrix row")]
+fn update_de_single(v: i64, e: &[u64; field::FP_LIMBS]) -> [u64; field::FP_LIMBS] {
+    let v_wide = i128::from(v);
+    let [e0, e_tail @ ..] = *e;
+    let [m0, m_tail @ ..] = *montgomery::FP_MODULUS.limbs();
+    // reason: `|v| <= 2^62`, so `|v * e0| < 2^126`.
+    let raw0 = v_wide.wrapping_mul(i128::from(e0));
+    // reason: the Montgomery reduction modulo 2^62 intentionally wraps modulo 2^64 before masking.
+    let factor = montgomery::low_word(raw0.cast_unsigned())
+        .wrapping_mul(montgomery::FP_MODULUS.inverse())
+        & MASK_62;
+    let f_wide = i128::from(factor);
+    // reason: `|raw0| < 2^126` and `0 <= factor * m0 < 2^126`, so `sum0` fits `i128`.
+    let sum0 = raw0.wrapping_add(f_wide.wrapping_mul(i128::from(m0)));
+    let mut sum_limbs = [0_u64; EXT_LIMBS];
+    let [first, mid @ .., top] = &mut sum_limbs;
+    *first = montgomery::low_word(sum0.cast_unsigned());
+    let mut carry = sum0 >> u64::BITS;
+    // reason: `mid`, `e_tail`, and `m_tail` all hold `FP_LIMBS - 1` limbs.
+    for ((slot, el), ml) in mid.iter_mut().zip(e_tail).zip(m_tail) {
+        // reason: `carry in [-2^62, 2^63 - 1]` and `|v| + factor < 2^63`, so `sum` fits `i128`.
+        let sum = carry
+            .wrapping_add(v_wide.wrapping_mul(i128::from(el)))
+            .wrapping_add(f_wide.wrapping_mul(i128::from(ml)));
+        *slot = montgomery::low_word(sum.cast_unsigned());
+        carry = sum >> u64::BITS;
+    }
+    *top = montgomery::low_word(carry.cast_unsigned());
+    finish_de(&sum_limbs)
+}
+
+/// Computes `(u * d + v * e) / 2^62 mod p`, canonical in `[0, p)`, via a fused `i128` pass.
 #[expect(clippy::min_ident_chars, reason = "u, v, d, e match Bernstein-Yang matrix row")]
 fn update_de_row(
     u: i64,
@@ -157,17 +165,37 @@ fn update_de_row(
     v: i64,
     e: &[u64; field::FP_LIMBS],
 ) -> [u64; field::FP_LIMBS] {
-    let sum = add_7(&signed_mul_unsigned_6(u, d), &signed_mul_unsigned_6(v, e));
-    let [low, ..] = sum;
+    let u_wide = i128::from(u);
+    let v_wide = i128::from(v);
+    let [d0, d_tail @ ..] = *d;
+    let [e0, e_tail @ ..] = *e;
+    let [m0, m_tail @ ..] = *montgomery::FP_MODULUS.limbs();
+    // reason: `|u| + |v| <= 2^62`, so `|u * d0 + v * e0| < 2^126`.
+    let raw0 =
+        u_wide.wrapping_mul(i128::from(d0)).wrapping_add(v_wide.wrapping_mul(i128::from(e0)));
     // reason: the Montgomery reduction modulo 2^62 intentionally wraps modulo 2^64 before masking.
-    let factor = low.wrapping_mul(montgomery::FP_MODULUS.inverse()) & MASK_62;
-    let aligned = add_7(&sum, &mul_unsigned_6(montgomery::FP_MODULUS.limbs(), factor));
-    let shifted = shr_62(&aligned);
-    let [.., top] = shifted;
-    let is_neg = Choice::from_low_bit(montgomery::low_byte(top >> 63_u32));
-    let addend = timing::select(*montgomery::FP_MODULUS.limbs(), [0; field::FP_LIMBS], is_neg);
-    let nonneg = montgomery::add_unreduced_fp(&shifted, &addend);
-    montgomery::conditional_subtract(&nonneg, &montgomery::FP_MODULUS)
+    let factor = montgomery::low_word(raw0.cast_unsigned())
+        .wrapping_mul(montgomery::FP_MODULUS.inverse())
+        & MASK_62;
+    let f_wide = i128::from(factor);
+    // reason: `|raw0| < 2^126` and `0 <= factor * m0 < 2^126`, so `sum0` fits `i128`.
+    let sum0 = raw0.wrapping_add(f_wide.wrapping_mul(i128::from(m0)));
+    let mut sum_limbs = [0_u64; EXT_LIMBS];
+    let [first, mid @ .., top] = &mut sum_limbs;
+    *first = montgomery::low_word(sum0.cast_unsigned());
+    let mut carry = sum0 >> u64::BITS;
+    // reason: `mid`, `d_tail`, `e_tail`, and `m_tail` all hold `FP_LIMBS - 1` limbs.
+    for (((slot, dl), el), ml) in mid.iter_mut().zip(d_tail).zip(e_tail).zip(m_tail) {
+        // reason: `carry in [-2^62, 2^63 - 1]` and `|u| + |v| + factor < 2^63`, so `sum` fits `i128`.
+        let sum = carry
+            .wrapping_add(u_wide.wrapping_mul(i128::from(dl)))
+            .wrapping_add(v_wide.wrapping_mul(i128::from(el)))
+            .wrapping_add(f_wide.wrapping_mul(i128::from(ml)));
+        *slot = montgomery::low_word(sum.cast_unsigned());
+        carry = sum >> u64::BITS;
+    }
+    *top = montgomery::low_word(carry.cast_unsigned());
+    finish_de(&sum_limbs)
 }
 
 /// Returns the Montgomery-form inverse of nonzero `value` in constant time.
@@ -177,15 +205,24 @@ fn update_de_row(
     reason = "f, g, d, e, u, v, q, r are the standard Bernstein-Yang safegcd variables"
 )]
 pub(crate) fn invert_fp(value: &[u64; field::FP_LIMBS]) -> [u64; field::FP_LIMBS] {
-    let mut delta: i64 = 1;
     let mut f = *montgomery::FP_MODULUS.limbs();
     let mut g = *value;
-    let mut d = [0_u64; field::FP_LIMBS];
     let mut e = *montgomery::FP_MODULUS.r2();
-    for _ in 0..BATCHES {
-        let [f0, ..] = f;
-        let [g0, ..] = g;
-        let (next_delta, [u, v, q, r]) = divsteps62(delta, f0, g0);
+
+    let [f0, ..] = f;
+    let [g0, ..] = g;
+    let (mut delta, [u0, v0, q0, r0]) = divsteps62(1, f0, g0);
+    let next_f0 = update_fg_row(u0, &f, v0, &g);
+    let next_g0 = update_fg_row(q0, &f, r0, &g);
+    f = next_f0;
+    g = next_g0;
+    let mut d = update_de_single(v0, &e);
+    e = update_de_single(r0, &e);
+
+    for _ in 1..(BATCHES - 1) {
+        let [fl, ..] = f;
+        let [gl, ..] = g;
+        let (next_delta, [u, v, q, r]) = divsteps62(delta, fl, gl);
         delta = next_delta;
         let next_f = update_fg_row(u, &f, v, &g);
         let next_g = update_fg_row(q, &f, r, &g);
@@ -196,8 +233,21 @@ pub(crate) fn invert_fp(value: &[u64; field::FP_LIMBS]) -> [u64; field::FP_LIMBS
         d = next_d;
         e = next_e;
     }
+
+    let [fl, ..] = f;
+    let [gl, ..] = g;
+    let (_, [u, v, _, _]) = divsteps62(delta, fl, gl);
+    f = update_fg_row(u, &f, v, &g);
+    d = update_de_row(u, &d, v, &e);
+
     let [.., f_top] = f;
     let neg_f = Choice::from_low_bit(montgomery::low_byte(f_top >> 63_u32));
-    let neg_d = montgomery::sub(&[0; field::FP_LIMBS], &d, &montgomery::FP_MODULUS);
-    timing::select(neg_d, d, neg_f)
+    let mut neg_d = montgomery::sub(&[0; field::FP_LIMBS], &d, &montgomery::FP_MODULUS);
+    let result = timing::select(neg_d, d, neg_f);
+    wipe::words(&mut f);
+    wipe::words(&mut g);
+    wipe::words(&mut d);
+    wipe::words(&mut e);
+    wipe::words(&mut neg_d);
+    result
 }

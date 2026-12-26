@@ -12,7 +12,7 @@ use crate::bls12_381::jacobian::{
 };
 
 /// Elements of Fp in the scratch of a secret inversion.
-const INVERSE_VALUES: usize = 5;
+const INVERSE_VALUES: usize = 2;
 
 /// An element c0 + c1 u of Fp2.
 #[derive(Debug, Clone, Copy)]
@@ -144,14 +144,14 @@ impl Fp2 {
         scratch: &mut SecretScratch,
         output: &mut Self,
     ) -> Result<(), InverseError> {
-        let [real_square, imaginary_square, norm, norm_inverse, negated] = &mut scratch.values;
-        *real_square = value.c0.square_in_timing();
-        *imaginary_square = value.c1.square_in_timing();
-        *norm = real_square.add_in_timing(imaginary_square);
-        *norm_inverse = norm.inverse_direct_in_timing(&mut scratch.field)?;
-        output.c0 = value.c0.mul_in_timing(norm_inverse);
-        *negated = value.c1.neg_in_timing();
-        output.c1 = negated.mul_in_timing(norm_inverse);
+        let [t0, t1] = &mut scratch.values;
+        *t0 = value.c0.square_in_timing();
+        *t1 = value.c1.square_in_timing();
+        *t0 = t0.add_in_timing(t1);
+        *t1 = t0.inverse_direct_in_timing(&mut scratch.field)?;
+        output.c0 = value.c0.mul_in_timing(t1);
+        *t0 = value.c1.neg_in_timing();
+        output.c1 = t0.mul_in_timing(t1);
         Ok(())
     }
 
@@ -207,44 +207,41 @@ impl Fp2 {
         Self { c0: self.c0.sub_in_timing(&self.c1), c1: self.c0.add_in_timing(&self.c1) }
     }
 
-    /// Returns a square root of the element.
+    /// Returns a square root of the element in two `Fp` exponentiations and zero inversions.
     pub fn sqrt(&self) -> Result<Self, SqrtError> {
         let _timing_guard = DataIndependentTiming::enable();
         if self.zero_flag_in_timing() != 0 {
             return Ok(Self::ZERO);
         }
-        if self.c1.zero_flag_in_timing() != 0 {
-            return match self.c0.sqrt() {
-                Ok(c0) => Ok(Self { c0, c1: Fp::ZERO }),
-                Err(SqrtError::NoSquareRoot) => {
-                    Ok(Self { c0: Fp::ZERO, c1: self.c0.neg_in_timing().sqrt()? })
-                }
-            };
-        }
-        let alpha = self.c0.square_in_timing().add_in_timing(&self.c1.square_in_timing()).sqrt()?;
-        let delta = self.c0.add_in_timing(&alpha).div2_in_timing();
-        let c0 = match delta.sqrt() {
-            Ok(root) => root,
-            Err(SqrtError::NoSquareRoot) => {
-                self.c0.sub_in_timing(&alpha).div2_in_timing().sqrt()?
-            }
-        };
-        let c1 = self.c1.mul_in_timing(
-            &c0.add_in_timing(&c0)
-                .inverse()
-                .map_err(|InverseError::NotInvertible| SqrtError::NoSquareRoot)?,
-        );
-        let candidate = Self { c0, c1 };
-        if !candidate.square_in_timing().eql(self) {
+        let norm = self.c0.square_in_timing().add_in_timing(&self.c1.square_in_timing());
+        let alpha = norm.mul_in_timing(&norm.pow_pm3_div4_in_timing());
+        if !alpha.square_in_timing().eql(&norm) {
             return Err(SqrtError::NoSquareRoot);
         }
-        Ok(candidate)
+        let mut delta = self.c0.add_in_timing(&alpha).div2_in_timing();
+        if delta.zero_flag_in_timing() != 0 {
+            delta = self.c0.sub_in_timing(&alpha).div2_in_timing();
+        }
+        let inv_root = delta.pow_pm3_div4_in_timing();
+        let root = delta.mul_in_timing(&inv_root);
+        let imag = self.c1.div2_in_timing().mul_in_timing(&inv_root);
+        if root.square_in_timing().eql(&delta) {
+            Ok(Self { c0: root, c1: imag })
+        } else {
+            Ok(Self { c0: imag, c1: root.neg_in_timing() })
+        }
     }
 
     /// Returns the sign arkworks writes in a compressed G2 point: whether c1 is above (p - 1) / 2,
     /// or c1 is zero and c0 is.
     pub fn ark_sort(&self) -> bool {
         self.c1.ark_sort() | (self.c1.eql(&Fp::ZERO) & self.c0.ark_sort())
+    }
+
+    /// Adds `other` into `self` in place, for a caller that holds the timing mode.
+    pub(crate) fn add_assign_in_timing(&mut self, other: &Self) {
+        self.c0 = self.c0.add_in_timing(&other.c0);
+        self.c1 = self.c1.add_in_timing(&other.c1);
     }
 }
 
@@ -405,10 +402,15 @@ impl SecretField for Fp2 {
         }
     }
 
-    /// [`SecretField::select_assign_in_timing`] by coordinate.
+    /// [`SecretField::select_assign_mask_in_timing`] by coordinate.
+    fn select_assign_mask_in_timing(&mut self, mask: u64, selected: &Self) {
+        self.c0.select_assign_mask_in_timing(mask, &selected.c0);
+        self.c1.select_assign_mask_in_timing(mask, &selected.c1);
+    }
+
+    /// [`SecretField::select_assign_in_timing`] with one timing barrier for both coordinates.
     fn select_assign_in_timing(&mut self, on: u64, selected: &Self) {
-        self.c0.select_assign_in_timing(on, &selected.c0);
-        self.c1.select_assign_in_timing(on, &selected.c1);
+        self.select_assign_mask_in_timing(montgomery::select_mask(on), selected);
     }
 
     /// Returns the inverse of a secret element, for a caller that holds the timing mode.

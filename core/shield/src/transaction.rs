@@ -10,7 +10,7 @@ use crypto::ss58;
 use metadata::decode::QueryError;
 use metadata::decode::directory::PalletCallRef;
 use metadata::proof::ProofError;
-use metadata::proof::parts::Parts;
+use metadata::proof::parts::{Parts, TransactionExtension};
 use metadata::registry::field::{Field, Fields};
 use metadata::registry::wire::ViewError;
 use metadata::registry::{Primitive, TypeDef, TypeId};
@@ -432,11 +432,11 @@ pub fn call_encoding<'bytes, R: Resolver<'bytes> + ?Sized>(
 }
 
 /// Returns the bytes of an outer call that carries a `ciphertext_len`-byte ciphertext, or `None`
-/// when the length overflows.
+/// when the length exceeds SCALE's `u32` sequence domain or overflows `usize`.
 #[must_use]
 pub fn call_len(ciphertext_len: usize) -> Option<usize> {
-    let length = compact::byte_len(u128::try_from(ciphertext_len).ok()?);
-    CALL_INDEX_BYTES.checked_add(length)?.checked_add(ciphertext_len)
+    let sequence_len = sequence::byte_len::<u8>(ciphertext_len).ok()?;
+    CALL_INDEX_BYTES.checked_add(sequence_len)
 }
 
 /// Returns the sizes of a classical Shield transaction assuming the longest classical signature
@@ -631,15 +631,7 @@ pub fn nonce(parts: &Parts<'_>) -> Result<u32, NonceError> {
         .extension_by_identifier(CHECK_NONCE)
         .map_err(NonceError::InvalidProof)?
         .ok_or(NonceError::MetadataMismatch)?;
-    if !extension.implicit.is_empty() {
-        return Err(NonceError::MetadataMismatch);
-    }
-    let (value, rest) = compact::decode::<u32>(extension.explicit)
-        .map_err(|_undecoded| NonceError::MetadataMismatch)?;
-    if !rest.is_empty() {
-        return Err(NonceError::MetadataMismatch);
-    }
-    Ok(value)
+    decode_nonce(&extension)
 }
 
 /// Returns the nonce of `parts`' `CheckNonce` extension once its type is Subtensor's
@@ -662,7 +654,20 @@ pub fn checked_nonce(parts: &Parts<'_>) -> Result<u32, NonceError> {
         return Err(NonceError::MetadataMismatch);
     };
     schema::require_primitive(view, nonce_type, Primitive::U32).map_err(NonceError::InvalidType)?;
-    nonce(parts)
+    decode_nonce(&extension)
+}
+
+/// Decodes the compact `u32` nonce from a `CheckNonce` extension whose implicit bytes are empty.
+fn decode_nonce(extension: &TransactionExtension<'_>) -> Result<u32, NonceError> {
+    if !extension.implicit.is_empty() {
+        return Err(NonceError::MetadataMismatch);
+    }
+    let (value, rest) = compact::decode::<u32>(extension.explicit)
+        .map_err(|_undecoded| NonceError::MetadataMismatch)?;
+    if !rest.is_empty() {
+        return Err(NonceError::MetadataMismatch);
+    }
+    Ok(value)
 }
 
 /// Validates the standalone invariants of one transaction's [`AccountAuthority`] and returns its
@@ -682,26 +687,22 @@ fn validate_account_authority(
             Ok(mode)
         }
         AccountAuthority::PostQuantum(pq) => {
-            if pq.profile.is_rotating() {
-                let _: u64 = validate_rotating_authority(
+            let _: u64 = if pq.profile.is_rotating() {
+                validate_rotating_authority(
                     pq.generation,
                     pq.current_commitment,
                     pq.next_commitment,
-                )?;
+                )?
             } else {
-                let _: &[u8; pq_descriptor::COMMITMENT_BYTES] = validate_fixed_authority(
-                    pq.generation,
-                    pq.current_commitment,
-                    pq.next_commitment,
-                )?;
-            }
+                validate_fixed_authority(pq.generation, pq.current_commitment, pq.next_commitment)?
+            };
             Ok(mode)
         }
     }
 }
 
-/// Validates standalone rotating invariants: non-exhausted generation and distinct non-zero
-/// commitments, returning the next generation (`generation + 1`).
+/// Validates standalone rotating invariants (non-exhausted generation and distinct non-zero
+/// commitments) and returns the next generation.
 fn validate_rotating_authority<const N: usize>(
     generation: u64,
     current_commitment: &[u8; N],
@@ -719,13 +720,13 @@ fn validate_rotating_authority<const N: usize>(
     Ok(next_generation)
 }
 
-/// Validates standalone fixed post-quantum invariants: generation `0`, non-zero commitment, and
-/// `next_commitment == current_commitment`, returning the validated commitment.
-fn validate_fixed_authority<'bytes>(
+/// Validates standalone fixed post-quantum invariants (generation `0`, non-zero commitment, and
+/// `next_commitment == current_commitment`) and returns the validated generation.
+fn validate_fixed_authority(
     generation: u64,
-    current_commitment: &'bytes [u8; pq_descriptor::COMMITMENT_BYTES],
+    current_commitment: &[u8; pq_descriptor::COMMITMENT_BYTES],
     next_commitment: &[u8; pq_descriptor::COMMITMENT_BYTES],
-) -> Result<&'bytes [u8; pq_descriptor::COMMITMENT_BYTES], SuccessorAuthorityError> {
+) -> Result<u64, SuccessorAuthorityError> {
     if generation != 0 {
         return Err(SuccessorAuthorityError::NonZeroFixedGeneration);
     }
@@ -736,7 +737,7 @@ fn validate_fixed_authority<'bytes>(
     if next_commitment != current_commitment {
         return Err(SuccessorAuthorityError::FixedCommitmentChanged);
     }
-    Ok(current_commitment)
+    Ok(generation)
 }
 
 /// Validates same-account outer-to-inner authority transition after mode and nonce checks pass.
@@ -787,7 +788,7 @@ fn validate_same_account_authority(
 }
 
 /// Validates that a same-account rotating inner transaction advances generation by `1` and binds
-/// its `current_commitment` to `outer_next`, returning `inner_generation`.
+/// its `current_commitment` to `outer_next`, returning the verified inner generation.
 fn validate_rotating_successor<const N: usize>(
     outer_generation: u64,
     outer_next: &[u8; N],

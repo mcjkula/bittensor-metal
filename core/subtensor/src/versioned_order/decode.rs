@@ -227,74 +227,71 @@ fn order_body<'cursor, 'bytes>(
     if count != expected {
         return Err(OrderError::MetadataMismatch);
     }
-    let nodes = field_bytes(encoded, &starts, count)?;
-    read(view, &nodes, version)
+    read(view, encoded, &starts, version)
 }
 
-/// Cuts each of the first `count` fields from its start to the next field's start, the last to
-/// the end of the order.
-fn field_bytes<'bytes>(
+/// Cuts field `index` of the first `count` fields from its start to the next field's start, or to
+/// the end of `encoded` for the last field.
+fn field_at<'bytes>(
     encoded: &'bytes [u8],
     starts: &[(TypeId, usize); V2_FIELDS],
     count: usize,
-) -> Result<[FieldBytes<'bytes>; V2_FIELDS], OrderError> {
-    let mut ends = [encoded.len(); V2_FIELDS];
-    // reason: each field but the last ends where the next one starts.
-    for (end, &(_, next)) in
-        ends.iter_mut().zip(starts.iter().skip(1)).take(count.saturating_sub(1))
-    {
-        *end = next;
-    }
-    let mut nodes = [FieldBytes { type_id: TypeId::new(0), encoded: &[] }; V2_FIELDS];
-    // reason: `nodes`, `starts` and `ends` hold one entry per field.
-    for ((node, &(type_id, start)), &end) in nodes.iter_mut().zip(starts).zip(&ends).take(count) {
-        let bytes = encoded.get(start..end).ok_or(OrderError::Malformed)?;
-        *node = FieldBytes { type_id, encoded: bytes };
-    }
-    Ok(nodes)
+    index: usize,
+) -> Result<FieldBytes<'bytes>, OrderError> {
+    let &(type_id, start) = starts.get(index).ok_or(OrderError::Malformed)?;
+    let next = index.saturating_add(1);
+    let end =
+        if next < count { starts.get(next).ok_or(OrderError::Malformed)?.1 } else { encoded.len() };
+    let bytes = encoded.get(start..end).ok_or(OrderError::Malformed)?;
+    Ok(FieldBytes { type_id, encoded: bytes })
 }
 
 /// Reads and checks each field, in Subtensor's order.
 fn read<'bytes>(
     view: &LeafView<'_>,
-    nodes: &[FieldBytes<'bytes>; V2_FIELDS],
+    encoded: &'bytes [u8],
+    starts: &[(TypeId, usize); V2_FIELDS],
     version: Version,
 ) -> Result<Fields<'bytes>, OrderError> {
-    let [
-        signer,
-        hotkey,
-        netuid,
-        order_type,
-        amount,
-        limit_price,
-        expiry,
-        fee_rate,
-        fee_recipient,
-        relayer,
-        max_slippage,
-        chain_id,
-        partial_fills,
-        has_linked_order,
-    ] = nodes;
-    let signer_bytes = account_id(view, signer, None)?;
-    let hotkey_bytes = account_id(view, hotkey, Some(signer.type_id))?;
-    let netuid_value = net_uid(view, netuid)?;
-    let order_type_value = order_type_of(view, order_type)?;
-    let amount_value = match version {
-        Version::V1 => Amount::Fixed(u64_value(view, amount, Some(limit_price.type_id))?),
-        Version::V2 => order_amount(view, amount)?,
+    let count = match version {
+        Version::V1 => V1_FIELDS,
+        Version::V2 => V2_FIELDS,
     };
-    let limit_price_value = u64_value(view, limit_price, None)?;
-    let expiry_value = u64_value(view, expiry, Some(limit_price.type_id))?;
-    let fee_rate_value = perbill(view, fee_rate)?;
-    let fee_recipient_bytes = account_id(view, fee_recipient, Some(signer.type_id))?;
-    let relayers = relayers_of(view, relayer, signer.type_id)?;
-    let slippage = optional_perbill(view, max_slippage, fee_rate.type_id)?;
-    let chain = u64_value(view, chain_id, Some(limit_price.type_id))?;
-    let partial = boolean(view, partial_fills, None)?;
+    let signer = field_at(encoded, starts, count, 0)?;
+    let signer_bytes = account_id(view, &signer, None)?;
+    let hotkey = field_at(encoded, starts, count, 1)?;
+    let hotkey_bytes = account_id(view, &hotkey, Some(signer.type_id))?;
+    let netuid_value = net_uid(view, &field_at(encoded, starts, count, 2)?)?;
+    let order_type_value = order_type_of(view, &field_at(encoded, starts, count, 3)?)?;
+    let amount = field_at(encoded, starts, count, 4)?;
+    let amount_value = match version {
+        Version::V1 => Amount::Fixed(u64_value(view, &amount, None)?),
+        Version::V2 => order_amount(view, &amount)?,
+    };
+    let limit_price = field_at(encoded, starts, count, 5)?;
+    let price_match = match version {
+        Version::V1 => Some(amount.type_id),
+        Version::V2 => None,
+    };
+    let limit_price_value = u64_value(view, &limit_price, price_match)?;
+    let expiry_value =
+        u64_value(view, &field_at(encoded, starts, count, 6)?, Some(limit_price.type_id))?;
+    let fee_rate = field_at(encoded, starts, count, 7)?;
+    let fee_rate_value = perbill(view, &fee_rate)?;
+    let fee_recipient_bytes =
+        account_id(view, &field_at(encoded, starts, count, 8)?, Some(signer.type_id))?;
+    let relayers = relayers_of(view, &field_at(encoded, starts, count, 9)?, signer.type_id)?;
+    let slippage =
+        optional_perbill(view, &field_at(encoded, starts, count, 10)?, fee_rate.type_id)?;
+    let chain = u64_value(view, &field_at(encoded, starts, count, 11)?, Some(limit_price.type_id))?;
+    let partial_fills = field_at(encoded, starts, count, 12)?;
+    let partial = boolean(view, &partial_fills, None)?;
     let linked = match version {
         Version::V1 => None,
-        Version::V2 => Some(boolean(view, has_linked_order, Some(partial_fills.type_id))?),
+        Version::V2 => {
+            let linked_field = field_at(encoded, starts, count, 13)?;
+            Some(boolean(view, &linked_field, Some(partial_fills.type_id))?)
+        }
     };
     Ok(Fields {
         signer: signer_bytes,

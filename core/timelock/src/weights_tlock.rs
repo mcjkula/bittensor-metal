@@ -93,13 +93,12 @@ pub fn byte_len(uid_count: usize, value_count: usize) -> Result<usize, LengthErr
     let Ok(hotkey) = sequence::byte_len::<u8>(ss58::ACCOUNT_ID_BYTES) else {
         return Err(LengthError::TooLong);
     };
-    let Ok(uids) = sequence::byte_len::<u16>(uid_count) else { return Err(LengthError::TooLong) };
-    let Ok(values) = sequence::byte_len::<u16>(value_count) else {
+    let Ok(elements) = sequence::byte_len::<u16>(uid_count) else {
         return Err(LengthError::TooLong);
     };
     hotkey
-        .checked_add(uids)
-        .and_then(|len| len.checked_add(values))
+        .checked_add(elements)
+        .and_then(|len| len.checked_add(elements))
         .and_then(|len| len.checked_add(size_of::<u64>()))
         .ok_or(LengthError::TooLong)
 }
@@ -174,13 +173,16 @@ pub fn decode<'input, 'output>(
 }
 
 /// Reads `input` in the current form, and in the legacy form when the current form does not
-/// read or has too few hotkey bytes.
+/// read whole or has too few hotkey bytes.
 fn decode_view(input: &[u8]) -> Result<PayloadView<'_>, DecodeError> {
     if let Some((view, rest)) = decode_current(input) {
-        if !rest.is_empty() {
-            return Err(DecodeError::UnexpectedTrailingBytes);
+        if rest.is_empty() {
+            return Ok(view);
         }
-        return Ok(view);
+        if let Ok(legacy) = decode_legacy(input) {
+            return Ok(legacy);
+        }
+        return Err(DecodeError::UnexpectedTrailingBytes);
     }
     decode_legacy(input)
 }

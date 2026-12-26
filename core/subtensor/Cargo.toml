@@ -13,6 +13,7 @@ metadata.workspace = true
 runtime.workspace = true
 scale.workspace = true
 weight_types.workspace = true
+zeroize.workspace = true
 
 [dev-dependencies]
 subtensor_metadata.workspace = true

@@ -45,6 +45,19 @@ pub const CURVE_PARAMETER: u64 = 0xD201_0000_0001_0000;
 /// The canonical one, whose product with an element leaves Montgomery form.
 const FP_CANONICAL_ONE: [u64; FP_LIMBS] = [1, 0, 0, 0, 0, 0];
 
+/// The canonical limbs of `(p - 1) / 2`, computed from `p >> 1` (valid since `p` is odd).
+const FP_HALF_MODULUS_CANONICAL: [u64; FP_LIMBS] = {
+    let [p0, p1, p2, p3, p4, p5] = *montgomery::FP_MODULUS.limbs();
+    [
+        (p0 >> 1_u32) | (p1 << 63_u32),
+        (p1 >> 1_u32) | (p2 << 63_u32),
+        (p2 >> 1_u32) | (p3 << 63_u32),
+        (p3 >> 1_u32) | (p4 << 63_u32),
+        (p4 >> 1_u32) | (p5 << 63_u32),
+        p5 >> 1_u32,
+    ]
+};
+
 /// The canonical one of Fr.
 const FR_CANONICAL_ONE: [u64; FR_LIMBS] = [1, 0, 0, 0];
 
@@ -217,14 +230,6 @@ impl Fp {
     #[inline(never)]
     pub fn sum_products<const T: usize>(left: &[&Self; T], right: &[&Self; T]) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
-        Self::sum_products_in_timing(left, right)
-    }
-
-    /// [`Fp::sum_products`] for a caller that holds the timing mode.
-    pub(crate) fn sum_products_in_timing<const T: usize>(
-        left: &[&Self; T],
-        right: &[&Self; T],
-    ) -> Self {
         Self { limbs: product::sum_products(left, right) }
     }
 
@@ -317,7 +322,8 @@ impl Fp {
     /// Returns whether the element is above (p - 1) / 2: the sign arkworks writes in a
     /// compressed point.
     pub fn ark_sort(&self) -> bool {
-        self.compare(&Self::HALF_MODULUS) == Ordering::Greater
+        let canonical = Zeroizing::new(Limbs::new(self.canonical()));
+        montgomery::compare(canonical.words(), &FP_HALF_MODULUS_CANONICAL) == Ordering::Greater
     }
 
     /// Returns a square root of the element.
@@ -468,11 +474,17 @@ impl SecretField for Fp {
         Self { limbs: timing::select(selected.limbs, other.limbs, choice) }
     }
 
+    /// [`SecretField::select_assign_mask_in_timing`] over the limbs.
+    fn select_assign_mask_in_timing(&mut self, mask: u64, selected: &Self) {
+        // reason: both arrays hold `FP_LIMBS` limbs by their types.
+        for (word, &selected_word) in self.limbs.iter_mut().zip(&selected.limbs) {
+            *word ^= mask & (*word ^ selected_word);
+        }
+    }
+
     /// [`SecretField::select_assign_in_timing`] over the limbs.
     fn select_assign_in_timing(&mut self, on: u64, selected: &Self) {
-        let choice = Choice::from_low_bit(montgomery::low_byte(on));
-        let other = self.limbs;
-        timing::Select::select_into(&selected.limbs, &other, choice, &mut self.limbs);
+        self.select_assign_mask_in_timing(montgomery::select_mask(on), selected);
     }
 
     /// [`Fp::inverse_secret`] for a caller that holds the timing mode, via constant-time
@@ -647,6 +659,7 @@ mod tests {
         assert_eq!(Fp::ONE.limbs, fp_of(&montgomery::tests::big(&[1])).limbs);
         assert_eq!(Fp::FOUR.limbs, fp_of(&montgomery::tests::big(&[4])).limbs);
         assert_eq!(Fp::HALF_MODULUS.limbs, fp_of(&half_below).limbs);
+        assert_eq!(FP_HALF_MODULUS_CANONICAL, montgomery::tests::narrow::<FP_LIMBS>(&half_below));
         assert_eq!(Fp::TWO_INVERSE.limbs, fp_of(&half_above).limbs);
         assert!(Fp::TWO_INVERSE.add(&Fp::TWO_INVERSE).eql(&Fp::ONE));
     }
@@ -720,7 +733,7 @@ mod tests {
             let expected = montgomery::tests::rem_big(&integer_be(&input), &fp_modulus());
             let reduced =
                 reduction::reduce_canonical_bytes(&input, &montgomery::FP_MODULUS, &mut scratch);
-            assert_eq!(montgomery::tests::big(&reduced), expected, "{input:?}");
+            assert_eq!(montgomery::tests::big(reduced), expected, "{input:?}");
         }
     }
 

@@ -166,14 +166,14 @@ impl EncryptionKey {
             poly.inverse_ntt();
             // reason: `ERROR_NONCE = 3` and `row <= 2`, so the nonce is in `3..=5`.
             poly.add_noise(seed, ERROR_NONCE.wrapping_add(row));
-            poly.normalize();
+            poly.barrett_reduce();
             emit_u_row(&poly, usize::from(row), &mut sink);
         }
         self.public_vector.dot_cached(noise, &cache, &mut poly);
         poly.inverse_ntt();
         poly.add_decompressed_1(message);
         poly.add_noise(seed, POLY_ERROR_NONCE);
-        poly.normalize();
+        poly.barrett_reduce();
         emit_v(&poly, &mut sink);
     }
 }
@@ -207,7 +207,7 @@ impl DecryptionKey {
         self.secret_vector.dot_decompressed_10(vector_bytes, &mut residue);
         residue.inverse_ntt();
         residue.subtract_from_decompressed_4(poly_bytes);
-        residue.normalize();
+        residue.barrett_reduce();
         residue.compress_1(message);
     }
 

@@ -133,16 +133,31 @@ pub fn decrypt(
     key: &[u8; KEY_BYTES],
     plaintext: &mut [u8],
 ) -> Result<(), DecryptError> {
-    if plaintext.len() != ciphertext.len() {
+    decrypt_with(ciphertext, tag, nonce, key, plaintext.len(), |len| plaintext.get_mut(..len))
+}
+
+/// Decrypts `ciphertext` under `key` and `nonce` into a lazily acquired output buffer.
+///
+/// Calls `acquire` only after checking `tag` in constant time. Nothing is acquired or written on
+/// failure.
+pub fn decrypt_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
+    ciphertext: &[u8],
+    tag: [u8; TAG_BYTES],
+    nonce: &[u8; NONCE_BYTES],
+    key: &[u8; KEY_BYTES],
+    plaintext_len: usize,
+    acquire: F,
+) -> Result<(), DecryptError> {
+    if plaintext_len != ciphertext.len() {
         return Err(DecryptError::LengthMismatch {
             ciphertext: ciphertext.len(),
-            plaintext: plaintext.len(),
+            plaintext: plaintext_len,
         });
     }
     if cast::widen_usize_to_u64(ciphertext.len()) > MAX_MESSAGE_BYTES {
         return Err(DecryptError::MessageTooLong);
     }
-    open(ciphertext, tag, nonce, key, plaintext)
+    open_with(ciphertext, tag, nonce, key, acquire)
 }
 
 /// [`encrypt`] for buffers of the same length within the limit.
@@ -176,16 +191,16 @@ fn seal(
     timing::wipe_stack::<STACK_WORDS>();
 }
 
-/// [`decrypt`] for buffers of the same length within the limit.
+/// [`decrypt_with`] for buffers of the same length within the limit.
 // reason: timing barrier so no secret arithmetic of the caller moves past restoring the timing
 // mode.
 #[inline(never)]
-fn open(
+fn open_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
     ciphertext: &[u8],
     tag: [u8; TAG_BYTES],
     nonce: &[u8; NONCE_BYTES],
     key: &[u8; KEY_BYTES],
-    plaintext: &mut [u8],
+    acquire: F,
 ) -> Result<(), DecryptError> {
     let timing = DataIndependentTiming::enable();
     // The block wipes the keys where they lie, before the timing mode is restored.
@@ -197,14 +212,25 @@ fn open(
         let mut computed = Zeroizing::new(SecretBytes::<TAG_BYTES>::ZERO);
         authenticate(ciphertext, poly_key.expose_secret(), computed.expose_secret_mut());
         if timing::eql(computed.expose_secret(), &tag) {
-            chacha20::xor_stream(
-                ciphertext,
-                subkey.expose_secret(),
-                stream_nonce,
-                MESSAGE_COUNTER,
-                plaintext,
-            );
-            Ok(())
+            match acquire(ciphertext.len()) {
+                Some(plaintext) if plaintext.len() == ciphertext.len() => {
+                    chacha20::xor_stream(
+                        ciphertext,
+                        subkey.expose_secret(),
+                        stream_nonce,
+                        MESSAGE_COUNTER,
+                        plaintext,
+                    );
+                    Ok(())
+                }
+                Some(plaintext) => Err(DecryptError::LengthMismatch {
+                    ciphertext: ciphertext.len(),
+                    plaintext: plaintext.len(),
+                }),
+                None => {
+                    Err(DecryptError::LengthMismatch { ciphertext: ciphertext.len(), plaintext: 0 })
+                }
+            }
         } else {
             Err(DecryptError::TagMismatch)
         }

@@ -11,6 +11,7 @@ use crypto::{hash, ss58};
 use metadata::storage;
 use metadata::trie::{Lookup, TrieError, node, verify};
 
+use crate::authorization::RotationMode;
 use crate::authorization::hashed::{self, DescriptorError};
 use crate::authorization::pq_descriptor::{self, PqAuthority, PqDescriptor, PqDescriptorError};
 
@@ -259,6 +260,87 @@ pub fn verify_pq_account_proof<'bytes, L: Lookup<'bytes> + ?Sized>(
         return Ok(None);
     };
     decode_pq_account_record(account, encoded).map(Some)
+}
+
+/// Why resolving a post-quantum authority failed before signature verification.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PqResolveError {
+    /// Authority resolution or state-proof verification failed.
+    Authority(AuthorityError),
+    /// Fixed proof rejected because a rotating on-chain record exists for this account.
+    ProfileMismatch,
+}
+
+/// Resolves a caller-trusted or storage-proof-backed Hashed v1 authority against `account` and an
+/// optional mortal `state_root`.
+pub(crate) fn resolve_hashed(
+    authority: &HashedAuthority<'_, '_>,
+    account: &[u8; ss58::ACCOUNT_ID_BYTES],
+    state_root: Option<&[u8; node::HASH_BYTES]>,
+) -> Result<hashed::Authority, AuthorityError> {
+    match *authority {
+        HashedAuthority::Trusted(trusted) => {
+            if trusted.descriptor.account_id() != *account {
+                return Err(AuthorityError::AccountMismatch);
+            }
+            Ok(*trusted)
+        }
+        HashedAuthority::StorageProof(nodes) => {
+            let root = state_root.ok_or(AuthorityError::MissingMortalHeader)?;
+            verify_hashed_account_proof(root, account, nodes)
+        }
+        HashedAuthority::IndexedProof(nodes) => {
+            let root = state_root.ok_or(AuthorityError::MissingMortalHeader)?;
+            verify_hashed_account_proof(root, account, nodes)
+        }
+    }
+}
+
+/// Resolves a post-quantum `authority` for a proof of `mode` against `account` and an optional
+/// mortal `state_root`.
+///
+/// Returns `Ok(Some(authority))` for a rotating or caller-trusted authority, or `Ok(None)` for a
+/// stateless fixed-key proof.
+pub(crate) fn resolve_pq(
+    authority: &PqAuthorityInput<'_, '_>,
+    mode: RotationMode,
+    account: &[u8; ss58::ACCOUNT_ID_BYTES],
+    state_root: Option<&[u8; node::HASH_BYTES]>,
+) -> Result<Option<PqAuthority>, PqResolveError> {
+    let stored = match *authority {
+        PqAuthorityInput::StatelessFixed => {
+            return match mode {
+                RotationMode::Fixed => Ok(None),
+                RotationMode::Rotating => {
+                    Err(PqResolveError::Authority(AuthorityError::UnsupportedProfile))
+                }
+            };
+        }
+        PqAuthorityInput::Trusted(trusted) => {
+            if trusted.descriptor.account_id() != *account {
+                return Err(PqResolveError::Authority(AuthorityError::AccountMismatch));
+            }
+            return Ok(Some(*trusted));
+        }
+        PqAuthorityInput::StorageProof(nodes) => {
+            let root =
+                state_root.ok_or(PqResolveError::Authority(AuthorityError::MissingMortalHeader))?;
+            verify_pq_account_proof(root, account, nodes).map_err(PqResolveError::Authority)?
+        }
+        PqAuthorityInput::IndexedProof(nodes) => {
+            let root =
+                state_root.ok_or(PqResolveError::Authority(AuthorityError::MissingMortalHeader))?;
+            verify_pq_account_proof(root, account, nodes).map_err(PqResolveError::Authority)?
+        }
+    };
+    match (mode, stored) {
+        (RotationMode::Rotating, Some(resolved)) => Ok(Some(resolved)),
+        (RotationMode::Rotating, None) => {
+            Err(PqResolveError::Authority(AuthorityError::MissingAccount))
+        }
+        (RotationMode::Fixed, None) => Ok(None),
+        (RotationMode::Fixed, Some(_)) => Err(PqResolveError::ProfileMismatch),
+    }
 }
 
 /// Builds an 80-byte `Blake2_128Concat` storage key from a 32-byte pallet-entry `prefix` and a

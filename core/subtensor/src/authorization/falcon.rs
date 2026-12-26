@@ -16,6 +16,7 @@ use crypto::hash::keccak::Shake256;
 use crypto::{ss58, wipe};
 use runtime::extrinsic::message::{FeedError, Payload};
 use scale::compact;
+use zeroize::Zeroizing;
 
 use crate::authorization::pq_descriptor::{
     self, FixedAccount, PqAuthority, PqDescriptor, PqDescriptorError, PqProfile,
@@ -754,7 +755,7 @@ impl SigningStreamInput {
         xof.update(seed.expose_secret());
         xof.update(digest);
         xof.update(public_key);
-        let mut reader = xof.reader();
+        let mut reader = Zeroizing::new(xof.reader());
         reader.squeeze(&mut binding.bytes);
 
         let mut input = Self { bytes: [0_u8; SIGNING_STREAM_INPUT_BYTES] };
@@ -1084,6 +1085,12 @@ pub fn sign_512_from_seed(
     sign_scratch: &mut SignScratch512,
     output: &mut [u8; SIGNER_ADDRESS_BYTES_512],
 ) -> Result<(), SignError> {
+    if request.generation == u64::MAX {
+        return Err(SignError::GenerationExhausted);
+    }
+    if request.payload.unshortened_byte_len().is_none() {
+        return Err(SignError::PayloadTooLarge);
+    }
     let mut public_key = [0_u8; PUBLIC_KEY_BYTES_512];
     let mut secret_key = SecretKey512::ZERO;
     keygen_512_from_derived_seed(
@@ -1120,6 +1127,9 @@ pub fn sign_512_with_key(
         &current,
         request.next_commitment,
     )?;
+    if request.payload.unshortened_byte_len().is_none() {
+        return Err(SignError::PayloadTooLarge);
+    }
     write_header_512(public_key, request, output);
     let mut digest = [0_u8; DIGEST_BYTES];
     let digest_ok = {
@@ -1171,6 +1181,12 @@ pub fn sign_1024_from_seed(
     sign_scratch: &mut SignScratch1024,
     output: &mut [u8; SIGNER_ADDRESS_BYTES_1024],
 ) -> Result<(), SignError> {
+    if request.generation == u64::MAX {
+        return Err(SignError::GenerationExhausted);
+    }
+    if request.payload.unshortened_byte_len().is_none() {
+        return Err(SignError::PayloadTooLarge);
+    }
     let mut public_key = [0_u8; PUBLIC_KEY_BYTES_1024];
     let mut secret_key = SecretKey1024::ZERO;
     keygen_1024_from_derived_seed(
@@ -1207,6 +1223,9 @@ pub fn sign_1024_with_key(
         &current,
         request.next_commitment,
     )?;
+    if request.payload.unshortened_byte_len().is_none() {
+        return Err(SignError::PayloadTooLarge);
+    }
     write_header_1024(public_key, request, output);
     let mut digest = [0_u8; DIGEST_BYTES];
     let digest_ok = {
@@ -1259,14 +1278,7 @@ pub fn verify_512_proof(
     if header.mode() == Falcon512Mode::Fixed && !header.is_valid_stateless() {
         return Err(VerifyError::InvalidStatelessAuthority);
     }
-    let mut digest = [0_u8; DIGEST_BYTES];
-    compute_512_digest(header, payload, &mut digest)
-        .map_err(|FeedError::TooLarge| VerifyError::PayloadTooLarge)?;
-    if header.public_key().first().copied() != Some(crypto::falcon::PUBLIC_KEY_HEADER_512) {
-        return Err(VerifyError::InvalidSignature(crypto::falcon::VerifyError::InvalidPublicKey));
-    }
-    crypto::falcon::verify_512_original(header.public_key(), &digest, proof.signature(), scratch)
-        .map_err(VerifyError::InvalidSignature)
+    verify_512_signature(header, proof.signature(), payload, scratch)
 }
 
 /// Verifies a Falcon-512 `SignerAddress512Ref` against independently trusted `authority`.
@@ -1290,7 +1302,7 @@ pub fn verify_512_authorization(
         header.next_commitment(),
         authority,
     )?;
-    verify_512_proof(proof, payload, scratch)
+    verify_512_signature(header, proof.signature(), payload, scratch)
 }
 
 /// Verifies a Falcon-1024 `SignerAddress1024Ref` over the complete unshortened `payload`.
@@ -1303,14 +1315,7 @@ pub fn verify_1024_proof(
     if header.mode() == Falcon1024Mode::Fixed && !header.is_valid_stateless() {
         return Err(VerifyError::InvalidStatelessAuthority);
     }
-    let mut digest = [0_u8; DIGEST_BYTES];
-    compute_1024_digest(header, payload, &mut digest)
-        .map_err(|FeedError::TooLarge| VerifyError::PayloadTooLarge)?;
-    if header.public_key().first().copied() != Some(crypto::falcon::PUBLIC_KEY_HEADER_1024) {
-        return Err(VerifyError::InvalidSignature(crypto::falcon::VerifyError::InvalidPublicKey));
-    }
-    crypto::falcon::verify_1024_original(header.public_key(), &digest, proof.signature(), scratch)
-        .map_err(VerifyError::InvalidSignature)
+    verify_1024_signature(header, proof.signature(), payload, scratch)
 }
 
 /// Verifies a Falcon-1024 `SignerAddress1024Ref` against independently trusted `authority`.
@@ -1334,7 +1339,41 @@ pub fn verify_1024_authorization(
         header.next_commitment(),
         authority,
     )?;
-    verify_1024_proof(proof, payload, scratch)
+    verify_1024_signature(header, proof.signature(), payload, scratch)
+}
+
+/// Computes the Falcon-512 transaction digest and verifies `signature` against `header`.
+fn verify_512_signature(
+    header: Header512Ref<'_>,
+    signature: &[u8; SIGNATURE_BYTES_512],
+    payload: &Payload<'_>,
+    scratch: &mut VerifyScratch512,
+) -> Result<(), VerifyError> {
+    let mut digest = [0_u8; DIGEST_BYTES];
+    compute_512_digest(header, payload, &mut digest)
+        .map_err(|FeedError::TooLarge| VerifyError::PayloadTooLarge)?;
+    if header.public_key().first().copied() != Some(crypto::falcon::PUBLIC_KEY_HEADER_512) {
+        return Err(VerifyError::InvalidSignature(crypto::falcon::VerifyError::InvalidPublicKey));
+    }
+    crypto::falcon::verify_512_original(header.public_key(), &digest, signature, scratch)
+        .map_err(VerifyError::InvalidSignature)
+}
+
+/// Computes the Falcon-1024 transaction digest and verifies `signature` against `header`.
+fn verify_1024_signature(
+    header: Header1024Ref<'_>,
+    signature: &[u8; SIGNATURE_BYTES_1024],
+    payload: &Payload<'_>,
+    scratch: &mut VerifyScratch1024,
+) -> Result<(), VerifyError> {
+    let mut digest = [0_u8; DIGEST_BYTES];
+    compute_1024_digest(header, payload, &mut digest)
+        .map_err(|FeedError::TooLarge| VerifyError::PayloadTooLarge)?;
+    if header.public_key().first().copied() != Some(crypto::falcon::PUBLIC_KEY_HEADER_1024) {
+        return Err(VerifyError::InvalidSignature(crypto::falcon::VerifyError::InvalidPublicKey));
+    }
+    crypto::falcon::verify_1024_original(header.public_key(), &digest, signature, scratch)
+        .map_err(VerifyError::InvalidSignature)
 }
 
 /// Signs a detached Falcon-512 message with `request.context` (`<= 255` bytes) and
@@ -1467,7 +1506,7 @@ fn expand_keygen_seed(profile: u8, seed: &DerivedSeed, output: &mut DerivedSeed)
     xof.update(KEYGEN_DOMAIN);
     xof.update(&[VERSION, profile]);
     xof.update(seed.expose_secret());
-    let mut reader = xof.reader();
+    let mut reader = Zeroizing::new(xof.reader());
     reader.squeeze(output.expose_secret_mut());
 }
 
@@ -1584,6 +1623,11 @@ fn validate_verify_authority(
     }
     if generation != authority.generation {
         return Err(VerifyError::GenerationMismatch);
+    }
+    if authority.generation == 0
+        && authority.expected_commitment != *descriptor.initial_commitment()
+    {
+        return Err(VerifyError::CommitmentMismatch);
     }
     if *current != authority.expected_commitment {
         return Err(VerifyError::CommitmentMismatch);

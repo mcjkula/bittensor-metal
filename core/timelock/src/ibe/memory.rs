@@ -116,10 +116,6 @@ pub struct EncodedHeader {
 /// The mutually exclusive working memory of the timelock phases, overlapped in one enum so Rust
 /// callers pay only for the largest phase instead of the sum of all four.
 #[derive(Debug)]
-#[expect(
-    clippy::large_enum_variant,
-    reason = "PhaseScratch overlaps mutually exclusive phase buffers; the largest variant sets the RAM footprint"
-)]
 pub(crate) enum PhaseScratch {
     /// The scratch of a reduction of a scalar.
     Reduction(FrReductionScratch),
@@ -249,5 +245,20 @@ impl DecryptMemory for PhaseScratch {
                 return scratch;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scratch_sizes_match_reduced_phase_footprint() {
+        assert_eq!(size_of::<pairing::SecretScratch>(), 5_264);
+        assert_eq!(size_of::<ScalarScratch<Fp2>>(), 5_200);
+        assert_eq!(PHASE_BYTES, 5_264);
+        assert_eq!(ENCRYPT_SCRATCH_BYTES, 5_552);
+        assert_eq!(DECRYPT_SCRATCH_BYTES, 5_264);
+        assert_eq!(PULSE_SCRATCH_BYTES, 5_264);
     }
 }

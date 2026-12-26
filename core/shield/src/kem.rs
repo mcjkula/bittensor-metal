@@ -219,8 +219,18 @@ impl DecapsulationKey {
         let _timing_guard = DataIndependentTiming::enable();
         // The block wipes each secret where it lies, before the timing mode is restored.
         {
+            let mut message = Zeroizing::new(SecretBytes::<SEED_BYTES>::ZERO);
+            self.decryption_key.decrypt(ciphertext, message.expose_secret_mut());
             let mut noise = Zeroizing::new(PolyVector::ZERO);
-            decapsulate_with_noise(self, ciphertext, &mut noise, shared_secret);
+            finish_decapsulate(
+                &self.encryption_key,
+                &self.encapsulation_key_hash,
+                &self.rejection_seed,
+                message.expose_secret(),
+                ciphertext,
+                &mut noise,
+                shared_secret,
+            );
         }
         // The squeezes of the re-encryption noise and of the rejection leave their SHAKE256
         // blocks in the dead frames of the calls.
@@ -242,7 +252,7 @@ impl DecapsulationKey {
         pke::generate(key_seed, &mut self.encryption_key, &mut self.decryption_key);
         self.rejection_seed = *rejection_seed;
         self.encryption_key.encode(encapsulation_key);
-        Sha3_256::hash(encapsulation_key, &mut self.encapsulation_key_hash);
+        hash_encapsulation_key(encapsulation_key, &mut self.encapsulation_key_hash);
         // The squeezes of the noise leave the last SHAKE256 block of the noise seed in the dead
         // frames of the calls.
         timing::wipe_stack::<GENERATE_STACK_WORDS>();
@@ -263,24 +273,15 @@ impl DecapsulationKey {
         {
             let mut message = Zeroizing::new(SecretBytes::<SEED_BYTES>::ZERO);
             self.decryption_key.decrypt(ciphertext, message.expose_secret_mut());
-            let mut derived = Zeroizing::new(SecretBytes::<DERIVED_BYTES>::ZERO);
-            derive(
-                message.expose_secret(),
+            finish_decapsulate(
+                &self.encryption_key,
                 &self.encapsulation_key_hash,
-                derived.expose_secret_mut(),
-            );
-            let (key, randomness) = array::split::<SHARED_SECRET_BYTES, SEED_BYTES, DERIVED_BYTES>(
-                derived.expose_secret(),
-            );
-            let rejected = self.encryption_key.encrypt_differs(
+                &self.rejection_seed,
                 message.expose_secret(),
-                randomness,
-                self.decryption_key.secret_vector_mut(),
                 ciphertext,
+                self.decryption_key.secret_vector_mut(),
+                shared_secret,
             );
-            let mut rejection = Zeroizing::new(SecretBytes::<SHARED_SECRET_BYTES>::ZERO);
-            squeeze_rejection(&self.rejection_seed, ciphertext, rejection.expose_secret_mut());
-            select_shared_secret(rejection.expose_secret(), key, rejected, shared_secret);
         }
         // The squeezes of the re-encryption noise and of the rejection leave their SHAKE256
         // blocks in the dead frames of the calls.
@@ -321,7 +322,7 @@ impl DecapsulationKey {
             .map_err(|_noncanonical| DecapsulationKeyError::NonCanonical)?;
         let embedded = self.encryption_key.decode(encapsulation_key);
         embedded.map_err(|_noncanonical| DecapsulationKeyError::NonCanonicalEncapsulationKey)?;
-        Sha3_256::hash(encapsulation_key, &mut self.encapsulation_key_hash);
+        hash_encapsulation_key(encapsulation_key, &mut self.encapsulation_key_hash);
         if !timing::eql(&self.encapsulation_key_hash, hash) {
             return Err(DecapsulationKeyError::HashMismatch);
         }
@@ -338,7 +339,7 @@ impl DecapsulationKey {
         self.encryption_key
             .decode(encapsulation_key)
             .map_err(|_noncanonical| EncapsulationKeyError::NonCanonical)?;
-        Sha3_256::hash(encapsulation_key, &mut self.encapsulation_key_hash);
+        hash_encapsulation_key(encapsulation_key, &mut self.encapsulation_key_hash);
         Ok(())
     }
 }
@@ -441,9 +442,9 @@ fn check_decapsulation_key_in_timing(
     if !vector::is_canonical(public_vector) {
         return Some(DecapsulationKeyError::NonCanonicalEncapsulationKey);
     }
-    let mut expected_hash = Zeroizing::new(SecretBytes::<HASH_BYTES>::ZERO);
-    Sha3_256::hash(encapsulation_key, expected_hash.expose_secret_mut());
-    if !timing::eql(expected_hash.expose_secret(), hash) {
+    let mut expected_hash = [0_u8; HASH_BYTES];
+    hash_encapsulation_key(encapsulation_key, &mut expected_hash);
+    if !timing::eql(&expected_hash, hash) {
         return Some(DecapsulationKeyError::HashMismatch);
     }
     None
@@ -550,32 +551,37 @@ fn encapsulate_decoded(
     timing::wipe_stack::<ENCAPSULATE_STACK_WORDS>();
 }
 
-/// Decapsulates `ciphertext` under an immutable `key` using caller-owned `noise` storage.
-fn decapsulate_with_noise(
-    decapsulation_key: &DecapsulationKey,
+/// Completes Fujisaki-Okamoto decapsulation from the decrypted `message` using caller-owned
+/// `noise` storage, writing either the derived key or the implicit rejection into `shared_secret`.
+fn finish_decapsulate(
+    encryption_key: &EncryptionKey,
+    encapsulation_key_hash: &[u8; HASH_BYTES],
+    rejection_seed: &[u8; SHARED_SECRET_BYTES],
+    message: &[u8; SEED_BYTES],
     ciphertext: &[u8; CIPHERTEXT_BYTES],
     noise: &mut PolyVector,
     shared_secret: &mut [u8; SHARED_SECRET_BYTES],
 ) {
-    let mut message = Zeroizing::new(SecretBytes::<SEED_BYTES>::ZERO);
-    decapsulation_key.decryption_key.decrypt(ciphertext, message.expose_secret_mut());
     let mut derived = Zeroizing::new(SecretBytes::<DERIVED_BYTES>::ZERO);
-    derive(
-        message.expose_secret(),
-        &decapsulation_key.encapsulation_key_hash,
-        derived.expose_secret_mut(),
-    );
+    derive(message, encapsulation_key_hash, derived.expose_secret_mut());
     let (key, randomness) =
         array::split::<SHARED_SECRET_BYTES, SEED_BYTES, DERIVED_BYTES>(derived.expose_secret());
-    let rejected = decapsulation_key.encryption_key.encrypt_differs(
-        message.expose_secret(),
-        randomness,
-        noise,
-        ciphertext,
-    );
+    let rejected = encryption_key.encrypt_differs(message, randomness, noise, ciphertext);
     let mut rejection = Zeroizing::new(SecretBytes::<SHARED_SECRET_BYTES>::ZERO);
-    squeeze_rejection(&decapsulation_key.rejection_seed, ciphertext, rejection.expose_secret_mut());
+    squeeze_rejection(rejection_seed, ciphertext, rejection.expose_secret_mut());
     select_shared_secret(rejection.expose_secret(), key, rejected, shared_secret);
+}
+
+/// Writes `SHA3-256(encapsulation_key)` into `output` in its own frame so the 344-byte Keccak
+/// state never enlarges caller frames on Cortex-M33.
+// reason: stack-frame barrier isolating the 344-byte public SHA3-256 state from
+// `DecapsulationKey::generate` and callers on Cortex-M33.
+#[inline(never)]
+fn hash_encapsulation_key(
+    encapsulation_key: &[u8; ENCAPSULATION_KEY_BYTES],
+    output: &mut [u8; HASH_BYTES],
+) {
+    Sha3_256::hash_public(encapsulation_key, output);
 }
 
 /// Computes `SHAKE256(rejection_seed || ciphertext)` into `output` in its own frame so its

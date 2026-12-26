@@ -965,6 +965,17 @@ fn receiving_addresses_match_vectors_and_reject_invalid_spellings() {
     pq_descriptor::copy_bytes(&mut with_pad[..60], expected_v1);
     with_pad[60] = b'=';
     assert_eq!(receiving::decode(&with_pad), Err(receiving::DecodeError::InvalidLength));
+
+    assert_eq!(receiving::decode(b"TAO_short"), Err(receiving::DecodeError::UnsupportedPrefix));
+    assert_eq!(
+        receiving::decode_hashed(b"TAO_short"),
+        Err(receiving::DecodeError::UnsupportedPrefix)
+    );
+    assert_eq!(receiving::decode(b"BTH2_short"), Err(receiving::DecodeError::UnsupportedPrefix));
+    assert_eq!(receiving::decode_hashed(b"tao_short"), Err(receiving::DecodeError::InvalidLength));
+    let mut upper_legacy = *expected_legacy;
+    pq_descriptor::copy_bytes(&mut upper_legacy[..5], b"BTH2_");
+    assert_eq!(receiving::decode(&upper_legacy), Err(receiving::DecodeError::UnsupportedPrefix));
 }
 
 #[test]
@@ -1040,4 +1051,231 @@ fn secret_seed_carriers_redact_debug_and_drop_zeroize() {
     assert_eq!(format!("{derived:?}"), "DerivedSeed(<redacted>)");
     assert!(!format!("{master:?}").contains("165"));
     assert!(!format!("{derived:?}").contains("90"));
+}
+
+#[test]
+fn hashed_generation_zero_binds_expected_commitment_to_initial_commitment() {
+    let master = master_seed(&[55_u8; 32]);
+    let payload = Payload { call: b"gen0-bind", extension: b"ext", implicit: b"imp" };
+
+    let sr_desc = hashed::derive_sr25519_descriptor(&master);
+    let sr_account = sr_desc.account_id();
+    let sr_comm1 = hashed::derive_sr25519_commitment(&master, 1);
+    let sr_comm2 = hashed::derive_sr25519_commitment(&master, 2);
+    let mut sr_kp1 = sr25519::Keypair::ZERO;
+    hashed::derive_sr25519_keypair(&master, 1, &mut sr_kp1);
+    let mut sr_addr = [0_u8; hashed::SIGNER_ADDRESS_BYTES];
+    let mut sr_sig = [0_u8; hashed::SIGNATURE_BYTES];
+    hashed::sign_sr25519_with_keypair(
+        &sr_kp1,
+        &SigningAuthority { account: &sr_account, generation: 0, next_commitment: &sr_comm2 },
+        &payload,
+        &[0x12_u8; 32],
+        &mut sr_addr,
+        &mut sr_sig,
+    )
+    .unwrap();
+    let sr_ref = hashed::SignerAddressRef::parse(&sr_addr).unwrap();
+    let sr_forged =
+        hashed::Authority { descriptor: sr_desc, generation: 0, expected_commitment: sr_comm1 };
+    assert_eq!(
+        hashed::verify_sr25519_signer_address(sr_ref, &sr_sig, &payload, &sr_forged),
+        Err(hashed::VerifyError::CommitmentMismatch)
+    );
+    let sr_proof = hashed::encode_proof(0, &sr_kp1.public_key().bytes, &sr_comm2, &sr_sig);
+    assert_eq!(
+        hashed::verify_sr25519_proof(ProofRef::parse(&sr_proof).unwrap(), &payload, &sr_forged),
+        Err(hashed::VerifyError::CommitmentMismatch)
+    );
+
+    let ed_desc = hashed::derive_ed25519_descriptor(&master);
+    let ed_account = ed_desc.account_id();
+    let ed_comm1 = hashed::derive_ed25519_commitment(&master, 1);
+    let ed_comm2 = hashed::derive_ed25519_commitment(&master, 2);
+    let mut ed_seed1 = ed25519::Seed::ZERO;
+    hashed::derive_ed25519_seed(&master, 1, &mut ed_seed1);
+    let mut ed_addr = [0_u8; hashed::SIGNER_ADDRESS_BYTES];
+    let mut ed_sig = [0_u8; hashed::SIGNATURE_BYTES];
+    hashed::sign_ed25519_with_seed(
+        &ed_seed1,
+        &SigningAuthority { account: &ed_account, generation: 0, next_commitment: &ed_comm2 },
+        &payload,
+        &mut ed_addr,
+        &mut ed_sig,
+    )
+    .unwrap();
+    let ed_ref = hashed::SignerAddressRef::parse(&ed_addr).unwrap();
+    let ed_forged =
+        hashed::Authority { descriptor: ed_desc, generation: 0, expected_commitment: ed_comm1 };
+    assert_eq!(
+        hashed::verify_ed25519_signer_address(ed_ref, &ed_sig, &payload, &ed_forged),
+        Err(hashed::VerifyError::CommitmentMismatch)
+    );
+    let ed_proof = hashed::encode_proof(0, &ed_seed1.public_key().bytes, &ed_comm2, &ed_sig);
+    assert_eq!(
+        hashed::verify_ed25519_proof(ProofRef::parse(&ed_proof).unwrap(), &payload, &ed_forged),
+        Err(hashed::VerifyError::CommitmentMismatch)
+    );
+}
+
+#[test]
+fn mldsa_generation_zero_binds_expected_commitment_to_initial_commitment() {
+    let master = master_seed(&[55_u8; 32]);
+    let payload = Payload { call: b"gen0-bind", extension: b"ext", implicit: b"imp" };
+    let mut kgen = KeygenScratch::EMPTY;
+    let mut sign_scratch = SignScratch::EMPTY;
+    let mut vrfy = VerifyScratch::EMPTY;
+    let mut pk = [0_u8; mldsa::PUBLIC_KEY_BYTES];
+    let mut sk = SigningKey::ZERO;
+    let desc = mldsa::derive_rotating_descriptor(&master, &mut kgen, &mut pk, &mut sk).unwrap();
+    mldsa::derive_keypair(&master, MlDsaProfile::Rotating, 1, &mut kgen, &mut pk, &mut sk);
+    let comm1 = mldsa::commitment_bytes(&pk);
+    let comm2 = [0xAA_u8; mldsa::COMMITMENT_BYTES];
+    let account = desc.account_id();
+    let mut proof = [0_u8; mldsa::SIGNER_ADDRESS_BYTES];
+    mldsa::sign_with_key(
+        &sk,
+        &pk,
+        &mldsa::SignRequest {
+            account: &account,
+            profile: MlDsaProfile::Rotating,
+            generation: 0,
+            next_commitment: &comm2,
+            payload: &payload,
+            randomness: &[0_u8; 32],
+        },
+        &mut sign_scratch,
+        &mut proof,
+    )
+    .unwrap();
+    let proof_ref = mldsa::SignerAddressRef::parse(&proof).unwrap();
+    let forged = PqAuthority { descriptor: desc, generation: 0, expected_commitment: comm1 };
+    assert_eq!(
+        mldsa::verify_authorization(proof_ref, &payload, &forged, &mut vrfy),
+        Err(mldsa::VerifyError::CommitmentMismatch)
+    );
+}
+
+#[test]
+fn falcon_generation_zero_binds_expected_commitment_to_initial_commitment() {
+    let master = master_seed(&[55_u8; 32]);
+    let payload = Payload { call: b"gen0-bind", extension: b"ext", implicit: b"imp" };
+    let mut kgen = KeygenScratch512::EMPTY;
+    let mut sign_scratch = SignScratch512::EMPTY;
+    let mut vrfy = VerifyScratch512::EMPTY;
+    let mut pk = [0_u8; falcon::PUBLIC_KEY_BYTES_512];
+    let mut sk = SecretKey512::ZERO;
+    let desc =
+        falcon::derive_512_rotating_descriptor(&master, &mut kgen, &mut pk, &mut sk).unwrap();
+    let mut seed1 = DerivedSeed::ZERO;
+    falcon::derive_seed(
+        &master,
+        FalconProfile::Rotating512,
+        authorization::ROLE_TRANSACTION,
+        1,
+        &mut seed1,
+    )
+    .unwrap();
+    falcon::keygen_512_from_derived_seed(
+        Falcon512Mode::Rotating,
+        &seed1,
+        &mut kgen,
+        &mut pk,
+        &mut sk,
+    )
+    .unwrap();
+    let comm1 = falcon::commitment_512_bytes(Falcon512Mode::Rotating, &pk);
+    let comm2 = [0xBB_u8; falcon::COMMITMENT_BYTES];
+    let account = desc.account_id();
+    let mut proof = [0_u8; falcon::SIGNER_ADDRESS_BYTES_512];
+    falcon::sign_512_with_key(
+        &seed1,
+        &sk,
+        &pk,
+        &Sign512Request {
+            account: &account,
+            mode: Falcon512Mode::Rotating,
+            generation: 0,
+            next_commitment: &comm2,
+            payload: &payload,
+            randomness: &[0x33_u8; 32],
+        },
+        &mut sign_scratch,
+        &mut proof,
+    )
+    .unwrap();
+    let proof_ref = SignerAddress512Ref::parse(&proof).unwrap();
+    let forged = PqAuthority { descriptor: desc, generation: 0, expected_commitment: comm1 };
+    assert_eq!(
+        falcon::verify_512_authorization(proof_ref, &payload, &forged, &mut vrfy),
+        Err(falcon::VerifyError::CommitmentMismatch)
+    );
+}
+
+#[test]
+fn oversized_payload_signing_fails_atomically_without_touching_output() {
+    let master = master_seed(&[56_u8; 32]);
+    let half_plus = vec![0_u8; authorization::MAX_PAYLOAD_BYTES / 2 + 1];
+    let oversized = Payload { call: &half_plus, extension: &half_plus, implicit: &[] };
+
+    let mut addr = [0xA5_u8; hashed::SIGNER_ADDRESS_BYTES];
+    let mut sig = [0xA5_u8; hashed::SIGNATURE_BYTES];
+    assert_eq!(
+        hashed::sign_sr25519_from_master(&master, 0, &oversized, &[0_u8; 32], &mut addr, &mut sig),
+        Err(hashed::SignError::PayloadTooLarge)
+    );
+    assert_eq!(addr, [0xA5_u8; hashed::SIGNER_ADDRESS_BYTES]);
+    assert_eq!(sig, [0xA5_u8; hashed::SIGNATURE_BYTES]);
+
+    assert_eq!(
+        hashed::sign_ed25519_from_master(&master, 0, &oversized, &mut addr, &mut sig),
+        Err(hashed::SignError::PayloadTooLarge)
+    );
+    assert_eq!(addr, [0xA5_u8; hashed::SIGNER_ADDRESS_BYTES]);
+    assert_eq!(sig, [0xA5_u8; hashed::SIGNATURE_BYTES]);
+
+    let seed = derived_seed(&[0x44_u8; 32]);
+    let mut ml_kgen = KeygenScratch::EMPTY;
+    let mut ml_sign = SignScratch::EMPTY;
+    let mut ml_out = [0xA5_u8; mldsa::SIGNER_ADDRESS_BYTES];
+    assert_eq!(
+        mldsa::sign_from_seed(
+            &seed,
+            &mldsa::SignRequest {
+                account: &[1_u8; 32],
+                profile: MlDsaProfile::Rotating,
+                generation: 0,
+                next_commitment: &[2_u8; 64],
+                payload: &oversized,
+                randomness: &[0_u8; 32],
+            },
+            &mut ml_kgen,
+            &mut ml_sign,
+            &mut ml_out,
+        ),
+        Err(mldsa::SignError::PayloadTooLarge)
+    );
+    assert_eq!(ml_out, [0xA5_u8; mldsa::SIGNER_ADDRESS_BYTES]);
+
+    let mut f_kgen = KeygenScratch512::EMPTY;
+    let mut f_sign = SignScratch512::EMPTY;
+    let mut f_out = [0xA5_u8; falcon::SIGNER_ADDRESS_BYTES_512];
+    assert_eq!(
+        falcon::sign_512_from_seed(
+            &seed,
+            &Sign512Request {
+                account: &[1_u8; 32],
+                mode: Falcon512Mode::Rotating,
+                generation: 0,
+                next_commitment: &[2_u8; 64],
+                payload: &oversized,
+                randomness: &[0_u8; 32],
+            },
+            &mut f_kgen,
+            &mut f_sign,
+            &mut f_out,
+        ),
+        Err(falcon::SignError::PayloadTooLarge)
+    );
+    assert_eq!(f_out, [0xA5_u8; falcon::SIGNER_ADDRESS_BYTES_512]);
 }

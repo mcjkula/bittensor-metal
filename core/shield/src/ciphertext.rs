@@ -219,6 +219,26 @@ pub fn unshield(
     scratch: &mut Scratch,
     output: &mut [u8],
 ) -> Result<usize, UnshieldError> {
+    unshield_with(
+        decapsulation_key,
+        encoded,
+        output.len(),
+        |required| output.get_mut(..required),
+        scratch,
+    )
+}
+
+/// Unseals `encoded` with `decapsulation_key` into a lazily acquired output buffer.
+///
+/// Calls `output` only after capacity, decapsulation, and tag verification succeed. `scratch` is
+/// wiped, and nothing is acquired or written on failure.
+pub fn unshield_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
+    decapsulation_key: &[u8; kem::DECAPSULATION_KEY_BYTES],
+    encoded: &[u8],
+    output_len: usize,
+    output: F,
+    scratch: &mut Scratch,
+) -> Result<usize, UnshieldError> {
     let shielded = decode(encoded)?;
     let mut expected = [0_u8; KEY_HASH_BYTES];
     hash::twox_128(embedded_encapsulation_key(decapsulation_key), &mut expected);
@@ -226,7 +246,9 @@ pub fn unshield(
         return Err(UnshieldError::KeyHashMismatch);
     }
     let required = shielded.sealed.len();
-    let plaintext = output.get_mut(..required).ok_or(UnshieldError::OutputTooSmall { required })?;
+    if output_len < required {
+        return Err(UnshieldError::OutputTooSmall { required });
+    }
     kem::decapsulate(
         decapsulation_key,
         shielded.kem_ciphertext,
@@ -234,12 +256,13 @@ pub fn unshield(
         &mut scratch.shared_secret,
     )
     .map_err(UnshieldError::InvalidKey)?;
-    let opened = aead::decrypt(
+    let opened = aead::decrypt_with(
         shielded.sealed,
         shielded.tag,
         shielded.nonce,
         &scratch.shared_secret,
-        plaintext,
+        required,
+        output,
     );
     wipe::bytes(&mut scratch.shared_secret);
     match opened {

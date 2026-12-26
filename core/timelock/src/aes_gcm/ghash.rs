@@ -292,10 +292,10 @@ impl Ghash {
 
     /// Absorbs one block.
     ///
-    /// The accumulator passes through [`opaque_u128`] so the optimizer computes each product from
-    /// opaque words as written.
+    /// The updated accumulator passes through [`opaque_u128`] so the optimizer computes each
+    /// product from opaque words as written.
     fn absorb(&mut self, block: [u8; aes::BLOCK_BYTES]) {
-        let value = opaque_u128(self.accumulator) ^ u128::from_be_bytes(block);
+        let value = self.accumulator ^ u128::from_be_bytes(block);
         let product = self.key.multiply(value);
         self.accumulator = opaque_u128(reduce(&product));
     }

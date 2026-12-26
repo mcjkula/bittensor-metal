@@ -200,9 +200,6 @@ fn seal_in_timing(
 ///
 /// `scratch` is wiped before the function returns. On failure nothing is written; when the
 /// lengths are rejected `scratch` is untouched.
-// reason: barrier so that no secret arithmetic of the caller moves past the
-// restoring of the timing mode.
-#[inline(never)]
 pub fn open(
     ciphertext: &[u8],
     tag: [u8; TAG_BYTES],
@@ -211,34 +208,54 @@ pub fn open(
     scratch: &mut Scratch,
     output: &mut [u8],
 ) -> Result<(), OpenError> {
+    open_with(ciphertext, tag, nonce, key, output.len(), |len| output.get_mut(..len), scratch)
+}
+
+/// Decrypts `ciphertext` under `key` and `nonce` into a lazily acquired output buffer.
+///
+/// Calls `output` only after tag verification succeeds in constant time. `scratch` is wiped
+/// before the function returns; on failure nothing is acquired or written.
+// reason: barrier so that no secret arithmetic of the caller moves past the
+// restoring of the timing mode.
+#[inline(never)]
+pub fn open_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
+    ciphertext: &[u8],
+    tag: [u8; TAG_BYTES],
+    nonce: [u8; NONCE_BYTES],
+    key: &[u8; KEY_BYTES],
+    output_len: usize,
+    output: F,
+    scratch: &mut Scratch,
+) -> Result<(), OpenError> {
     let _timing_guard = DataIndependentTiming::enable();
     if exceeds_counter(ciphertext.len()) {
         return Err(OpenError::MessageTooLong);
     }
-    if output.len() != ciphertext.len() {
+    if output_len != ciphertext.len() {
         return Err(OpenError::LengthMismatch {
             ciphertext: ciphertext.len(),
-            plaintext: output.len(),
+            plaintext: output_len,
         });
     }
-    let opened = open_in_timing(ciphertext, tag, nonce, key, scratch, output);
+    let opened = open_in_timing_with(ciphertext, tag, nonce, key, output, scratch);
     scratch.wipe();
     // Key setup, GHASH and counter mode leave round-key and hash-key words in their dead frames.
     timing::wipe_stack::<STACK_WORDS>();
     opened
 }
 
-/// [`open`] after length validation: key setup, tag check, then decryption.
-// reason: barrier so that key setup, GHASH and counter mode frames lie below `open`, where the
-// stack wipe reaches them.
+/// [`open_with`] after length validation: key setup, tag check, then output acquisition and
+/// decryption.
+// reason: barrier so that key setup, GHASH and counter mode frames lie below `open_with`, where
+// the stack wipe reaches them.
 #[inline(never)]
-fn open_in_timing(
+fn open_in_timing_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
     ciphertext: &[u8],
     tag: [u8; TAG_BYTES],
     nonce: [u8; NONCE_BYTES],
     key: &[u8; KEY_BYTES],
+    output: F,
     scratch: &mut Scratch,
-    output: &mut [u8],
 ) -> Result<(), OpenError> {
     scratch.aes.initialize(key);
     let mut expected = Zeroizing::new(SecretBytes::<TAG_BYTES>::ZERO);
@@ -246,7 +263,16 @@ fn open_in_timing(
     if !timing::eql(expected.expose_secret(), &tag) {
         return Err(OpenError::TagMismatch);
     }
-    counter_mode(ciphertext, nonce, scratch, output);
+    let Some(destination) = output(ciphertext.len()) else {
+        return Err(OpenError::LengthMismatch { ciphertext: ciphertext.len(), plaintext: 0 });
+    };
+    if destination.len() != ciphertext.len() {
+        return Err(OpenError::LengthMismatch {
+            ciphertext: ciphertext.len(),
+            plaintext: destination.len(),
+        });
+    }
+    counter_mode(ciphertext, nonce, scratch, destination);
     Ok(())
 }
 

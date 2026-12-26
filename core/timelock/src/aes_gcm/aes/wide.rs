@@ -2,7 +2,7 @@
 
 use core::mem;
 
-use zeroize::Zeroize as _;
+use zeroize::{Zeroize as _, Zeroizing};
 
 use crate::aes_gcm::aes::{self, KeyWordKind};
 use crate::cast;
@@ -82,7 +82,14 @@ impl Aes256 {
 
     /// XORs `input` with up to four encrypted blocks from `self.state` into `output`.
     pub(crate) fn xor_keystream(&self, input: &[u8], output: &mut [u8]) {
-        let mut keystream = [0_u8; aes::BATCH_BYTES];
+        if let (Some(in_batch), Some(out_batch)) = (
+            input.as_array::<{ aes::BATCH_BYTES }>(),
+            output.as_mut_array::<{ aes::BATCH_BYTES }>(),
+        ) {
+            xor_full_batch(&self.state, in_batch, out_batch);
+            return;
+        }
+        let mut keystream = Zeroizing::new([0_u8; aes::BATCH_BYTES]);
         let (blocks, _) = keystream.as_chunks_mut::<{ aes::BLOCK_BYTES }>();
         let [b0, b1, b2, b3] = blocks else { return };
         let (pairs, _) = self.state.as_chunks::<2>();
@@ -103,7 +110,7 @@ impl Aes256 {
         let (in_words, in_tail) = input.as_chunks::<8>();
         let (out_words, out_tail) = output.as_chunks_mut::<8>();
         let (ks_words, _) = keystream.as_chunks::<8>();
-        // reason: `output` and `input` have equal length <= 64, so their 8-byte prefixes align.
+        // reason: `output` and `input` have equal length < 64, so their 8-byte prefixes align.
         for ((out_word, in_word), ks_word) in out_words.iter_mut().zip(in_words).zip(ks_words) {
             let xored = u64::from_le_bytes(*in_word) ^ u64::from_le_bytes(*ks_word);
             *out_word = xored.to_le_bytes();
@@ -160,10 +167,10 @@ impl Aes256 {
         let (raw_keys, _) = raw.as_chunks::<{ aes::ROUND_KEY_WORDS }>();
         // reason: `raw_keys` and `self.round_keys` both hold `ROUND_KEYS = 15` round keys.
         for (round_key, &[w0, w1, w2, w3]) in self.round_keys.iter_mut().zip(raw_keys) {
-            let p0 = interleave(w0, w0);
-            let p1 = interleave(w1, w1);
-            let p2 = interleave(w2, w2);
-            let p3 = interleave(w3, w3);
+            let p0 = duplicate_bits(w0);
+            let p1 = duplicate_bits(w1);
+            let p2 = duplicate_bits(w2);
+            let p3 = duplicate_bits(w3);
             *round_key = [p0, p0, p1, p1, p2, p2, p3, p3];
             ortho(round_key);
         }
@@ -213,9 +220,48 @@ fn wipe_words(words: &mut [u64]) {
     words.zeroize();
 }
 
+/// XORs a full four-block batch directly from the bitsliced state into `output` without a
+/// keystream stack buffer.
+fn xor_full_batch(
+    state: &[u64; aes::STATE_WORDS],
+    input: &[u8; aes::BATCH_BYTES],
+    output: &mut [u8; aes::BATCH_BYTES],
+) {
+    let [ib0, ib1, ib2, ib3] = input.as_chunks::<{ aes::BLOCK_BYTES }>().0 else { return };
+    let [ob0, ob1, ob2, ob3] = output.as_chunks_mut::<{ aes::BLOCK_BYTES }>().0 else { return };
+    let (pairs, _) = state.as_chunks::<2>();
+    let (iw0, _) = ib0.as_chunks::<{ aes::WORD_BYTES }>();
+    let (iw1, _) = ib1.as_chunks::<{ aes::WORD_BYTES }>();
+    let (iw2, _) = ib2.as_chunks::<{ aes::WORD_BYTES }>();
+    let (iw3, _) = ib3.as_chunks::<{ aes::WORD_BYTES }>();
+    let (ow0, _) = ob0.as_chunks_mut::<{ aes::WORD_BYTES }>();
+    let (ow1, _) = ob1.as_chunks_mut::<{ aes::WORD_BYTES }>();
+    let (ow2, _) = ob2.as_chunks_mut::<{ aes::WORD_BYTES }>();
+    let (ow3, _) = ob3.as_chunks_mut::<{ aes::WORD_BYTES }>();
+    // reason: `ow0` and `iw0` both hold 4 column words of block 0.
+    let lane0 = ow0.iter_mut().zip(iw0);
+    // reason: `ow1` and `iw1` both hold 4 column words of block 1.
+    let lane1 = ow1.iter_mut().zip(iw1);
+    // reason: `ow2` and `iw2` both hold 4 column words of block 2.
+    let lane2 = ow2.iter_mut().zip(iw2);
+    // reason: `ow3` and `iw3` both hold 4 column words of block 3.
+    let lane3 = ow3.iter_mut().zip(iw3);
+    // reason: `pairs` has 4 column pairs matching the 4 words of each of the 4 blocks.
+    for ((((&[p01, p23], (o0, i0)), (o1, i1)), (o2, i2)), (o3, i3)) in
+        pairs.iter().zip(lane0).zip(lane1).zip(lane2).zip(lane3)
+    {
+        let (k0, k1) = deinterleave(p01);
+        let (k2, k3) = deinterleave(p23);
+        *o0 = (u32::from_le_bytes(*i0) ^ k0).to_le_bytes();
+        *o1 = (u32::from_le_bytes(*i1) ^ k1).to_le_bytes();
+        *o2 = (u32::from_le_bytes(*i2) ^ k2).to_le_bytes();
+        *o3 = (u32::from_le_bytes(*i3) ^ k3).to_le_bytes();
+    }
+}
+
 /// Applies the AES S-box to each byte of `word` via `sbox`.
 fn sub_word(word: u32, state: &mut [u64; aes::STATE_WORDS]) -> u32 {
-    let interleaved = interleave(word, word);
+    let interleaved = duplicate_bits(word);
     state.fill(interleaved);
     ortho(state);
     sbox(state);
@@ -232,6 +278,12 @@ fn spread_bits(value: u32) -> u64 {
     wide = (wide | (wide << 4_u32)) & 0x0F0F_0F0F_0F0F_0F0F;
     wide = (wide | (wide << 2_u32)) & 0x3333_3333_3333_3333;
     (wide | (wide << 1_u32)) & 0x5555_5555_5555_5555
+}
+
+/// Places each bit of `value` at both its even and odd interleaved positions.
+fn duplicate_bits(value: u32) -> u64 {
+    let spread = spread_bits(value);
+    spread | (spread << 1_u32)
 }
 
 /// Interleaves `even` into even bit positions and `odd` into odd bit positions.

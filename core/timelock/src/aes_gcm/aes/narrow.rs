@@ -148,9 +148,9 @@ impl Aes256 {
                 *pair = [word, word];
             }
             ortho(state);
-            let (pairs, _) = state.as_chunks::<LANES>();
-            // reason: `pairs` and `round_key` both hold 4 words.
-            for (word, &[even, odd]) in round_key.iter_mut().zip(pairs) {
+            let (transposed, _) = state.as_chunks::<LANES>();
+            // reason: `transposed` and `round_key` both hold 4 words.
+            for (word, &[even, odd]) in round_key.iter_mut().zip(transposed) {
                 *word = (even & EVEN_BITS) | (odd & ODD_BITS);
             }
         }

@@ -30,6 +30,9 @@ const WEIGHT_SCALE_U32: u32 = 65_535;
 /// Row length at or above which bulk zeroing beats sparse clearing of the 8 KiB UID bitmap.
 const BULK_CLEAR_THRESHOLD: usize = 1024;
 
+/// Row length at or above which reciprocal quantization beats direct 32-bit `div_ceil`.
+const RECIPROCAL_QUANTIZE_THRESHOLD: usize = 16;
+
 /// Values that one block of the commit hash encoding holds.
 const VALUES_PER_BLOCK: usize = 16;
 
@@ -120,6 +123,7 @@ pub enum DeriveError {
 }
 
 /// The count, sum and largest of the nonzero weights of a row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Totals {
     /// Nonzero weights.
     nonzero: u64,
@@ -127,6 +131,110 @@ struct Totals {
     sum: u64,
     /// The largest weight.
     maximum: u16,
+}
+
+/// A weight row validated for uniqueness, minimum length and clipping feasibility, ready to
+/// quantize and write without re-running bitmap validation.
+#[derive(Debug, Clone, Copy)]
+pub struct ValidatedWeights<'row> {
+    /// Validated distinct uids.
+    uids: &'row [Uid],
+    /// Validated weights aligned with `uids`.
+    values: &'row [Weight],
+    /// Effective maximum weight share (`u64::from(constraint.max_weight_limit)`).
+    limit: u64,
+    /// Precomputed nonzero count, sum and maximum weight of `values`.
+    totals: Totals,
+}
+
+impl<'row> ValidatedWeights<'row> {
+    /// Validates `uids` and `values` under `constraint` using the 8 KiB `scratch` bitmap.
+    ///
+    /// Rows of fewer than 1,024 entries write only the bytes their uids address; longer rows zero
+    /// the full 8,192-byte scratch before marking.
+    pub fn validate(
+        uids: &'row [Uid],
+        values: &'row [Weight],
+        constraint: Constraint,
+        scratch: &mut [u8; DERIVE_SCRATCH_BYTES],
+    ) -> Result<Self, DeriveError> {
+        if uids.len() != values.len() {
+            return Err(DeriveError::CountMismatch);
+        }
+        if u32::try_from(uids.len()).is_err() {
+            return Err(DeriveError::TooLong);
+        }
+        if uids.len() > UID_COUNT {
+            return Err(DeriveError::DuplicateUid);
+        }
+        mark_each_once(uids, scratch)?;
+        let totals = Totals::of(values);
+        if uids.len() < usize::from(constraint.min_allowed_weights) {
+            return Err(DeriveError::TooShort);
+        }
+        let limit = u64::from(constraint.max_weight_limit);
+        // reason: at most 65,536 nonzero weights times u16::MAX, which does not wrap.
+        if totals.nonzero != 0 && totals.nonzero.wrapping_mul(limit) < WEIGHT_SCALE {
+            return Err(DeriveError::LimitTooSmall);
+        }
+        Ok(Self { uids, values, limit, totals })
+    }
+
+    /// Returns the number of validated entries.
+    #[must_use]
+    pub const fn len(&self) -> usize {
+        self.uids.len()
+    }
+
+    /// Returns whether the validated row has no entries.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.uids.is_empty()
+    }
+
+    /// Clips and quantizes the validated row into the fronts of `output_uids` and `output_values`,
+    /// returning the number of entries written.
+    pub fn write(
+        &self,
+        output_uids: &mut [Uid],
+        output_values: &mut [Weight],
+    ) -> Result<usize, DeriveError> {
+        let len = self.uids.len();
+        let (Some(output_uids), Some(output_values)) =
+            (output_uids.get_mut(..len), output_values.get_mut(..len))
+        else {
+            return Err(DeriveError::OutputTooSmall);
+        };
+        let cutoff = cutoff(self.values, self.limit, &self.totals);
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "both slices have length `len` checked above"
+        )]
+        output_uids.copy_from_slice(self.uids);
+        match cutoff {
+            0 => output_values.fill(Weight { value: 0 }),
+            1 => {
+                // reason: `output_values` was cut to the length of `self.values`.
+                for (value, output_value) in self.values.iter().zip(output_values) {
+                    *output_value = Weight { value: if value.value == 0 { 0 } else { u16::MAX } };
+                }
+            }
+            divisor => {
+                if self.values.len() >= RECIPROCAL_QUANTIZE_THRESHOLD {
+                    quantize_reciprocal(divisor, self.values, output_values);
+                } else if let Some(nonzero) = NonZero::new(u32::from(divisor)) {
+                    // reason: `output_values` was cut to the length of `self.values`.
+                    for (value, output_value) in self.values.iter().zip(output_values) {
+                        let clipped = value.value.min(divisor);
+                        let scaled = u32::from(clipped).wrapping_mul(WEIGHT_SCALE_U32);
+                        let [low, high, ..] = scaled.div_ceil(nonzero.get()).to_le_bytes();
+                        *output_value = Weight { value: u16::from_le_bytes([low, high]) };
+                    }
+                }
+            }
+        }
+        Ok(len)
+    }
 }
 
 impl Totals {
@@ -173,6 +281,15 @@ pub const fn split_mechanism_storage_index(index: NetUidStorageIndex) -> (NetUid
     (NetUid(index.0 % MAX_SUBNETS), mecid)
 }
 
+/// Whether an absorbed commit-hash sequence holds public data or secret salt.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Sensitivity {
+    /// Public weights or UIDs.
+    Public,
+    /// Secret commit-reveal salt; requires DIT updates and local block zeroization.
+    Secret,
+}
+
 /// The commit-reveal hash of a weight row (Subtensor's `get_commit_hash`): the BLAKE2b-256 hash of
 /// the SCALE tuple of `hotkey`, `index`, `uids`, `values`, `salt` and `version_key`.
 pub fn commit_hash(
@@ -194,16 +311,36 @@ pub fn commit_hash(
     let mut state = Blake2b::<{ hash::BLAKE2_256_BYTES }>::EMPTY;
     state.update_public(hotkey);
     state.update_public(&index.0.to_le_bytes());
-    let absorbed = absorb_sequence(&mut state, uid_count, uids, |uid| uid.value)
-        .and_then(|()| absorb_sequence(&mut state, value_count, values, |weight| weight.value))
-        .and_then(|()| absorb_sequence(&mut state, salt_count, salt, |value| *value));
+    let absorbed =
+        absorb_sequence(&mut state, uid_count, uids, Sensitivity::Public, |uid| uid.value)
+            .and_then(|()| {
+                absorb_sequence(&mut state, value_count, values, Sensitivity::Public, |weight| {
+                    weight.value
+                })
+            })
+            .and_then(|()| {
+                absorb_sequence(&mut state, salt_count, salt, Sensitivity::Secret, |value| *value)
+            });
     if absorbed.is_none() {
         unreachable!("MAX_ENCODED_BYTES bytes hold the compact count, and a block every tail")
     }
-    state.update_public(&version_key.to_le_bytes());
+    state.update(&version_key.to_le_bytes());
     let mut digest = [0; hash::BLAKE2_256_BYTES];
-    state.finalize_public(&mut digest);
+    state.finalize(&mut digest);
     Ok(digest)
+}
+
+/// Absorbs `bytes` into `state`, entering data-independent timing mode when `sensitivity` is
+/// [`Sensitivity::Secret`].
+fn absorb_bytes(
+    state: &mut Blake2b<{ hash::BLAKE2_256_BYTES }>,
+    sensitivity: Sensitivity,
+    bytes: &[u8],
+) {
+    match sensitivity {
+        Sensitivity::Public => state.update_public(bytes),
+        Sensitivity::Secret => state.update(bytes),
+    }
 }
 
 /// Absorbs the SCALE sequence of the `count` values of `values`, each read by `wire`, a block of
@@ -212,11 +349,13 @@ fn absorb_sequence<T, F: Fn(&T) -> u16>(
     state: &mut Blake2b<{ hash::BLAKE2_256_BYTES }>,
     count: u32,
     values: &[T],
+    sensitivity: Sensitivity,
     wire: F,
 ) -> Option<()> {
     let mut prefix = [0; compact::MAX_ENCODED_BYTES];
     let len = compact::encode_into(u128::from(count), &mut prefix).ok()?;
-    state.update_public(prefix.get(..len)?);
+    let prefix_bytes = prefix.get(..len)?;
+    absorb_bytes(state, sensitivity, prefix_bytes);
     let mut block = [[0_u8; 2]; VALUES_PER_BLOCK];
     let (chunks, tail) = values.as_chunks::<VALUES_PER_BLOCK>();
     for chunk in chunks {
@@ -224,7 +363,7 @@ fn absorb_sequence<T, F: Fn(&T) -> u16>(
         for (pair, value) in block.iter_mut().zip(chunk) {
             *pair = wire(value).to_le_bytes();
         }
-        state.update_public(block.as_flattened());
+        absorb_bytes(state, sensitivity, block.as_flattened());
     }
     let written = if tail.is_empty() {
         Some(())
@@ -233,9 +372,16 @@ fn absorb_sequence<T, F: Fn(&T) -> u16>(
         for (pair, value) in block.iter_mut().zip(tail) {
             *pair = wire(value).to_le_bytes();
         }
-        block.get(..tail.len()).map(|pairs| state.update_public(pairs.as_flattened()))
+        if let Some(pairs) = block.get(..tail.len()) {
+            absorb_bytes(state, sensitivity, pairs.as_flattened());
+            Some(())
+        } else {
+            None
+        }
     };
-    wipe::bytes(block.as_flattened_mut());
+    if sensitivity == Sensitivity::Secret {
+        wipe::bytes(block.as_flattened_mut());
+    }
     written
 }
 
@@ -245,7 +391,8 @@ fn absorb_sequence<T, F: Fn(&T) -> u16>(
 /// The largest weight becomes `u16::MAX`; when it would exceed the limit's share of the sum, the
 /// weights are first clipped at the largest cutoff that meets the limit. The signer, root, subnet
 /// size and uid membership rules are the caller's, and are not inferred here. `scratch` holds one
-/// bit per uid; only the bytes the uids address are written. Nothing else is written on failure.
+/// bit per uid; rows of fewer than 1,024 entries write only the bytes their uids address, and
+/// longer rows zero the full 8,192-byte scratch before marking. Nothing else is written on failure.
 pub fn derive(
     uids: &[Uid],
     values: &[Weight],
@@ -254,52 +401,8 @@ pub fn derive(
     output_uids: &mut [Uid],
     output_values: &mut [Weight],
 ) -> Result<(), DeriveError> {
-    if uids.len() != values.len() {
-        return Err(DeriveError::CountMismatch);
-    }
-    if u32::try_from(uids.len()).is_err() {
-        return Err(DeriveError::TooLong);
-    }
-    if uids.len() > UID_COUNT {
-        return Err(DeriveError::DuplicateUid);
-    }
-    mark_each_once(uids, scratch)?;
-    let totals = Totals::of(values);
-    if uids.len() < usize::from(constraint.min_allowed_weights) {
-        return Err(DeriveError::TooShort);
-    }
-    let limit = u64::from(constraint.max_weight_limit);
-    // reason: at most 65,536 nonzero weights times u16::MAX, which does not wrap.
-    if totals.nonzero != 0 && totals.nonzero.wrapping_mul(limit) < WEIGHT_SCALE {
-        return Err(DeriveError::LimitTooSmall);
-    }
-    let (Some(output_uids), Some(output_values)) =
-        (output_uids.get_mut(..uids.len()), output_values.get_mut(..uids.len()))
-    else {
-        return Err(DeriveError::OutputTooSmall);
-    };
-    let cutoff = cutoff(values, limit, &totals);
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "both slices have length `uids.len()` checked above"
-    )]
-    output_uids.copy_from_slice(uids);
-    match cutoff {
-        0 => output_values.fill(Weight { value: 0 }),
-        1 => {
-            // reason: `output_values` was cut to the length of `values`.
-            for (value, output_value) in values.iter().zip(output_values) {
-                *output_value = Weight { value: if value.value == 0 { 0 } else { u16::MAX } };
-            }
-        }
-        divisor => {
-            let quantizer = Quantizer::new(divisor);
-            // reason: `output_values` was cut to the length of `values`.
-            for (value, output_value) in values.iter().zip(output_values) {
-                *output_value = Weight { value: quantizer.quantize(value.value) };
-            }
-        }
-    }
+    let validated = ValidatedWeights::validate(uids, values, constraint, scratch)?;
+    let _: usize = validated.write(output_uids, output_values)?;
     Ok(())
 }
 
@@ -362,6 +465,17 @@ fn cutoff(values: &[Weight], limit: u64, totals: &Totals) -> u16 {
         }
     }
     low
+}
+
+/// Quantizes a row of at least [`RECIPROCAL_QUANTIZE_THRESHOLD`] weights using [`Quantizer`].
+// reason: keeps `Quantizer::new`'s 64-bit reciprocal setup off short rows' stack on Cortex-M33.
+#[inline(never)]
+fn quantize_reciprocal(divisor: u16, values: &[Weight], output_values: &mut [Weight]) {
+    let quantizer = Quantizer::new(divisor);
+    // reason: `output_values` was cut to the length of `values`.
+    for (value, output_value) in values.iter().zip(output_values) {
+        *output_value = Weight { value: quantizer.quantize(value.value) };
+    }
 }
 
 /// Exact 32-bit Granlund-Montgomery reciprocal divider for `ceil(min(v, cutoff) * 65535 / cutoff)`.
@@ -838,5 +952,35 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn validated_weights_separates_validation_from_writing() {
+        let uids = uids_of(&[10, 11, 12]);
+        let values = weights_of(&[100, 20, 10]);
+        let mut scratch = [0xFF_u8; DERIVE_SCRATCH_BYTES];
+        let validated =
+            ValidatedWeights::validate(&uids, &values, limits(32_768, 3), &mut scratch).unwrap();
+        assert_eq!(validated.len(), 3);
+        assert!(!validated.is_empty());
+
+        let mut short = Outputs::new(2);
+        assert_eq!(
+            validated.write(&mut short.uids, &mut short.values),
+            Err(DeriveError::OutputTooSmall)
+        );
+        assert!(short.untouched());
+
+        let mut full = Outputs::new(4);
+        assert_eq!(validated.write(&mut full.uids, &mut full.values), Ok(3));
+        assert_eq!(full.uids[..3], uids);
+        assert_eq!(full.values[..3], weights_of(&[65_535, 43_690, 21_845]));
+        assert_eq!(full.uids[3].value, MARKER);
+        assert_eq!(full.values[3].value, MARKER);
+
+        let empty = ValidatedWeights::validate(&[], &[], limits(0, 0), &mut scratch).unwrap();
+        assert_eq!(empty.len(), 0);
+        assert!(empty.is_empty());
+        assert_eq!(empty.write(&mut [], &mut []), Ok(0));
     }
 }

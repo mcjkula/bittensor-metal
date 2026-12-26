@@ -143,13 +143,13 @@ pub(crate) fn reduce_wide<const N: usize>(
     add_reduced(&scratch.low_montgomery, &scratch.shifted_high, modulus, &mut scratch.montgomery)
 }
 
-/// Reduces the big-endian `bytes`, exactly `8 N` long, modulo the prime and returns the canonical
-/// limbs, for a caller that holds the timing mode.
-pub(crate) fn reduce_canonical_bytes<const N: usize>(
+/// Reduces the big-endian `bytes`, exactly `8 N` long, modulo the prime and returns a borrow of
+/// the canonical limbs in `scratch`, for a caller that holds the timing mode.
+pub(crate) fn reduce_canonical_bytes<'scratch, const N: usize>(
     bytes: &[u8],
     modulus: &Modulus<N>,
-    scratch: &mut ReductionScratch<N>,
-) -> [u64; N] {
+    scratch: &'scratch mut ReductionScratch<N>,
+) -> &'scratch [u64; N] {
     scratch.wide = [0; WIDE_LIMBS];
     load_words(bytes, &mut scratch.wide);
     // reason: `low` holds `N` limbs, and `wide` at least `N`.
@@ -162,7 +162,7 @@ pub(crate) fn reduce_canonical_bytes<const N: usize>(
         &mut scratch.montgomery,
         &mut scratch.low,
     );
-    scratch.low
+    &scratch.low
 }
 
 /// Ors the big-endian `bytes` into the little-endian `words`.
@@ -238,34 +238,41 @@ fn mul_row<const N: usize>(
     words: &mut SecretWords,
     output: &mut [u64; N],
 ) {
+    let (
+        Some((first_slot, rest_slots)),
+        Some((first_left, rest_left)),
+        Some((first_mod, rest_mod)),
+    ) = (output.split_first_mut(), left.split_first(), modulus.limbs().split_first())
+    else {
+        return;
+    };
     words.word = timing::opaque_u64(right_word);
     words.carry1 = 0;
     words.carry2 = 0;
     let SecretWords { carry1, carry2, factor, word, carry: _, borrow: _ } = words;
-    let mut previous: Option<&mut u64> = None;
-    // reason: the three arrays hold `N` limbs by their types.
-    for ((slot, left_word), modulus_word) in output.iter_mut().zip(left).zip(modulus.limbs()) {
+    let first_row = montgomery::multiply_accumulate(
+        timing::opaque_u64(*first_slot),
+        timing::opaque_u64(*first_left),
+        *word,
+        carry1,
+    );
+    // reason: the Montgomery reduction factor intentionally wraps modulo 2^64.
+    *factor = first_row.wrapping_mul(modulus.inverse());
+    let _: u64 = montgomery::multiply_accumulate(first_row, *factor, *first_mod, carry2);
+    let mut lower = first_slot;
+    // reason: all three tails hold `N - 1` limbs.
+    for ((slot, left_word), modulus_word) in rest_slots.iter_mut().zip(rest_left).zip(rest_mod) {
         let row = montgomery::multiply_accumulate(
             timing::opaque_u64(*slot),
             timing::opaque_u64(*left_word),
             *word,
             carry1,
         );
-        *slot = row;
-        match previous {
-            None => {
-                *factor = row.wrapping_mul(modulus.inverse());
-                let _: u64 = montgomery::multiply_accumulate(row, *factor, *modulus_word, carry2);
-            }
-            Some(lower) => {
-                *lower = montgomery::multiply_accumulate(row, *factor, *modulus_word, carry2);
-            }
-        }
-        previous = Some(slot);
+        *lower = montgomery::multiply_accumulate(row, *factor, *modulus_word, carry2);
+        lower = slot;
     }
-    if let Some(top) = previous {
-        *top = carry1.wrapping_add(*carry2);
-    }
+    // reason: top limb of BLS12-381 moduli is `< 2^63`, so `carry1 + carry2 < 2^64`.
+    *lower = carry1.wrapping_add(*carry2);
 }
 
 /// Returns `left + right` modulo the prime, for reduced operands.

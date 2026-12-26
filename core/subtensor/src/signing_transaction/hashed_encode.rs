@@ -8,7 +8,7 @@ use runtime::extrinsic::SigningScheme;
 use runtime::extrinsic::signed::{Address, AddressSigner, MultiSignature};
 
 use crate::authorization::hashed::{self, SignerAddressRef, VerifyError};
-use crate::signing_transaction::authority::{self, AuthorityError, HashedAuthority};
+use crate::signing_transaction::authority::{self, HashedAuthority};
 use crate::signing_transaction::{InPlaceParts, ProfileEncodeError, SigningTransaction};
 
 /// Verifies a Hashed v1 `sr25519` authorization proof against `authority` and writes the complete
@@ -25,7 +25,9 @@ pub(crate) fn encode_sr25519(
         SigningScheme::Sr25519,
         output.len(),
     )?;
-    let resolved = resolve_authority(transaction, authority)?;
+    let resolved =
+        authority::resolve_hashed(authority, &transaction.account, transaction.state_root_ref())
+            .map_err(ProfileEncodeError::InvalidAuthority)?;
     let payload = transaction.payload();
     let _: [u8; hashed::COMMITMENT_BYTES] =
         hashed::verify_sr25519_signer_address(signer_address, signature, &payload, &resolved)
@@ -57,7 +59,9 @@ pub(crate) fn encode_sr25519_in_place(
         scratch_staging.len(),
         output,
     )?;
-    let resolved = resolve_authority(transaction, authority)?;
+    let resolved =
+        authority::resolve_hashed(authority, &transaction.account, transaction.state_root_ref())
+            .map_err(ProfileEncodeError::InvalidAuthority)?;
     let payload = transaction.payload();
     let _: [u8; hashed::COMMITMENT_BYTES] =
         hashed::verify_sr25519_signer_address(signer_address, signature, &payload, &resolved)
@@ -85,7 +89,9 @@ pub(crate) fn encode_ed25519(
         SigningScheme::Ed25519,
         output.len(),
     )?;
-    let resolved = resolve_authority(transaction, authority)?;
+    let resolved =
+        authority::resolve_hashed(authority, &transaction.account, transaction.state_root_ref())
+            .map_err(ProfileEncodeError::InvalidAuthority)?;
     let payload = transaction.payload();
     let _: [u8; hashed::COMMITMENT_BYTES] =
         hashed::verify_ed25519_signer_address(signer_address, signature, &payload, &resolved)
@@ -117,7 +123,9 @@ pub(crate) fn encode_ed25519_in_place(
         scratch_staging.len(),
         output,
     )?;
-    let resolved = resolve_authority(transaction, authority)?;
+    let resolved =
+        authority::resolve_hashed(authority, &transaction.account, transaction.state_root_ref())
+            .map_err(ProfileEncodeError::InvalidAuthority)?;
     let payload = transaction.payload();
     let _: [u8; hashed::COMMITMENT_BYTES] =
         hashed::verify_ed25519_signer_address(signer_address, signature, &payload, &resolved)
@@ -129,34 +137,4 @@ pub(crate) fn encode_ed25519_in_place(
         signature: MultiSignature::Ed25519(signature),
     };
     transaction.write_raw_in_place(&signer, parts, scratch_staging, output)
-}
-
-/// Resolves and binds a caller-trusted or storage-proof-backed Hashed v1 authority to
-/// `transaction.account`.
-fn resolve_authority(
-    transaction: &SigningTransaction<'_, '_>,
-    authority: &HashedAuthority<'_, '_>,
-) -> Result<hashed::Authority, ProfileEncodeError<VerifyError>> {
-    match *authority {
-        HashedAuthority::Trusted(trusted) => {
-            if trusted.descriptor.account_id() != transaction.account {
-                return Err(ProfileEncodeError::InvalidAuthority(AuthorityError::AccountMismatch));
-            }
-            Ok(*trusted)
-        }
-        HashedAuthority::StorageProof(nodes) => {
-            let state_root = transaction
-                .state_root()
-                .ok_or(ProfileEncodeError::InvalidAuthority(AuthorityError::MissingMortalHeader))?;
-            authority::verify_hashed_account_proof(&state_root, &transaction.account, nodes)
-                .map_err(ProfileEncodeError::InvalidAuthority)
-        }
-        HashedAuthority::IndexedProof(nodes) => {
-            let state_root = transaction
-                .state_root()
-                .ok_or(ProfileEncodeError::InvalidAuthority(AuthorityError::MissingMortalHeader))?;
-            authority::verify_hashed_account_proof(&state_root, &transaction.account, nodes)
-                .map_err(ProfileEncodeError::InvalidAuthority)
-        }
-    }
 }

@@ -30,18 +30,6 @@ const R_MASKS: [u32; LIMBS] = [0x03FF_FFFF, 0x03FF_FF03, 0x03FF_C0FF, 0x03F0_3FF
 /// The factor that folds 2^130 back into the low limb as `u32`.
 const FOLD_32: u32 = 5;
 
-/// The shift of the second limb: 26 bits.
-const SHIFT_1: u32 = LIMB_BITS;
-
-/// The shift of the third limb: 52 bits.
-const SHIFT_2: u32 = 2 * LIMB_BITS;
-
-/// The shift of the fourth limb: 78 bits.
-const SHIFT_3: u32 = 3 * LIMB_BITS;
-
-/// The shift of the fifth limb: 104 bits.
-const SHIFT_4: u32 = 4 * LIMB_BITS;
-
 /// The bits of the second limb that the first word already holds.
 const H1_DROP: u32 = 6;
 
@@ -188,13 +176,17 @@ impl Zeroize for Poly1305 {
 
 /// The five 26-bit limbs of the little-endian 128-bit value in `bytes`.
 const fn limbs(bytes: [u8; poly1305::BLOCK_BYTES]) -> [u32; LIMBS] {
-    let value = u128::from_le_bytes(bytes);
+    let [b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15] = bytes;
+    let w0 = u32::from_le_bytes([b0, b1, b2, b3]);
+    let w1 = u32::from_le_bytes([b4, b5, b6, b7]);
+    let w2 = u32::from_le_bytes([b8, b9, b10, b11]);
+    let w3 = u32::from_le_bytes([b12, b13, b14, b15]);
     [
-        cast::truncate_u128_to_u32(value) & LIMB_MASK,
-        cast::truncate_u128_to_u32(value >> SHIFT_1) & LIMB_MASK,
-        cast::truncate_u128_to_u32(value >> SHIFT_2) & LIMB_MASK,
-        cast::truncate_u128_to_u32(value >> SHIFT_3) & LIMB_MASK,
-        cast::truncate_u128_to_u32(value >> SHIFT_4),
+        w0 & LIMB_MASK,
+        ((w0 >> LIMB_BITS) | (w1 << H1_DROP)) & LIMB_MASK,
+        ((w1 >> H2_LIFT) | (w2 << H2_DROP)) & LIMB_MASK,
+        ((w2 >> H3_LIFT) | (w3 << H3_DROP)) & LIMB_MASK,
+        w3 >> H4_LIFT,
     ]
 }
 

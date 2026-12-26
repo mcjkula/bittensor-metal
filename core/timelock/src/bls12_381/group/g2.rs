@@ -7,7 +7,7 @@ use crate::bls12_381::fp2::Fp2;
 use crate::bls12_381::group::{self, DecodeError};
 use crate::bls12_381::jacobian::{
     self, Arithmetic as _, CanonicalScalar, CombEntry, Jacobian, PublicField as _, ScalarScratch,
-    TimingArithmetic as _,
+    SecretField as _, TimingArithmetic as _,
 };
 
 /// Bytes of a compressed point.
@@ -673,24 +673,41 @@ pub fn mul_scalar_projective_secret(
     output: &mut Projective,
 ) -> Result<(), InverseError> {
     let _timing_guard = DataIndependentTiming::enable();
-    {
-        let [first, second, third, fourth] = scratch.basis_slots_mut();
-        *first = Projective::from_affine(&base.point);
-        psi_neg_into_in_timing(first, second);
-        psi_neg_into_in_timing(second, third);
-        psi_neg_into_in_timing(third, fourth);
-    }
+    fill_endomorphism_basis(base, scratch);
     Projective::mul_endomorphism_from_table_in_timing(scalar, scratch, output)
 }
 
-/// Writes `-psi(point)` into `output`, for a caller that holds the timing mode.
-fn psi_neg_into_in_timing(point: &Projective, output: &mut Projective) {
+/// Fills the four G2 endomorphism basis slots (`P, -psi(P), psi^2(P), -psi^3(P)`) and infinity
+/// mask in `scratch`, for a caller that holds the timing mode.
+// reason: saves 608 bytes of peak stack on `bittensor_metal_timelock_encrypt` by keeping basis
+// setup off `mul_scalar_projective_secret` during `safegcd::invert_fp` on Cortex-M33.
+#[inline(never)]
+fn fill_endomorphism_basis(base: &SubgroupPoint, scratch: &mut ScalarScratch<Fp2>) {
+    let inf = u64::from(base.point.infinity);
+    let zero = Fp2::ZERO;
+    let one = Fp2::ONE;
+    let ([first, second, third, fourth], infinity_mask) = scratch.basis_slots_mut();
+    first.x = Fp2::select_in_timing(inf, &zero, &base.point.x);
+    first.y = Fp2::select_in_timing(inf, &one, &base.point.y);
+    psi_neg_comb_into_in_timing(first, second);
+    second.x.select_assign_in_timing(inf, &zero);
+    second.y.select_assign_in_timing(inf, &one);
+    psi_neg_comb_into_in_timing(second, third);
+    third.x.select_assign_in_timing(inf, &zero);
+    third.y.select_assign_in_timing(inf, &one);
+    psi_neg_comb_into_in_timing(third, fourth);
+    fourth.x.select_assign_in_timing(inf, &zero);
+    fourth.y.select_assign_in_timing(inf, &one);
+    *infinity_mask = 1 | (inf << 1_u32) | (inf << 2_u32) | (inf << 4_u32) | (inf << 8_u32);
+}
+
+/// Writes `-psi(point)` of an affine entry into `output`, for a caller that holds the timing mode.
+fn psi_neg_comb_into_in_timing(point: &CombEntry<Fp2>, output: &mut CombEntry<Fp2>) {
     let x_conj = point.x.conjugate_in_timing();
     Fp2::mul_into_in_timing(&x_conj, &PSI_X, &mut output.x);
     let y_conj = point.y.conjugate_in_timing();
     let y_scaled = y_conj.mul_in_timing(&PSI_Y);
     Fp2::neg_into_in_timing(&y_scaled, &mut output.y);
-    output.z = point.z.conjugate_in_timing();
 }
 
 /// Returns psi(P) of a finite affine point.
@@ -978,5 +995,75 @@ mod tests {
     fn psi_of_the_generator_is_the_psi_generator_row() {
         let image = psi_affine(&GENERATOR);
         assert!(image.eql(&point_row("psi_generator")));
+    }
+
+    #[test]
+    fn endomorphism_multiplication_accepts_non_unit_z_and_infinity_jacobian_basis() {
+        let mut bytes = [0x37_u8; field::FR_BYTES];
+        bytes[31] = 0x52;
+        let scalar = canonical(&bytes);
+        let expected = Projective::from_affine(&GENERATOR).mul_scalar(&bytes).affine();
+
+        let p0 = GENERATOR;
+        let p1 = Point { x: psi_affine(&p0).x, y: psi_affine(&p0).y.neg(), infinity: false };
+        let p2 = Point { x: psi_affine(&p1).x, y: psi_affine(&p1).y.neg(), infinity: false };
+        let p3 = Point { x: psi_affine(&p2).x, y: psi_affine(&p2).y.neg(), infinity: false };
+        let scales = [
+            Fp2 { c0: Fp::FOUR, c1: Fp::ONE },
+            Fp2 { c0: Fp::TWO_INVERSE, c1: Fp::FOUR },
+            Fp2 { c0: Fp::ONE, c1: Fp::ONE.neg() },
+            Fp2 { c0: Fp::FOUR.neg(), c1: Fp::TWO_INVERSE },
+        ];
+        let basis = [
+            scale_jacobian(&p0, &scales[0]),
+            scale_jacobian(&p1, &scales[1]),
+            scale_jacobian(&p2, &scales[2]),
+            scale_jacobian(&p3, &scales[3]),
+        ];
+        for point in &basis {
+            assert!(!point.z.eql(&Fp2::ONE));
+        }
+        let mut scratch = ScalarScratch::ZERO;
+        let mut actual = Projective::INFINITY;
+        Projective::mul_scalar_projective_endomorphism_secret(
+            &basis,
+            &scalar,
+            &mut scratch,
+            &mut actual,
+        )
+        .unwrap();
+        assert!(expected.eql(&actual.affine()));
+
+        let inf_basis = [
+            Projective::INFINITY,
+            Projective::INFINITY,
+            Projective::INFINITY,
+            Projective::INFINITY,
+        ];
+        Projective::mul_scalar_projective_endomorphism_secret(
+            &inf_basis,
+            &scalar,
+            &mut scratch,
+            &mut actual,
+        )
+        .unwrap();
+        assert!(actual.is_infinity());
+
+        // Verify `Jacobian::mul_scalar` processes bit 255 (high bit of top byte).
+        let mut bit255 = [0_u8; field::FR_BYTES];
+        bit255[31] = 0x80;
+        let by_mul = Projective::from_affine(&GENERATOR).mul_scalar(&bit255);
+        let mut by_double = Projective::from_affine(&GENERATOR);
+        for _ in 0_u32..255_u32 {
+            by_double = by_double.double();
+        }
+        assert!(by_mul.eql(&by_double));
+    }
+
+    /// Scales an affine G2 point into Jacobian coordinates `(x * scale^2, y * scale^3, scale)`.
+    fn scale_jacobian(point: &Point, scale: &Fp2) -> Projective {
+        let z2 = scale.square();
+        let z3 = z2.mul(scale);
+        Projective { x: point.x.mul(&z2), y: point.y.mul(&z3), z: *scale }
     }
 }

@@ -92,10 +92,10 @@ pub(crate) const fn montgomery_reduce(value: i32) -> i16 {
     cast::truncate_i32_to_i16(reduced >> MONTGOMERY_SHIFT)
 }
 
-/// Returns `left * right * R^-1` modulo q, in (-q, q).
+/// Returns `left * right * R^-1` modulo q, in (-q, q), for `|left * right| < q * 2^15`.
 pub(crate) const fn montgomery_multiply(left: i16, right: i16) -> i16 {
-    // reason: two `i16` values multiply to less than 2^30 in magnitude, inside the domain of
-    // `montgomery_reduce`.
+    // reason: callers pass at least one operand in (-q, q), so the product stays below `q * 2^15`
+    // in magnitude, inside the domain of `montgomery_reduce`.
     montgomery_reduce(cast::widen_i16_to_i32(left).wrapping_mul(cast::widen_i16_to_i32(right)))
 }
 

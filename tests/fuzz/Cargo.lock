@@ -188,6 +188,7 @@ dependencies = [
  "runtime",
  "scale",
  "weight_types",
+ "zeroize",
 ]
 
 [[package]]

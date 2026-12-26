@@ -230,11 +230,16 @@ pub fn sign_sr25519(
     if generation == 0 {
         return Err(MessageSignError::GenerationZeroNotRetired);
     }
-    let descriptor = hashed::derive_sr25519_descriptor(master);
-    let account = descriptor.account_id();
-    let written = write_payload_for_sign(&account, message, scratch)?;
+    let required = payload_len(message.len()).ok_or(MessageSignError::MessageTooLarge)?;
+    if scratch.len() < required {
+        return Err(MessageSignError::ScratchTooSmall { required });
+    }
     let mut gen0_keypair = sr25519::Keypair::ZERO;
     hashed::derive_sr25519_keypair(master, 0, &mut gen0_keypair);
+    let public_key = gen0_keypair.public_key().bytes;
+    let descriptor = hashed::descriptor_of(hashed::HashedScheme::Sr25519, &public_key);
+    let account = descriptor.account_id();
+    let written = write_payload_for_sign(&account, message, scratch)?;
     let mut signature = [0_u8; hashed::SIGNATURE_BYTES];
     let signed = {
         let Some(transcript) = scratch.get(..written) else {
@@ -250,7 +255,7 @@ pub fn sign_sr25519(
         wipe::bytes(output);
         return Err(MessageSignError::InvalidSignature);
     }
-    write_envelope(&descriptor, &gen0_keypair.public_key().bytes, &signature, output);
+    write_envelope(&descriptor, &public_key, &signature, output);
     Ok(())
 }
 
@@ -267,30 +272,30 @@ pub fn sign_ed25519(
     if generation == 0 {
         return Err(MessageSignError::GenerationZeroNotRetired);
     }
-    let descriptor = hashed::derive_ed25519_descriptor(master);
-    let account = descriptor.account_id();
-    let written = write_payload_for_sign(&account, message, scratch)?;
+    let required = payload_len(message.len()).ok_or(MessageSignError::MessageTooLarge)?;
+    if scratch.len() < required {
+        return Err(MessageSignError::ScratchTooSmall { required });
+    }
     let mut gen0_seed = ed25519::Seed::ZERO;
     hashed::derive_ed25519_seed(master, 0, &mut gen0_seed);
+    let public_key = gen0_seed.public_key().bytes;
+    let descriptor = hashed::descriptor_of(hashed::HashedScheme::Ed25519, &public_key);
+    let account = descriptor.account_id();
+    let written = write_payload_for_sign(&account, message, scratch)?;
     let signed = {
         let Some(transcript) = scratch.get(..written) else {
             return Err(MessageSignError::ScratchTooSmall { required: written });
         };
-        gen0_seed.sign_with_public_key(transcript)
+        gen0_seed.sign(transcript)
     };
     if let Some(used) = scratch.get_mut(..written) {
         wipe::bytes(used);
     }
-    let Ok(signing_output) = signed else {
+    let Ok(signature) = signed else {
         wipe::bytes(output);
         return Err(MessageSignError::InvalidSignature);
     };
-    write_envelope(
-        &descriptor,
-        &signing_output.public_key.bytes,
-        &signing_output.signature.bytes,
-        output,
-    );
+    write_envelope(&descriptor, &public_key, &signature.bytes, output);
     Ok(())
 }
 

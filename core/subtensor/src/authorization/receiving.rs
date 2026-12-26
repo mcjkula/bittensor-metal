@@ -176,12 +176,12 @@ pub fn encode(descriptor: &ReceivingDescriptor, output: &mut [u8]) -> Result<usi
 
 /// Decodes a 60-byte `tao_` Hashed v1 receiving address into its validated [`hashed::Descriptor`].
 pub fn decode_hashed(address: &[u8]) -> Result<hashed::Descriptor, DecodeError> {
-    if address.len() != HASHED_ADDRESS_BYTES {
-        return Err(DecodeError::InvalidLength);
-    }
     let Some(encoded) = address.strip_prefix(PREFIX) else {
         return Err(DecodeError::UnsupportedPrefix);
     };
+    if encoded.len() != HASHED_ENCODED_BODY_BYTES {
+        return Err(DecodeError::InvalidLength);
+    }
     let mut body = [0_u8; HASHED_BODY_BYTES];
     decode_base64url_nopad(encoded, &mut body)?;
     let Some((descriptor_bytes, stored_checksum)) =

@@ -102,6 +102,10 @@ fn the_outer_call_carries_a_compact_length_and_its_ciphertext() {
     assert_eq!(call_len(16_384), Some(16_390));
     assert_eq!(call_len(ciphertext::MAX_CIPHERTEXT_BYTES), Some(32_774));
     assert_eq!(call_len(usize::MAX - 4), None);
+    if let Some(beyond_u32) = usize::try_from(u32::MAX).ok().and_then(|max| max.checked_add(1)) {
+        assert_eq!(call_len(beyond_u32 - 1), Some(2 + 5 + (beyond_u32 - 1)));
+        assert_eq!(call_len(beyond_u32), None);
+    }
 }
 
 #[test]
@@ -147,8 +151,9 @@ fn bind_rejects_mismatched_inner_and_outer_metadata_digests() {
             token_symbol: b"TAO",
         };
         let mut implicit = base_implicit.clone();
-        implicit[..4].copy_from_slice(&metadata.spec_version().to_le_bytes());
-        implicit[4..8].copy_from_slice(&metadata.transaction_version().to_le_bytes());
+        *implicit.first_chunk_mut::<4>().unwrap() = metadata.spec_version().to_le_bytes();
+        *implicit[4..].first_chunk_mut::<4>().unwrap() =
+            metadata.transaction_version().to_le_bytes();
         let parts = TransactionParts { call: &call, extension: &extension, implicit: &implicit };
         let generator = Generator::transaction(&metadata, &parts, None, &info).unwrap();
         let mut scratch = alloc::vec![0_u8; generator.scratch_len()];
@@ -224,8 +229,8 @@ fn run_checked_nonce_for_metadata(
         token_symbol: b"TAO",
     };
     let mut implicit = Vec::from(base_implicit);
-    implicit[..4].copy_from_slice(&metadata.spec_version().to_le_bytes());
-    implicit[4..8].copy_from_slice(&metadata.transaction_version().to_le_bytes());
+    *implicit.first_chunk_mut::<4>().unwrap() = metadata.spec_version().to_le_bytes();
+    *implicit[4..].first_chunk_mut::<4>().unwrap() = metadata.transaction_version().to_le_bytes();
     let parts = TransactionParts { call, extension, implicit: &implicit };
     let generator = Generator::transaction(&metadata, &parts, None, &info).unwrap();
     let mut scratch = alloc::vec![0_u8; generator.scratch_len()];
@@ -1040,8 +1045,8 @@ fn generate_shield_proof(
         token_symbol: b"TAO",
     };
     let mut implicit = Vec::from(base_implicit);
-    implicit[..4].copy_from_slice(&metadata.spec_version().to_le_bytes());
-    implicit[4..8].copy_from_slice(&metadata.transaction_version().to_le_bytes());
+    *implicit.first_chunk_mut::<4>().unwrap() = metadata.spec_version().to_le_bytes();
+    *implicit[4..].first_chunk_mut::<4>().unwrap() = metadata.transaction_version().to_le_bytes();
     let outer_input = proof::call_input(metadata, extension, &implicit).unwrap();
     let inner_parts = TransactionParts { call, extension, implicit: &implicit };
     let generator =

@@ -8,7 +8,7 @@
 
 use crypto::hash::hkdf::HkdfSha512;
 use crypto::hash::keccak::Shake256;
-use crypto::mldsa::{KeygenScratch, SignScratch, SigningKey, VerifyScratch, VerifyingKey};
+use crypto::mldsa::{KeygenScratch, SignScratch, SigningKey, VerifyScratch};
 use crypto::{ss58, wipe};
 use runtime::extrinsic::message::{FeedError, Payload};
 
@@ -420,8 +420,22 @@ pub fn compute_mu(
     }
     let mut tr = [0_u8; crypto::mldsa::TR_BYTES];
     crypto::mldsa::compute_tr(header.public_key(), &mut tr);
+    compute_mu_with_tr(header, &tr, payload, output)
+}
+
+/// Streams `header` and the unshortened `payload` (`<= 16 MiB`) with a precomputed `tr` into the
+/// FIPS 204 pure-mode message representative `mu` (`64` bytes).
+fn compute_mu_with_tr(
+    header: HeaderRef<'_>,
+    tr: &[u8; crypto::mldsa::TR_BYTES],
+    payload: &Payload<'_>,
+    output: &mut [u8; crypto::mldsa::MU_BYTES],
+) -> Result<(), FeedError> {
+    if payload.unshortened_byte_len().is_none() {
+        return Err(FeedError::TooLarge);
+    }
     let mut xof = Shake256::EMPTY;
-    xof.update(&tr);
+    xof.update(tr);
     xof.update(&[PURE_MODE_PREFIX, TRANSACTION_CONTEXT_LEN_BYTE]);
     xof.update(TRANSACTION_CONTEXT);
     xof.update(TRANSACTION_DOMAIN);
@@ -460,9 +474,7 @@ pub fn derive_keypair(
 ) {
     let mut seed = DerivedSeed::ZERO;
     derive_transaction_seed(master, profile, index, &mut seed);
-    let mut public_key = VerifyingKey::ZERO;
-    SigningKey::generate_into(seed.expose_secret(), scratch, &mut public_key, output_secret);
-    *output_public = *public_key.as_bytes();
+    SigningKey::generate_into_bytes(seed.expose_secret(), scratch, output_public, output_secret);
 }
 
 /// Derives the rotating ML-DSA-65 (`profile = 4`) generation-0 keypair and permanent descriptor.
@@ -526,8 +538,11 @@ pub fn sign_with_key(
     scratch: &mut SignScratch,
     output: &mut [u8; SIGNER_ADDRESS_BYTES],
 ) -> Result<(), SignError> {
-    let _: [u8; crypto::mldsa::TR_BYTES] = validate_signing_key_match(signing_key, public_key)?;
+    let tr = validate_signing_key_match(signing_key, public_key)?;
     let _: [u8; COMMITMENT_BYTES] = validate_sign_policy(public_key, request)?;
+    if request.payload.unshortened_byte_len().is_none() {
+        return Err(SignError::PayloadTooLarge);
+    }
     write_header(public_key, request, output);
     let mut mu = [0_u8; crypto::mldsa::MU_BYTES];
     let header_ok = {
@@ -536,7 +551,7 @@ pub fn sign_with_key(
             return Err(SignError::PayloadTooLarge);
         };
         let header = HeaderRef { bytes: header_bytes, profile: request.profile };
-        compute_mu(header, request.payload, &mut mu)
+        compute_mu_with_tr(header, &tr, request.payload, &mut mu)
     };
     if header_ok.is_err() {
         wipe::bytes(output);
@@ -566,15 +581,21 @@ pub fn sign_from_seed(
     sign_scratch: &mut SignScratch,
     output: &mut [u8; SIGNER_ADDRESS_BYTES],
 ) -> Result<(), SignError> {
-    let mut public_key = VerifyingKey::ZERO;
+    if request.generation == u64::MAX {
+        return Err(SignError::GenerationExhausted);
+    }
+    if request.payload.unshortened_byte_len().is_none() {
+        return Err(SignError::PayloadTooLarge);
+    }
+    let mut public_key = [0_u8; PUBLIC_KEY_BYTES];
     let mut secret_key = SigningKey::ZERO;
-    SigningKey::generate_into(
+    SigningKey::generate_into_bytes(
         seed.expose_secret(),
         keygen_scratch,
         &mut public_key,
         &mut secret_key,
     );
-    sign_with_key(&secret_key, public_key.as_bytes(), request, sign_scratch, output)
+    sign_with_key(&secret_key, &public_key, request, sign_scratch, output)
 }
 
 /// Verifies an ML-DSA-65 `SignerAddressRef` over the complete unshortened `payload`.
@@ -621,6 +642,11 @@ pub fn verify_authorization(
     if header.generation() != authority.generation {
         return Err(VerifyError::GenerationMismatch);
     }
+    if authority.generation == 0
+        && authority.expected_commitment != *descriptor.initial_commitment()
+    {
+        return Err(VerifyError::CommitmentMismatch);
+    }
     let current = commitment_bytes(header.public_key());
     if current != authority.expected_commitment {
         return Err(VerifyError::CommitmentMismatch);
@@ -629,7 +655,7 @@ pub fn verify_authorization(
     {
         return Err(VerifyError::InvalidNextCommitment);
     }
-    verify_proof(proof, payload, scratch)
+    verify_signature_with_header(header, proof.signature(), payload, scratch)
 }
 
 /// Verifies a detached FIPS 204 pure-mode ML-DSA-65 signature enforcing Subtensor's 16 MiB

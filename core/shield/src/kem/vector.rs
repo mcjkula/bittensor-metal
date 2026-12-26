@@ -68,6 +68,20 @@ impl Zeroize for VectorCache {
     }
 }
 
+/// Unreduced `i32` polynomial accumulator whose [`Zeroize`] routes through one out-of-line loop.
+struct PolyAcc([i32; field::N]);
+
+impl PolyAcc {
+    /// The zero accumulator.
+    const ZERO: Self = Self([0_i32; field::N]);
+}
+
+impl Zeroize for PolyAcc {
+    fn zeroize(&mut self) {
+        wipe_accumulator(&mut self.0);
+    }
+}
+
 /// A vector of [`RANK`] polynomials.
 ///
 /// It may hold secret coefficients; its owner wipes it.
@@ -124,9 +138,9 @@ impl PolyVector {
             )
         {
             let mut sum = [0_i32; poly::BASE_COEFFICIENTS];
-            add_group(&mut sum, *l0, *r0, *k0);
-            add_group(&mut sum, *l1, *r1, *k1);
-            add_group(&mut sum, *l2, *r2, *k2);
+            poly::add_group(&mut sum, *l0, *r0, *k0);
+            poly::add_group(&mut sum, *l1, *r1, *k1);
+            poly::add_group(&mut sum, *l2, *r2, *k2);
             let [s0, s1, s2, s3] = sum;
             *slot = [
                 field::montgomery_reduce(s0),
@@ -147,16 +161,16 @@ impl PolyVector {
         compressed: &[u8; COMPRESSED_BYTES],
         output: &mut Poly,
     ) {
-        let mut sums = Zeroizing::new([0_i32; field::N]);
+        let mut sums = Zeroizing::new(PolyAcc::ZERO);
         let (chunks, _) = compressed.as_chunks::<POLY_COMPRESSED_BYTES>();
         // reason: `RANK` polynomials and `RANK` 320-byte chunks by their types.
         for (secret_poly, chunk) in self.polys.iter().zip(chunks) {
             output.decompress_10(chunk);
             output.ntt();
             output.barrett_reduce();
-            poly::accumulate_uncached(&mut sums, output, secret_poly);
+            poly::accumulate_uncached(&mut sums.0, output, secret_poly);
         }
-        output.reduce_from_acc(&sums);
+        output.reduce_from_acc(&sums.0);
     }
 
     /// Writes into `output` the inner product of `self` with one row of the public matrix of
@@ -172,17 +186,17 @@ impl PolyVector {
         scale: OutputScale,
         output: &mut Poly,
     ) {
-        let mut sums = Zeroizing::new([0_i32; field::N]);
+        let mut sums = Zeroizing::new(PolyAcc::ZERO);
         // reason: `RANK` positions, `RANK` polynomials, and `RANK` cache entries by their types.
         for ((position, poly), poly_cache) in
             positions.into_iter().zip(&self.polys).zip(&cache.entries)
         {
             output.sample_uniform(seed, position);
-            poly::accumulate_cached(&mut sums, output, poly, poly_cache);
+            poly::accumulate_cached(&mut sums.0, output, poly, poly_cache);
         }
         match scale {
-            OutputScale::Standard => output.reduce_from_acc(&sums),
-            OutputScale::Montgomery => output.reduce_to_montgomery_from_acc(&sums),
+            OutputScale::Standard => output.reduce_from_acc(&sums.0),
+            OutputScale::Montgomery => output.reduce_to_montgomery_from_acc(&sums.0),
         }
     }
 
@@ -280,33 +294,10 @@ pub(crate) fn is_canonical(bytes: &[u8; ENCODED_BYTES]) -> bool {
     poly::is_canonical_encoded(bytes)
 }
 
-/// Adds one four-coefficient group product `(left, right, cache)` into `sum`.
-const fn add_group(
-    sum: &mut [i32; poly::BASE_COEFFICIENTS],
-    left: [i16; poly::BASE_COEFFICIENTS],
-    right: [i16; poly::BASE_COEFFICIENTS],
-    cache: [i16; poly::PAIR],
-) {
-    let [a0, a1, a2, a3] = left;
-    let [b0, b1, b2, b3] = right;
-    let [b1z, neg_b3z] = cache;
-    let [a0, a1, a2, a3] = [
-        cast::widen_i16_to_i32(a0),
-        cast::widen_i16_to_i32(a1),
-        cast::widen_i16_to_i32(a2),
-        cast::widen_i16_to_i32(a3),
-    ];
-    let [b0, b1, b2, b3] = [
-        cast::widen_i16_to_i32(b0),
-        cast::widen_i16_to_i32(b1),
-        cast::widen_i16_to_i32(b2),
-        cast::widen_i16_to_i32(b3),
-    ];
-    let (b1z, neg_b3z) = (cast::widen_i16_to_i32(b1z), cast::widen_i16_to_i32(neg_b3z));
-    let [o0, o1, o2, o3] = sum;
-    // reason: summing `RANK = 3` pairs of `(-q, q)` products stays below `6 * q^2 < 2^27`.
-    *o0 = o0.wrapping_add(a0.wrapping_mul(b0).wrapping_add(a1.wrapping_mul(b1z)));
-    *o1 = o1.wrapping_add(a0.wrapping_mul(b1).wrapping_add(a1.wrapping_mul(b0)));
-    *o2 = o2.wrapping_add(a2.wrapping_mul(b2).wrapping_add(a3.wrapping_mul(neg_b3z)));
-    *o3 = o3.wrapping_add(a2.wrapping_mul(b3).wrapping_add(a3.wrapping_mul(b2)));
+/// Wipes an `i32` polynomial accumulator through one shared out-of-line loop.
+// reason: barrier keeping fixed-array `Zeroize` from unrolling two 1,024-byte volatile loops at
+// `dot_decompressed_10` and `multiply_row_cached`.
+#[inline(never)]
+fn wipe_accumulator(sums: &mut [i32]) {
+    sums.zeroize();
 }

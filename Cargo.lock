@@ -286,6 +286,7 @@ dependencies = [
  "testing",
  "vectors",
  "weight_types",
+ "zeroize",
 ]
 
 [[package]]

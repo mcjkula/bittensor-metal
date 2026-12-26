@@ -89,12 +89,12 @@ impl EvmAccountBinding {
         address: &[u8; ADDRESS_BYTES],
         who: &[u8; ACCOUNT_ID_BYTES],
     ) -> bool {
-        if is_zero_address(address) {
+        if is_zero_address(address) || evm_alias(who) != *address {
             return false;
         }
         match self {
             Self::Bound(owner) => who == owner,
-            Self::Legacy(_) => evm_alias(who) == *address,
+            Self::Legacy(_) => true,
         }
     }
 }
@@ -285,6 +285,9 @@ mod tests {
         assert!(!bound.is_ethereum_authority_allowed());
         assert!(bound.authorizes_native_origin(&address, &owner));
         assert!(!bound.authorizes_native_origin(&address, &sibling_prefix));
+        let other_address = [0x99_u8; ADDRESS_BYTES];
+        assert!(!bound.authorizes_native_origin(&other_address, &owner));
+        assert!(!bound.authorizes_native_origin(&[0_u8; ADDRESS_BYTES], &owner));
         assert_ne!(bound.account_id(), &legacy_account_id(&address));
 
         // Absent proof (empty trie): falls back to legacy Frontier `blake2_256(b"evm:" || h160)`,

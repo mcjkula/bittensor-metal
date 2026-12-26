@@ -5,7 +5,7 @@
 //! of Fuentes-Castaneda, Knapp and Rodriguez-Henriquez with compressed
 //! cyclotomic squaring.
 
-use core::fmt;
+use core::{fmt, mem};
 
 use timing::DataIndependentTiming;
 use zeroize::Zeroize;
@@ -18,10 +18,10 @@ use crate::bls12_381::group::{g1, g2};
 use crate::bls12_381::jacobian::{SecretField as _, TimingArithmetic as _};
 
 /// Elements of Fp2 in the scratch of the pairing.
-const FP2_VALUES: usize = 16;
+const FP2_VALUES: usize = 8;
 
 /// Elements of Fp12 in the scratch of the pairing.
-const FP12_VALUES: usize = 6;
+const FP12_VALUES: usize = 4;
 
 /// Elements of Fp2 that the fraction of a decompression works in.
 const FRACTION_TEMPORARIES: usize = 4;
@@ -307,37 +307,37 @@ fn homogeneous_double(
     value: &mut Homogeneous,
     output: &mut EllCoeff,
 ) {
-    let [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15] = values;
-    Fp2::mul_into_in_timing(&value.x, &value.y, v8);
-    Fp2::div2_into_in_timing(v8, v0);
+    let [v0, v1, v2, v3, v4, v5, v6, v7] = values;
+    Fp2::mul_into_in_timing(&value.x, &value.y, v7);
+    Fp2::div2_into_in_timing(v7, v0);
+    Fp2::square_into_in_timing(&value.x, v7);
+    Fp2::add_into_in_timing(v7, v7, v6);
+    Fp2::add_into_in_timing(v6, v7, &mut output.c1);
     Fp2::square_into_in_timing(&value.y, v1);
     Fp2::square_into_in_timing(&value.z, v2);
-    Fp2::add_into_in_timing(v2, v2, v8);
-    Fp2::add_into_in_timing(v8, v2, v3);
-    Fp2::mul_by_nonresidue_into_in_timing(v3, v11);
-    Fp2::add_into_in_timing(v11, v11, v12);
-    Fp2::add_into_in_timing(v12, v12, v4);
-    Fp2::add_into_in_timing(v4, v4, v8);
-    Fp2::add_into_in_timing(v8, v4, v5);
-    Fp2::add_into_in_timing(v1, v5, v8);
-    Fp2::div2_into_in_timing(v8, v6);
-    Fp2::add_into_in_timing(&value.y, &value.z, v8);
-    Fp2::square_into_in_timing(v8, v13);
-    Fp2::add_into_in_timing(v1, v2, v14);
-    Fp2::sub_into_in_timing(v13, v14, v7);
-    Fp2::sub_into_in_timing(v4, v1, &mut output.c0);
-    Fp2::square_into_in_timing(&value.x, v9);
-    Fp2::square_into_in_timing(v4, v10);
-    Fp2::sub_into_in_timing(v1, v5, v14);
-    Fp2::mul_into_in_timing(v0, v14, &mut value.x);
-    Fp2::square_into_in_timing(v6, v15);
-    Fp2::add_into_in_timing(v10, v10, v14);
-    Fp2::add_into_in_timing(v14, v10, v8);
-    Fp2::sub_into_in_timing(v15, v8, &mut value.y);
-    Fp2::mul_into_in_timing(v1, v7, &mut value.z);
-    Fp2::add_into_in_timing(v9, v9, v14);
-    Fp2::add_into_in_timing(v14, v9, &mut output.c1);
-    Fp2::neg_into_in_timing(v7, &mut output.c2);
+    Fp2::add_into_in_timing(&value.y, &value.z, v6);
+    Fp2::square_into_in_timing(v6, v7);
+    Fp2::add_into_in_timing(v1, v2, v6);
+    Fp2::sub_into_in_timing(v7, v6, v3);
+    Fp2::neg_into_in_timing(v3, &mut output.c2);
+    Fp2::mul_into_in_timing(v1, v3, &mut value.z);
+    Fp2::add_into_in_timing(v2, v2, v6);
+    Fp2::add_into_in_timing(v6, v2, v7);
+    Fp2::mul_by_nonresidue_into_in_timing(v7, v6);
+    Fp2::add_into_in_timing(v6, v6, v7);
+    Fp2::add_into_in_timing(v7, v7, v2);
+    Fp2::sub_into_in_timing(v2, v1, &mut output.c0);
+    Fp2::add_into_in_timing(v2, v2, v6);
+    Fp2::add_into_in_timing(v6, v2, v3);
+    Fp2::sub_into_in_timing(v1, v3, v6);
+    Fp2::mul_into_in_timing(v0, v6, &mut value.x);
+    Fp2::add_into_in_timing(v1, v3, v6);
+    Fp2::div2_into_in_timing(v6, v4);
+    Fp2::square_into_in_timing(v4, v5);
+    Fp2::square_into_in_timing(v2, v6);
+    Fp2::add_into_in_timing(v6, v6, v7);
+    Fp2::add_into_in_timing(v7, v6, v4);
+    Fp2::sub_into_in_timing(v5, v4, &mut value.y);
 }
 
 /// Writes the line coefficients of the addition of `q` to `value` into `output` and adds `q`,
@@ -351,29 +351,29 @@ fn homogeneous_add(
     value: &mut Homogeneous,
     output: &mut EllCoeff,
 ) {
-    let [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, .., v14, _] = values;
-    Fp2::mul_into_in_timing(&q.y, &value.z, v14);
-    Fp2::sub_into_in_timing(&value.y, v14, v0);
-    Fp2::mul_into_in_timing(&q.x, &value.z, v14);
-    Fp2::sub_into_in_timing(&value.x, v14, v1);
+    let [v0, v1, v2, v3, v4, v5, v6, v7] = values;
+    Fp2::mul_into_in_timing(&q.y, &value.z, v7);
+    Fp2::sub_into_in_timing(&value.y, v7, v0);
+    Fp2::mul_into_in_timing(&q.x, &value.z, v7);
+    Fp2::sub_into_in_timing(&value.x, v7, v1);
     Fp2::square_into_in_timing(v0, v2);
     Fp2::square_into_in_timing(v1, v3);
     Fp2::mul_into_in_timing(v1, v3, v4);
     Fp2::mul_into_in_timing(&value.z, v2, v5);
-    Fp2::mul_into_in_timing(&value.x, v3, v6);
-    Fp2::add_into_in_timing(v6, v6, v14);
-    Fp2::add_into_in_timing(v4, v5, v8);
-    Fp2::sub_into_in_timing(v8, v14, v7);
-    Fp2::mul_into_in_timing(v1, v7, &mut value.x);
-    Fp2::sub_into_in_timing(v6, v7, v14);
-    Fp2::mul_into_in_timing(v0, v14, v9);
-    Fp2::mul_into_in_timing(v4, &value.y, v14);
-    Fp2::sub_into_in_timing(v9, v14, &mut value.y);
-    Fp2::mul_into_in_timing(&value.z, v4, v8);
-    value.z = *v8;
-    Fp2::mul_into_in_timing(v0, &q.x, v10);
-    Fp2::mul_into_in_timing(v1, &q.y, v14);
-    Fp2::sub_into_in_timing(v10, v14, &mut output.c0);
+    Fp2::mul_into_in_timing(&value.x, v3, v2);
+    Fp2::add_into_in_timing(v2, v2, v6);
+    Fp2::add_into_in_timing(v4, v5, v7);
+    Fp2::sub_into_in_timing(v7, v6, v3);
+    Fp2::mul_into_in_timing(v1, v3, &mut value.x);
+    Fp2::sub_into_in_timing(v2, v3, v5);
+    Fp2::mul_into_in_timing(v0, v5, v6);
+    Fp2::mul_into_in_timing(v4, &value.y, v7);
+    Fp2::sub_into_in_timing(v6, v7, &mut value.y);
+    Fp2::mul_into_in_timing(&value.z, v4, v7);
+    value.z = *v7;
+    Fp2::mul_into_in_timing(v0, &q.x, v6);
+    Fp2::mul_into_in_timing(v1, &q.y, v7);
+    Fp2::sub_into_in_timing(v6, v7, &mut output.c0);
     Fp2::neg_into_in_timing(v0, &mut output.c1);
     output.c2 = *v1;
 }
@@ -401,32 +401,41 @@ fn fused_miller(
     scratch: &mut PairingScratch,
 ) {
     let PairingScratch { values: [first, second, ..], work } = scratch;
+    // Start in `second` so an odd number of bit-addition swaps lands directly in `first`.
+    let mut current = second;
+    let mut next = first;
+    let mut in_second = true;
     work.homogeneous.x = q.x;
     work.homogeneous.y = q.y;
     work.homogeneous.z = Fp2::ONE;
 
-    // First iteration (`bit = 62`, which is set in `CURVE_PARAMETER`): initialize `first` directly
-    // from the doubling line, then absorb the addition line.
+    // First iteration (`bit = 62`, which is set in `CURVE_PARAMETER`): initialize `current`
+    // directly from the doubling line, then absorb the addition line.
     homogeneous_double(&mut work.fp2_values, &mut work.homogeneous, coefficient);
-    init_from_line(coefficient, p, first);
+    init_from_line(coefficient, p, current);
     homogeneous_add(q, &mut work.fp2_values, &mut work.homogeneous, coefficient);
-    mul_sparse_into(first, coefficient, p, &mut work.fp2_values, second);
-    *first = *second;
+    mul_sparse_into(current, coefficient, p, &mut work.fp2_values, next);
+    mem::swap(&mut current, &mut next);
+    in_second = !in_second;
 
     for bit in (0..(MILLER_BITS - 1)).rev() {
         homogeneous_double(&mut work.fp2_values, &mut work.homogeneous, coefficient);
-        Fp12::square_into_in_timing(first, &mut work.fp12, second);
-        mul_sparse_into(second, coefficient, p, &mut work.fp2_values, first);
+        Fp12::square_into_in_timing(current, &mut work.fp12, next);
+        mul_sparse_into(next, coefficient, p, &mut work.fp2_values, current);
         if field::CURVE_PARAMETER.wrapping_shr(bit) & 1 == 1 {
             homogeneous_add(q, &mut work.fp2_values, &mut work.homogeneous, coefficient);
-            mul_sparse_into(first, coefficient, p, &mut work.fp2_values, second);
-            *first = *second;
+            mul_sparse_into(current, coefficient, p, &mut work.fp2_values, next);
+            mem::swap(&mut current, &mut next);
+            in_second = !in_second;
         }
     }
-    first.conjugate_assign_in_timing();
-    *second = Fp12::ONE;
+    current.conjugate_assign_in_timing();
+    *next = Fp12::ONE;
     work.flags.condition = combine_infinity(p, q);
-    first.select_assign_in_timing(work.flags.condition, second);
+    current.select_assign_in_timing(work.flags.condition, next);
+    if in_second {
+        *next = *current;
+    }
 }
 
 /// Writes the product of Miller values of two finite pairs `(left_p, left_q)` and
@@ -440,36 +449,45 @@ fn multi_miller_2(
     scratch: &mut PairingScratch,
 ) {
     let PairingScratch { values: [first, second, ..], work } = scratch;
+    // Start in `second` so 63 swaps (1 at bit 62 + 62 loop steps) land directly in `first`.
+    let mut current = second;
+    let mut next = first;
+    let mut in_second = true;
     work.homogeneous = Homogeneous { x: left_q.x, y: left_q.y, z: Fp2::ONE };
     let mut right_t = Homogeneous { x: right_q.x, y: right_q.y, z: Fp2::ONE };
 
     // First iteration (`bit = 62`, set in `CURVE_PARAMETER`): initialize directly from left's
     // doubling line, multiply right's doubling line, then absorb both addition lines.
     homogeneous_double(&mut work.fp2_values, &mut work.homogeneous, coefficient);
-    init_from_line(coefficient, left_p, first);
+    init_from_line(coefficient, left_p, current);
     homogeneous_double(&mut work.fp2_values, &mut right_t, coefficient);
-    mul_sparse_into(first, coefficient, right_p, &mut work.fp2_values, second);
+    mul_sparse_into(current, coefficient, right_p, &mut work.fp2_values, next);
     homogeneous_add(left_q, &mut work.fp2_values, &mut work.homogeneous, coefficient);
-    mul_sparse_into(second, coefficient, left_p, &mut work.fp2_values, first);
+    mul_sparse_into(next, coefficient, left_p, &mut work.fp2_values, current);
     homogeneous_add(right_q, &mut work.fp2_values, &mut right_t, coefficient);
-    mul_sparse_into(first, coefficient, right_p, &mut work.fp2_values, second);
-    *first = *second;
+    mul_sparse_into(current, coefficient, right_p, &mut work.fp2_values, next);
+    mem::swap(&mut current, &mut next);
+    in_second = !in_second;
 
     for bit in (0..(MILLER_BITS - 1)).rev() {
-        Fp12::square_into_in_timing(first, &mut work.fp12, second);
+        Fp12::square_into_in_timing(current, &mut work.fp12, next);
         homogeneous_double(&mut work.fp2_values, &mut work.homogeneous, coefficient);
-        mul_sparse_into(second, coefficient, left_p, &mut work.fp2_values, first);
+        mul_sparse_into(next, coefficient, left_p, &mut work.fp2_values, current);
         homogeneous_double(&mut work.fp2_values, &mut right_t, coefficient);
-        mul_sparse_into(first, coefficient, right_p, &mut work.fp2_values, second);
+        mul_sparse_into(current, coefficient, right_p, &mut work.fp2_values, next);
         if field::CURVE_PARAMETER.wrapping_shr(bit) & 1 == 1 {
             homogeneous_add(left_q, &mut work.fp2_values, &mut work.homogeneous, coefficient);
-            mul_sparse_into(second, coefficient, left_p, &mut work.fp2_values, first);
+            mul_sparse_into(next, coefficient, left_p, &mut work.fp2_values, current);
             homogeneous_add(right_q, &mut work.fp2_values, &mut right_t, coefficient);
-            mul_sparse_into(first, coefficient, right_p, &mut work.fp2_values, second);
+            mul_sparse_into(current, coefficient, right_p, &mut work.fp2_values, next);
         }
-        *first = *second;
+        mem::swap(&mut current, &mut next);
+        in_second = !in_second;
     }
-    first.conjugate_assign_in_timing();
+    current.conjugate_assign_in_timing();
+    if in_second {
+        *next = *current;
+    }
 }
 
 /// Writes `value` times the line of `coefficient` at p into `output`, for a caller holding DIT.
@@ -503,31 +521,29 @@ fn easy_final_exponent(
     Ok(())
 }
 
-/// Raises the first value to (p^12 - 1) / r, in place. Every product is written into a value
-/// of the scratch, and the fourth and fifth values are free between the powers by x.
+/// Raises the first value to (p^12 - 1) / r, in place, using four `Fp12` scratch slots.
 fn final_exponent(scratch: &mut PairingScratch) -> Result<(), InverseError> {
-    let PairingScratch { values: [v0, v1, v2, v3, v4, v5], work } = scratch;
-    easy_final_exponent(v4, work, v0)?;
-    *v1 = *v0;
-    cyclotomic_square(&mut work.fp2_values, v1);
-    exp_by_x(v0, v4, v5, work, v2)?;
-    *v3 = *v0;
-    v3.conjugate_assign_in_timing();
-    v2.mul_assign_in_timing(v3, &mut work.fp12);
-    exp_by_x(v2, v4, v5, work, v3)?;
+    let PairingScratch { values: [v0, v1, v2, v3], work } = scratch;
+    easy_final_exponent(v1, work, v0)?;
+    exp_by_x(v0, v3, work, v1)?;
+    *v2 = *v0;
     v2.conjugate_assign_in_timing();
+    v1.mul_assign_in_timing(v2, &mut work.fp12);
+    *v2 = *v0;
+    cyclotomic_square(&mut work.fp2_values, v2);
+    v0.mul_assign_in_timing(v2, &mut work.fp12);
+    exp_by_x(v1, v3, work, v2)?;
+    v1.conjugate_assign_in_timing();
+    v1.mul_assign_in_timing(v2, &mut work.fp12);
+    exp_by_x(v1, v3, work, v2)?;
+    frobenius1_into(v1, &mut work.fp2_values, v3);
     v2.mul_assign_in_timing(v3, &mut work.fp12);
-    exp_by_x(v2, v4, v5, work, v3)?;
-    frobenius1_into(v2, &mut work.fp2_values, v4);
-    v4.mul_assign_in_timing(v3, &mut work.fp12);
-    *v2 = *v4;
-    v0.mul_assign_in_timing(v1, &mut work.fp12);
-    exp_by_x(v2, v4, v5, work, v1)?;
-    exp_by_x(v1, v4, v5, work, v3)?;
-    frobenius2_into(v2, &mut work.fp2_values, v1);
+    exp_by_x(v2, v3, work, v1)?;
+    exp_by_x_in_place(v1, v3, work)?;
+    frobenius2_into(v2, &mut work.fp2_values, v3);
     v2.conjugate_assign_in_timing();
-    v2.mul_assign_in_timing(v3, &mut work.fp12);
     v2.mul_assign_in_timing(v1, &mut work.fp12);
+    v2.mul_assign_in_timing(v3, &mut work.fp12);
     v0.mul_assign_in_timing(v2, &mut work.fp12);
     Ok(())
 }
@@ -573,39 +589,31 @@ fn frobenius6_power2_into(value: &Fp6, output: &mut Fp6) {
 /// Returns the square of an element of the cyclotomic subgroup, by the squaring of Granger and
 /// Scott.
 fn cyclotomic_square(values: &mut [Fp2; FP2_VALUES], value: &mut Fp12) {
-    let [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15] = values;
-    square_pair(
-        &value.c0.c0,
-        &value.c1.c1,
-        [&mut *v13, &mut *v14, &mut *v15],
-        [&mut *v0, &mut *v1],
-    );
-    square_pair(
-        &value.c1.c0,
-        &value.c0.c2,
-        [&mut *v13, &mut *v14, &mut *v15],
-        [&mut *v2, &mut *v3],
-    );
-    square_pair(&value.c0.c1, &value.c1.c2, [&mut *v13, &mut *v14, v15], [&mut *v4, &mut *v5]);
-    Fp2::mul_by_nonresidue_into_in_timing(v5, v6);
-    Fp2::sub_into_in_timing(v0, &value.c0.c0, v7);
-    Fp2::sub_into_in_timing(v2, &value.c0.c1, v8);
-    Fp2::sub_into_in_timing(v4, &value.c0.c2, v9);
-    Fp2::add_into_in_timing(&value.c1.c0, v6, v10);
-    Fp2::add_into_in_timing(v1, &value.c1.c1, v11);
-    Fp2::add_into_in_timing(v3, &value.c1.c2, v12);
-    Fp2::add_into_in_timing(v7, v7, v13);
-    Fp2::add_into_in_timing(v13, v0, &mut value.c0.c0);
-    Fp2::add_into_in_timing(v8, v8, v13);
-    Fp2::add_into_in_timing(v13, v2, &mut value.c0.c1);
-    Fp2::add_into_in_timing(v9, v9, v13);
-    Fp2::add_into_in_timing(v13, v4, &mut value.c0.c2);
-    Fp2::add_into_in_timing(v10, v10, v13);
-    Fp2::add_into_in_timing(v13, v6, &mut value.c1.c0);
-    Fp2::add_into_in_timing(v11, v11, v13);
-    Fp2::add_into_in_timing(v13, v1, &mut value.c1.c1);
-    Fp2::add_into_in_timing(v12, v12, v13);
-    Fp2::add_into_in_timing(v13, v3, &mut value.c1.c2);
+    let [v0, v1, v2, v3, v4, v5, v6, v7] = values;
+    square_pair(&value.c0.c0, &value.c1.c1, [&mut *v5, &mut *v6, &mut *v7], [&mut *v0, &mut *v1]);
+    Fp2::sub_into_in_timing(v0, &value.c0.c0, v5);
+    Fp2::add_into_in_timing(v5, v5, v6);
+    Fp2::add_into_in_timing(v6, v0, &mut value.c0.c0);
+    Fp2::add_into_in_timing(v1, &value.c1.c1, v5);
+    Fp2::add_into_in_timing(v5, v5, v6);
+    Fp2::add_into_in_timing(v6, v1, &mut value.c1.c1);
+
+    square_pair(&value.c1.c0, &value.c0.c2, [&mut *v5, &mut *v6, &mut *v7], [&mut *v0, &mut *v1]);
+    square_pair(&value.c0.c1, &value.c1.c2, [&mut *v5, &mut *v6, v7], [&mut *v2, &mut *v3]);
+
+    Fp2::sub_into_in_timing(v0, &value.c0.c1, v5);
+    Fp2::add_into_in_timing(v5, v5, v6);
+    Fp2::add_into_in_timing(v6, v0, &mut value.c0.c1);
+    Fp2::add_into_in_timing(v1, &value.c1.c2, v5);
+    Fp2::add_into_in_timing(v5, v5, v6);
+    Fp2::add_into_in_timing(v6, v1, &mut value.c1.c2);
+    Fp2::sub_into_in_timing(v2, &value.c0.c2, v5);
+    Fp2::add_into_in_timing(v5, v5, v6);
+    Fp2::add_into_in_timing(v6, v2, &mut value.c0.c2);
+    Fp2::mul_by_nonresidue_into_in_timing(v3, v4);
+    Fp2::add_into_in_timing(&value.c1.c0, v4, v5);
+    Fp2::add_into_in_timing(v5, v5, v6);
+    Fp2::add_into_in_timing(v6, v4, &mut value.c1.c0);
 }
 
 /// Copies the four coordinates that a compressed cyclotomic square keeps.
@@ -723,15 +731,15 @@ fn decompress_two(
     second: &mut Fp12,
 ) -> Result<(), InverseError> {
     let Work { fp2_values, homogeneous: _, fp12, flags } = work;
-    let [v0, v1, v2, v3, v4, v5, v6, v7, _, w9, w10, w11, w12, ..] = fp2_values;
+    let [v0, v1, v2, v3, v4, v5, v6, v7] = fp2_values;
     decompression_fraction(first, [&mut *v4, &mut *v5, &mut *v6, &mut *v7], flags, v0, v1);
     decompression_fraction(second, [&mut *v4, &mut *v5, &mut *v6, &mut *v7], flags, v2, v3);
     Fp2::mul_into_in_timing(v1, v3, v4);
     Fp2::inverse_into_in_timing(v4, fp12.fp2(), v5)?;
-    Fp2::mul_into_in_timing(v5, v3, v6);
-    Fp2::mul_into_in_timing(v5, v1, v7);
-    finish_decompression(v0, v6, [&mut *w9, &mut *w10, &mut *w11, &mut *w12], flags, first);
-    finish_decompression(v2, v7, [w9, w10, w11, w12], flags, second);
+    Fp2::mul_into_in_timing(v5, v3, v4);
+    Fp2::mul_into_in_timing(v5, v1, v3);
+    finish_decompression(v0, v4, [&mut *v1, &mut *v5, &mut *v6, &mut *v7], flags, first);
+    finish_decompression(v2, v3, [v0, v1, v4, v5], flags, second);
     Ok(())
 }
 
@@ -755,33 +763,41 @@ fn square_pair(a: &Fp2, b: &Fp2, temporaries: [&mut Fp2; PAIR_TEMPORARIES], outp
 }
 
 /// Writes `value^x` into `output` for the curve parameter x, an element of the cyclotomic
-/// subgroup, with `first` and `second` as the scratch of its compressed squares.
+/// subgroup, using `second` as the scratch of its compressed squares.
 fn exp_by_x(
     value: &Fp12,
-    first: &mut Fp12,
     second: &mut Fp12,
     work: &mut Work,
     output: &mut Fp12,
 ) -> Result<(), InverseError> {
-    copy_compressed(value, first);
+    copy_compressed(value, output);
+    exp_by_x_in_place(output, second, work)
+}
+
+/// Replaces `value` by `value^x` for the curve parameter x, an element of the cyclotomic
+/// subgroup, using `second` as the scratch of its compressed squares.
+fn exp_by_x_in_place(
+    value: &mut Fp12,
+    second: &mut Fp12,
+    work: &mut Work,
+) -> Result<(), InverseError> {
     for _ in 0..FIRST_SQUARINGS {
-        cyclotomic_square_compressed(&mut work.fp2_values, first);
+        cyclotomic_square_compressed(&mut work.fp2_values, value);
     }
-    copy_compressed(first, second);
+    copy_compressed(value, second);
     for _ in 0..SECOND_SQUARINGS {
         cyclotomic_square_compressed(&mut work.fp2_values, second);
     }
-    decompress_two(work, first, second)?;
-    first.mul_assign_in_timing(second, &mut work.fp12);
+    decompress_two(work, value, second)?;
+    value.mul_assign_in_timing(second, &mut work.fp12);
     for squarings in DENSE_SQUARINGS {
         for _ in 0..squarings {
             cyclotomic_square(&mut work.fp2_values, second);
         }
-        first.mul_assign_in_timing(second, &mut work.fp12);
+        value.mul_assign_in_timing(second, &mut work.fp12);
     }
-    cyclotomic_square(&mut work.fp2_values, first);
-    *output = *first;
-    output.conjugate_assign_in_timing();
+    cyclotomic_square(&mut work.fp2_values, value);
+    value.conjugate_assign_in_timing();
     Ok(())
 }
 
@@ -919,7 +935,7 @@ mod tests {
     #[test]
     fn the_easy_part_of_the_final_exponent_of_the_miller_row_is_the_easy_row() {
         let mut scratch = SecretScratch::ZERO;
-        let PairingScratch { values: [first, _, _, _, inverse, _], work } = &mut scratch.work;
+        let PairingScratch { values: [first, inverse, ..], work } = &mut scratch.work;
         *first = fp12_row("miller_ark");
         easy_final_exponent(inverse, work, first).unwrap();
         assert_eq!(ark(scratch.value()), ark(&fp12_row("easy_final_ark")));

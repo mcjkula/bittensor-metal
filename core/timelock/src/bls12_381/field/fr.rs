@@ -78,7 +78,7 @@ impl Fr {
     ) {
         let _timing_guard = DataIndependentTiming::enable();
         let limbs = reduction::reduce_canonical_bytes(bytes, &montgomery::FR_MODULUS, scratch);
-        *output = field::le_bytes(&limbs);
+        *output = field::le_bytes(limbs);
     }
 
     /// Writes the canonical encoding of a secret 32-byte big-endian integer `bytes` reduced modulo
@@ -94,9 +94,8 @@ impl Fr {
         let _timing_guard = DataIndependentTiming::enable();
         let mut limbs = Zeroizing::new(Limbs::new([0_u64; field::FR_LIMBS]));
         let (chunks, _) = bytes.as_chunks::<{ size_of::<u64>() }>();
-        let mut words = [0_u64; field::FR_LIMBS];
         // reason: 32 bytes hold four big-endian `u64` words, highest first.
-        for (slot, chunk) in words.iter_mut().zip(chunks.iter().rev()) {
+        for (slot, chunk) in limbs.words_mut().iter_mut().zip(chunks.iter().rev()) {
             let mut word: u64 = 0;
             for &byte in chunk {
                 word = (word << u8::BITS) | u64::from(timing::opaque(byte));
@@ -104,9 +103,9 @@ impl Fr {
             *slot = word;
         }
         for _ in 0..montgomery::FR_MODULUS.canonical_reductions() {
-            words = montgomery::conditional_subtract(&words, &montgomery::FR_MODULUS);
+            *limbs.words_mut() =
+                montgomery::conditional_subtract(limbs.words(), &montgomery::FR_MODULUS);
         }
-        *limbs = Limbs::new(words);
         *output = field::le_bytes(limbs.words());
     }
 

@@ -146,41 +146,41 @@ fn xor_four_blocks(
     }
     let [.., base, _, _, _] = *initial;
     // reason: caller bounds length so counters for active blocks never wrap past `u32::MAX`.
-    let [.., counter_lanes, _, _, _] = state;
-    *counter_lanes = [base, base.wrapping_add(1), base.wrapping_add(2), base.wrapping_add(3)];
+    let [.., initial_counters, _, _, _] = state;
+    *initial_counters = [base, base.wrapping_add(1), base.wrapping_add(2), base.wrapping_add(3)];
     rounds_4(state);
+    // reason: both arrays hold `WORDS` elements by their type.
+    for (lanes, &word) in state.iter_mut().zip(initial) {
+        for lane in lanes {
+            *lane = lane.wrapping_add(word);
+        }
+    }
+    let [.., final_counters, _, _, _] = state;
+    // reason: both arrays hold `LANES` elements by their type.
+    for (lane, offset) in final_counters.iter_mut().zip([0_u32, 1, 2, 3]) {
+        *lane = lane.wrapping_add(offset);
+    }
     let [in0, in1, in2, in3] = input;
     let [out0, out1, out2, out3] = output;
-    xor_lane_words(state, initial, 0, base, in0, out0);
-    xor_lane_words(state, initial, 1, base.wrapping_add(1), in1, out1);
-    xor_lane_words(state, initial, 2, base.wrapping_add(2), in2, out2);
-    xor_lane_words(state, initial, 3, base.wrapping_add(3), in3, out3);
+    xor_lane_words(state, |&[word, _, _, _]| word, in0, out0);
+    xor_lane_words(state, |&[_, word, _, _]| word, in1, out1);
+    xor_lane_words(state, |&[_, _, word, _]| word, in2, out2);
+    xor_lane_words(state, |&[_, _, _, word]| word, in3, out3);
 }
 
-/// Extracts lane `lane` of `state`, adds `initial` (with `counter` at word 12), and XORs
-/// word-wise into `output`.
+/// XORs one lane of `state` word-wise from `input` into `output`.
 #[cfg(target_pointer_width = "64")]
-fn xor_lane_words(
+fn xor_lane_words<F: FnMut(&[u32; LANES]) -> u32>(
     state: &[[u32; LANES]; WORDS],
-    initial: &[u32; WORDS],
-    lane: usize,
-    counter: u32,
+    mut lane: F,
     input: &[u8; BLOCK_BYTES],
     output: &mut [u8; BLOCK_BYTES],
 ) {
-    let mut block_initial = *initial;
-    let [.., counter_slot, _, _, _] = &mut block_initial;
-    *counter_slot = counter;
     let (in_words, _) = input.as_chunks::<WORD_BYTES>();
     let (out_words, _) = output.as_chunks_mut::<WORD_BYTES>();
     // reason: `WORDS`, `in_words`, and `out_words` all hold 16 words by their types.
-    for (((slot, in_word), lanes), &init_word) in
-        out_words.iter_mut().zip(in_words).zip(state).zip(&block_initial)
-    {
-        if let Some(&lane_word) = lanes.get(lane) {
-            let key_word = lane_word.wrapping_add(init_word);
-            *slot = (u32::from_le_bytes(*in_word) ^ key_word).to_le_bytes();
-        }
+    for ((slot, in_word), lanes) in out_words.iter_mut().zip(in_words).zip(state) {
+        *slot = (u32::from_le_bytes(*in_word) ^ lane(lanes)).to_le_bytes();
     }
 }
 

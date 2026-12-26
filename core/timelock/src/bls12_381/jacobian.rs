@@ -6,7 +6,7 @@ use core::fmt;
 use timing::{Choice, DataIndependentTiming};
 use zeroize::Zeroize;
 
-use crate::bls12_381::field::{self, Fr, InverseError};
+use crate::bls12_381::field::{self, Fr, InverseError, montgomery};
 use crate::wipe;
 
 mod scalar;
@@ -23,8 +23,23 @@ pub const BASIS_LEN: usize = 4;
 /// Entries of a table of the subset sums of the basis.
 pub const TABLE_LEN: usize = 1 << BASIS_LEN;
 
-/// Points in the scratch: the accumulator, the doubled point and the selected entry.
-const SCRATCH_POINTS: usize = 3;
+/// Nonzero subset-sum entries stored in the scratch table (indices 1..=15).
+pub(crate) const NONZERO_TABLE_LEN: usize = TABLE_LEN - 1;
+
+/// Subset-sum entries computed by addition from the four basis points (indices 3, 5..7, 9..15).
+pub(crate) const SUM_SLOTS: usize = NONZERO_TABLE_LEN - BASIS_LEN;
+
+/// Points in the scratch: the accumulator and the doubled point.
+const SCRATCH_POINTS: usize = 2;
+
+/// Extra `Z` slots needed alongside `points` (6) and `selected` (2) to hold all 11 sum `Z`s.
+const EXTRA_Z_SLOTS: usize = SUM_SLOTS - (SCRATCH_POINTS * 3 + 2);
+
+/// Internal field elements in `ScalarScratch` (11 prefix products, 7 mixed-add, 6 affine).
+pub(crate) const INTERNAL_VALUES: usize = SUM_SLOTS;
+
+/// Field temporaries used by `add_mixed_homogeneous_secret` and `double_homogeneous_secret`.
+pub(crate) const MIXED_ADD_VALUES: usize = 7;
 
 /// Selection conditions in the scratch.
 const CONDITIONS: usize = 4;
@@ -111,6 +126,11 @@ pub trait SecretField: Sized {
     fn zero_flag_in_timing(&self) -> u64;
     /// Returns `selected` when the low bit of `on` is 1, for a caller that holds the timing mode.
     fn select_in_timing(on: u64, selected: &Self, other: &Self) -> Self;
+    /// Writes `selected` into `self` when `mask == u64::MAX` and keeps `self` when `mask == 0`,
+    /// for a mask already produced behind a timing barrier.
+    fn select_assign_mask_in_timing(&mut self, mask: u64, selected: &Self) {
+        self.select_assign_in_timing(mask & 1, selected);
+    }
     /// Writes `selected` into `out` when the low bit of `on` is 1 and keeps `out` when it is 0,
     /// for a caller that holds the timing mode.
     fn select_assign_in_timing(&mut self, on: u64, selected: &Self);
@@ -178,16 +198,47 @@ pub struct CanonicalScalar {
     bytes: [u8; field::FR_BYTES],
 }
 
+/// Borrowed immutable coordinates of a homogeneous projective point `(X : Y : Z)`.
+#[expect(clippy::min_ident_chars, reason = "x, y and z are the homogeneous coordinates X, Y and Z")]
+pub(crate) struct HomogeneousRef<'point, F> {
+    /// X.
+    x: &'point F,
+    /// Y.
+    y: &'point F,
+    /// Z.
+    z: &'point F,
+}
+
+/// Borrowed mutable coordinates of a homogeneous projective point `(X : Y : Z)`.
+#[expect(clippy::min_ident_chars, reason = "x, y and z are the homogeneous coordinates X, Y and Z")]
+pub(crate) struct HomogeneousMut<'point, F> {
+    /// X.
+    x: &'point mut F,
+    /// Y.
+    y: &'point mut F,
+    /// Z.
+    z: &'point mut F,
+}
+
 /// The scratch of the secret scalar multiplications and affine conversions.
 pub struct ScalarScratch<F: Coordinate> {
-    /// The table of subset sums of the basis.
-    table: [Jacobian<F>; TABLE_LEN],
-    /// The accumulator, the doubled point and the selected entry.
+    /// The fifteen nonzero subset sums of the basis (`table[k - 1]` holds entry `k`), normalized
+    /// to affine `(x, y)`.
+    table: [CombEntry<F>; NONZERO_TABLE_LEN],
+    /// The accumulator and the doubled point; during table construction and normalization, their
+    /// coordinates hold six of the eleven temporary `Z` values of the sum slots.
     points: [Jacobian<F>; SCRATCH_POINTS],
+    /// The selected affine entry; during table construction and normalization, its coordinates
+    /// hold two of the eleven temporary `Z` values.
+    selected: CombEntry<F>,
+    /// The remaining three temporary `Z` values of the eleven sum slots.
+    extra_z: [F; EXTRA_Z_SLOTS],
     /// The intermediate values.
-    values: [F; SCALAR_VALUES],
+    values: [F; INTERNAL_VALUES],
     /// The selection conditions.
     conditions: [u64; CONDITIONS],
+    /// Bitmask of table entries equal to the point at infinity (bit 0 is always 1).
+    infinity_mask: u64,
     /// The four base-x digits of the scalar, each below x.
     digits: [u64; BASIS_LEN],
     /// The quotient of the digit decomposition.
@@ -227,7 +278,7 @@ impl<F: Coordinate> Jacobian<F> {
         output: &mut Self,
     ) -> Result<(), InverseError> {
         let _timing_guard = DataIndependentTiming::enable();
-        scratch.load_basis(basis);
+        scratch.load_and_normalize_basis(basis)?;
         Self::mul_endomorphism_from_table_in_timing(scalar, scratch, output)
     }
 
@@ -242,36 +293,40 @@ impl<F: Coordinate> Jacobian<F> {
         output: &mut Self,
     ) {
         let _timing_guard = DataIndependentTiming::enable();
+        let [_, nonzero_table @ ..] = table;
         let ScalarScratch {
             table: _,
             points,
+            selected,
+            extra_z: _,
             values,
             conditions,
+            infinity_mask: _,
             digits: _,
             quotient: _,
             field: _,
         } = scratch;
-        let [accumulator, doubled, selected] = points;
-        *accumulator = Self::INFINITY;
-        *selected = Self::INFINITY;
-        let [.., zero_value, one_value] = &mut *values;
-        *zero_value = F::ZERO;
-        *one_value = F::ONE;
-        for window in (0..WINDOWS).rev() {
-            Self::double_homogeneous_secret(accumulator, values, doubled);
-            let [digit, matched, nonzero, ..] = &mut *conditions;
-            *digit = scalar::comb_digit(&scalar.bytes, window);
-            let mut index: u64 = 0;
-            for entry in table {
-                *matched = scalar::equal_small(*digit, index);
-                selected.x = F::select_in_timing(*matched, &entry.x, &selected.x);
-                selected.y = F::select_in_timing(*matched, &entry.y, &selected.y);
-                index = index.wrapping_add(1);
+        let [accumulator, doubled] = points;
+        let first_digit = scalar::comb_digit(&scalar.bytes, WINDOWS - 1);
+        let _: u64 = select_table_entry(nonzero_table, 1, first_digit, selected);
+        accumulator.x = selected.x;
+        accumulator.y = selected.y;
+        accumulator.z = F::ZERO;
+        let one = F::ONE;
+        accumulator.z.select_assign_in_timing(scalar::nonzero_small(first_digit), &one);
+        if let Some((mixed_values, _)) = values.split_first_chunk_mut::<MIXED_ADD_VALUES>() {
+            for window in (0..(WINDOWS - 1)).rev() {
+                Self::double_homogeneous_secret(accumulator, mixed_values, doubled);
+                let digit = scalar::comb_digit(&scalar.bytes, window);
+                let addend_infinity = select_table_entry(nonzero_table, 1, digit, selected);
+                Self::add_mixed_homogeneous_secret(
+                    &HomogeneousRef::from_jacobian(doubled),
+                    selected,
+                    addend_infinity,
+                    mixed_values,
+                    &mut HomogeneousMut::from_jacobian(accumulator),
+                );
             }
-            *nonzero = scalar::nonzero_small(*digit);
-            let [.., zero, one] = &*values;
-            selected.z = F::select_in_timing(*nonzero, one, zero);
-            Self::add_mixed_homogeneous_secret(doubled, selected, values, conditions, accumulator);
         }
         Self::homogeneous_to_jacobian_in_timing(accumulator, values, conditions, output);
     }
@@ -355,7 +410,8 @@ impl<F: Coordinate> Jacobian<F> {
     }
 
     /// [`Jacobian::mul_scalar_projective_endomorphism_secret`] when the caller holds the timing
-    /// mode and has already placed the four basis points in `scratch.table[1, 2, 4, 8]`.
+    /// mode and has already placed the four affine basis points in `scratch.table[0, 1, 3, 7]`
+    /// and their infinity bits in `scratch.infinity_mask`.
     pub(crate) fn mul_endomorphism_from_table_in_timing(
         scalar: &CanonicalScalar,
         scratch: &mut ScalarScratch<F>,
@@ -364,25 +420,84 @@ impl<F: Coordinate> Jacobian<F> {
         scratch.fill_table_from_basis();
         scratch.normalize_table()?;
         scalar::decompose(&scalar.bytes, scratch);
-        let ScalarScratch { table, points, values, conditions, digits, quotient: _, field: _ } =
-            scratch;
-        let [accumulator, doubled, selected] = points;
-        *accumulator = Self::INFINITY;
-        *selected = Self::INFINITY;
-        for window in (0..WINDOWS).rev() {
-            Self::double_homogeneous_secret(accumulator, values, doubled);
-            let [digit, matched, ..] = &mut *conditions;
-            *digit = scalar::endomorphism_digit(digits, window);
-            let mut index: u64 = 0;
-            for entry in table.iter() {
-                *matched = scalar::equal_small(*digit, index);
-                selected.select_assign_in_timing(*matched, entry);
-                index = index.wrapping_add(1);
+        let ScalarScratch {
+            table,
+            points,
+            selected,
+            extra_z: _,
+            values,
+            conditions,
+            infinity_mask,
+            digits,
+            quotient: _,
+            field: _,
+        } = scratch;
+        let [accumulator, doubled] = points;
+        let first_digit = scalar::endomorphism_digit(digits, WINDOWS - 1);
+        let first_infinity = select_table_entry(table, *infinity_mask, first_digit, selected);
+        accumulator.x = selected.x;
+        accumulator.y = selected.y;
+        accumulator.z = F::ONE;
+        let zero = F::ZERO;
+        accumulator.z.select_assign_in_timing(first_infinity, &zero);
+        if let Some((mixed_values, _)) = values.split_first_chunk_mut::<MIXED_ADD_VALUES>() {
+            for window in (0..(WINDOWS - 1)).rev() {
+                Self::double_homogeneous_secret(accumulator, mixed_values, doubled);
+                let digit = scalar::endomorphism_digit(digits, window);
+                let addend_infinity = select_table_entry(table, *infinity_mask, digit, selected);
+                Self::add_mixed_homogeneous_secret(
+                    &HomogeneousRef::from_jacobian(doubled),
+                    selected,
+                    addend_infinity,
+                    mixed_values,
+                    &mut HomogeneousMut::from_jacobian(accumulator),
+                );
             }
-            Self::add_mixed_homogeneous_secret(doubled, selected, values, conditions, accumulator);
         }
         Self::homogeneous_to_jacobian_in_timing(accumulator, values, conditions, output);
         Ok(())
+    }
+
+    /// Writes `point + addend` into `output` in homogeneous projective coordinates for an affine
+    /// `addend` (infinite iff `addend_infinity & 1 == 1`), by the complete mixed addition
+    /// madd-2015-rcb-a0 of Renes, Costello and Batina.
+    // reason: compiles 1 copy of mixed addition as a barrier for unknown operands.
+    #[inline(never)]
+    pub(crate) fn add_mixed_homogeneous_secret(
+        point: &HomogeneousRef<'_, F>,
+        addend: &CombEntry<F>,
+        addend_infinity: u64,
+        values: &mut [F; MIXED_ADD_VALUES],
+        output: &mut HomogeneousMut<'_, F>,
+    ) {
+        let [t0, t1, t2, t3, t4, t5, t6] = values;
+        F::mul_into_in_timing(point.x, &addend.x, t0);
+        F::mul_into_in_timing(point.y, &addend.y, t1);
+        F::add_into_in_timing(&addend.x, &addend.y, t2);
+        F::add_into_in_timing(point.x, point.y, t3);
+        F::mul_into_in_timing(t2, t3, t4);
+        F::add_into_in_timing(t0, t1, t5);
+        F::sub_into_in_timing(t4, t5, t3);
+        F::mul_into_in_timing(&addend.y, point.z, t2);
+        F::add_into_in_timing(t2, point.y, t4);
+        F::mul_into_in_timing(&addend.x, point.z, t2);
+        F::add_into_in_timing(t2, point.x, t5);
+        F::add_into_in_timing(t0, t0, t2);
+        F::add_into_in_timing(t2, t0, t6);
+        F::mul_by_3b_into_in_timing(point.z, t2);
+        F::add_into_in_timing(t1, t2, output.z);
+        F::sub_into_in_timing(t1, t2, t0);
+        F::mul_by_3b_into_in_timing(t5, t2);
+        F::mul_into_in_timing(t4, t2, t1);
+        F::mul_into_in_timing(t3, t0, t5);
+        F::sub_into_in_timing(t5, t1, output.x);
+        F::mul_into_in_timing(t2, t6, t5);
+        F::mul_into_in_timing(t0, output.z, t1);
+        F::add_into_in_timing(t1, t5, output.y);
+        F::mul_into_in_timing(t6, t3, t2);
+        F::mul_into_in_timing(output.z, t4, t1);
+        F::add_into_in_timing(t1, t2, output.z);
+        output.select_assign_in_timing(addend_infinity, point);
     }
 
     /// Returns whether the point is the point at infinity.
@@ -434,18 +549,13 @@ impl<F: Coordinate> Jacobian<F> {
     }
 
     /// Returns `scalar * self` of a public point and a public little-endian scalar, by doubling
-    /// and adding from bit 254 down.
+    /// and adding from bit 255 down.
     pub fn mul_scalar(&self, scalar_le: &[u8; field::FR_BYTES]) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         let mut output = Self::INFINITY;
         let mut next = Self::INFINITY;
-        let mut first = true;
         for &byte in scalar_le.iter().rev() {
             for shift in (0..u8::BITS).rev() {
-                if first {
-                    first = false;
-                    continue;
-                }
                 Self::double_into_in_timing(&output, &mut next);
                 output = next;
                 if byte.wrapping_shr(shift) & 1 != 0 {
@@ -581,7 +691,7 @@ impl<F: Coordinate> Jacobian<F> {
     /// Jacobian coordinates `(X*Z, Y*Z^2, Z)`, or `INFINITY` when `Z == 0`.
     fn homogeneous_to_jacobian_in_timing(
         point: &Self,
-        values: &mut [F; SCALAR_VALUES],
+        values: &mut [F; INTERNAL_VALUES],
         conditions: &mut [u64; CONDITIONS],
         output: &mut Self,
     ) {
@@ -651,7 +761,11 @@ impl<F: Coordinate> Jacobian<F> {
     /// formula dbl-2015-rcb-a0 of Renes, Costello and Batina.
     // reason: compiles 1 copy of doubling as a barrier for unknown operands.
     #[inline(never)]
-    fn double_homogeneous_secret(value: &Self, values: &mut [F; SCALAR_VALUES], output: &mut Self) {
+    fn double_homogeneous_secret(
+        value: &Self,
+        values: &mut [F; MIXED_ADD_VALUES],
+        output: &mut Self,
+    ) {
         let [t0, t1, t2, t3, ..] = values;
         F::square_into_in_timing(&value.y, t0);
         F::add_into_in_timing(t0, t0, t1);
@@ -672,62 +786,78 @@ impl<F: Coordinate> Jacobian<F> {
         F::mul_into_in_timing(t1, t2, t3);
         F::add_into_in_timing(t3, t3, &mut output.x);
     }
+}
 
-    /// Writes `point + addend` into `output` in homogeneous projective coordinates for an `addend`
-    /// whose Z is one or zero, by the complete mixed addition madd-2015-rcb-a0 of Renes, Costello
-    /// and Batina, with a constant-time selection when `addend` is the point at infinity.
-    // reason: compiles 1 copy of mixed addition as a barrier for unknown operands.
-    #[inline(never)]
-    fn add_mixed_homogeneous_secret(
-        point: &Self,
-        addend: &Self,
-        values: &mut [F; SCALAR_VALUES],
-        conditions: &mut [u64; CONDITIONS],
-        output: &mut Self,
-    ) {
-        let [t0, t1, t2, t3, t4, t5, t6, ..] = values;
-        F::mul_into_in_timing(&point.x, &addend.x, t0);
-        F::mul_into_in_timing(&point.y, &addend.y, t1);
-        F::add_into_in_timing(&addend.x, &addend.y, t2);
-        F::add_into_in_timing(&point.x, &point.y, t3);
-        F::mul_into_in_timing(t2, t3, t4);
-        F::add_into_in_timing(t0, t1, t5);
-        F::sub_into_in_timing(t4, t5, t3);
-        F::mul_into_in_timing(&addend.y, &point.z, t2);
-        F::add_into_in_timing(t2, &point.y, t4);
-        F::mul_into_in_timing(&addend.x, &point.z, t2);
-        F::add_into_in_timing(t2, &point.x, t5);
-        F::add_into_in_timing(t0, t0, t2);
-        F::add_into_in_timing(t2, t0, t6);
-        F::mul_by_3b_into_in_timing(&point.z, t2);
-        F::add_into_in_timing(t1, t2, &mut output.z);
-        F::sub_into_in_timing(t1, t2, t0);
-        F::mul_by_3b_into_in_timing(t5, t2);
-        F::mul_into_in_timing(t4, t2, t1);
-        F::mul_into_in_timing(t3, t0, t5);
-        F::sub_into_in_timing(t5, t1, &mut output.x);
-        F::mul_into_in_timing(t2, t6, t5);
-        F::mul_into_in_timing(t0, &output.z, t1);
-        F::add_into_in_timing(t1, t5, &mut output.y);
-        F::mul_into_in_timing(t6, t3, t2);
-        F::mul_into_in_timing(&output.z, t4, t1);
-        F::add_into_in_timing(t1, t2, &mut output.z);
-        let [flag, ..] = conditions;
-        *flag = addend.z.zero_flag_in_timing();
-        output.select_assign_in_timing(*flag, point);
+impl<'point, F> HomogeneousRef<'point, F> {
+    /// Borrows an affine entry paired with its homogeneous `Z`.
+    pub(crate) const fn from_parts(entry: &'point CombEntry<F>, z_coord: &'point F) -> Self {
+        Self { x: &entry.x, y: &entry.y, z: z_coord }
     }
 
+    /// Borrows the coordinates of a `Jacobian` point.
+    const fn from_jacobian(point: &'point Jacobian<F>) -> Self {
+        Self { x: &point.x, y: &point.y, z: &point.z }
+    }
+}
+
+impl<'point, F> HomogeneousMut<'point, F> {
+    /// Mutably borrows an affine entry paired with its homogeneous `Z`.
+    pub(crate) const fn from_parts(
+        entry: &'point mut CombEntry<F>,
+        z_coord: &'point mut F,
+    ) -> Self {
+        Self { x: &mut entry.x, y: &mut entry.y, z: z_coord }
+    }
+
+    /// Mutably borrows the coordinates of a `Jacobian` point.
+    const fn from_jacobian(point: &'point mut Jacobian<F>) -> Self {
+        Self { x: &mut point.x, y: &mut point.y, z: &mut point.z }
+    }
+}
+
+impl<F: Coordinate> HomogeneousMut<'_, F> {
     /// Writes `selected` into `self` when the low bit of `on` is 1 and keeps `self` when it is 0,
-    /// with no branch.
-    // reason: kept out of line so that the selection is compiled once, for unknown operands; it
-    // writes the caller's point in place, which a returned point would reach through a copy:
-    // 494.7M against 493.1M instructions for the timelock program.
-    #[inline(never)]
-    fn select_assign_in_timing(&mut self, on: u64, selected: &Self) {
-        self.x.select_assign_in_timing(on, &selected.x);
-        self.y.select_assign_in_timing(on, &selected.y);
-        self.z.select_assign_in_timing(on, &selected.z);
+    /// with one timing barrier across all three coordinates.
+    fn select_assign_in_timing(&mut self, on: u64, selected: &HomogeneousRef<'_, F>) {
+        let mask = montgomery::select_mask(on);
+        self.x.select_assign_mask_in_timing(mask, selected.x);
+        self.y.select_assign_mask_in_timing(mask, selected.y);
+        self.z.select_assign_mask_in_timing(mask, selected.z);
     }
+}
+
+impl<F: Coordinate> CombEntry<F> {
+    /// Writes `selected` into `self` when the low bit of `on` is 1 and keeps `self` when it is 0,
+    /// with one timing barrier across both coordinates.
+    // reason: acts as a barrier so that the selection is compiled once for unknown operands.
+    #[inline(never)]
+    pub(crate) fn select_assign_in_timing(&mut self, on: u64, selected: &Self) {
+        let mask = montgomery::select_mask(on);
+        self.x.select_assign_mask_in_timing(mask, &selected.x);
+        self.y.select_assign_mask_in_timing(mask, &selected.y);
+    }
+}
+
+/// Scans the fifteen nonzero entries of `table` in constant time into `selected`, returning 1 when
+/// `digit == 0` or the matched entry is marked infinite in `infinity_mask`.
+fn select_table_entry<F: Coordinate>(
+    table: &[CombEntry<F>; NONZERO_TABLE_LEN],
+    infinity_mask: u64,
+    digit: u64,
+    selected: &mut CombEntry<F>,
+) -> u64 {
+    *selected = CombEntry { x: F::ZERO, y: F::ONE };
+    let mut selected_infinity = scalar::equal_small(digit, 0);
+    let mut index: u32 = 1;
+    for entry in table {
+        let matched = scalar::equal_small(digit, u64::from(index));
+        selected.select_assign_in_timing(matched, entry);
+        // reason: `index` runs from 1 to 15, well below `u64::BITS`.
+        selected_infinity |= matched & (infinity_mask.wrapping_shr(index) & 1);
+        // reason: `index` runs from 1 to 15.
+        index = index.wrapping_add(1);
+    }
+    selected_infinity
 }
 
 impl<F: Coordinate> Zeroize for Jacobian<F> {

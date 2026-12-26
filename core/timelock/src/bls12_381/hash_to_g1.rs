@@ -5,9 +5,9 @@
 use crypto::hash::sha2::{self, Sha256};
 use timing::{Choice, DataIndependentTiming};
 
-use crate::bls12_381::field::Fp;
+use crate::bls12_381::field::{Fp, InverseError};
 use crate::bls12_381::group::g1::{self, SubgroupPoint};
-use crate::bls12_381::jacobian::{PublicField as _, TimingArithmetic as _};
+use crate::bls12_381::jacobian::{Arithmetic as _, PublicField as _, TimingArithmetic as _};
 
 /// Elements of Fp that `hash_to_field` derives from a message.
 const FIELD_ELEMENTS: usize = 2;
@@ -628,24 +628,53 @@ pub fn map_to_isogenous(value: &Fp) -> Point {
 }
 
 /// Returns the image in G1, in Jacobian coordinates, of a point of the isogenous curve.
-// reason: kept out of line so the 16-entry z-power table does not merge with SWU or cofactor
-// clearing inside hash on Cortex-M33.
+// reason: keeps 1 isogeny frame out of callers' frames on Cortex-M33.
 #[inline(never)]
 pub fn isogeny(point: &Point) -> g1::Projective {
-    let _timing_guard = DataIndependentTiming::enable();
-    let mut z_powers = [Fp::ONE; Y_NUMERATOR.len()];
-    let mut power = Fp::ONE;
-    for slot in &mut z_powers {
-        *slot = power;
-        power = power.mul_in_timing(&point.z);
+    match point.z.inverse() {
+        Ok(z_inverse) => isogeny_affine(point, &z_inverse),
+        Err(InverseError::NotInvertible) => g1::Projective::INFINITY,
     }
-    let x_num = evaluate_projective_in_timing(&point.x, &z_powers, &X_NUMERATOR);
-    let x_den =
-        evaluate_projective_in_timing(&point.x, &z_powers, &X_DENOMINATOR).mul_in_timing(&point.z);
-    let y_num =
-        evaluate_projective_in_timing(&point.x, &z_powers, &Y_NUMERATOR).mul_in_timing(&point.y);
-    let y_den =
-        evaluate_projective_in_timing(&point.x, &z_powers, &Y_DENOMINATOR).mul_in_timing(&point.z);
+}
+
+/// Returns the hash of `message` to G1 under the domain separation tag `domain_tag`.
+pub fn hash<const N: usize>(message: &[u8], domain_tag: &[u8; N]) -> SubgroupPoint {
+    let [first, second] = hash_to_field(message, domain_tag);
+    let swu0 = map_to_isogenous(&first);
+    let swu1 = map_to_isogenous(&second);
+    combine_isogenous(&swu0, &swu1)
+}
+
+/// Maps two isogenous points to G1 with a single batched inversion, adds them, and clears the
+/// cofactor.
+// reason: saves 1,188 bytes on `hash`'s stack frame (cutting `timelock_pulse_verify` and
+// `timelock_decrypt` peak stack by 204-244 bytes below baseline) on Cortex-M33.
+#[inline(never)]
+fn combine_isogenous(swu0: &Point, swu1: &Point) -> SubgroupPoint {
+    let (q0, q1) = match swu0.z.mul(&swu1.z).inverse() {
+        Ok(product_inverse) => {
+            let z0_inverse = product_inverse.mul(&swu1.z);
+            let z1_inverse = product_inverse.mul(&swu0.z);
+            (isogeny_affine(swu0, &z0_inverse), isogeny_affine(swu1, &z1_inverse))
+        }
+        Err(InverseError::NotInvertible) => (isogeny(swu0), isogeny(swu1)),
+    };
+    let sum = q0.add(&q1);
+    SubgroupPoint::cleared(&sum.add(&sum.mul_by_curve_parameter().neg()).affine())
+}
+
+/// Returns the image in G1, in Jacobian coordinates, of `point` given `z_inverse = point.z^-1`,
+/// by affine Horner evaluation.
+// reason: keeps the 4 polynomial evaluations in 1 frame on Cortex-M33.
+#[inline(never)]
+fn isogeny_affine(point: &Point, z_inverse: &Fp) -> g1::Projective {
+    let _timing_guard = DataIndependentTiming::enable();
+    let affine_x = point.x.mul_in_timing(z_inverse);
+    let affine_y = point.y.mul_in_timing(z_inverse);
+    let x_num = evaluate_horner_in_timing(&affine_x, &X_NUMERATOR);
+    let x_den = evaluate_horner_in_timing(&affine_x, &X_DENOMINATOR);
+    let y_num = evaluate_horner_in_timing(&affine_x, &Y_NUMERATOR).mul_in_timing(&affine_y);
+    let y_den = evaluate_horner_in_timing(&affine_x, &Y_DENOMINATOR);
     let homogeneous_x = x_num.mul_in_timing(&y_den);
     let homogeneous_y = y_num.mul_in_timing(&x_den);
     let homogeneous_z = x_den.mul_in_timing(&y_den);
@@ -657,31 +686,15 @@ pub fn isogeny(point: &Point) -> g1::Projective {
     }
 }
 
-/// Returns the hash of `message` to G1 under the domain separation tag `domain_tag`.
-pub fn hash<const N: usize>(message: &[u8], domain_tag: &[u8; N]) -> SubgroupPoint {
-    let [first, second] = hash_to_field(message, domain_tag);
-    let q0 = isogeny(&map_to_isogenous(&first));
-    let q1 = isogeny(&map_to_isogenous(&second));
-    let sum = q0.add(&q1);
-    SubgroupPoint::cleared(&sum.add(&sum.mul_by_curve_parameter().neg()).affine())
-}
-
-/// Returns the homogeneous value at `(x : z)` of the polynomial `coefficients` (lowest first),
-/// using precomputed powers `z_powers[k] = z^k`.
-#[expect(clippy::min_ident_chars, reason = "x is the projective coordinate X")]
-fn evaluate_projective_in_timing<const N: usize>(
-    x: &Fp,
-    z_powers: &[Fp; Y_NUMERATOR.len()],
-    coefficients: &[Fp; N],
-) -> Fp {
+/// Returns the value at `x` of the polynomial `coefficients` (lowest first), by Horner's rule.
+#[expect(clippy::min_ident_chars, reason = "x is the affine x coordinate")]
+fn evaluate_horner_in_timing(x: &Fp, coefficients: &[Fp]) -> Fp {
     let Some((top_coefficient, low_coefficients)) = coefficients.split_last() else {
         return Fp::ZERO;
     };
-    let Some(z_slice) = z_powers.get(1..N) else { return Fp::ZERO };
     let mut result = *top_coefficient;
-    // reason: `low_coefficients` and `z_slice` both have length `N - 1`.
-    for (coefficient, z_power) in low_coefficients.iter().rev().zip(z_slice) {
-        result = result.mul_in_timing(x).add_in_timing(&z_power.mul_in_timing(coefficient));
+    for coefficient in low_coefficients.iter().rev() {
+        result = result.mul_in_timing(x).add_in_timing(coefficient);
     }
     result
 }
@@ -692,7 +705,6 @@ mod tests {
 
     use super::*;
     use crate::bls12_381::field;
-    use crate::bls12_381::jacobian::Arithmetic as _;
 
     /// The SHA-256 of the encodings of the isogeny coefficients, in the order of RFC 9380: the
     /// numerator and denominator of x, then of y.

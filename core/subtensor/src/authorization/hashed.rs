@@ -566,6 +566,14 @@ pub fn derive_sr25519_commitment(master: &MasterSeed, generation: u64) -> [u8; C
     key_commitment(HashedScheme::Sr25519, &keypair.public_key().bytes)
 }
 
+/// Builds a Hashed v1 descriptor from `scheme` and a generation-0 `public_key`.
+pub(crate) fn descriptor_of(
+    scheme: HashedScheme,
+    public_key: &[u8; PUBLIC_KEY_BYTES],
+) -> Descriptor {
+    Descriptor { scheme, initial_commitment: key_commitment(scheme, public_key) }
+}
+
 /// Derives the permanent Hashed v1 `sr25519` descriptor (generation 0 commitment).
 #[must_use]
 pub fn derive_sr25519_descriptor(master: &MasterSeed) -> Descriptor {
@@ -656,11 +664,16 @@ pub fn sign_sr25519_from_master(
     let Some(next_generation) = generation.checked_add(1) else {
         return Err(SignError::GenerationExhausted);
     };
-    let descriptor = derive_sr25519_descriptor(master);
-    let account = descriptor.account_id();
-    let next_commitment = derive_sr25519_commitment(master, next_generation);
+    if payload.unshortened_byte_len().is_none() {
+        return Err(SignError::PayloadTooLarge);
+    }
     let mut keypair = sr25519::Keypair::ZERO;
-    derive_sr25519_keypair(master, generation, &mut keypair);
+    derive_sr25519_keypair(master, 0, &mut keypair);
+    let account = descriptor_of(HashedScheme::Sr25519, &keypair.public_key().bytes).account_id();
+    if generation != 0 {
+        derive_sr25519_keypair(master, generation, &mut keypair);
+    }
+    let next_commitment = derive_sr25519_commitment(master, next_generation);
     let authority =
         SigningAuthority { account: &account, generation, next_commitment: &next_commitment };
     sign_sr25519_with_keypair(
@@ -683,20 +696,14 @@ pub fn sign_ed25519_with_seed(
     output_signature: &mut [u8; SIGNATURE_BYTES],
 ) -> Result<(), SignError> {
     let public_key = seed.public_key().bytes;
-    let hash = prepare_signing_hash(
-        HashedScheme::Ed25519,
+    sign_ed25519_with_public_key(
+        seed,
         &public_key,
         authority,
         payload,
         output_address,
-    )?;
-    let Ok(signature) = seed.sign(&hash) else {
-        wipe::bytes(output_address);
-        wipe::bytes(output_signature);
-        return Err(SignError::InvalidSignature);
-    };
-    *output_signature = signature.bytes;
-    Ok(())
+        output_signature,
+    )
 }
 
 /// Derives the `Ed25519` seed for `generation` and successor commitment from `master` and signs
@@ -711,14 +718,30 @@ pub fn sign_ed25519_from_master(
     let Some(next_generation) = generation.checked_add(1) else {
         return Err(SignError::GenerationExhausted);
     };
-    let descriptor = derive_ed25519_descriptor(master);
-    let account = descriptor.account_id();
-    let next_commitment = derive_ed25519_commitment(master, next_generation);
+    if payload.unshortened_byte_len().is_none() {
+        return Err(SignError::PayloadTooLarge);
+    }
     let mut seed = ed25519::Seed::ZERO;
-    derive_ed25519_seed(master, generation, &mut seed);
+    derive_ed25519_seed(master, 0, &mut seed);
+    let gen0_public_key = seed.public_key().bytes;
+    let account = descriptor_of(HashedScheme::Ed25519, &gen0_public_key).account_id();
+    let public_key = if generation == 0 {
+        gen0_public_key
+    } else {
+        derive_ed25519_seed(master, generation, &mut seed);
+        seed.public_key().bytes
+    };
+    let next_commitment = derive_ed25519_commitment(master, next_generation);
     let authority =
         SigningAuthority { account: &account, generation, next_commitment: &next_commitment };
-    sign_ed25519_with_seed(&seed, &authority, payload, output_address, output_signature)
+    sign_ed25519_with_public_key(
+        &seed,
+        &public_key,
+        &authority,
+        payload,
+        output_address,
+        output_signature,
+    )
 }
 
 /// Verifies a Hashed v1 `sr25519` `SignerAddressRef` and 64-byte `signature` over `payload`
@@ -729,8 +752,108 @@ pub fn verify_sr25519_signer_address(
     payload: &Payload<'_>,
     authority: &Authority,
 ) -> Result<[u8; COMMITMENT_BYTES], VerifyError> {
-    let hash =
-        verify_authority_and_hash(HashedScheme::Sr25519, signer_address, payload, authority)?;
+    let account = authority.descriptor.account_id();
+    verify_sr25519_for_account(signer_address, signature, payload, authority, &account)
+}
+
+/// Verifies a Hashed v1 `Ed25519` `SignerAddressRef` and 64-byte `signature` over `payload`
+/// against independently trusted `authority`, returning the verified successor commitment.
+pub fn verify_ed25519_signer_address(
+    signer_address: SignerAddressRef<'_>,
+    signature: &[u8; SIGNATURE_BYTES],
+    payload: &Payload<'_>,
+    authority: &Authority,
+) -> Result<[u8; COMMITMENT_BYTES], VerifyError> {
+    let account = authority.descriptor.account_id();
+    verify_ed25519_for_account(signer_address, signature, payload, authority, &account)
+}
+
+/// Verifies a 136-byte Hashed v1 `sr25519` SDK [`ProofRef`] over `payload` against `authority`,
+/// returning the verified successor commitment.
+pub fn verify_sr25519_proof(
+    proof: ProofRef<'_>,
+    payload: &Payload<'_>,
+    authority: &Authority,
+) -> Result<[u8; COMMITMENT_BYTES], VerifyError> {
+    let account = authority.descriptor.account_id();
+    let mut address_bytes = [0_u8; SIGNER_ADDRESS_BYTES];
+    write_signer_address(
+        &account,
+        authority.descriptor.scheme(),
+        proof.generation(),
+        proof.public_key(),
+        proof.next_commitment(),
+        &mut address_bytes,
+    );
+    let Ok(signer_address) = SignerAddressRef::parse(&address_bytes) else {
+        return Err(VerifyError::SchemeMismatch);
+    };
+    verify_sr25519_for_account(signer_address, proof.signature(), payload, authority, &account)
+}
+
+/// Verifies a 136-byte Hashed v1 `Ed25519` SDK [`ProofRef`] over `payload` against `authority`,
+/// returning the verified successor commitment.
+pub fn verify_ed25519_proof(
+    proof: ProofRef<'_>,
+    payload: &Payload<'_>,
+    authority: &Authority,
+) -> Result<[u8; COMMITMENT_BYTES], VerifyError> {
+    let account = authority.descriptor.account_id();
+    let mut address_bytes = [0_u8; SIGNER_ADDRESS_BYTES];
+    write_signer_address(
+        &account,
+        authority.descriptor.scheme(),
+        proof.generation(),
+        proof.public_key(),
+        proof.next_commitment(),
+        &mut address_bytes,
+    );
+    let Ok(signer_address) = SignerAddressRef::parse(&address_bytes) else {
+        return Err(VerifyError::SchemeMismatch);
+    };
+    verify_ed25519_for_account(signer_address, proof.signature(), payload, authority, &account)
+}
+
+/// Signs `payload` with an `Ed25519` `seed` and its precomputed `public_key`.
+fn sign_ed25519_with_public_key(
+    seed: &ed25519::Seed,
+    public_key: &[u8; PUBLIC_KEY_BYTES],
+    authority: &SigningAuthority<'_>,
+    payload: &Payload<'_>,
+    output_address: &mut [u8; SIGNER_ADDRESS_BYTES],
+    output_signature: &mut [u8; SIGNATURE_BYTES],
+) -> Result<(), SignError> {
+    let hash = prepare_signing_hash(
+        HashedScheme::Ed25519,
+        public_key,
+        authority,
+        payload,
+        output_address,
+    )?;
+    let Ok(signature) = seed.sign(&hash) else {
+        wipe::bytes(output_address);
+        wipe::bytes(output_signature);
+        return Err(SignError::InvalidSignature);
+    };
+    *output_signature = signature.bytes;
+    Ok(())
+}
+
+/// Verifies a Hashed v1 `sr25519` signer address and signature using a precomputed `account`.
+fn verify_sr25519_for_account(
+    signer_address: SignerAddressRef<'_>,
+    signature: &[u8; SIGNATURE_BYTES],
+    payload: &Payload<'_>,
+    authority: &Authority,
+    account: &[u8; ss58::ACCOUNT_ID_BYTES],
+) -> Result<[u8; COMMITMENT_BYTES], VerifyError> {
+    let hash = verify_authority_and_hash(
+        HashedScheme::Sr25519,
+        signer_address,
+        payload,
+        authority,
+        account,
+    )?;
     let input = sr25519::SignInput { context: extrinsic::SUBSTRATE, message: &hash };
     let verified = sr25519::verify(
         &sr25519::Signature { bytes: *signature },
@@ -744,16 +867,21 @@ pub fn verify_sr25519_signer_address(
     }
 }
 
-/// Verifies a Hashed v1 `Ed25519` `SignerAddressRef` and 64-byte `signature` over `payload`
-/// against independently trusted `authority`, returning the verified successor commitment.
-pub fn verify_ed25519_signer_address(
+/// Verifies a Hashed v1 `Ed25519` signer address and signature using a precomputed `account`.
+fn verify_ed25519_for_account(
     signer_address: SignerAddressRef<'_>,
     signature: &[u8; SIGNATURE_BYTES],
     payload: &Payload<'_>,
     authority: &Authority,
+    account: &[u8; ss58::ACCOUNT_ID_BYTES],
 ) -> Result<[u8; COMMITMENT_BYTES], VerifyError> {
-    let hash =
-        verify_authority_and_hash(HashedScheme::Ed25519, signer_address, payload, authority)?;
+    let hash = verify_authority_and_hash(
+        HashedScheme::Ed25519,
+        signer_address,
+        payload,
+        authority,
+        account,
+    )?;
     let verified = ed25519::verify(
         &ed25519::Signature { bytes: *signature },
         &ed25519::PublicKey { bytes: *signer_address.public_key() },
@@ -764,50 +892,6 @@ pub fn verify_ed25519_signer_address(
     } else {
         Err(VerifyError::InvalidSignature)
     }
-}
-
-/// Verifies a 136-byte Hashed v1 `sr25519` SDK [`ProofRef`] over `payload` against `authority`,
-/// returning the verified successor commitment.
-pub fn verify_sr25519_proof(
-    proof: ProofRef<'_>,
-    payload: &Payload<'_>,
-    authority: &Authority,
-) -> Result<[u8; COMMITMENT_BYTES], VerifyError> {
-    let mut address_bytes = [0_u8; SIGNER_ADDRESS_BYTES];
-    write_signer_address(
-        &authority.descriptor.account_id(),
-        authority.descriptor.scheme(),
-        proof.generation(),
-        proof.public_key(),
-        proof.next_commitment(),
-        &mut address_bytes,
-    );
-    let Ok(signer_address) = SignerAddressRef::parse(&address_bytes) else {
-        return Err(VerifyError::SchemeMismatch);
-    };
-    verify_sr25519_signer_address(signer_address, proof.signature(), payload, authority)
-}
-
-/// Verifies a 136-byte Hashed v1 `Ed25519` SDK [`ProofRef`] over `payload` against `authority`,
-/// returning the verified successor commitment.
-pub fn verify_ed25519_proof(
-    proof: ProofRef<'_>,
-    payload: &Payload<'_>,
-    authority: &Authority,
-) -> Result<[u8; COMMITMENT_BYTES], VerifyError> {
-    let mut address_bytes = [0_u8; SIGNER_ADDRESS_BYTES];
-    write_signer_address(
-        &authority.descriptor.account_id(),
-        authority.descriptor.scheme(),
-        proof.generation(),
-        proof.public_key(),
-        proof.next_commitment(),
-        &mut address_bytes,
-    );
-    let Ok(signer_address) = SignerAddressRef::parse(&address_bytes) else {
-        return Err(VerifyError::SchemeMismatch);
-    };
-    verify_ed25519_signer_address(signer_address, proof.signature(), payload, authority)
 }
 
 /// Validates signing authority, encodes the 106-byte `SignerAddress` into `output_address`, and
@@ -826,6 +910,9 @@ fn prepare_signing_hash(
     let zero = [0_u8; COMMITMENT_BYTES];
     if *authority.next_commitment == zero || *authority.next_commitment == current {
         return Err(SignError::InvalidNextCommitment);
+    }
+    if payload.unshortened_byte_len().is_none() {
+        return Err(SignError::PayloadTooLarge);
     }
     write_signer_address(
         authority.account,
@@ -850,6 +937,7 @@ fn verify_authority_and_hash(
     signer_address: SignerAddressRef<'_>,
     payload: &Payload<'_>,
     authority: &Authority,
+    account: &[u8; ss58::ACCOUNT_ID_BYTES],
 ) -> Result<[u8; COMMITMENT_BYTES], VerifyError> {
     if authority.descriptor.scheme() != expected_scheme
         || signer_address.scheme() != expected_scheme
@@ -859,11 +947,16 @@ fn verify_authority_and_hash(
     if authority.generation == u64::MAX {
         return Err(VerifyError::GenerationExhausted);
     }
-    if *signer_address.account() != authority.descriptor.account_id() {
+    if *signer_address.account() != *account {
         return Err(VerifyError::AccountMismatch);
     }
     if signer_address.generation() != authority.generation {
         return Err(VerifyError::GenerationMismatch);
+    }
+    if authority.generation == 0
+        && authority.expected_commitment != *authority.descriptor.initial_commitment()
+    {
+        return Err(VerifyError::CommitmentMismatch);
     }
     let current = key_commitment(expected_scheme, signer_address.public_key());
     if current != authority.expected_commitment {

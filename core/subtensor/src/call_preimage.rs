@@ -6,7 +6,7 @@
 //! hash of at least one relation.
 
 use crypto::hash;
-use metadata::cursor::{CursorError, Node};
+use metadata::cursor::{CursorError, Node, Shape};
 use metadata::decode::QueryError;
 use metadata::depth;
 use metadata::proof::transaction::Transaction;
@@ -437,9 +437,6 @@ impl<'walk, 'bytes> Walk<'walk, 'bytes> {
                 pending(view, node, open, canonical, cardinality)?
             }
             Stage::CallHash if is_call_hash_field(node, open) => {
-                if !is_call_hash_type(view, node.type_id)? {
-                    return Err(RelationError::MetadataMismatch);
-                }
                 let end = versioned_order::u32_to_usize(start)
                     .checked_add(CALL_HASH_BYTES)
                     .ok_or(RelationError::Overflow)?;
@@ -501,15 +498,23 @@ impl<'walk, 'bytes> Walk<'walk, 'bytes> {
     fn close(&mut self, first: usize, end: usize, close: u32) -> Result<(), RelationError> {
         let frames = self.frames.get_mut(first..end).ok_or(RelationError::InvalidInput)?;
         for frame in frames {
-            if let Some(records) = self.records.as_deref_mut()
-                && let Stage::Entry(index) = frame.stage()
-            {
-                let len = close.checked_sub(frame.start).ok_or(RelationError::Overflow)?;
-                let record = records.get_mut(index).ok_or(RelationError::InvalidInput)?;
-                let mut relation =
-                    Relation::try_from_record(record).ok_or(RelationError::InvalidInput)?;
-                relation.call_len = len;
-                *record = relation.to_record();
+            match frame.stage() {
+                Stage::Pending { canonical: Some(_), cardinality: _ } | Stage::CallHash => {
+                    return Err(RelationError::MetadataMismatch);
+                }
+                Stage::Entry(index) => {
+                    if let Some(records) = self.records.as_deref_mut() {
+                        let len = close.checked_sub(frame.start).ok_or(RelationError::Overflow)?;
+                        let record = records.get_mut(index).ok_or(RelationError::InvalidInput)?;
+                        let mut relation =
+                            Relation::try_from_record(record).ok_or(RelationError::InvalidInput)?;
+                        relation.call_len = len;
+                        *record = relation.to_record();
+                    }
+                }
+                Stage::Closed
+                | Stage::Pending { canonical: None, cardinality: _ }
+                | Stage::Unrelated => {}
             }
             *frame = CallFrame::CLOSED;
         }
@@ -598,29 +603,38 @@ fn pending(
     {
         return Err(RelationError::MetadataMismatch);
     }
+    let Shape::Variant(variant_index) = node.value else {
+        return Err(RelationError::MetadataMismatch);
+    };
     let variant = node.variant_name.ok_or(RelationError::MetadataMismatch)?;
     let calls = PALLETS.get(index).map(|pallet| pallet.calls).unwrap_or(&[]);
     for call in calls {
         if call.name == variant {
-            validate_call_variant(view, node.type_id, call)?;
+            validate_call_variant(view, node.type_id, variant_index, call)?;
             return Ok(Stage::CallHash);
         }
     }
     Ok(Stage::Unrelated)
 }
 
-/// Requires the variant of `call` in `call_type` to have exactly its fields, with `call_hash` a
-/// hash.
+/// Requires the variant at `variant_index` of `call_type` to match `call` and have exactly its
+/// fields, with `call_hash` a hash.
 fn validate_call_variant(
     view: &VerifiedView<'_>,
     call_type: TypeId,
+    variant_index: u8,
     call: &PalletCall,
 ) -> Result<(), RelationError> {
     let TypeDef::Variant(variants) = view.type_def(call_type).map_err(query_error)? else {
         return Err(RelationError::MetadataMismatch);
     };
-    let variant =
-        variants.by_name(call.name).map_err(view_error)?.ok_or(RelationError::MetadataMismatch)?;
+    let variant = variants
+        .by_index(variant_index)
+        .map_err(view_error)?
+        .ok_or(RelationError::MetadataMismatch)?;
+    if variant.name != call.name {
+        return Err(RelationError::MetadataMismatch);
+    }
     if usize::try_from(variant.fields.len()).ok() != Some(call.fields.len()) {
         return Err(RelationError::MetadataMismatch);
     }
@@ -861,8 +875,10 @@ mod tests {
             token_symbol: b"TAO",
         };
         let mut implicit = Vec::from(base_implicit);
-        implicit[..4].copy_from_slice(&metadata.spec_version().to_le_bytes());
-        implicit[4..8].copy_from_slice(&metadata.transaction_version().to_le_bytes());
+        let (spec_slot, rest) = implicit.split_first_chunk_mut::<4>().unwrap();
+        *spec_slot = metadata.spec_version().to_le_bytes();
+        let (tx_slot, _) = rest.split_first_chunk_mut::<4>().unwrap();
+        *tx_slot = metadata.transaction_version().to_le_bytes();
         let parts = TransactionParts { call: preimage, extension, implicit: &implicit };
         let generator = Generator::transaction(&metadata, &parts, None, &info).unwrap();
         let mut scratch = alloc::vec![0_u8; generator.scratch_len()];
@@ -1279,5 +1295,105 @@ mod tests {
         assert_eq!(count(&tx), Err(RelationError::MetadataMismatch));
         let mut records = [[0_u8; RELATION_BYTES]; 1];
         assert_eq!(relate(&tx, &mut records), Err(RelationError::MetadataMismatch));
+    }
+
+    /// Builds an 8-leaf synthetic proof where `RuntimeCall::Multisig` has zero fields and
+    /// `RuntimeCall::Proxy` has `announce` (index 0) and `remove_announcement` (index 1).
+    fn build_zero_field_and_proxy_proof() -> (Vec<u8>, Vec<u8>) {
+        let mut proof = Vec::new();
+        push_compact(8, &mut proof);
+
+        // Leaf 0: [u8; 32]
+        proof.extend_from_slice(&[0, 3]);
+        proof.extend_from_slice(&32_u32.to_le_bytes());
+        proof.push(3);
+        push_compact(0, &mut proof);
+
+        // Leaf 1: RuntimeCall::Multisig (zero fields)
+        push_variant_leaf(&RUNTIME_CALL_PATH, b"Multisig", &[], 13, 1, &mut proof);
+
+        // Leaf 2: RuntimeCall::Proxy(pallet_subtensor_proxy::pallet::Call)
+        let proxy_ref = [22_u8, 2_u8 << 2_u32];
+        push_variant_leaf(&RUNTIME_CALL_PATH, b"Proxy", &[(b"", &proxy_ref)], 29, 1, &mut proof);
+
+        // Leaves 3..=4: distinct variants on `pallet_subtensor_proxy::pallet::Call`
+        let proxy_path: &[&[u8]] = &[b"pallet_subtensor_proxy", b"pallet", b"Call"];
+        let hash_ref = [22_u8, 0];
+        let fields = [(b"real".as_slice(), U8_REF), (CALL_HASH, &hash_ref)];
+        push_variant_leaf(proxy_path, b"announce", &fields, 0, 2, &mut proof);
+        push_variant_leaf(proxy_path, b"remove_announcement", &fields, 1, 2, &mut proof);
+
+        // Leaves 5..=7: Mode::Enabled, Option<[u8; 32]>::Some, CheckMetadataHash { mode }.
+        push_variant_leaf(&[], b"Enabled", &[], 1, 3, &mut proof);
+        push_variant_leaf(&[], b"Some", &[(b"", &hash_ref)], 1, 4, &mut proof);
+        proof.extend_from_slice(&[0, 0, 4]);
+        push_named_field(b"mode", &[22_u8, 3_u8 << 2_u32], &mut proof);
+        push_compact(5, &mut proof);
+
+        // Leaf tree indexes: 7..15, 0 sibling hashes.
+        push_compact(8, &mut proof);
+        for index in 7_u32..15 {
+            proof.extend_from_slice(&index.to_le_bytes());
+        }
+        proof.push(0);
+
+        // ExtrinsicMetadata: v4, address=u8, call=RuntimeCall(1), sig=u8, 1 CheckMetadataHash ext.
+        proof.extend_from_slice(&[4, 3, 22]);
+        push_compact(1, &mut proof);
+        proof.push(3);
+        push_compact(1, &mut proof);
+        push_text(b"CheckMetadataHash", &mut proof);
+        proof.push(22);
+        push_compact(5, &mut proof);
+        proof.push(22);
+        push_compact(4, &mut proof);
+        proof.extend_from_slice(&499_u32.to_le_bytes());
+        push_text(b"node-subtensor", &mut proof);
+        proof.extend_from_slice(&42_u16.to_le_bytes());
+        proof.push(9);
+        push_text(b"TAO", &mut proof);
+
+        let measurement = verify::measure(&proof).unwrap();
+        let mut scratch = alloc::vec![0_u8; measurement.scratch_size];
+        let view = verify::verified_view(&measurement, &mut scratch).unwrap();
+        let mut implicit = Vec::with_capacity(1 + CALL_HASH_BYTES);
+        implicit.push(1);
+        implicit.extend_from_slice(view.digest());
+        (proof, implicit)
+    }
+
+    #[test]
+    fn zero_field_relating_pallet_and_variant_index_binding_are_enforced() {
+        let (proof, implicit) = build_zero_field_and_proxy_proof();
+        let measurement = verify::measure(&proof).unwrap();
+        let mut scratch = alloc::vec![0_u8; measurement.scratch_size];
+        let view = verify::verified_view(&measurement, &mut scratch).unwrap();
+
+        // Variant-index validation binds both index and variant name instead of scanning by name.
+        assert_eq!(validate_call_variant(&view, TypeId::new(2), 0, &PALLETS[1].calls[0]), Ok(()));
+        assert_eq!(
+            validate_call_variant(&view, TypeId::new(2), 1, &PALLETS[1].calls[0]),
+            Err(RelationError::MetadataMismatch)
+        );
+        assert_eq!(
+            validate_call_variant(&view, TypeId::new(2), 9, &PALLETS[1].calls[0]),
+            Err(RelationError::MetadataMismatch)
+        );
+
+        // Zero-field RuntimeCall::Multisig must fail on frame close instead of returning 0.
+        let mut work = alloc::vec![0_u8; Transaction::workspace_len(&proof).unwrap()];
+        let zero_field_tx =
+            Transaction::open(&proof, &[13_u8], &[1_u8], &implicit, &mut work).unwrap();
+        assert_eq!(count(&zero_field_tx), Err(RelationError::MetadataMismatch));
+        let mut records = [[0_u8; RELATION_BYTES]; 1];
+        assert_eq!(relate(&zero_field_tx, &mut records), Err(RelationError::MetadataMismatch));
+
+        // Valid Proxy::announce (index 0) still counts and relates cleanly.
+        let mut valid_call = Vec::from([29_u8, 0, 0x05]);
+        valid_call.extend_from_slice(&[0xAB_u8; CALL_HASH_BYTES]);
+        let valid_tx =
+            Transaction::open(&proof, &valid_call, &[1_u8], &implicit, &mut work).unwrap();
+        assert_eq!(count(&valid_tx), Ok(1));
+        assert_eq!(relate(&valid_tx, &mut records), Ok(1));
     }
 }

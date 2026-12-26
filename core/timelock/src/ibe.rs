@@ -198,15 +198,16 @@ struct CiphertextView<'input> {
 }
 
 /// The pulse that unlocks a ciphertext.
-struct Pulse<'input> {
+#[derive(Debug, Clone, Copy)]
+pub struct Pulse<'input> {
     /// The drand public key.
-    public_key: &'input [u8; g2::COMPRESSED_BYTES],
+    pub public_key: &'input [u8; g2::COMPRESSED_BYTES],
     /// The compressed G1 signature.
-    signature_bytes: &'input [u8; field::FP_BYTES],
+    pub signature_bytes: &'input [u8; field::FP_BYTES],
     /// The round.
-    round: u64,
+    pub round: u64,
     /// The randomness of the pulse.
-    randomness: &'input [u8; sha2::SHA256_DIGEST_BYTES],
+    pub randomness: &'input [u8; sha2::SHA256_DIGEST_BYTES],
 }
 
 impl fmt::Debug for Entropy<'_> {
@@ -327,9 +328,6 @@ pub const fn ciphertext_len(plaintext_len: usize) -> Result<usize, CiphertextLen
 
 /// Encrypts `plaintext` to `round` under the drand public key into the start of `output`, and
 /// returns the length of the ciphertext. The scratch is wiped whether or not it succeeds.
-// reason: barrier so that no secret arithmetic of the caller moves past the
-// restoring of the timing mode.
-#[inline(never)]
 pub fn encrypt<M: EncryptMemory>(
     public_key: &[u8; g2::COMPRESSED_BYTES],
     plaintext: &[u8],
@@ -338,20 +336,49 @@ pub fn encrypt<M: EncryptMemory>(
     scratch: &mut M,
     output: &mut [u8],
 ) -> Result<usize, EncryptError> {
-    let _timing_guard = DataIndependentTiming::enable();
-    let result = encrypt_in_timing(public_key, plaintext, round, entropy, scratch, output);
-    scratch.zeroize();
-    result
+    encrypt_with(
+        public_key,
+        plaintext,
+        round,
+        entropy,
+        output.len(),
+        |len| output.get_mut(..len),
+        scratch,
+    )
 }
 
-/// [`encrypt`] for a caller that holds the timing mode.
-fn encrypt_in_timing<M: EncryptMemory>(
+/// Encrypts `plaintext` to `round` into a lazily acquired output buffer.
+///
+/// Calls `output` only after all validation, capacity checks against `output_len`, and header
+/// sealing succeed. The scratch is wiped whether or not it succeeds.
+// reason: barrier so that no secret arithmetic of the caller moves past the
+// restoring of the timing mode.
+#[inline(never)]
+pub fn encrypt_with<'output, M: EncryptMemory, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
     public_key: &[u8; g2::COMPRESSED_BYTES],
     plaintext: &[u8],
     round: u64,
     entropy: &Entropy<'_>,
+    output_len: usize,
+    output: F,
     scratch: &mut M,
-    output: &mut [u8],
+) -> Result<usize, EncryptError> {
+    let _timing_guard = DataIndependentTiming::enable();
+    let result =
+        encrypt_in_timing(public_key, plaintext, round, entropy, output_len, output, scratch);
+    scratch.zeroize();
+    result
+}
+
+/// [`encrypt_with`] for a caller that holds the timing mode.
+fn encrypt_in_timing<'output, M: EncryptMemory, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
+    public_key: &[u8; g2::COMPRESSED_BYTES],
+    plaintext: &[u8],
+    round: u64,
+    entropy: &Entropy<'_>,
+    output_len: usize,
+    output: F,
+    scratch: &mut M,
 ) -> Result<usize, EncryptError> {
     let len = ciphertext_len(plaintext.len()).map_err(|error| match error {
         CiphertextLenError::LengthOverflow => EncryptError::LengthOverflow,
@@ -361,7 +388,9 @@ fn encrypt_in_timing<M: EncryptMemory>(
         return Err(EncryptError::InvalidAesKey);
     }
     let required = EncryptError::OutputTooSmall { required: len };
-    let ciphertext = output.get_mut(..len).ok_or(required)?;
+    if output_len < len {
+        return Err(required);
+    }
     let identity_digest = quicknet::round_identity(round)
         .map_err(|quicknet::RoundError::InvalidRound| EncryptError::InvalidRound)?;
     let decoded = g2::decode_compressed(public_key);
@@ -374,8 +403,15 @@ fn encrypt_in_timing<M: EncryptMemory>(
     if decoded_key.point().infinity {
         return Err(EncryptError::InfinityPublicKey);
     }
-    let sealed = finish_header(&identity_digest, entropy, decoded_key, scratch)
-        .and_then(|()| write_ciphertext(plaintext, entropy, scratch, ciphertext));
+    let sealed = match finish_header(&identity_digest, entropy, decoded_key, scratch) {
+        Ok(()) => match output(len) {
+            Some(ciphertext) if ciphertext.len() == len => {
+                write_ciphertext(plaintext, entropy, scratch, ciphertext)
+            }
+            Some(_) | None => Err(required),
+        },
+        Err(failure) => Err(failure),
+    };
     // The field products of the pairing and the GHASH multiplications leave words of the
     // pairing and of H in the dead frames of the calls, on a late refusal as on success. The
     // refusals above compute nothing secret, and are not wiped.
@@ -520,9 +556,6 @@ fn write_suffix(
 ///
 /// The pulse is verified, the AES key is recovered with its signature, the `FullIdent` relation is
 /// checked, and the message is opened. The scratch is wiped whether or not it succeeds.
-// reason: barrier so that no secret arithmetic of the caller moves past the
-// restoring of the timing mode.
-#[inline(never)]
 pub fn decrypt<M: DecryptMemory>(
     public_key: &[u8; g2::COMPRESSED_BYTES],
     signature_bytes: &[u8; field::FP_BYTES],
@@ -532,25 +565,45 @@ pub fn decrypt<M: DecryptMemory>(
     scratch: &mut M,
     output: &mut [u8],
 ) -> Result<usize, DecryptError> {
-    let _timing_guard = DataIndependentTiming::enable();
     let pulse = Pulse { public_key, signature_bytes, round, randomness };
-    let result = decrypt_in_timing(&pulse, ciphertext_bytes, scratch, output);
+    decrypt_with(&pulse, ciphertext_bytes, output.len(), |len| output.get_mut(..len), scratch)
+}
+
+/// Decrypts a ciphertext with `pulse` into a lazily acquired output buffer.
+///
+/// Calls `output` only after capacity, pulse verification, `FullIdent` verification, and AES-GCM
+/// tag verification succeed. The scratch is wiped whether or not it succeeds.
+// reason: barrier so that no secret arithmetic of the caller moves past the
+// restoring of the timing mode.
+#[inline(never)]
+pub fn decrypt_with<'output, M: DecryptMemory, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
+    pulse: &Pulse<'_>,
+    ciphertext_bytes: &[u8],
+    output_len: usize,
+    output: F,
+    scratch: &mut M,
+) -> Result<usize, DecryptError> {
+    let _timing_guard = DataIndependentTiming::enable();
+    let result = decrypt_in_timing(pulse, ciphertext_bytes, output_len, output, scratch);
     scratch.zeroize();
     result
 }
 
-/// [`decrypt`] for a caller that holds the timing mode.
-fn decrypt_in_timing<M: DecryptMemory>(
+/// [`decrypt_with`] for a caller that holds the timing mode.
+fn decrypt_in_timing<'output, M: DecryptMemory, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
     pulse: &Pulse<'_>,
     ciphertext_bytes: &[u8],
+    output_len: usize,
+    output: F,
     scratch: &mut M,
-    output: &mut [u8],
 ) -> Result<usize, DecryptError> {
     let ciphertext = decode_ciphertext(ciphertext_bytes).map_err(DecryptError::Ciphertext)?;
-    let required = DecryptError::OutputTooSmall { required: ciphertext.ciphertext.len() };
-    let message = output.get_mut(..ciphertext.ciphertext.len()).ok_or(required)?;
+    let required = ciphertext.ciphertext.len();
+    if output_len < required {
+        return Err(DecryptError::OutputTooSmall { required });
+    }
     let signature = verify_pulse(pulse, scratch.pairing())?;
-    let opened = open_verified(&signature, &ciphertext, scratch, message);
+    let opened = open_verified(&signature, &ciphertext, output, scratch);
     // The field products of the pairing, the scalar multiplication and GHASH leave words of the
     // recovered secrets in the dead frames of the calls, on a late refusal as on success. The
     // refusals above compute nothing secret, and are not wiped.
@@ -576,15 +629,15 @@ fn verify_pulse(
 }
 
 /// Recovers sigma and the AES key from a verified pulse signature, checks U, and opens the
-/// message into `output`, which is exactly as long as it.
+/// message into the buffer `output` returns after tag verification succeeds.
 // reason: barrier so that the recovered-secret frames lie below `decrypt_in_timing`, where the
 // stack wipe reaches them.
 #[inline(never)]
-fn open_verified<M: DecryptMemory>(
+fn open_verified<'output, M: DecryptMemory, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
     signature: &g1::SubgroupPoint,
     ciphertext: &CiphertextView<'_>,
+    output: F,
     scratch: &mut M,
-    output: &mut [u8],
 ) -> Result<usize, DecryptError> {
     let pairing_scratch = scratch.pairing();
     pairing::pair_secret(signature.point(), ciphertext.u.point(), pairing_scratch)
@@ -598,24 +651,26 @@ fn open_verified<M: DecryptMemory>(
     let mut aes_key = Zeroizing::new(SecretBytes::<MASK_BYTES>::ZERO);
     xor32(ciphertext.w, w_mask.expose_secret(), aes_key.expose_secret_mut());
     check_u(&sigma, &aes_key, &ciphertext.u, scratch)?;
-    aes_gcm::open(
+    let required = ciphertext.ciphertext.len();
+    aes_gcm::open_with(
         ciphertext.ciphertext,
         ciphertext.tag,
         ciphertext.nonce,
         aes_key.expose_secret(),
-        scratch.aes_gcm(),
+        required,
         output,
+        scratch.aes_gcm(),
     )
     .map_err(|error| match error {
         aes_gcm::OpenError::TagMismatch => DecryptError::TagMismatch,
         aes_gcm::OpenError::MessageTooLong => {
             DecryptError::Ciphertext(CiphertextError::MessageTooLong)
         }
-        aes_gcm::OpenError::LengthMismatch { ciphertext: required, plaintext: _ } => {
-            DecryptError::OutputTooSmall { required }
+        aes_gcm::OpenError::LengthMismatch { ciphertext: needed, plaintext: _ } => {
+            DecryptError::OutputTooSmall { required: needed }
         }
     })?;
-    Ok(output.len())
+    Ok(required)
 }
 
 /// Checks that U is r G for the r of H3 of sigma and the AES key.
@@ -642,7 +697,7 @@ fn check_u<M: DecryptMemory>(
     let mut u_check = Zeroizing::new(g2::Point { x: Fp2::ZERO, y: Fp2::ZERO, infinity: true });
     g2::Projective::to_affine_secret(&projective, scalar_scratch, &mut u_check)
         .map_err(DecryptError::Pairing)?;
-    let _: g2::Point = validate_g2_equal(g2_equal_secret(&u_check, u.point()), &u_check)?;
+    let MatchedU = validate_g2_equal(g2_equal_secret(&u_check, u.point()))?;
     Ok(())
 }
 
@@ -743,17 +798,22 @@ fn g2_equal_secret(a: &g2::Point, b: &g2::Point) -> u64 {
         }
     }
     difference |= u64::from(u8::from(a.infinity) ^ u8::from(b.infinity));
-    u64::from(timing::opaque_u64(difference) == 0)
+    let observed = timing::opaque_u64(difference);
+    // reason: bit 63 of `x | -x` is 1 iff `x != 0`, without a branch.
+    ((observed | observed.wrapping_neg()) >> 63_u32) ^ 1
 }
 
-/// Returns the recomputed U when `equal` is 1.
+/// Zero-sized witness that the recomputed `FullIdent` `U` matched the ciphertext's `U`.
+struct MatchedU;
+
+/// Returns [`MatchedU`] when `equal` is 1.
 // reason: acts as a barrier so the flag is read as an unknown operand.
 #[inline(never)]
-fn validate_g2_equal(equal: u64, recomputed: &g2::Point) -> Result<g2::Point, DecryptError> {
+fn validate_g2_equal(equal: u64) -> Result<MatchedU, DecryptError> {
     if timing::opaque_u64(equal) != 1 {
         return Err(DecryptError::FullIdentMismatch);
     }
-    Ok(*recomputed)
+    Ok(MatchedU)
 }
 
 #[cfg(test)]

@@ -144,6 +144,44 @@ fn the_current_vector_with_a_trailing_byte_is_rejected() {
     assert_eq!(values, [Weight { value: 0xB6B6 }; 3]);
 }
 
+#[test]
+fn a_32_uid_legacy_payload_decodes_as_legacy_while_current_trailing_bytes_still_fail() {
+    let expected_uids: [Uid; 32] =
+        core::array::from_fn(|index| Uid { value: u16::try_from(index).expect("32 fits u16") });
+    let expected_values = [Weight { value: 1 }; 32];
+    let mut legacy = Vec::new();
+    let mut scratch = [0_u8; 72];
+    let uids_len = sequence::encode_into(expected_uids.iter().map(|uid| uid.value), &mut scratch)
+        .expect("fits");
+    legacy.extend_from_slice(&scratch[..uids_len]);
+    let values_len =
+        sequence::encode_into(expected_values.iter().map(|weight| weight.value), &mut scratch)
+            .expect("fits");
+    legacy.extend_from_slice(&scratch[..values_len]);
+    legacy.extend_from_slice(&0_u64.to_le_bytes());
+
+    let mut decoded_uids = [Uid { value: 0xA5A5 }; 32];
+    let mut decoded_values = [Weight { value: 0xB6B6 }; 32];
+    let decoded = weights_tlock::decode(&legacy, &mut decoded_uids, &mut decoded_values)
+        .expect("the 32-uid legacy payload reads");
+    assert_eq!(
+        decoded,
+        Payload { hotkey: None, uids: &expected_uids, values: &expected_values, version_key: 0 }
+    );
+
+    let Vector { hotkey: _, uids: _, values: _, version_key: _, scale } = current();
+    let mut with_trailing = scale;
+    with_trailing.push(0x00);
+    let mut out_uids = [Uid { value: 0xA5A5 }; 3];
+    let mut out_values = [Weight { value: 0xB6B6 }; 3];
+    assert_eq!(
+        weights_tlock::decode(&with_trailing, &mut out_uids, &mut out_values),
+        Err(DecodeError::UnexpectedTrailingBytes)
+    );
+    assert_eq!(out_uids, [Uid { value: 0xA5A5 }; 3]);
+    assert_eq!(out_values, [Weight { value: 0xB6B6 }; 3]);
+}
+
 /// Appends a SCALE sequence of `count` drawn `u16` values to `input`.
 fn push_sequence(random: &mut SplitMix64, count: usize, input: &mut Vec<u8>) {
     let values: Vec<u16> =

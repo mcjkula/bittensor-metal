@@ -325,6 +325,37 @@ fn fp2_square_roots_cover_real_imaginary_and_nonsquare_inputs() {
             assert_eq!(value.sqrt().unwrap_err(), SqrtError::NoSquareRoot, "row {index}");
         }
     }
+    let mut rng = testing::SplitMix64::new(0x4670_3253_5152_5431);
+    for case in 0_u32..64_u32 {
+        let c0 = Fp::try_from_limbs(&[
+            rng.draw(),
+            rng.draw(),
+            rng.draw(),
+            rng.draw(),
+            rng.draw(),
+            rng.draw() >> 8_u32,
+        ])
+        .unwrap();
+        let c1 = Fp::try_from_limbs(&[
+            rng.draw(),
+            rng.draw(),
+            rng.draw(),
+            rng.draw(),
+            rng.draw(),
+            rng.draw() >> 8_u32,
+        ])
+        .unwrap();
+        let value = Fp2 { c0, c1 };
+        let squared = value.square();
+        let root = squared.sqrt().unwrap();
+        assert!(root.eql(&value) || root.eql(&value.neg()), "square {case}");
+        let nonresidue = Fp2 { c0: Fp::ONE, c1: Fp::ONE };
+        assert_eq!(
+            squared.mul(&nonresidue).sqrt().unwrap_err(),
+            SqrtError::NoSquareRoot,
+            "nonsquare {case}"
+        );
+    }
 }
 
 #[test]

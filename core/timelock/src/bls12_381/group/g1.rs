@@ -46,14 +46,16 @@ impl SubgroupPoint {
 // reason: keeps 2 projective subgroup-check temporaries out of decode_compressed's frame.
 #[inline(never)]
 pub fn is_in_subgroup(point: &Point) -> bool {
-    let projective = Projective::from_affine(point);
-    let minus_x_squared = projective.mul_by_curve_parameter().mul_by_curve_parameter().neg();
-    let endomorphism = Projective::from_affine(&Point {
-        x: point.x.mul(&BETA),
-        y: point.y,
-        infinity: point.infinity,
-    });
-    minus_x_squared.eql(&endomorphism)
+    if point.infinity {
+        return true;
+    }
+    let mut scaled = Projective::INFINITY;
+    Projective::mul_by_curve_parameter_affine_into(point, &mut scaled);
+    let mut minus_x_squared = Projective::INFINITY;
+    scaled.mul_by_curve_parameter_into(&mut minus_x_squared);
+    minus_x_squared.y = minus_x_squared.y.neg();
+    let endomorphism = Point { x: point.x.mul(&BETA), y: point.y, infinity: false };
+    minus_x_squared.eql_affine(&endomorphism)
 }
 
 /// Decodes a compressed point of 48 bytes and checks that it lies in the subgroup.

@@ -26,7 +26,9 @@ use runtime::extrinsic::era::{self, Era};
 use runtime::extrinsic::message::{self, Payload, TransactionMessageError};
 use runtime::extrinsic::sign::{self, VerifyError};
 use runtime::extrinsic::signed::in_place::{self, InPlaceError, Placed};
-use runtime::extrinsic::signed::{self, AddressSigner, MultiSignature, PartsError, Signer};
+use runtime::extrinsic::signed::{
+    self, Address, AddressSigner, MultiSignature, PartsError, Signer,
+};
 use runtime::extrinsic::{self, SigningScheme};
 use scale::{compact, sequence};
 
@@ -35,7 +37,7 @@ mod falcon_encode;
 mod hashed_encode;
 mod mldsa_encode;
 
-use crate::authorization::{Profile, falcon, hashed, mldsa};
+use crate::authorization::{self, Profile, falcon, hashed, mldsa};
 use crate::call_preimage::{self, RelationError};
 use crate::signing_transaction::authority::{AuthorityError, HashedAuthority, PqAuthorityInput};
 use crate::storage_value::{self, LookupError};
@@ -428,6 +430,17 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         self.header().and_then(|header| header.state_root())
     }
 
+    /// Borrows the authenticated state root of the bound mortal header, or `None` for an immortal
+    /// transaction.
+    pub(crate) fn state_root_ref(&self) -> Option<&'tx [u8; HASH_BYTES]> {
+        match &self.mortality {
+            Mortality::Immortal => None,
+            Mortality::Mortal(mortal) => {
+                MortalHeader::state_root_ref(mortal.digest_offset, self.encoded_header)
+            }
+        }
+    }
+
     /// Returns the authenticated `CheckGenesis` hash of this transaction.
     pub fn genesis_hash(&self) -> Result<[u8; HASH_BYTES], GenesisError> {
         encoding::genesis_hash(self.transaction.parts())
@@ -756,6 +769,42 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
             scratch_staging,
             output,
         )
+    }
+
+    /// Writes a verified post-quantum `MultiAddress::Raw` proof with the fixed Ed25519 carrier
+    /// signature to `output` and marks `self` consumed.
+    pub(crate) fn write_carrier_ordinary<V>(
+        &mut self,
+        raw_tag: u8,
+        proof_bytes: &[u8],
+        output: &mut [u8],
+    ) -> Result<usize, ProfileEncodeError<V>> {
+        let signer = AddressSigner {
+            address_tag: raw_tag,
+            address: Address::Raw(proof_bytes),
+            signature_tag: self.encoding.ed25519,
+            signature: MultiSignature::Ed25519(&authorization::CARRIER_SIGNATURE),
+        };
+        self.write_raw_ordinary(&signer, output)
+    }
+
+    /// Writes a verified post-quantum `MultiAddress::Raw` proof with the fixed Ed25519 carrier
+    /// signature in place into `output` and marks `self` consumed.
+    pub(crate) fn write_carrier_in_place<V>(
+        &mut self,
+        raw_tag: u8,
+        proof_bytes: &[u8],
+        parts: &InPlaceParts<'_>,
+        scratch_staging: &mut [u8],
+        output: &mut [u8],
+    ) -> Result<usize, ProfileEncodeError<V>> {
+        let signer = AddressSigner {
+            address_tag: raw_tag,
+            address: Address::Raw(proof_bytes),
+            signature_tag: self.encoding.ed25519,
+            signature: MultiSignature::Ed25519(&authorization::CARRIER_SIGNATURE),
+        };
+        self.write_raw_in_place(&signer, parts, scratch_staging, output)
     }
 
     /// Shared ordinary `MultiAddress::Id` verification and write body parameterized by the

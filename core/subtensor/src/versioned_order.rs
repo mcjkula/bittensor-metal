@@ -43,6 +43,9 @@ const AUTHORIZED_VARIANT_INDEX: u8 = 2;
 /// Byte offset of `terms` inside `VersionedOrder::Authorized`: 1-byte variant index + 8-byte nonce.
 const AUTHORIZED_TERMS_OFFSET: u32 = 9;
 
+/// Byte offset of `signer` inside `VersionedOrder::Authorized`: `terms` + 1-byte `OrderTerms` tag.
+const AUTHORIZED_SIGNER_OFFSET: u32 = AUTHORIZED_TERMS_OFFSET + 1;
+
 /// The text before a wrapped or readable payload.
 const BYTES_OPEN: &[u8] = b"<Bytes>";
 
@@ -668,6 +671,9 @@ impl AuthorizedOrder {
             .and_then(|len| u32::try_from(len).ok())
             .ok_or(OrderError::Malformed)?;
         let signer = offset_in(encoded, decoded.fields.signer).ok_or(OrderError::Malformed)?;
+        if signer != AUTHORIZED_SIGNER_OFFSET {
+            return Err(OrderError::MetadataMismatch);
+        }
         let terms_version = if decoded.fields.has_linked_order.is_some() { 2 } else { 1 };
         Ok(Self {
             nonce: decoded.nonce,
@@ -768,7 +774,9 @@ impl AuthorizedOrder {
         &self,
         encoded: &'bytes [u8],
     ) -> Result<(&'bytes [u8; ACCOUNT_BYTES], &'bytes [u8]), PayloadError> {
-        if self.reserved != 0 || self.terms_start != AUTHORIZED_TERMS_OFFSET {
+        let invalid_offsets =
+            self.terms_start != AUTHORIZED_TERMS_OFFSET || self.signer != AUTHORIZED_SIGNER_OFFSET;
+        if self.reserved != 0 || self.netuid == 0 || invalid_offsets {
             return Err(PayloadError::InvalidOrder);
         }
         let expected_inner_tag = match self.terms_version {
@@ -790,9 +798,6 @@ impl AuthorizedOrder {
         }
         let terms = encoded.get(terms_start..terms_end).ok_or(PayloadError::InvalidOrder)?;
         if terms.first() != Some(&expected_inner_tag) {
-            return Err(PayloadError::InvalidOrder);
-        }
-        if self.signer < self.terms_start {
             return Err(PayloadError::InvalidOrder);
         }
         let signer = account_at(encoded, self.signer)?;
@@ -1069,11 +1074,17 @@ mod tests {
 
     /// Builds a complete 32-leaf RFC-0078 value envelope covering `VersionedOrder::{V1, V2,
     /// Authorized}` and `OrderTerms::{V1, V2}` for `node-subtensor`.
+    fn build_versioned_order_envelope() -> Vec<u8> {
+        build_versioned_order_envelope_with_v1_price_ref(U64_REF)
+    }
+
+    /// Builds the 32-leaf synthetic `VersionedOrder` envelope with a configurable V1
+    /// `amount`/`limit_price` `TypeRef`.
     #[expect(
         clippy::too_many_lines,
         reason = "test helper builds one 32-leaf synthetic proof tree"
     )]
-    fn build_versioned_order_envelope() -> Vec<u8> {
+    fn build_versioned_order_envelope_with_v1_price_ref(v1_price_ref: &[u8]) -> Vec<u8> {
         let r0 = per_id(0);
         let r_acct = per_id(1);
         let r_h256 = per_id(2);
@@ -1172,8 +1183,8 @@ mod tests {
                 (Some(b"hotkey"), &r_acct),
                 (Some(b"netuid"), &r_netuid),
                 (Some(b"order_type"), &r_order_type),
-                (Some(b"amount"), U64_REF),
-                (Some(b"limit_price"), U64_REF),
+                (Some(b"amount"), v1_price_ref),
+                (Some(b"limit_price"), v1_price_ref),
                 (Some(b"expiry"), U64_REF),
                 (Some(b"fee_rate"), &r_perbill),
                 (Some(b"fee_recipient"), &r_acct),
@@ -1410,6 +1421,23 @@ mod tests {
             authorized.approval_commitment_bytes(&wrong_nonce, &genesis_hash),
             Err(PayloadError::InvalidOrder)
         );
+
+        // Corrupted record fields (`signer != 10` or `netuid == 0`) are rejected before hashing.
+        for tampered in [
+            AuthorizedOrder { signer: AUTHORIZED_TERMS_OFFSET, ..authorized },
+            AuthorizedOrder { signer: AUTHORIZED_SIGNER_OFFSET + 1, ..authorized },
+            AuthorizedOrder { netuid: 0, ..authorized },
+        ] {
+            assert_eq!(tampered.inner_terms(&authorized_encoded), Err(PayloadError::InvalidOrder));
+            assert_eq!(
+                tampered.order_id_bytes(&authorized_encoded, &genesis_hash),
+                Err(PayloadError::InvalidOrder)
+            );
+            assert_eq!(
+                tampered.approval_commitment_bytes(&authorized_encoded, &genesis_hash),
+                Err(PayloadError::InvalidOrder)
+            );
+        }
     }
 
     #[test]
@@ -1485,6 +1513,34 @@ mod tests {
         assert_eq!(
             AuthorizedOrder::try_new(&root_cursor, &signer),
             Err(OrderError::RootNetUidNotAllowed)
+        );
+    }
+
+    #[test]
+    fn v1_shared_non_u64_amount_and_limit_price_reports_schema_error() {
+        let envelope = build_versioned_order_envelope_with_v1_price_ref(U32_REF);
+        let signer = [0x11_u8; ACCOUNT_BYTES];
+        let mut encoded = Vec::new();
+        encoded.push(0); // VersionedOrder::V1
+        encoded.extend_from_slice(&signer);
+        encoded.extend_from_slice(&[0x22_u8; ACCOUNT_BYTES]); // hotkey
+        encoded.extend_from_slice(&1_u16.to_le_bytes()); // netuid
+        encoded.push(0); // LimitBuy
+        encoded.extend_from_slice(&100_u32.to_le_bytes()); // amount (u32, 4 bytes)
+        encoded.extend_from_slice(&200_u32.to_le_bytes()); // limit_price (u32, 4 bytes)
+        encoded.extend_from_slice(&300_u64.to_le_bytes()); // expiry
+        encoded.extend_from_slice(&1_000_u32.to_le_bytes()); // fee_rate
+        encoded.extend_from_slice(&[0x33_u8; ACCOUNT_BYTES]); // fee_recipient
+        encoded.push(0); // relayer = None
+        encoded.push(0); // max_slippage = None
+        encoded.extend_from_slice(&42_u64.to_le_bytes()); // chain_id
+        encoded.push(0); // partial_fills_enabled
+
+        let mut scratch = alloc::vec![0_u8; ProofValueCursor::scratch_len(&envelope).unwrap()];
+        let cursor = ProofValueCursor::open(&envelope, &encoded, &mut scratch).unwrap();
+        assert_eq!(
+            Order::try_new(&cursor, &signer, SigningForm::Raw),
+            Err(OrderError::Schema(SchemaError::MetadataMismatch))
         );
     }
 }

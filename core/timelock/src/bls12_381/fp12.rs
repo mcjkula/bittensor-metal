@@ -8,7 +8,7 @@ use crypto::wipe;
 use timing::DataIndependentTiming;
 use zeroize::Zeroize;
 
-use crate::bls12_381::field::{self, InverseError};
+use crate::bls12_381::field::{self, InverseError, montgomery};
 use crate::bls12_381::fp2::{self, Fp2, Fp2Double};
 use crate::bls12_381::fp6::{self, Fp6};
 use crate::bls12_381::jacobian::{SecretField as _, TimingArithmetic as _};
@@ -17,7 +17,7 @@ use crate::bls12_381::jacobian::{SecretField as _, TimingArithmetic as _};
 pub const ARK_BYTES: usize = 12 * field::FP_BYTES;
 
 /// Elements of Fp6 in the scratch of the products and the inversion.
-const SCRATCH_VALUES: usize = 4;
+const SCRATCH_VALUES: usize = 3;
 
 /// Number of `Fp2Double` accumulators holding an unreduced `Fp6` sparse product.
 const FP6_COEFFICIENTS: usize = 3;
@@ -112,31 +112,33 @@ impl Fp12 {
 
         aa1.add_assign(t0);
 
-        let s0 = value.c0.c0.add_in_timing(&value.c1.c0);
-        let s1 = value.c0.c1.add_in_timing(&value.c1.c1);
-        let s2 = value.c0.c2.add_in_timing(&value.c1.c2);
-        let c1_plus_c4 = c1.add_in_timing(c4);
-
-        Fp2Double::mul_into(&s0, c0, t0);
-        Fp2Double::mul_into(&s2, &c1_plus_c4, t1);
+        let mut c1_plus_c4 = Fp2::ZERO;
+        let mut sum_a = Fp2::ZERO;
+        let mut sum_b = Fp2::ZERO;
+        Fp2::add_into_in_timing(c1, c4, &mut c1_plus_c4);
+        Fp2::add_into_in_timing(&value.c0.c0, &value.c1.c0, &mut sum_a);
+        Fp2Double::mul_into(&sum_a, c0, t0);
+        Fp2::add_into_in_timing(&value.c0.c2, &value.c1.c2, &mut sum_b);
+        Fp2Double::mul_into(&sum_b, &c1_plus_c4, t1);
         t1.mul_by_nonresidue_assign();
         t1.add_assign(t0);
         t1.sub_assign(aa0);
         t1.reduce_into(&mut output.c1.c0);
 
-        Fp2Double::mul_into(&s1, &c1_plus_c4, t1);
-        let s01 = s0.add_in_timing(&s1);
-        let c01 = c0.add_in_timing(&c1_plus_c4);
-        Fp2Double::mul_into(&s01, &c01, aa0);
+        Fp2Double::mul_into(&sum_b, c0, aa0);
+        aa0.sub_assign(aa2);
+        Fp2::add_into_in_timing(&value.c0.c1, &value.c1.c1, &mut sum_b);
+        Fp2Double::mul_into(&sum_b, &c1_plus_c4, t1);
+        aa0.add_assign(t1);
+        aa0.reduce_into(&mut output.c1.c2);
+
+        sum_a.add_assign_in_timing(&sum_b);
+        c1_plus_c4.add_assign_in_timing(c0);
+        Fp2Double::mul_into(&sum_a, &c1_plus_c4, aa0);
         aa0.sub_assign(t0);
         aa0.sub_assign(t1);
         aa0.sub_assign(aa1);
         aa0.reduce_into(&mut output.c1.c1);
-
-        Fp2Double::mul_into(&s2, c0, t0);
-        t0.add_assign(t1);
-        t0.sub_assign(aa2);
-        t0.reduce_into(&mut output.c1.c2);
     }
 
     /// [`Fp12::square_into`] for a caller that holds the timing mode.
@@ -145,14 +147,14 @@ impl Fp12 {
         scratch: &mut SecretScratch,
         output: &mut Self,
     ) {
-        let [v0, v1, v2, v3] = &mut scratch.values;
+        let [v0, v1, v2] = &mut scratch.values;
         Fp6::sub_into_in_timing(&value.c0, &value.c1, v0);
         Fp6::mul_by_nonresidue_into_in_timing(&value.c1, v1);
         Fp6::sub_into_in_timing(&value.c0, v1, v2);
         Fp6::mul_into_in_timing(&value.c0, &value.c1, v1);
         Fp6::mul_into_in_timing(v0, v2, &mut output.c0);
-        Fp6::mul_by_nonresidue_into_in_timing(v1, v3);
-        Fp6::add_into_in_timing(&output.c0, v3, v0);
+        Fp6::mul_by_nonresidue_into_in_timing(v1, v2);
+        Fp6::add_into_in_timing(&output.c0, v2, v0);
         Fp6::add_into_in_timing(v0, v1, &mut output.c0);
         Fp6::add_into_in_timing(v1, v1, &mut output.c1);
     }
@@ -163,15 +165,15 @@ impl Fp12 {
         scratch: &mut SecretScratch,
         output: &mut Self,
     ) -> Result<(), InverseError> {
-        let [v0, v1, v2, v3] = &mut scratch.values;
+        let [v0, v1, v2] = &mut scratch.values;
         Fp6::square_into_in_timing(&value.c0, v0);
         Fp6::square_into_in_timing(&value.c1, v1);
         Fp6::mul_by_nonresidue_into_in_timing(v1, v2);
-        Fp6::sub_into_in_timing(v0, v2, v3);
-        Fp6::inverse_into_in_timing(v3, &mut scratch.fp6, v1)?;
-        Fp6::mul_into_in_timing(&value.c0, v1, &mut output.c0);
+        Fp6::sub_into_in_timing(v0, v2, v1);
+        Fp6::inverse_into_in_timing(v1, &mut scratch.fp6, v2)?;
+        Fp6::mul_into_in_timing(&value.c0, v2, &mut output.c0);
         Fp6::neg_into_in_timing(&value.c1, v0);
-        Fp6::mul_into_in_timing(v0, v1, &mut output.c1);
+        Fp6::mul_into_in_timing(v0, v2, &mut output.c1);
         Ok(())
     }
 
@@ -241,12 +243,12 @@ impl Fp12 {
 
     /// [`Fp12::mul_assign`] for a caller that holds the timing mode (Karatsuba: 54 `Fp` muls).
     pub(crate) fn mul_assign_in_timing(&mut self, other: &Self, scratch: &mut SecretScratch) {
-        let [v0, v1, v2, v3] = &mut scratch.values;
+        let [v0, v1, v2] = &mut scratch.values;
         Fp6::mul_into_in_timing(&self.c0, &other.c0, v0);
         Fp6::mul_into_in_timing(&self.c1, &other.c1, v1);
         Fp6::add_into_in_timing(&self.c0, &self.c1, v2);
-        Fp6::add_into_in_timing(&other.c0, &other.c1, v3);
-        Fp6::mul_into_in_timing(v2, v3, &mut self.c1);
+        Fp6::add_into_in_timing(&other.c0, &other.c1, &mut self.c0);
+        Fp6::mul_into_in_timing(v2, &self.c0, &mut self.c1);
         Fp6::sub_into_in_timing(&self.c1, v0, v2);
         Fp6::sub_into_in_timing(v2, v1, &mut self.c1);
         Fp6::mul_by_nonresidue_into_in_timing(v1, v2);
@@ -262,12 +264,13 @@ impl Fp12 {
 
     /// [`Fp12::select_assign`] for a caller that holds the timing mode.
     pub(crate) fn select_assign_in_timing(&mut self, on: u64, selected: &Self) {
-        self.c0.c0.select_assign_in_timing(on, &selected.c0.c0);
-        self.c0.c1.select_assign_in_timing(on, &selected.c0.c1);
-        self.c0.c2.select_assign_in_timing(on, &selected.c0.c2);
-        self.c1.c0.select_assign_in_timing(on, &selected.c1.c0);
-        self.c1.c1.select_assign_in_timing(on, &selected.c1.c1);
-        self.c1.c2.select_assign_in_timing(on, &selected.c1.c2);
+        let mask = montgomery::select_mask(on);
+        self.c0.c0.select_assign_mask_in_timing(mask, &selected.c0.c0);
+        self.c0.c1.select_assign_mask_in_timing(mask, &selected.c0.c1);
+        self.c0.c2.select_assign_mask_in_timing(mask, &selected.c0.c2);
+        self.c1.c0.select_assign_mask_in_timing(mask, &selected.c1.c0);
+        self.c1.c1.select_assign_mask_in_timing(mask, &selected.c1.c1);
+        self.c1.c2.select_assign_mask_in_timing(mask, &selected.c1.c2);
     }
 }
 

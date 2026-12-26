@@ -54,6 +54,20 @@ pub(crate) const FP_MODULUS: Modulus<{ field::FP_LIMBS }> = Modulus {
     high_reductions: 0,
 };
 
+/// 32-bit limbs of an element of Fp.
+pub(crate) const FP_LIMBS_32: usize = field::FP_LIMBS * 2;
+
+/// The BLS12-381 prime `p` as 12 little-endian `u32` limbs.
+pub(crate) const FP_MODULUS_32: [u32; FP_LIMBS_32] = unpack_fp(FP_MODULUS.limbs());
+
+/// `-p[0]^-1 mod 2^32`.
+pub(crate) const FP_INVERSE_32: u32 = cast::truncate_u64_to_u32(FP_MODULUS.inverse());
+
+const _: () = assert!(
+    FP_INVERSE_32.wrapping_mul(FP_MODULUS_32[0]) == u32::MAX,
+    "32-bit Montgomery inverse matches lowest 32-bit limb of p"
+);
+
 /// The parameters of Fr.
 pub(crate) const FR_MODULUS: Modulus<{ field::FR_LIMBS }> = Modulus {
     limbs: [
@@ -157,6 +171,11 @@ impl<const N: usize> Limbs<N> {
     pub(crate) const fn words(&self) -> &[u64; N] {
         &self.0
     }
+
+    /// The words as mutable.
+    pub(crate) const fn words_mut(&mut self) -> &mut [u64; N] {
+        &mut self.0
+    }
 }
 
 impl<const N: usize> Zeroize for Limbs<N> {
@@ -194,28 +213,30 @@ pub(crate) fn mul<const N: usize>(
     modulus: &Modulus<N>,
 ) -> [u64; N] {
     let mut result = [0_u64; N];
-    for right_word in right {
+    let (Some((first_left, rest_left)), Some((first_mod, rest_mod))) =
+        (left.split_first(), modulus.limbs().split_first())
+    else {
+        return result;
+    };
+    for &right_word in right {
+        let Some((first_slot, rest_slots)) = result.split_first_mut() else { return result };
         let mut carry1: u64 = 0;
         let mut carry2: u64 = 0;
-        let mut factor: u64 = 0;
-        let mut previous: Option<&mut u64> = None;
-        // reason: the three arrays hold `N` limbs by their types.
-        for ((slot, left_word), modulus_word) in result.iter_mut().zip(left).zip(modulus.limbs()) {
-            let row = multiply_accumulate(*slot, *left_word, *right_word, &mut carry1);
-            match previous {
-                None => {
-                    factor = row.wrapping_mul(modulus.inverse());
-                    let _: u64 = multiply_accumulate(row, factor, *modulus_word, &mut carry2);
-                }
-                Some(lower) => {
-                    *lower = multiply_accumulate(row, factor, *modulus_word, &mut carry2);
-                }
-            }
-            previous = Some(slot);
+        let first_row = multiply_accumulate(*first_slot, *first_left, right_word, &mut carry1);
+        // reason: the Montgomery reduction factor intentionally wraps modulo 2^64.
+        let factor = first_row.wrapping_mul(modulus.inverse());
+        let _: u64 = multiply_accumulate(first_row, factor, *first_mod, &mut carry2);
+        let mut lower = first_slot;
+        // reason: all three tails hold `N - 1` limbs.
+        for ((slot, &left_word), &modulus_word) in
+            rest_slots.iter_mut().zip(rest_left).zip(rest_mod)
+        {
+            let row = multiply_accumulate(*slot, left_word, right_word, &mut carry1);
+            *lower = multiply_accumulate(row, factor, modulus_word, &mut carry2);
+            lower = slot;
         }
-        if let Some(top) = previous {
-            *top = carry1.wrapping_add(carry2);
-        }
+        // reason: top limb of BLS12-381 moduli is `< 2^63`, so `carry1 + carry2 < 2^64`.
+        *lower = carry1.wrapping_add(carry2);
     }
     conditional_subtract(&result, modulus)
 }
@@ -414,21 +435,62 @@ pub(crate) fn compare<const N: usize>(left: &[u64; N], right: &[u64; N]) -> Orde
 
 /// Returns 1 when every limb of `value` is zero and 0 otherwise, without a branch.
 pub(crate) fn zero_flag<const N: usize>(value: &[u64; N]) -> u64 {
-    let mut aggregate: u128 = 0;
+    let mut aggregate: u64 = 0;
     for &word in value {
-        aggregate |= u128::from(word);
+        aggregate |= word;
     }
-    high_word(aggregate.wrapping_sub(1)) & 1
+    // reason: bit 63 of `x | -x` is 1 iff `x != 0`, without a branch.
+    ((aggregate | aggregate.wrapping_neg()) >> 63_u32) ^ 1
 }
 
 /// Returns 1 when the limbs of `left` and `right` are equal and 0 otherwise, without a branch.
 pub(crate) fn equal_flag<const N: usize>(left: &[u64; N], right: &[u64; N]) -> u64 {
-    let mut difference: u128 = 0;
+    let mut difference: u64 = 0;
     // reason: both arrays hold `N` limbs by their types.
     for (left_word, right_word) in left.iter().zip(right) {
-        difference |= u128::from(left_word ^ right_word);
+        difference |= left_word ^ right_word;
     }
-    high_word(difference.wrapping_sub(1)) & 1
+    // reason: bit 63 of `x | -x` is 1 iff `x != 0`, without a branch.
+    ((difference | difference.wrapping_neg()) >> 63_u32) ^ 1
+}
+
+/// Returns `u64::MAX` when the low bit of `on` is 1 and `0` when it is 0, behind one timing
+/// barrier.
+pub(crate) fn select_mask(on: u64) -> u64 {
+    // reason: two's-complement negation turns 0 or 1 into an all-zeros or all-ones mask.
+    u64::from(timing::opaque(low_byte(on) & 1)).wrapping_neg()
+}
+
+/// Splits six `u64` limbs into twelve little-endian `u32` limbs.
+pub(crate) const fn unpack_fp(limbs: &[u64; field::FP_LIMBS]) -> [u32; FP_LIMBS_32] {
+    let [w0, w1, w2, w3, w4, w5] = *limbs;
+    [
+        cast::truncate_u64_to_u32(w0),
+        cast::truncate_u64_to_u32(w0 >> u32::BITS),
+        cast::truncate_u64_to_u32(w1),
+        cast::truncate_u64_to_u32(w1 >> u32::BITS),
+        cast::truncate_u64_to_u32(w2),
+        cast::truncate_u64_to_u32(w2 >> u32::BITS),
+        cast::truncate_u64_to_u32(w3),
+        cast::truncate_u64_to_u32(w3 >> u32::BITS),
+        cast::truncate_u64_to_u32(w4),
+        cast::truncate_u64_to_u32(w4 >> u32::BITS),
+        cast::truncate_u64_to_u32(w5),
+        cast::truncate_u64_to_u32(w5 >> u32::BITS),
+    ]
+}
+
+/// Joins twelve little-endian `u32` limbs into six `u64` limbs.
+pub(crate) fn pack_fp(limbs: &[u32; FP_LIMBS_32]) -> [u64; field::FP_LIMBS] {
+    let [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11] = *limbs;
+    [
+        u64::from(a0) | (u64::from(a1) << u32::BITS),
+        u64::from(a2) | (u64::from(a3) << u32::BITS),
+        u64::from(a4) | (u64::from(a5) << u32::BITS),
+        u64::from(a6) | (u64::from(a7) << u32::BITS),
+        u64::from(a8) | (u64::from(a9) << u32::BITS),
+        u64::from(a10) | (u64::from(a11) << u32::BITS),
+    ]
 }
 
 /// The high 64 bits of `value`.

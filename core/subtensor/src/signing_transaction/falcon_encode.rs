@@ -6,14 +6,12 @@
 
 use crypto::falcon::{VerifyScratch512, VerifyScratch1024};
 use runtime::extrinsic::SigningScheme;
-use runtime::extrinsic::signed::{Address, AddressSigner, MultiSignature};
 
-use crate::authorization;
+use crate::authorization::RotationMode;
 use crate::authorization::falcon::{
     self, Falcon512Mode, Falcon1024Mode, SignerAddress512Ref, SignerAddress1024Ref, VerifyError,
 };
-use crate::authorization::pq_descriptor::PqAuthority;
-use crate::signing_transaction::authority::{self, AuthorityError, PqAuthorityInput};
+use crate::signing_transaction::authority::{self, PqAuthorityInput, PqResolveError};
 use crate::signing_transaction::{InPlaceParts, ProfileEncodeError, SigningTransaction};
 
 /// Verifies a rotating or fixed Falcon-512 authorization proof against `authority` and writes the
@@ -32,13 +30,7 @@ pub(crate) fn encode_512(
         output.len(),
     )?;
     verify_512_proof(transaction, proof, authority, scratch)?;
-    let signer = AddressSigner {
-        address_tag: raw_tag,
-        address: Address::Raw(proof.as_bytes()),
-        signature_tag: transaction.encoding.ed25519,
-        signature: MultiSignature::Ed25519(&authorization::CARRIER_SIGNATURE),
-    };
-    transaction.write_raw_ordinary(&signer, output)
+    transaction.write_carrier_ordinary(raw_tag, proof.as_bytes(), output)
 }
 
 /// Verifies a rotating or fixed Falcon-512 authorization proof against `authority` and writes the
@@ -60,13 +52,7 @@ pub(crate) fn encode_512_in_place(
         output,
     )?;
     verify_512_proof(transaction, proof, authority, scratch_verify)?;
-    let signer = AddressSigner {
-        address_tag: raw_tag,
-        address: Address::Raw(proof.as_bytes()),
-        signature_tag: transaction.encoding.ed25519,
-        signature: MultiSignature::Ed25519(&authorization::CARRIER_SIGNATURE),
-    };
-    transaction.write_raw_in_place(&signer, parts, scratch_staging, output)
+    transaction.write_carrier_in_place(raw_tag, proof.as_bytes(), parts, scratch_staging, output)
 }
 
 /// Verifies a rotating or fixed Falcon-1024 authorization proof against `authority` and writes
@@ -85,13 +71,7 @@ pub(crate) fn encode_1024(
         output.len(),
     )?;
     verify_1024_proof(transaction, proof, authority, scratch)?;
-    let signer = AddressSigner {
-        address_tag: raw_tag,
-        address: Address::Raw(proof.as_bytes()),
-        signature_tag: transaction.encoding.ed25519,
-        signature: MultiSignature::Ed25519(&authorization::CARRIER_SIGNATURE),
-    };
-    transaction.write_raw_ordinary(&signer, output)
+    transaction.write_carrier_ordinary(raw_tag, proof.as_bytes(), output)
 }
 
 /// Verifies a rotating or fixed Falcon-1024 authorization proof against `authority` and writes
@@ -113,13 +93,7 @@ pub(crate) fn encode_1024_in_place(
         output,
     )?;
     verify_1024_proof(transaction, proof, authority, scratch_verify)?;
-    let signer = AddressSigner {
-        address_tag: raw_tag,
-        address: Address::Raw(proof.as_bytes()),
-        signature_tag: transaction.encoding.ed25519,
-        signature: MultiSignature::Ed25519(&authorization::CARRIER_SIGNATURE),
-    };
-    transaction.write_raw_in_place(&signer, parts, scratch_staging, output)
+    transaction.write_carrier_in_place(raw_tag, proof.as_bytes(), parts, scratch_staging, output)
 }
 
 /// Verifies a Falcon-512 `proof` over `transaction.payload()` against `authority` and
@@ -132,74 +106,27 @@ fn verify_512_proof(
 ) -> Result<(), ProfileEncodeError<VerifyError>> {
     let payload = transaction.payload();
     let header = proof.header();
-    match *authority {
-        PqAuthorityInput::StatelessFixed => {
-            if header.mode() != Falcon512Mode::Fixed {
-                return Err(ProfileEncodeError::InvalidAuthority(
-                    AuthorityError::UnsupportedProfile,
-                ));
-            }
+    let mode = match header.mode() {
+        Falcon512Mode::Fixed => RotationMode::Fixed,
+        Falcon512Mode::Rotating => RotationMode::Rotating,
+    };
+    let resolved =
+        authority::resolve_pq(authority, mode, &transaction.account, transaction.state_root_ref())
+            .map_err(|failure| match failure {
+                PqResolveError::Authority(error) => ProfileEncodeError::InvalidAuthority(error),
+                PqResolveError::ProfileMismatch => {
+                    ProfileEncodeError::InvalidVerification(VerifyError::ProfileMismatch)
+                }
+            })?;
+    match resolved {
+        Some(trusted) => falcon::verify_512_authorization(proof, &payload, &trusted, scratch)
+            .map_err(ProfileEncodeError::InvalidVerification),
+        None => {
             if *header.account() != transaction.account {
                 return Err(ProfileEncodeError::InvalidVerification(VerifyError::AccountMismatch));
             }
             falcon::verify_512_proof(proof, &payload, scratch)
                 .map_err(ProfileEncodeError::InvalidVerification)
-        }
-        PqAuthorityInput::Trusted(trusted) => {
-            if trusted.descriptor.account_id() != transaction.account {
-                return Err(ProfileEncodeError::InvalidAuthority(AuthorityError::AccountMismatch));
-            }
-            falcon::verify_512_authorization(proof, &payload, trusted, scratch)
-                .map_err(ProfileEncodeError::InvalidVerification)
-        }
-        PqAuthorityInput::StorageProof(nodes) => {
-            let state_root = transaction
-                .state_root()
-                .ok_or(ProfileEncodeError::InvalidAuthority(AuthorityError::MissingMortalHeader))?;
-            let stored =
-                authority::verify_pq_account_proof(&state_root, &transaction.account, nodes)
-                    .map_err(ProfileEncodeError::InvalidAuthority)?;
-            verify_512_stored(transaction, proof, stored.as_ref(), scratch)
-        }
-        PqAuthorityInput::IndexedProof(nodes) => {
-            let state_root = transaction
-                .state_root()
-                .ok_or(ProfileEncodeError::InvalidAuthority(AuthorityError::MissingMortalHeader))?;
-            let stored =
-                authority::verify_pq_account_proof(&state_root, &transaction.account, nodes)
-                    .map_err(ProfileEncodeError::InvalidAuthority)?;
-            verify_512_stored(transaction, proof, stored.as_ref(), scratch)
-        }
-    }
-}
-
-/// Verifies a Falcon-512 `proof` against an optional rotating record retrieved from
-/// `HashedAccounts::MlDsaAccounts`.
-fn verify_512_stored(
-    transaction: &SigningTransaction<'_, '_>,
-    proof: SignerAddress512Ref<'_>,
-    stored: Option<&PqAuthority>,
-    scratch: &mut VerifyScratch512,
-) -> Result<(), ProfileEncodeError<VerifyError>> {
-    let payload = transaction.payload();
-    let header = proof.header();
-    match (header.mode(), stored) {
-        (Falcon512Mode::Rotating, Some(resolved)) => {
-            falcon::verify_512_authorization(proof, &payload, resolved, scratch)
-                .map_err(ProfileEncodeError::InvalidVerification)
-        }
-        (Falcon512Mode::Rotating, None) => {
-            Err(ProfileEncodeError::InvalidAuthority(AuthorityError::MissingAccount))
-        }
-        (Falcon512Mode::Fixed, None) => {
-            if *header.account() != transaction.account {
-                return Err(ProfileEncodeError::InvalidVerification(VerifyError::AccountMismatch));
-            }
-            falcon::verify_512_proof(proof, &payload, scratch)
-                .map_err(ProfileEncodeError::InvalidVerification)
-        }
-        (Falcon512Mode::Fixed, Some(_)) => {
-            Err(ProfileEncodeError::InvalidVerification(VerifyError::ProfileMismatch))
         }
     }
 }
@@ -214,74 +141,27 @@ fn verify_1024_proof(
 ) -> Result<(), ProfileEncodeError<VerifyError>> {
     let payload = transaction.payload();
     let header = proof.header();
-    match *authority {
-        PqAuthorityInput::StatelessFixed => {
-            if header.mode() != Falcon1024Mode::Fixed {
-                return Err(ProfileEncodeError::InvalidAuthority(
-                    AuthorityError::UnsupportedProfile,
-                ));
-            }
+    let mode = match header.mode() {
+        Falcon1024Mode::Fixed => RotationMode::Fixed,
+        Falcon1024Mode::Rotating => RotationMode::Rotating,
+    };
+    let resolved =
+        authority::resolve_pq(authority, mode, &transaction.account, transaction.state_root_ref())
+            .map_err(|failure| match failure {
+                PqResolveError::Authority(error) => ProfileEncodeError::InvalidAuthority(error),
+                PqResolveError::ProfileMismatch => {
+                    ProfileEncodeError::InvalidVerification(VerifyError::ProfileMismatch)
+                }
+            })?;
+    match resolved {
+        Some(trusted) => falcon::verify_1024_authorization(proof, &payload, &trusted, scratch)
+            .map_err(ProfileEncodeError::InvalidVerification),
+        None => {
             if *header.account() != transaction.account {
                 return Err(ProfileEncodeError::InvalidVerification(VerifyError::AccountMismatch));
             }
             falcon::verify_1024_proof(proof, &payload, scratch)
                 .map_err(ProfileEncodeError::InvalidVerification)
-        }
-        PqAuthorityInput::Trusted(trusted) => {
-            if trusted.descriptor.account_id() != transaction.account {
-                return Err(ProfileEncodeError::InvalidAuthority(AuthorityError::AccountMismatch));
-            }
-            falcon::verify_1024_authorization(proof, &payload, trusted, scratch)
-                .map_err(ProfileEncodeError::InvalidVerification)
-        }
-        PqAuthorityInput::StorageProof(nodes) => {
-            let state_root = transaction
-                .state_root()
-                .ok_or(ProfileEncodeError::InvalidAuthority(AuthorityError::MissingMortalHeader))?;
-            let stored =
-                authority::verify_pq_account_proof(&state_root, &transaction.account, nodes)
-                    .map_err(ProfileEncodeError::InvalidAuthority)?;
-            verify_1024_stored(transaction, proof, stored.as_ref(), scratch)
-        }
-        PqAuthorityInput::IndexedProof(nodes) => {
-            let state_root = transaction
-                .state_root()
-                .ok_or(ProfileEncodeError::InvalidAuthority(AuthorityError::MissingMortalHeader))?;
-            let stored =
-                authority::verify_pq_account_proof(&state_root, &transaction.account, nodes)
-                    .map_err(ProfileEncodeError::InvalidAuthority)?;
-            verify_1024_stored(transaction, proof, stored.as_ref(), scratch)
-        }
-    }
-}
-
-/// Verifies a Falcon-1024 `proof` against an optional rotating record retrieved from
-/// `HashedAccounts::MlDsaAccounts`.
-fn verify_1024_stored(
-    transaction: &SigningTransaction<'_, '_>,
-    proof: SignerAddress1024Ref<'_>,
-    stored: Option<&PqAuthority>,
-    scratch: &mut VerifyScratch1024,
-) -> Result<(), ProfileEncodeError<VerifyError>> {
-    let payload = transaction.payload();
-    let header = proof.header();
-    match (header.mode(), stored) {
-        (Falcon1024Mode::Rotating, Some(resolved)) => {
-            falcon::verify_1024_authorization(proof, &payload, resolved, scratch)
-                .map_err(ProfileEncodeError::InvalidVerification)
-        }
-        (Falcon1024Mode::Rotating, None) => {
-            Err(ProfileEncodeError::InvalidAuthority(AuthorityError::MissingAccount))
-        }
-        (Falcon1024Mode::Fixed, None) => {
-            if *header.account() != transaction.account {
-                return Err(ProfileEncodeError::InvalidVerification(VerifyError::AccountMismatch));
-            }
-            falcon::verify_1024_proof(proof, &payload, scratch)
-                .map_err(ProfileEncodeError::InvalidVerification)
-        }
-        (Falcon1024Mode::Fixed, Some(_)) => {
-            Err(ProfileEncodeError::InvalidVerification(VerifyError::ProfileMismatch))
         }
     }
 }

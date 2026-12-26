@@ -3,7 +3,9 @@
 //! the centred binomial noise.
 
 use core::error::Error;
-use core::{fmt, mem, slice};
+#[cfg(not(target_pointer_width = "64"))]
+use core::mem;
+use core::{fmt, slice};
 
 use crypto::hash::keccak::{self, Shake128, Shake256};
 use crypto::wipe::SecretBytes;
@@ -39,8 +41,11 @@ const TRIPLE: usize = 3;
 /// The shift between the second coefficient of a group and the byte boundary.
 const PAIR_SHIFT: u32 = 4;
 
-/// Bytes of one word.
-const WORD_BYTES: usize = 8;
+/// Bytes of the SHAKE128 matrix seed input: `rho` followed by its two coordinates.
+const MATRIX_INPUT_BYTES: usize = SEED_BYTES + PAIR;
+
+/// Bytes of the SHAKE256 noise seed input: the seed followed by its domain nonce byte.
+const NOISE_INPUT_BYTES: usize = SEED_BYTES + 1;
 
 /// The modulus q as the unsigned value of a 12-bit field.
 const MODULUS_UNSIGNED: u16 = 3329;
@@ -61,14 +66,14 @@ const BASE_ZETA_OFFSET: usize = 63;
 /// binomial halves of eta = 2.
 const NOISE_BYTES: usize = field::N / PAIR;
 
-/// Coefficients drawn from one 64-bit word of noise.
-const NOISE_GROUP: usize = 16;
+/// Coefficients drawn from one 32-bit word of noise.
+const NOISE_GROUP: usize = 8;
 
 /// Bytes of one word of noise.
-const NOISE_WORD_BYTES: usize = WORD_BYTES;
+const NOISE_WORD_BYTES: usize = 4;
 
 /// Selects the low bit of every two-bit field of a word.
-const NOISE_MASK: u64 = 0x5555_5555_5555_5555;
+const NOISE_MASK: u32 = 0x5555_5555;
 
 /// Selects one two-bit field.
 const NOISE_FIELD: u8 = 0b11;
@@ -196,7 +201,7 @@ impl Poly {
         }
     }
 
-    /// Writes the 1-bit compression of the coefficients, which are in [0, q), into `output`.
+    /// Writes the 1-bit compression of the coefficients, which are in [0, q], into `output`.
     pub(crate) fn compress_1(&self, output: &mut [u8; COMPRESSED_1_BYTES]) {
         let (groups, _) = self.coefficients.as_chunks::<BITS_PER_BYTE>();
         // reason: 256 coefficients in groups of 8 match the 32 output bytes.
@@ -212,7 +217,7 @@ impl Poly {
         }
     }
 
-    /// Writes the 4-bit compression of the coefficients, which are in [0, q), into `output`.
+    /// Writes the 4-bit compression of the coefficients, which are in [0, q], into `output`.
     pub(crate) fn compress_4(&self, output: &mut [u8; COMPRESSED_4_BYTES]) {
         let (pairs, _) = self.coefficients.as_chunks::<PAIR>();
         // reason: 256 coefficients in pairs match the 128 output bytes.
@@ -221,8 +226,8 @@ impl Poly {
         }
     }
 
-    /// Compresses `self` to 4 bits and returns the bitwise OR of its XOR with `expected`, without
-    /// buffering the compressed bytes.
+    /// Compresses `self`, whose coefficients are in [0, q], to 4 bits and returns the bitwise OR
+    /// of its XOR with `expected`, without buffering the compressed bytes.
     pub(crate) fn compress_4_diff(&self, expected: &[u8; COMPRESSED_4_BYTES]) -> u8 {
         let (pairs, _) = self.coefficients.as_chunks::<PAIR>();
         let mut diff: u8 = 0;
@@ -234,7 +239,7 @@ impl Poly {
         diff
     }
 
-    /// Writes the 10-bit compression of the coefficients, which are in [0, q), into `output`.
+    /// Writes the 10-bit compression of the coefficients, which are in [0, q], into `output`.
     pub(crate) fn compress_10(&self, output: &mut [u8; COMPRESSED_10_BYTES]) {
         let (groups, _) = self.coefficients.as_chunks::<BASE_COEFFICIENTS>();
         let (chunks, _) = output.as_chunks_mut::<PACK_10_BYTES>();
@@ -244,8 +249,8 @@ impl Poly {
         }
     }
 
-    /// Compresses `self` to 10 bits and returns the bitwise OR of its XOR with `expected`, without
-    /// buffering the compressed bytes.
+    /// Compresses `self`, whose coefficients are in [0, q], to 10 bits and returns the bitwise OR
+    /// of its XOR with `expected`, without buffering the compressed bytes.
     pub(crate) fn compress_10_diff(&self, expected: &[u8; COMPRESSED_10_BYTES]) -> u8 {
         let (groups, _) = self.coefficients.as_chunks::<BASE_COEFFICIENTS>();
         let (chunks, _) = expected.as_chunks::<PACK_10_BYTES>();
@@ -272,7 +277,8 @@ impl Poly {
     pub(crate) fn add(&mut self, other: &Self) {
         // reason: both polynomials hold `N` coefficients by their type.
         for (coefficient, addend) in self.coefficients.iter_mut().zip(&other.coefficients) {
-            // reason: both operands are reduced below q in magnitude, so the sum fits an `i16`.
+            // reason: `self` is in `(-q, q)` and `other` is below `8q` in magnitude, so the sum
+            // stays below `9q < 2^15` and fits an `i16`.
             *coefficient = coefficient.wrapping_add(*addend);
         }
     }
@@ -282,11 +288,14 @@ impl Poly {
     // reason: keeps the 512-byte forward NTT loop out of line across callers.
     #[inline(never)]
     pub(crate) fn ntt(&mut self) {
-        forward_radix4_pass(&mut self.coefficients, 64, &field::ZETAS[1..2], &field::ZETAS[2..4]);
-        forward_radix4_pass(&mut self.coefficients, 16, &field::ZETAS[4..8], &field::ZETAS[8..16]);
-        forward_radix4_pass(
+        forward_radix4_pass::<64>(&mut self.coefficients, &field::ZETAS[1..2], &field::ZETAS[2..4]);
+        forward_radix4_pass::<16>(
             &mut self.coefficients,
-            4,
+            &field::ZETAS[4..8],
+            &field::ZETAS[8..16],
+        );
+        forward_radix4_pass::<4>(
+            &mut self.coefficients,
             &field::ZETAS[16..32],
             &field::ZETAS[32..64],
         );
@@ -298,14 +307,17 @@ impl Poly {
     // reason: keeps the 512-byte inverse NTT loop out of line across callers.
     #[inline(never)]
     pub(crate) fn inverse_ntt(&mut self) {
-        inverse_radix4_pass(
+        inverse_radix4_pass::<2>(
             &mut self.coefficients,
-            2,
             &field::ZETAS[64..128],
             &field::ZETAS[32..64],
         );
-        inverse_radix4_pass(&mut self.coefficients, 8, &field::ZETAS[16..32], &field::ZETAS[8..16]);
-        inverse_radix4_pass(&mut self.coefficients, 32, &field::ZETAS[4..8], &field::ZETAS[2..4]);
+        inverse_radix4_pass::<8>(
+            &mut self.coefficients,
+            &field::ZETAS[16..32],
+            &field::ZETAS[8..16],
+        );
+        inverse_radix4_pass::<32>(&mut self.coefficients, &field::ZETAS[4..8], &field::ZETAS[2..4]);
         inverse_final_layer(&mut self.coefficients);
     }
 
@@ -352,9 +364,9 @@ impl Poly {
         squeeze_noise(seed, nonce, bytes.expose_secret_mut());
         let (groups, _) = self.coefficients.as_chunks_mut::<NOISE_GROUP>();
         let (words, _) = bytes.expose_secret().as_chunks::<NOISE_WORD_BYTES>();
-        // reason: 256 coefficients in groups of 16 and 128 bytes in words of 8 are 16 of each.
+        // reason: 256 coefficients in groups of 8 and 128 bytes in words of 4 are 32 of each.
         for (group, word) in groups.iter_mut().zip(words) {
-            binomial_group(u64::from_le_bytes(*word), group);
+            binomial_group(u32::from_le_bytes(*word), group);
         }
     }
 
@@ -365,9 +377,9 @@ impl Poly {
         squeeze_noise(seed, nonce, bytes.expose_secret_mut());
         let (groups, _) = self.coefficients.as_chunks_mut::<NOISE_GROUP>();
         let (words, _) = bytes.expose_secret().as_chunks::<NOISE_WORD_BYTES>();
-        // reason: 256 coefficients in groups of 16 and 128 bytes in words of 8 are 16 of each.
+        // reason: 256 coefficients in groups of 8 and 128 bytes in words of 4 are 32 of each.
         for (group, word) in groups.iter_mut().zip(words) {
-            add_binomial_group(u64::from_le_bytes(*word), group);
+            add_binomial_group(u32::from_le_bytes(*word), group);
         }
     }
 
@@ -401,23 +413,31 @@ impl Poly {
         }
     }
 
-    /// Fills `self` with the entry of the matrix that SHAKE128 expands from `seed` at `position`:
-    /// 12-bit values below q, taken in order, and the others rejected.
+    /// Fills `self` with the entry of the public matrix that SHAKE128 expands from `seed` at
+    /// `position`: 12-bit values below q, taken in order, and the others rejected.
     // reason: kept out of line so matrix-row accumulation does not merge SHAKE128 state and block
     // buffers with the 1 KB i32 accumulator on Cortex-M33.
     #[inline(never)]
     pub(crate) fn sample_uniform(&mut self, seed: &[u8; SEED_BYTES], position: [u8; PAIR]) {
-        let mut expander = Shake128::EMPTY;
-        expander.update(seed);
-        expander.update(&position);
-        let mut reader = expander.reader();
+        let mut reader = {
+            let mut input = [0_u8; MATRIX_INPUT_BYTES];
+            if let Some((head, tail)) = input.split_first_chunk_mut::<SEED_BYTES>()
+                && let Some(tail) = tail.as_mut_array::<PAIR>()
+            {
+                *head = *seed;
+                *tail = position;
+            }
+            let mut expander = Shake128::EMPTY;
+            expander.update_public(&input);
+            expander.reader_public()
+        };
         let mut block = [0_u8; keccak::RATE_SHAKE128];
         let mut slots = self.coefficients.iter_mut();
         // Bound: none in FIPS 203. Every pass squeezes one block of 112 candidates, each rejected
         // with probability 767/4096, so three blocks fill the 256 coefficients in all but a
         // vanishing share of seeds, and a block that fills none has probability (767/4096)^112.
         while slots.len() != 0 {
-            reader.squeeze(&mut block);
+            reader.squeeze_public(&mut block);
             let (triples, _) = block.as_chunks::<TRIPLE>();
             for triple in triples {
                 let [first, second] = decode_pair(*triple);
@@ -468,7 +488,39 @@ impl Poly {
     }
 }
 
-/// Adds into `acc` the unreduced product of two transformed polynomials `left` and `right`,
+/// Adds one four-coefficient group product `(left, right, cache)` into `sum`.
+pub(crate) const fn add_group(
+    sum: &mut [i32; BASE_COEFFICIENTS],
+    left: [i16; BASE_COEFFICIENTS],
+    right: [i16; BASE_COEFFICIENTS],
+    cache: [i16; PAIR],
+) {
+    let [a0, a1, a2, a3] = left;
+    let [b0, b1, b2, b3] = right;
+    let [b1z, neg_b3z] = cache;
+    let [a0, a1, a2, a3] = [
+        cast::widen_i16_to_i32(a0),
+        cast::widen_i16_to_i32(a1),
+        cast::widen_i16_to_i32(a2),
+        cast::widen_i16_to_i32(a3),
+    ];
+    let [b0, b1, b2, b3] = [
+        cast::widen_i16_to_i32(b0),
+        cast::widen_i16_to_i32(b1),
+        cast::widen_i16_to_i32(b2),
+        cast::widen_i16_to_i32(b3),
+    ];
+    let (b1z, neg_b3z) = (cast::widen_i16_to_i32(b1z), cast::widen_i16_to_i32(neg_b3z));
+    let [o0, o1, o2, o3] = sum;
+    // reason: at most `RANK = 3` pairs of `(-q, q)` products stay below `6 * q^2 < 2^27`,
+    // well inside the `(-q * 2^15, q * 2^15)` domain of `montgomery_reduce`.
+    *o0 = o0.wrapping_add(a0.wrapping_mul(b0).wrapping_add(a1.wrapping_mul(b1z)));
+    *o1 = o1.wrapping_add(a0.wrapping_mul(b1).wrapping_add(a1.wrapping_mul(b0)));
+    *o2 = o2.wrapping_add(a2.wrapping_mul(b2).wrapping_add(a3.wrapping_mul(neg_b3z)));
+    *o3 = o3.wrapping_add(a2.wrapping_mul(b3).wrapping_add(a3.wrapping_mul(b2)));
+}
+
+/// Adds into `sums` the unreduced product of two transformed polynomials `left` and `right`,
 /// using the precomputed odd twiddle products in `right_cache`.
 pub(crate) fn accumulate_cached(
     sums: &mut [i32; field::N],
@@ -476,51 +528,35 @@ pub(crate) fn accumulate_cached(
     right: &Poly,
     right_cache: &PolyCache,
 ) {
-    let (acc_groups, _) = sums.as_chunks_mut::<BASE_COEFFICIENTS>();
+    let (sum_groups, _) = sums.as_chunks_mut::<BASE_COEFFICIENTS>();
     let (left_groups, _) = left.coefficients.as_chunks::<BASE_COEFFICIENTS>();
     let (right_groups, _) = right.coefficients.as_chunks::<BASE_COEFFICIENTS>();
     let (cache_pairs, _) = right_cache.scaled_odd.as_chunks::<PAIR>();
     // reason: 64 four-coefficient groups in each polynomial and 64 pairs in the cache.
-    for (((output, &[a0, a1, a2, a3]), &[b0, b1, b2, b3]), &[b1z, neg_b3z]) in
-        acc_groups.iter_mut().zip(left_groups).zip(right_groups).zip(cache_pairs)
+    for (((output, &left_group), &right_group), &cache_pair) in
+        sum_groups.iter_mut().zip(left_groups).zip(right_groups).zip(cache_pairs)
     {
-        let [a0, a1, a2, a3] = [i32::from(a0), i32::from(a1), i32::from(a2), i32::from(a3)];
-        let [b0, b1, b2, b3] = [i32::from(b0), i32::from(b1), i32::from(b2), i32::from(b3)];
-        let (b1z, neg_b3z) = (i32::from(b1z), i32::from(neg_b3z));
-        let [o0, o1, o2, o3] = output;
-        // reason: at most `RANK = 3` pairs of `(-q, q)` products stay below `6 * q^2 < 2^27`,
-        // well inside the `(-q * 2^15, q * 2^15)` domain of `montgomery_reduce`.
-        *o0 = o0.wrapping_add(a0.wrapping_mul(b0).wrapping_add(a1.wrapping_mul(b1z)));
-        *o1 = o1.wrapping_add(a0.wrapping_mul(b1).wrapping_add(a1.wrapping_mul(b0)));
-        *o2 = o2.wrapping_add(a2.wrapping_mul(b2).wrapping_add(a3.wrapping_mul(neg_b3z)));
-        *o3 = o3.wrapping_add(a2.wrapping_mul(b3).wrapping_add(a3.wrapping_mul(b2)));
+        add_group(output, left_group, right_group, cache_pair);
     }
 }
 
-/// Adds into `acc` the unreduced product of two transformed polynomials `left` and `right`,
+/// Adds into `sums` the unreduced product of two transformed polynomials `left` and `right`,
 /// computing `right`'s twiddle products on the fly when `right` is only used once.
 pub(crate) fn accumulate_uncached(sums: &mut [i32; field::N], left: &Poly, right: &Poly) {
-    let (acc_groups, _) = sums.as_chunks_mut::<BASE_COEFFICIENTS>();
+    let (sum_groups, _) = sums.as_chunks_mut::<BASE_COEFFICIENTS>();
     let (left_groups, _) = left.coefficients.as_chunks::<BASE_COEFFICIENTS>();
     let (right_groups, _) = right.coefficients.as_chunks::<BASE_COEFFICIENTS>();
     let [_, twiddles @ ..] = &field::ZETAS;
     let zetas = twiddles.iter().skip(BASE_ZETA_OFFSET);
     // reason: 64 four-coefficient groups in each polynomial and 64 trailing zetas.
-    for (((output, &[a0, a1, a2, a3]), &[b0, b1, b2, b3]), &zeta) in
-        acc_groups.iter_mut().zip(left_groups).zip(right_groups).zip(zetas)
+    for (((output, &left_group), &right_group), &zeta) in
+        sum_groups.iter_mut().zip(left_groups).zip(right_groups).zip(zetas)
     {
-        let b1z = i32::from(field::montgomery_multiply(b1, zeta));
+        let [_, b1, _, b3] = right_group;
+        let b1z = field::montgomery_multiply(b1, zeta);
         // reason: `montgomery_multiply` returns in `(-q, q)`, so its negation fits `i16`.
-        let neg_b3z = i32::from(field::montgomery_multiply(b3, zeta).wrapping_neg());
-        let [a0, a1, a2, a3] = [i32::from(a0), i32::from(a1), i32::from(a2), i32::from(a3)];
-        let [b0, b1, b2, b3] = [i32::from(b0), i32::from(b1), i32::from(b2), i32::from(b3)];
-        let [o0, o1, o2, o3] = output;
-        // reason: at most `RANK = 3` pairs of `(-q, q)` products stay below `6 * q^2 < 2^27`,
-        // well inside the `(-q * 2^15, q * 2^15)` domain of `montgomery_reduce`.
-        *o0 = o0.wrapping_add(a0.wrapping_mul(b0).wrapping_add(a1.wrapping_mul(b1z)));
-        *o1 = o1.wrapping_add(a0.wrapping_mul(b1).wrapping_add(a1.wrapping_mul(b0)));
-        *o2 = o2.wrapping_add(a2.wrapping_mul(b2).wrapping_add(a3.wrapping_mul(neg_b3z)));
-        *o3 = o3.wrapping_add(a2.wrapping_mul(b3).wrapping_add(a3.wrapping_mul(b2)));
+        let neg_b3z = field::montgomery_multiply(b3, zeta).wrapping_neg();
+        add_group(output, left_group, right_group, [b1z, neg_b3z]);
     }
 }
 
@@ -575,19 +611,78 @@ fn wipe_coefficients(coefficients: &mut [i16]) {
 
 /// Squeezes `NOISE_BYTES` bytes of SHAKE256 from `seed` and `nonce` into `output`.
 fn squeeze_noise(seed: &[u8; SEED_BYTES], nonce: u8, output: &mut [u8; NOISE_BYTES]) {
-    let mut expander = Shake256::EMPTY;
-    expander.update(seed);
-    expander.update(&[nonce]);
-    let mut reader = Zeroizing::new(expander.reader());
+    let mut reader = {
+        let mut input = Zeroizing::new(SecretBytes::<NOISE_INPUT_BYTES>::ZERO);
+        if let Some((head, tail)) = input.expose_secret_mut().split_first_chunk_mut::<SEED_BYTES>()
+            && let Some(tail) = tail.as_mut_array::<1>()
+        {
+            *head = *seed;
+            *tail = [nonce];
+        }
+        let mut expander = Shake256::EMPTY;
+        expander.update(input.expose_secret());
+        Zeroizing::new(expander.reader())
+    };
     reader.squeeze(output);
+}
+
+/// Applies one fused two-layer forward radix-4 butterfly on four coefficients.
+const fn forward_butterfly(coefficients: [&mut i16; BASE_COEFFICIENTS], z0: i16, z1: i16, z2: i16) {
+    let [c0, c1, c2, c3] = coefficients;
+    let t0 = field::montgomery_multiply(z0, *c2);
+    let t1 = field::montgomery_multiply(z0, *c3);
+    // reason: input magnitude `<= q` grows by at most `q` per layer, staying `<= 8q < 2^15`.
+    let b0 = c0.wrapping_add(t0);
+    let b2 = c0.wrapping_sub(t0);
+    let b1 = c1.wrapping_add(t1);
+    let b3 = c1.wrapping_sub(t1);
+    let u0 = field::montgomery_multiply(z1, b1);
+    let u1 = field::montgomery_multiply(z2, b3);
+    *c0 = b0.wrapping_add(u0);
+    *c1 = b0.wrapping_sub(u0);
+    *c2 = b2.wrapping_add(u1);
+    *c3 = b2.wrapping_sub(u1);
+}
+
+/// Applies two fused forward NTT layers (`2 * QUARTER` then `QUARTER`) in one pass over
+/// `coefficients` with compile-time stride for 64-bit SIMD auto-vectorization.
+#[cfg(target_pointer_width = "64")]
+fn forward_radix4_pass<const QUARTER: usize>(
+    coefficients: &mut [i16; field::N],
+    zetas_first: &[i16],
+    zetas_second: &[i16],
+) {
+    let (quarters, _) = coefficients.as_chunks_mut::<QUARTER>();
+    let (blocks, _) = quarters.as_chunks_mut::<BASE_COEFFICIENTS>();
+    let (second_pairs, _) = zetas_second.as_chunks::<PAIR>();
+    // reason: `blocks`, `zetas_first`, and `second_pairs` each hold `N / (4 * QUARTER)` items.
+    for (([q0, q1, q2, q3], &z0), &[z1, z2]) in blocks.iter_mut().zip(zetas_first).zip(second_pairs)
+    {
+        // reason: all four quarters hold `QUARTER` coefficients by their type.
+        for (((c0, c1), c2), c3) in q0.iter_mut().zip(q1).zip(q2).zip(q3) {
+            forward_butterfly([c0, c1, c2, c3], z0, z1, z2);
+        }
+    }
+}
+
+/// Dispatches a fused forward radix-4 NTT pass to the shared runtime-stride body on targets
+/// narrower than 64 bits.
+#[cfg(not(target_pointer_width = "64"))]
+fn forward_radix4_pass<const QUARTER: usize>(
+    coefficients: &mut [i16; field::N],
+    zetas_first: &[i16],
+    zetas_second: &[i16],
+) {
+    forward_radix4_pass_runtime(coefficients, QUARTER, zetas_first, zetas_second);
 }
 
 /// Applies two fused forward NTT layers (`2 * quarter` then `quarter`) in one pass over
 /// `coefficients`.
+#[cfg(not(target_pointer_width = "64"))]
 // reason: keeps the 512-byte radix-4 forward butterfly loop out of line across 3 passes on
 // Cortex-M33.
 #[inline(never)]
-fn forward_radix4_pass(
+fn forward_radix4_pass_runtime(
     coefficients: &mut [i16; field::N],
     quarter: usize,
     zetas_first: &[i16],
@@ -608,19 +703,7 @@ fn forward_radix4_pass(
     {
         // reason: all four quarters were split to `quarter` elements above.
         for (((c0, c1), c2), c3) in q0.iter_mut().zip(q1).zip(q2).zip(q3) {
-            let t0 = field::montgomery_multiply(z0, *c2);
-            let t1 = field::montgomery_multiply(z0, *c3);
-            // reason: input magnitude `<= q` grows by at most `q` per layer, staying `<= 8q < 2^15`.
-            let b0 = c0.wrapping_add(t0);
-            let b2 = c0.wrapping_sub(t0);
-            let b1 = c1.wrapping_add(t1);
-            let b3 = c1.wrapping_sub(t1);
-            let u0 = field::montgomery_multiply(z1, b1);
-            let u1 = field::montgomery_multiply(z2, b3);
-            *c0 = b0.wrapping_add(u0);
-            *c1 = b0.wrapping_sub(u0);
-            *c2 = b2.wrapping_add(u1);
-            *c3 = b2.wrapping_sub(u1);
+            forward_butterfly([c0, c1, c2, c3], z0, z1, z2);
         }
         rest = later;
     }
@@ -641,12 +724,65 @@ fn forward_final_layer(coefficients: &mut [i16; field::N], zetas: &[i16]) {
     }
 }
 
+/// Applies one fused two-layer inverse radix-4 butterfly on four coefficients, Barrett-reducing
+/// the single sum lane so every output stays below `2q`.
+const fn inverse_butterfly(coefficients: [&mut i16; BASE_COEFFICIENTS], z0: i16, z1: i16, z2: i16) {
+    let [c0, c1, c2, c3] = coefficients;
+    // reason: inputs enter every radix-4 inverse pass below `2q`, so `t0` and `t2` stay below `4q`
+    // and `t0 +/- t2` below `8q = 26632 < 2^15`; reducing `c0` restores `<= q`, while `t1 + t3`
+    // stays below `2q` and `c2`, `c3` stay below `q`.
+    let t0 = c0.wrapping_add(*c1);
+    let t1 = field::montgomery_multiply(z1, c1.wrapping_sub(*c0));
+    let t2 = c2.wrapping_add(*c3);
+    let t3 = field::montgomery_multiply(z2, c3.wrapping_sub(*c2));
+    *c0 = field::barrett_reduce(t0.wrapping_add(t2));
+    *c1 = t1.wrapping_add(t3);
+    *c2 = field::montgomery_multiply(z0, t2.wrapping_sub(t0));
+    *c3 = field::montgomery_multiply(z0, t3.wrapping_sub(t1));
+}
+
+/// Applies two fused inverse NTT layers (`QUARTER` then `2 * QUARTER`) in one pass over
+/// `coefficients` with compile-time stride for 64-bit SIMD auto-vectorization.
+#[cfg(target_pointer_width = "64")]
+fn inverse_radix4_pass<const QUARTER: usize>(
+    coefficients: &mut [i16; field::N],
+    zetas_inner: &[i16],
+    zetas_outer: &[i16],
+) {
+    let (quarters, _) = coefficients.as_chunks_mut::<QUARTER>();
+    let (blocks, _) = quarters.as_chunks_mut::<BASE_COEFFICIENTS>();
+    let (inner_pairs, _) = zetas_inner.as_chunks::<PAIR>();
+    // reason: `blocks`, `inner_pairs`, and `zetas_outer` each hold `N / (4 * QUARTER)` items;
+    // destructuring `&[z2, z1]` over `inner_pairs.iter().rev()` preserves `z1` as the higher index
+    // and `z2` as the lower index.
+    for (([q0, q1, q2, q3], &[z2, z1]), &z0) in
+        blocks.iter_mut().zip(inner_pairs.iter().rev()).zip(zetas_outer.iter().rev())
+    {
+        // reason: all four quarters hold `QUARTER` coefficients by their type.
+        for (((c0, c1), c2), c3) in q0.iter_mut().zip(q1).zip(q2).zip(q3) {
+            inverse_butterfly([c0, c1, c2, c3], z0, z1, z2);
+        }
+    }
+}
+
+/// Dispatches a fused inverse radix-4 NTT pass to the shared runtime-stride body on targets
+/// narrower than 64 bits.
+#[cfg(not(target_pointer_width = "64"))]
+fn inverse_radix4_pass<const QUARTER: usize>(
+    coefficients: &mut [i16; field::N],
+    zetas_inner: &[i16],
+    zetas_outer: &[i16],
+) {
+    inverse_radix4_pass_runtime(coefficients, QUARTER, zetas_inner, zetas_outer);
+}
+
 /// Applies two fused inverse NTT layers (`quarter` then `2 * quarter`) in one pass over
 /// `coefficients`, Barrett-reducing the single sum lane so every output stays below `2q`.
+#[cfg(not(target_pointer_width = "64"))]
 // reason: keeps the 512-byte radix-4 inverse butterfly loop out of line across 3 passes on
 // Cortex-M33.
 #[inline(never)]
-fn inverse_radix4_pass(
+fn inverse_radix4_pass_runtime(
     coefficients: &mut [i16; field::N],
     quarter: usize,
     zetas_inner: &[i16],
@@ -667,17 +803,7 @@ fn inverse_radix4_pass(
     {
         // reason: all four quarters were split to `quarter` elements above.
         for (((c0, c1), c2), c3) in q0.iter_mut().zip(q1).zip(q2).zip(q3) {
-            // reason: inputs enter every radix-4 inverse pass below `2q`, so `t0` and `t2` stay
-            // below `4q` and `t0 +/- t2` below `8q = 26632 < 2^15`; reducing `c0` restores `<= q`,
-            // while `t1 + t3` stays below `2q` and `c2`, `c3` stay below `q`.
-            let t0 = c0.wrapping_add(*c1);
-            let t1 = field::montgomery_multiply(z1, c1.wrapping_sub(*c0));
-            let t2 = c2.wrapping_add(*c3);
-            let t3 = field::montgomery_multiply(z2, c3.wrapping_sub(*c2));
-            *c0 = field::barrett_reduce(t0.wrapping_add(t2));
-            *c1 = t1.wrapping_add(t3);
-            *c2 = field::montgomery_multiply(z0, t2.wrapping_sub(t0));
-            *c3 = field::montgomery_multiply(z0, t3.wrapping_sub(t1));
+            inverse_butterfly([c0, c1, c2, c3], z0, z1, z2);
         }
         rest = later;
     }
@@ -696,8 +822,8 @@ fn inverse_final_layer(coefficients: &mut [i16; field::N]) {
     }
 }
 
-/// Writes 16 coefficients of centred binomial noise from one little-endian word of `bits`.
-fn binomial_group(bits: u64, group: &mut [i16; NOISE_GROUP]) {
+/// Writes 8 coefficients of centred binomial noise from one little-endian word of `bits`.
+fn binomial_group(bits: u32, group: &mut [i16; NOISE_GROUP]) {
     // reason: each two-bit field of the sum adds two bits, so it holds at most 2 and carries into
     // no other field.
     let mut sums = (bits & NOISE_MASK).wrapping_add((bits >> 1_u32) & NOISE_MASK);
@@ -711,9 +837,9 @@ fn binomial_group(bits: u64, group: &mut [i16; NOISE_GROUP]) {
     }
 }
 
-/// Adds 16 coefficients of centred binomial noise from one little-endian word of `bits` into
+/// Adds 8 coefficients of centred binomial noise from one little-endian word of `bits` into
 /// `group`.
-fn add_binomial_group(bits: u64, group: &mut [i16; NOISE_GROUP]) {
+fn add_binomial_group(bits: u32, group: &mut [i16; NOISE_GROUP]) {
     // reason: each two-bit field of the sum adds two bits, so it holds at most 2 and carries into
     // no other field.
     let mut sums = (bits & NOISE_MASK).wrapping_add((bits >> 1_u32) & NOISE_MASK);
@@ -744,38 +870,38 @@ const fn decode_pair(triple: [u8; TRIPLE]) -> [u16; PAIR] {
     [first, second]
 }
 
-/// Returns the 1-bit compression of `coefficient` in `[0, q)`: 1 iff `833 <= coefficient <= 2496`,
+/// Returns the 1-bit compression of `coefficient` in `[0, q]`: 1 iff `833 <= coefficient <= 2496`,
 /// without branches or multiplication.
 const fn compress_1_coeff(coefficient: i16) -> u8 {
     let value = cast::widen_i16_to_i32(coefficient);
-    // reason: `value` is in `[0, q)`, so both differences stay within `[-2497, 832]` and their
+    // reason: `value` is in `[0, q]`, so both differences stay within `[-2497, 832]` and their
     // sign bits indicate `value >= 833` and `value <= 2496` respectively.
     let above_low = COMPRESS_1_LOW.wrapping_sub(value) >> 31_u32;
     let below_high = value.wrapping_sub(COMPRESS_1_HIGH) >> 31_u32;
     cast::truncate_u32_to_u8((above_low & below_high).cast_unsigned()) & 1
 }
 
-/// Returns the 4-bit compression of `coefficient` in `[0, q)` using an exact 32-bit reciprocal.
+/// Returns the 4-bit compression of `coefficient` in `[0, q]` using an exact 32-bit reciprocal.
 const fn compress_4_coeff(coefficient: i16) -> u8 {
     let scaled =
         (cast::widen_i16_to_i32(coefficient).cast_unsigned() << 4_u32).wrapping_add(HALF_MODULUS);
-    // reason: `scaled <= 54912` and `54912 * 40318 < 2^31`, avoiding variable-time division
-    // (KyberSlash) while matching `scaled / 3329` exactly for every coefficient in `[0, q)`.
+    // reason: `scaled <= 54928` and `54928 * 40318 < 2^32`, avoiding variable-time division
+    // (KyberSlash) while matching `scaled / 3329` exactly for every coefficient in `[0, q]`.
     let quotient = scaled.wrapping_mul(RECIPROCAL_4) >> RECIPROCAL_4_SHIFT;
     cast::truncate_u32_to_u8(quotient) & MASK_4
 }
 
-/// Returns the 10-bit compression of `coefficient` in `[0, q)` using an exact 32x32->64 reciprocal.
+/// Returns the 10-bit compression of `coefficient` in `[0, q]` using an exact 32x32->64 reciprocal.
 fn compress_10_coeff(coefficient: i16) -> u16 {
     let scaled = (u32::from(coefficient.cast_unsigned()) << 10_u32).wrapping_add(HALF_MODULUS);
-    // reason: `scaled <= 3409536` and `scaled * RECIPROCAL_10 < 2^55`, avoiding variable-time
-    // division (KyberSlash) while matching `scaled / 3329` exactly for every coefficient in `[0, q)`.
+    // reason: `scaled <= 3410560` and `scaled * RECIPROCAL_10 < 2^44`, avoiding variable-time
+    // division (KyberSlash) while matching `scaled / 3329` exactly for every coefficient in `[0, q]`.
     let quotient = u64::from(scaled).wrapping_mul(RECIPROCAL_10) >> RECIPROCAL_10_SHIFT;
     let [low, high, ..] = quotient.to_le_bytes();
     u16::from_le_bytes([low, high]) & MASK_10
 }
 
-/// Packs four coefficients in `[0, q)` into five bytes of 10-bit compressed symbols.
+/// Packs four coefficients in `[0, q]` into five bytes of 10-bit compressed symbols.
 fn pack_10_group(group: [i16; BASE_COEFFICIENTS]) -> [u8; PACK_10_BYTES] {
     let [c0, c1, c2, c3] = group;
     let s0 = compress_10_coeff(c0);
@@ -950,6 +1076,14 @@ mod tests {
             let circular = difference.min(MODULUS_UNSIGNED.checked_sub(difference).unwrap());
             assert!(i32::from(circular) <= bound, "d {D} coefficient {coefficient}");
         }
+        let mut zero_encoded = [0_u8; BYTES];
+        compress_d::<D, BYTES>(&Poly::ZERO, &mut zero_encoded);
+        let mut modulus_encoded = [0_u8; BYTES];
+        compress_d::<D, BYTES>(
+            &Poly { coefficients: [field::MODULUS; field::N] },
+            &mut modulus_encoded,
+        );
+        assert_eq!(modulus_encoded, zero_encoded, "d {D} coefficient q");
     }
 
     #[test]
