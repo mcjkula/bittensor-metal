@@ -3,7 +3,9 @@
 
 use metadata::decode::open::Metadata;
 use metadata::value::WalkError;
-use runtime::extrinsic::extensions::{self, EncodeError, Encoded, IdentifiedExtension};
+use runtime::extrinsic::extensions::{
+    self, EncodeError, Encoded, IdentifiedExtension, IdentifiedExtensions,
+};
 use runtime::extrinsic::message::{self, Payload, PayloadError, SignedExtensionsError};
 
 use crate::fixture;
@@ -138,4 +140,50 @@ fn signed_data_reports_its_exact_version_mismatch() {
         assert_eq!(output, [0xA5; 128]);
         implicit[offset] ^= 1;
     }
+}
+
+/// Custom `IdentifiedExtensions` that keeps returning `Some` past its reported `count()`.
+struct UnboundedAt<'bytes> {
+    items: &'bytes [IdentifiedExtension<'bytes>],
+    reported_count: usize,
+}
+
+impl<'bytes> IdentifiedExtensions<'bytes> for UnboundedAt<'bytes> {
+    fn count(&self) -> usize {
+        self.reported_count
+    }
+
+    fn at(&self, index: usize) -> Option<IdentifiedExtension<'bytes>> {
+        match self.items.get(index) {
+            Some(item) => Some(*item),
+            None => self.items.last().copied(),
+        }
+    }
+}
+
+#[test]
+fn identified_extensions_stop_at_count_even_when_at_returns_some_past_count() {
+    let encoded = renamed();
+    let mut space = fixture::workspace(&encoded);
+    let metadata = fixture::open(&encoded, &mut space);
+    let all = values();
+
+    let mut extension_output = [0xA5_u8; 8];
+    let mut implicit_output = [0xA5_u8; 73];
+    let exact = UnboundedAt { items: &all, reported_count: all.len() };
+    assert_eq!(
+        extensions::encode(&metadata, &exact, &mut extension_output, &mut implicit_output),
+        Ok(Encoded { extension: 8, implicit: 73 })
+    );
+    assert_eq!(extension_output, [0x26, 0, 0xB6, 0xE0, 1, 0, 0, 0]);
+
+    let truncated = UnboundedAt { items: &all, reported_count: all.len() - 1 };
+    let mut untouched_ext = [0xA5_u8; 8];
+    let mut untouched_imp = [0xA5_u8; 73];
+    assert_eq!(
+        extensions::encode(&metadata, &truncated, &mut untouched_ext, &mut untouched_imp),
+        Err(EncodeError::UnknownTransactionExtension)
+    );
+    assert_eq!(untouched_ext, [0xA5; 8]);
+    assert_eq!(untouched_imp, [0xA5; 73]);
 }

@@ -400,7 +400,7 @@ impl<'input> Reader<'input> {
                 return Err(ParseError::Malformed);
             }
         } else {
-            if !self.peek_digit() || self.peek(b'0') {
+            if !self.peek_digit() {
                 return Err(ParseError::Malformed);
             }
             self.skip_digits();

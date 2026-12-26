@@ -153,7 +153,7 @@ impl<'bytes> Decode<'bytes> for ViewDecode<'_, 'bytes, '_> {
 
     fn supports_version(self, version: u8) -> Result<bool, CursorError> {
         let header = self.0.extrinsic_header().map_err(CursorError::InvalidHeader)?;
-        Ok(supports(header.supported_versions, version))
+        Ok(message::supports_version(header.supported_versions, version))
     }
 
     fn signer_part(self, kind: SignerPart, encoded: &[u8]) -> Result<Decoded<'_>, CursorError> {
@@ -331,7 +331,7 @@ impl<'bytes> Decode<'bytes> for Decoder<'_, 'bytes> {
         match self {
             Self::Metadata(metadata) => {
                 let header = metadata.extrinsic_header().map_err(CursorError::InvalidHeader)?;
-                Ok(supports(header.supported_versions, version))
+                Ok(message::supports_version(header.supported_versions, version))
             }
             Self::ProofTransaction(transaction) => {
                 Ok(version == transaction.parts().view().extrinsic().version)
@@ -699,16 +699,4 @@ fn decode_value<'input>(
 ) -> Result<Decoded<'input>, CursorError> {
     let (value, _) = walk::decode(resolver, type_id, encoded).map_err(CursorError::InvalidValue)?;
     Ok(Decoded { type_id, encoded: value })
-}
-
-/// Whether `versions` holds `version`.
-// reason: a loop, where `contains` on bytes links core's `memchr` for a list of a few versions:
-// Cortex-M33 module/runtime 147,635 -> 147,263 bytes.
-fn supports(versions: &[u8], version: u8) -> bool {
-    for &supported in versions {
-        if supported == version {
-            return true;
-        }
-    }
-    false
 }

@@ -66,13 +66,24 @@ fn digit(character: Option<u8>) -> Result<u8, ParseError> {
     character.and_then(hex::digit).ok_or(ParseError::Malformed)
 }
 
-/// Bytes the `0x`-prefixed hex string `raw` decodes to, once every digit is checked.
-pub(crate) fn decoded_len(raw: &[u8]) -> Result<usize, ParseError> {
+/// Whether an already-validated hex string is plain (`0x` + ASCII hex digits) or may contain
+/// JSON escapes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HexEncoding {
+    /// Validated unescaped `0x`-prefixed ASCII hex digits.
+    Plain,
+    /// May contain JSON escape sequences.
+    Escaped,
+}
+
+/// Bytes the `0x`-prefixed hex string `raw` decodes to, once every digit is checked, and whether
+/// it was plain or escaped.
+pub(crate) fn decoded_len_with_encoding(raw: &[u8]) -> Result<(usize, HexEncoding), ParseError> {
     if let Some(digits) = raw.strip_prefix(hex::PREFIX)
         && digits.len().is_multiple_of(2)
         && hex::all_valid(digits)
     {
-        return Ok(digits.len() / 2);
+        return Ok((digits.len() / 2, HexEncoding::Plain));
     }
     if !raw.contains(&b'\\') {
         return Err(ParseError::Malformed);
@@ -88,7 +99,35 @@ pub(crate) fn decoded_len(raw: &[u8]) -> Result<usize, ParseError> {
     if !digits.is_multiple_of(2) {
         return Err(ParseError::Malformed);
     }
-    Ok(digits / 2)
+    Ok((digits / 2, HexEncoding::Escaped))
+}
+
+/// Bytes the `0x`-prefixed hex string `raw` decodes to, once every digit is checked.
+pub(crate) fn decoded_len(raw: &[u8]) -> Result<usize, ParseError> {
+    let (len, _) = decoded_len_with_encoding(raw)?;
+    Ok(len)
+}
+
+/// Decodes the already-validated `0x`-prefixed hex string `raw` into the front of `output` and
+/// returns the bytes written.
+pub(crate) fn decode_validated_hex(
+    raw: &[u8],
+    encoding: HexEncoding,
+    output: &mut [u8],
+) -> Result<usize, ParseError> {
+    if encoding == HexEncoding::Plain
+        && let Some(digits) = raw.strip_prefix(hex::PREFIX)
+        && digits.len().is_multiple_of(2)
+    {
+        let len = digits.len() / 2;
+        let destination = output.get_mut(..len).ok_or(ParseError::Malformed)?;
+        hex::decode_valid(digits, destination);
+        return Ok(len);
+    }
+    let len = decoded_len(raw)?;
+    let destination = output.get_mut(..len).ok_or(ParseError::Malformed)?;
+    decode_hex(raw, destination)?;
+    Ok(len)
 }
 
 /// Decodes the `0x`-prefixed hex string `raw` into exactly `output`.

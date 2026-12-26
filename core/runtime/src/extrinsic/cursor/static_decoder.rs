@@ -6,6 +6,7 @@ use metadata::registry::static_registry::StaticRegistry;
 use crate::extrinsic::cursor::{
     self, CursorError, Decode, Decoded, ExtensionDecoded, ExtrinsicCursor, Part, SignerPart,
 };
+use crate::extrinsic::message;
 
 /// An explicit transaction extension in the runtime's signed extension order.
 #[derive(Debug, Clone, Copy)]
@@ -39,7 +40,7 @@ impl Decode<'_> for &StaticDecoder {
     }
 
     fn supports_version(self, version: u8) -> Result<bool, CursorError> {
-        Ok(cursor::supports(self.versions, version))
+        Ok(message::supports_version(self.versions, version))
     }
 
     fn signer_part(self, kind: SignerPart, encoded: &[u8]) -> Result<Decoded<'_>, CursorError> {

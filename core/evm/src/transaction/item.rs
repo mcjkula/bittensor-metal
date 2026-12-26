@@ -127,19 +127,28 @@ pub(crate) fn address(item: &Item<'_>) -> Result<Option<[u8; h160::ADDRESS_BYTES
 /// The canonical RLP of the empty access list.
 const EMPTY_ACCESS_LIST: &[u8] = &[0xC0];
 
+/// Validates the already-extracted payload `entries` of an access list and returns the validated
+/// slice.
+pub(crate) fn validate_access_list_entries(
+    entries: &[u8],
+) -> Result<AccessList<'_>, AccessListError> {
+    let mut rest = entries;
+    // Bound: each step consumes at least one byte of the list payload.
+    while !rest.is_empty() {
+        let (entry, later) = rlp::decode_item(rest).map_err(AccessListError::MalformedRlp)?;
+        let _: &[u8] = access_list_entry(&entry)?;
+        rest = later;
+    }
+    Ok(AccessList { encoded: entries })
+}
+
 /// The access list `encoded`: one canonical RLP list of entries, each [20-byte address, list of
 /// 32-byte storage keys].
 pub(crate) fn access_list(encoded: &[u8]) -> Result<AccessList<'_>, AccessListError> {
-    let Item::List(mut entries) = rlp::decode(encoded).map_err(AccessListError::MalformedRlp)?
-    else {
+    let Item::List(entries) = rlp::decode(encoded).map_err(AccessListError::MalformedRlp)? else {
         return Err(AccessListError::InvalidAccessList);
     };
-    // Bound: each step consumes at least one byte of the list payload.
-    while !entries.is_empty() {
-        let (entry, later) = rlp::decode_item(entries).map_err(AccessListError::MalformedRlp)?;
-        let _: &[u8] = access_list_entry(&entry)?;
-        entries = later;
-    }
+    let _: AccessList<'_> = validate_access_list_entries(entries)?;
     Ok(AccessList { encoded })
 }
 
@@ -151,23 +160,20 @@ pub(crate) fn access_list_or_empty(encoded: &[u8]) -> Result<AccessList<'_>, Acc
     access_list(encoded)
 }
 
-/// The authorization list `encoded`: one canonical RLP list of 1 to 255 authorizations, each
-/// [chain id, address, nonce, y parity, r, s].
-pub(crate) fn authorization_list(
-    encoded: &[u8],
+/// Validates the already-extracted payload `entries` of an EIP-7702 authorization list (1 to 255
+/// entries) and returns the validated list.
+pub(crate) fn validate_authorization_list_entries(
+    entries: &[u8],
 ) -> Result<AuthorizationList<'_>, AuthorizationListError> {
-    let decoded = rlp::decode(encoded).map_err(AuthorizationListError::MalformedRlp)?;
-    let Item::List(mut entries) = decoded else {
-        return Err(AuthorizationListError::InvalidAuthorizationList);
-    };
     if entries.is_empty() {
         return Err(AuthorizationListError::InvalidAuthorizationList);
     }
+    let mut rest = entries;
     let mut count: u8 = 0;
     // Bound: each step consumes at least one byte of the list payload.
-    while !entries.is_empty() {
+    while !rest.is_empty() {
         let (entry, later) =
-            rlp::decode_item(entries).map_err(AuthorizationListError::MalformedRlp)?;
+            rlp::decode_item(rest).map_err(AuthorizationListError::MalformedRlp)?;
         // The pinned Frontier contract takes at most 255 authorizations: exactly the counts a
         // u8 holds.
         let Some(next) = count.checked_add(1) else {
@@ -175,8 +181,21 @@ pub(crate) fn authorization_list(
         };
         count = next;
         let _: &[u8] = authorization(&entry)?;
-        entries = later;
+        rest = later;
     }
+    Ok(AuthorizationList { encoded: entries })
+}
+
+/// The authorization list `encoded`: one canonical RLP list of 1 to 255 authorizations, each
+/// [chain id, address, nonce, y parity, r, s].
+pub(crate) fn authorization_list(
+    encoded: &[u8],
+) -> Result<AuthorizationList<'_>, AuthorizationListError> {
+    let decoded = rlp::decode(encoded).map_err(AuthorizationListError::MalformedRlp)?;
+    let Item::List(entries) = decoded else {
+        return Err(AuthorizationListError::InvalidAuthorizationList);
+    };
+    let _: AuthorizationList<'_> = validate_authorization_list_entries(entries)?;
     Ok(AuthorizationList { encoded })
 }
 
@@ -196,15 +215,15 @@ const fn is_bytes_of(item: &Item<'_>, len: usize) -> bool {
     }
 }
 
-/// The address of one access-list entry, once its keys are checked.
-fn access_list_entry<'input>(entry: &Item<'input>) -> Result<&'input [u8], AccessListError> {
+/// Checks one access-list entry (`[20-byte address, list of 32-byte storage keys]`) and returns
+/// its encoded fields slice.
+fn access_list_entry<'entry>(entry: &Item<'entry>) -> Result<&'entry [u8], AccessListError> {
     let invalid = AccessListError::InvalidAccessList;
     let Item::List(fields) = *entry else { return Err(invalid) };
     let Some((address_item, rest)) = next(fields).map_err(AccessListError::MalformedRlp)? else {
         return Err(invalid);
     };
-    let Item::Bytes(address_bytes) = address_item else { return Err(invalid) };
-    if address_bytes.len() != h160::ADDRESS_BYTES {
+    if !is_bytes_of(&address_item, h160::ADDRESS_BYTES) {
         return Err(invalid);
     }
     let Some((keys_item, rest)) = next(rest).map_err(AccessListError::MalformedRlp)? else {
@@ -222,7 +241,7 @@ fn access_list_entry<'input>(entry: &Item<'input>) -> Result<&'input [u8], Acces
         }
         keys = later;
     }
-    Ok(address_bytes)
+    Ok(fields)
 }
 
 /// The next field of an authorization: a missing field and a malformed one are distinct.
@@ -234,16 +253,15 @@ fn authorization_field(rest: &[u8]) -> Result<(Item<'_>, &[u8]), AuthorizationLi
     }
 }
 
-/// The address of one authorization, [chain id, address, nonce, y parity, r, s], each field
-/// checked as it is read.
-fn authorization<'input>(entry: &Item<'input>) -> Result<&'input [u8], AuthorizationListError> {
+/// Checks one authorization (`[chain id, address, nonce, y parity, r, s]`) and returns its
+/// encoded fields slice.
+fn authorization<'entry>(entry: &Item<'entry>) -> Result<&'entry [u8], AuthorizationListError> {
     let invalid = AuthorizationListError::InvalidAuthorizationList;
     let Item::List(fields) = *entry else { return Err(invalid) };
     let (chain_item, rest) = authorization_field(fields)?;
     let _: &[u8] = chain_id(&chain_item).map_err(|FieldError::MalformedField| invalid)?;
     let (address_item, rest) = authorization_field(rest)?;
-    let Item::Bytes(address_bytes) = address_item else { return Err(invalid) };
-    if address_bytes.len() != h160::ADDRESS_BYTES {
+    if !is_bytes_of(&address_item, h160::ADDRESS_BYTES) {
         return Err(invalid);
     }
     let (nonce_item, rest) = authorization_field(rest)?;
@@ -257,7 +275,7 @@ fn authorization<'input>(entry: &Item<'input>) -> Result<&'input [u8], Authoriza
     if next(rest).map_err(AuthorizationListError::MalformedRlp)?.is_some() {
         return Err(invalid);
     }
-    Ok(address_bytes)
+    Ok(fields)
 }
 
 #[cfg(test)]

@@ -182,7 +182,8 @@ fn raw_address_tag_dyn(
         &[extrinsic::SP_RUNTIME, MULTIADDRESS, MULTI_ADDRESS],
     )
     .map_err(EncodingError::InvalidPath)?;
-    raw_address_variant(resolver, address_type).map_err(EncodingError::InvalidVariant)
+    variant_tag(resolver, address_type, RAW, FieldShape::ByteSequence)
+        .map_err(EncodingError::InvalidVariant)
 }
 
 /// Returns the tag of `MultiAddress::Id` in the metadata's extrinsic address type.
@@ -219,7 +220,8 @@ pub fn raw_address_tag_in_view(metadata: &MetadataView<'_, '_>) -> Result<Option
         &[extrinsic::SP_RUNTIME, MULTIADDRESS, MULTI_ADDRESS],
     )
     .map_err(|failure| TagError::InvalidVariant(VariantError::InvalidField(failure)))?;
-    raw_address_variant(metadata, header.address_ty).map_err(TagError::InvalidVariant)
+    variant_tag(metadata, header.address_ty, RAW, FieldShape::ByteSequence)
+        .map_err(TagError::InvalidVariant)
 }
 
 /// Returns the tag of `scheme`'s variant in the metadata's extrinsic signature type.
@@ -270,6 +272,15 @@ const fn variant_of(scheme: Option<SigningScheme>) -> (&'static [u8], u32) {
     }
 }
 
+/// The byte shape expected inside a single-field address or signature enum variant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FieldShape {
+    /// A fixed-size byte array `[u8; len]`.
+    ByteArray(u32),
+    /// A byte sequence `Vec<u8>`.
+    ByteSequence,
+}
+
 /// Returns the tag of the variant `name` of the enum `type_id`, once it has one unnamed field
 /// that is, within newtypes, an array of `expected_len` bytes.
 fn signed_variant(
@@ -278,6 +289,18 @@ fn signed_variant(
     name: &[u8],
     expected_len: u32,
 ) -> Result<u8, VariantError> {
+    variant_tag(resolver, type_id, name, FieldShape::ByteArray(expected_len))?
+        .ok_or(VariantError::MissingVariant)
+}
+
+/// Returns the tag of the variant `name` of the enum `type_id`, once it has one unnamed field
+/// that matches `shape` within newtypes, or `None` when no variant is named `name`.
+fn variant_tag(
+    resolver: &dyn Resolver<'_>,
+    type_id: TypeId,
+    name: &[u8],
+    shape: FieldShape,
+) -> Result<Option<u8>, VariantError> {
     let TypeDef::Variant(variants) =
         resolver.portable_type(type_id).map_err(VariantError::InvalidType)?.type_def
     else {
@@ -301,74 +324,32 @@ fn signed_variant(
         }
         let mut current = field.ty;
         for _ in 0..=depth::MAX_TYPE_NESTING {
-            match resolver.portable_type(current).map_err(VariantError::InvalidType)?.type_def {
-                TypeDef::Composite(_) => {
+            let def = resolver.portable_type(current).map_err(VariantError::InvalidType)?.type_def;
+            match (def, shape) {
+                (TypeDef::Composite(_), _) => {
                     current = schema::require_single_unnamed_field(resolver, current)
                         .map_err(VariantError::InvalidField)?;
                 }
-                TypeDef::Array { len: _, ty: _ } => {
+                (TypeDef::Array { len: _, ty: _ }, FieldShape::ByteArray(expected_len)) => {
                     schema::require_byte_array(resolver, current, expected_len)
                         .map_err(VariantError::InvalidField)?;
-                    return Ok(variant.index);
+                    return Ok(Some(variant.index));
                 }
-                TypeDef::Variant(_)
-                | TypeDef::Sequence(_)
-                | TypeDef::Tuple(_)
-                | TypeDef::Primitive(_)
-                | TypeDef::Compact(_)
-                | TypeDef::BitSequence(_) => return Err(VariantError::MetadataMismatch),
-            }
-        }
-        return Err(VariantError::NestingTooDeep);
-    }
-    Err(VariantError::MissingVariant)
-}
-
-/// Returns the tag of the `Raw` variant of the enum `type_id`, once it has one unnamed field
-/// that is, within newtypes, a sequence of `u8`, or `None` when no variant is named `Raw`.
-fn raw_address_variant(
-    resolver: &dyn Resolver<'_>,
-    type_id: TypeId,
-) -> Result<Option<u8>, VariantError> {
-    let TypeDef::Variant(variants) =
-        resolver.portable_type(type_id).map_err(VariantError::InvalidType)?.type_def
-    else {
-        return Err(VariantError::MetadataMismatch);
-    };
-    for variant in variants.iter() {
-        let variant = variant.map_err(VariantError::InvalidVariant)?;
-        if variant.name != RAW {
-            continue;
-        }
-        if variant.fields.len() != 1 {
-            return Err(VariantError::MetadataMismatch);
-        }
-        let mut fields = variant.fields.iter();
-        let field = fields
-            .next()
-            .ok_or(VariantError::MetadataMismatch)?
-            .map_err(VariantError::InvalidVariant)?;
-        if fields.next().is_some() || field.name.is_some() {
-            return Err(VariantError::MetadataMismatch);
-        }
-        let mut current = field.ty;
-        for _ in 0..=depth::MAX_TYPE_NESTING {
-            match resolver.portable_type(current).map_err(VariantError::InvalidType)?.type_def {
-                TypeDef::Composite(_) => {
-                    current = schema::require_single_unnamed_field(resolver, current)
-                        .map_err(VariantError::InvalidField)?;
-                }
-                TypeDef::Sequence(element) => {
+                (TypeDef::Sequence(element), FieldShape::ByteSequence) => {
                     schema::require_primitive(resolver, element, Primitive::U8)
                         .map_err(VariantError::InvalidField)?;
                     return Ok(Some(variant.index));
                 }
-                TypeDef::Variant(_)
-                | TypeDef::Array { len: _, ty: _ }
-                | TypeDef::Tuple(_)
-                | TypeDef::Primitive(_)
-                | TypeDef::Compact(_)
-                | TypeDef::BitSequence(_) => return Err(VariantError::MetadataMismatch),
+                (
+                    TypeDef::Variant(_)
+                    | TypeDef::Sequence(_)
+                    | TypeDef::Array { len: _, ty: _ }
+                    | TypeDef::Tuple(_)
+                    | TypeDef::Primitive(_)
+                    | TypeDef::Compact(_)
+                    | TypeDef::BitSequence(_),
+                    _,
+                ) => return Err(VariantError::MetadataMismatch),
             }
         }
         return Err(VariantError::NestingTooDeep);

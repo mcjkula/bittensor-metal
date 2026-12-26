@@ -41,8 +41,8 @@ pub const MAX_UPPERCASE_SCALARS: usize = 3;
 /// Ranges of scalars that map to a range of uppercase scalars, packed as described on
 /// [`STRIDE_FLAG`].
 #[rustfmt::skip]
-static STRIDED_MAPPINGS: [u64; 86] = [
-    0x1_0400_0F40_0061, 0x3_0000_1EC0_00E0, 0x3_6000_1FC0_00F8, 0x8004_0000_25E0_0101,
+static STRIDED_MAPPINGS: [u64; 85] = [
+    0x3_0000_1EC0_00E0, 0x3_6000_1FC0_00F8, 0x8004_0000_25E0_0101,
     0x8004_C800_26E0_0133, 0x8004_E400_2900_013A, 0x8005_2800_2EE0_014B, 0x8005_E400_2FC0_017A,
     0x8006_0800_30A0_0183, 0x8006_8000_34A0_01A1, 0x8006_CC00_36C0_01B4, 0x8007_3400_3B80_01CE,
     0x8007_7800_3DE0_01DF, 0x8007_E000_43E0_01F9, 0x8008_8800_4660_0223, 0xB1_F800_4800_023F,
@@ -130,14 +130,14 @@ pub struct Uppercase {
     /// The scalars, of which the first `len` are in use.
     scalars: [char; MAX_UPPERCASE_SCALARS],
     /// Scalars in use, from one to three.
-    len: usize,
+    len: u8,
 }
 
 impl Uppercase {
     /// The uppercase scalars.
     #[must_use]
     pub fn scalars(&self) -> &[char] {
-        self.scalars.get(..self.len).unwrap_or(&[])
+        self.scalars.get(..usize::from(self.len)).unwrap_or(&[])
     }
 
     /// One uppercase scalar.
@@ -161,7 +161,7 @@ pub fn full_mapping(scalar: char) -> Uppercase {
         return Uppercase { scalars: [uppercase, CAPITAL_IOTA, '\0'], len: 2 };
     }
     if let Some(&[_, first, second, third]) = find_expansion(value) {
-        let len = if third == 0 { 2 } else { MAX_UPPERCASE_SCALARS };
+        let len = if third == 0 { 2 } else { 3 };
         let scalars = [first, second, third].map(|part| table_scalar(u32::from(part), scalar));
         return Uppercase { scalars, len };
     }
@@ -182,15 +182,15 @@ fn find_scalar(value: u32) -> Option<u32> {
             return Some(mapping_uppercase_start(encoded).wrapping_add(offset));
         }
     }
-    let index =
-        INDIVIDUAL_MAPPINGS.binary_search_by_key(&value, |&[source, _]| u32::from(source)).ok()?;
+    let bmp = u16::try_from(value).ok()?;
+    let index = INDIVIDUAL_MAPPINGS.binary_search_by_key(&bmp, |&[source, _]| source).ok()?;
     INDIVIDUAL_MAPPINGS.get(index).map(|&[_, uppercase]| u32::from(uppercase))
 }
 
 /// The expansion entry of `value`, when it has one.
 fn find_expansion(value: u32) -> Option<&'static [u16; EXPANSION_FIELDS]> {
-    let index =
-        EXPANSION_MAPPINGS.binary_search_by_key(&value, |&[source, ..]| u32::from(source)).ok()?;
+    let bmp = u16::try_from(value).ok()?;
+    let index = EXPANSION_MAPPINGS.binary_search_by_key(&bmp, |&[source, ..]| source).ok()?;
     EXPANSION_MAPPINGS.get(index)
 }
 

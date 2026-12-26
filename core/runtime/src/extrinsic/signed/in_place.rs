@@ -167,56 +167,24 @@ pub fn write_constructed_address(
 /// Moves the bytes of `source` in `output` to `start`, as a memory move: bytes of the source
 /// that the destination does not cover keep their values.
 fn move_within(source: Range<usize>, start: usize, output: &mut [u8]) -> Result<(), InPlaceError> {
-    let count = source.end.checked_sub(source.start).ok_or(InPlaceError::OutsideOutput)?;
-    let end = start.checked_add(count).ok_or(InPlaceError::OutsideOutput)?;
-    if source.end > output.len() || end > output.len() {
+    let Some(count) = source.end.checked_sub(source.start) else {
+        return Err(InPlaceError::OutsideOutput);
+    };
+    let Some(max_dest) = output.len().checked_sub(count) else {
+        return Err(InPlaceError::OutsideOutput);
+    };
+    if source.end > output.len() || start > max_dest {
         return Err(InPlaceError::OutsideOutput);
     }
     if count == 0 || start == source.start {
         return Ok(());
     }
-    if end <= source.start {
-        if let Some((left, right)) = output.split_at_mut_checked(source.start)
-            && let (Some(destination), Some(source_bytes)) =
-                (left.get_mut(start..end), right.get(..count))
-        {
-            // reason: `destination` and `source_bytes` are disjoint slices of exact length `count`.
-            for (slot, &byte) in destination.iter_mut().zip(source_bytes) {
-                *slot = byte;
-            }
-        }
-        return Ok(());
-    }
-    if source.end <= start {
-        if let Some((left, right)) = output.split_at_mut_checked(start)
-            && let (Some(source_bytes), Some(destination)) =
-                (left.get(source), right.get_mut(..count))
-        {
-            // reason: `destination` and `source_bytes` are disjoint slices of exact length `count`.
-            for (slot, &byte) in destination.iter_mut().zip(source_bytes) {
-                *slot = byte;
-            }
-        }
-        return Ok(());
-    }
-    if start < source.start {
-        for offset in 0..count {
-            move_byte(source.start.wrapping_add(offset), start.wrapping_add(offset), output);
-        }
-    } else {
-        for offset in (0..count).rev() {
-            move_byte(source.start.wrapping_add(offset), start.wrapping_add(offset), output);
-        }
-    }
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "source range and destination bound are checked above against output.len()"
+    )]
+    output.copy_within(source, start);
     Ok(())
-}
-
-/// Copies one byte within `output` from `from` to `to`.
-fn move_byte(from: usize, to: usize, output: &mut [u8]) {
-    let Some(&byte) = output.get(from) else { return };
-    if let Some(slot) = output.get_mut(to) {
-        *slot = byte;
-    }
 }
 
 /// Copies `bytes` to `output` from `start`.

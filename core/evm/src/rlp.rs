@@ -223,13 +223,13 @@ pub fn decode_item(input: &[u8]) -> Result<(Item<'_>, &[u8]), DecodeError> {
 /// `after_first`, and the bytes after it.
 fn long_payload(after_first: &[u8], length_len: u8) -> Result<(&[u8], &[u8]), DecodeError> {
     let length_len = usize::from(length_len);
-    if length_len > LENGTH_BYTES {
-        return Err(DecodeError::LengthOverflow);
-    }
     let (length_bytes, after_length) =
         after_first.split_at_checked(length_len).ok_or(DecodeError::Malformed)?;
     if length_bytes.first() == Some(&0) {
         return Err(DecodeError::Malformed);
+    }
+    if length_len > LENGTH_BYTES {
+        return Err(DecodeError::LengthOverflow);
     }
     let mut length: usize = 0;
     for byte in length_bytes {
@@ -301,6 +301,10 @@ mod tests {
         let encoded = [1_u8; 1 + LENGTH_BYTES];
         let wider = u8::try_from(LENGTH_BYTES + 1).unwrap();
         assert_eq!(long_payload(&encoded, wider), Err(DecodeError::LengthOverflow));
+        assert_eq!(long_payload(&encoded[..LENGTH_BYTES], wider), Err(DecodeError::Malformed));
+        let mut leading_zero = [1_u8; 1 + LENGTH_BYTES];
+        leading_zero[0] = 0;
+        assert_eq!(long_payload(&leading_zero, wider), Err(DecodeError::Malformed));
     }
 
     #[test]
@@ -374,6 +378,15 @@ mod tests {
         assert_eq!(decode(&bytes), Err(DecodeError::Malformed));
         bytes[0] = 0xF9;
         assert_eq!(decode(&bytes), Err(DecodeError::Malformed));
+        assert_eq!(decode(&[0xBC]), Err(DecodeError::Malformed));
+        let mut five_byte_leading_zero = [0x80_u8; 62];
+        five_byte_leading_zero[0] = 0xBC;
+        five_byte_leading_zero[1] = 0x00;
+        five_byte_leading_zero[2] = 0x00;
+        five_byte_leading_zero[3] = 0x00;
+        five_byte_leading_zero[4] = 0x00;
+        five_byte_leading_zero[5] = 0x38;
+        assert_eq!(decode(&five_byte_leading_zero), Err(DecodeError::Malformed));
     }
 
     #[test]

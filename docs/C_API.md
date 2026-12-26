@@ -191,8 +191,9 @@ remains application policy.
   accepts `AES_GCM_` only and matches upstream by ignoring trailing bytes after
   the outer envelope and after the nonce.
 - **EVM transactions:** canonical RLP, low-S signatures, EIP-155 legacy
-  `v >= 37`, typed `0x01`/`0x02`/`0x04` (chain ID `0` accepted), EIP-7702
-  authorization lists capped at 1..=255 entries with opaque signature integers.
+  `v >= 37`, typed `0x01`/`0x02`/`0x04` (nonzero transaction chain ID), EIP-7702
+  authorization lists capped at 1..=255 entries (wildcard chain ID `0` accepted)
+  with opaque signature integers.
 - **Frontier JSON-RPC:** binary inputs emitted as canonical `0x` hex;
   `eth_getTransactionCount`/`eth_call`/`eth_estimateGas` require explicit
   `BittensorMetalRpcBlockNumberOrHash` (no silent `"latest"` default).

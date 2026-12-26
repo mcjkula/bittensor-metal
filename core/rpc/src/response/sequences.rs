@@ -5,7 +5,8 @@
 //! it needs; the measure is returned either way.
 
 use crate::json::reader::{ParseError, Reader, Token};
-use crate::response::{results, token};
+use crate::response::results;
+use crate::response::token::{self, HexEncoding};
 
 /// The count of byte strings in a sequence and their bytes together.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,14 +108,25 @@ struct ChangeOutputs<'output, C: StorageChanges + ?Sized> {
     changes: &'output mut C,
     /// The keys and values, packed.
     bytes: &'output mut [u8],
+    /// Whether any hex string in the validated first pass held JSON escapes.
+    encoding: HexEncoding,
+}
+
+/// The JSON of a validated hex array and whether any element held JSON escapes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SequenceJson<'input> {
+    /// The JSON array slice.
+    json: &'input [u8],
+    /// Whether any element held JSON escapes during pass 1.
+    encoding: HexEncoding,
 }
 
 /// The JSON of a block's digest logs and of its extrinsics.
 struct BlockJson<'input> {
     /// The `logs` array.
-    logs_json: &'input [u8],
+    logs: SequenceJson<'input>,
     /// The `extrinsics` array.
-    extrinsics_json: &'input [u8],
+    extrinsics: SequenceJson<'input>,
 }
 
 /// The extent of no byte string.
@@ -157,7 +169,7 @@ pub fn decode_chain_get_header_result(
     let logs_json = parse_header(&mut reader, &first, &mut header)?;
     results::end(&mut reader)?;
     if let (Some(bytes), Some(lengths)) = (digest_bytes, digest_lengths) {
-        write_sequence(logs_json, header.digest, bytes, lengths)?;
+        write_sequence(&logs_json, header.digest, bytes, lengths)?;
     }
     Ok(Some(header))
 }
@@ -185,8 +197,8 @@ pub fn decode_chain_get_block_result(
     if let (Some((digest_bytes_exact, digest_lengths_exact)), Some((bytes_exact, lengths_exact))) =
         (digest, extrinsics)
     {
-        write_hex_sequence(parsed.logs_json, digest_bytes_exact, digest_lengths_exact)?;
-        write_hex_sequence(parsed.extrinsics_json, bytes_exact, lengths_exact)?;
+        write_hex_sequence(&parsed.logs, digest_bytes_exact, digest_lengths_exact)?;
+        write_hex_sequence(&parsed.extrinsics, bytes_exact, lengths_exact)?;
     }
     Ok(Some(block))
 }
@@ -203,7 +215,7 @@ pub fn decode_state_get_keys_paged_result(
     let (required, keys_json) = measure_hex_sequence(&mut reader, &first)?;
     results::end(&mut reader)?;
     if let (Some(bytes), Some(sizes)) = (output, lengths) {
-        write_sequence(keys_json, required, bytes, sizes)?;
+        write_sequence(&keys_json, required, bytes, sizes)?;
     }
     Ok(required)
 }
@@ -216,7 +228,7 @@ pub fn decode_state_query_storage_at_result<C: StorageChanges + ?Sized>(
     changes: Option<&mut C>,
     output: Option<&mut [u8]>,
 ) -> Result<StorageChangeExtent, ParseError> {
-    let required = storage_change_extent::<C>(input, None)?;
+    let (required, encoding) = storage_change_extent::<C>(input, None)?;
     let (Some(blocks), Some(changes), Some(bytes)) = (blocks, changes, output) else {
         return Ok(required);
     };
@@ -225,7 +237,11 @@ pub fn decode_state_query_storage_at_result<C: StorageChanges + ?Sized>(
         return Ok(required);
     }
     let Some(bytes) = bytes.get_mut(..required.byte_count) else { return Ok(required) };
-    storage_change_extent(input, Some(&mut ChangeOutputs { blocks, changes, bytes }))
+    let (written, _) = storage_change_extent(
+        input,
+        Some(&mut ChangeOutputs { blocks, changes, bytes, encoding }),
+    )?;
+    Ok(written)
 }
 
 /// The `state_getReadProof` result; the proof nodes are written into `output` and their lengths
@@ -262,7 +278,7 @@ pub fn decode_state_get_read_proof_result(
     let at = at.ok_or(ParseError::Malformed)?;
     let (extent, proof_json) = proof.ok_or(ParseError::Malformed)?;
     if let (Some(bytes), Some(sizes)) = (output, lengths) {
-        write_sequence(proof_json, extent, bytes, sizes)?;
+        write_sequence(&proof_json, extent, bytes, sizes)?;
     }
     Ok(ReadProof { at, proof: extent })
 }
@@ -276,15 +292,15 @@ fn exact<'output>(
     Some((bytes.get_mut(..extent.byte_count)?, lengths.get_mut(..extent.count)?))
 }
 
-/// Writes the sequence `json` of `extent` when both outputs hold what it needs.
+/// Writes the sequence `sequence` of `extent` when both outputs hold what it needs.
 fn write_sequence(
-    json: &[u8],
+    sequence: &SequenceJson<'_>,
     extent: ByteSequenceExtent,
     bytes: &mut [u8],
     lengths: &mut [usize],
 ) -> Result<(), ParseError> {
     match exact(extent, bytes, lengths) {
-        Some((bytes, lengths)) => write_hex_sequence(json, bytes, lengths),
+        Some((bytes, lengths)) => write_hex_sequence(sequence, bytes, lengths),
         None => Ok(()),
     }
 }
@@ -295,7 +311,7 @@ fn parse_header<'input>(
     reader: &mut Reader<'input>,
     first: &Token<'input>,
     header: &mut Header,
-) -> Result<&'input [u8], ParseError> {
+) -> Result<SequenceJson<'input>, ParseError> {
     if *first != Token::BeginObject {
         return Err(ParseError::Malformed);
     }
@@ -356,7 +372,7 @@ fn once_hash(
 fn parse_digest<'input>(
     reader: &mut Reader<'input>,
     first: &Token<'input>,
-) -> Result<(ByteSequenceExtent, &'input [u8]), ParseError> {
+) -> Result<(ByteSequenceExtent, SequenceJson<'input>), ParseError> {
     if *first != Token::BeginObject {
         return Err(ParseError::Malformed);
     }
@@ -438,23 +454,24 @@ fn parse_block<'input>(
             reader.skip_value(&value)?;
         }
     }
-    let (Some(logs_json), Some(extrinsics_json)) = (logs_json, extrinsics_json) else {
+    let (Some(logs), Some(extrinsics)) = (logs_json, extrinsics_json) else {
         return Err(ParseError::Malformed);
     };
-    Ok(BlockJson { logs_json, extrinsics_json })
+    Ok(BlockJson { logs, extrinsics })
 }
 
-/// Reads a `state_queryStorageAt` result and returns its extent, writing it into `outputs` when
-/// they are given.
+/// Reads a `state_queryStorageAt` result and returns its extent and hex escaping form, writing it
+/// into `outputs` when they are given.
 fn storage_change_extent<C: StorageChanges + ?Sized>(
     input: &[u8],
     mut outputs: Option<&mut ChangeOutputs<'_, C>>,
-) -> Result<StorageChangeExtent, ParseError> {
+) -> Result<(StorageChangeExtent, HexEncoding), ParseError> {
     let mut reader = Reader::new(input);
     if reader.read_required()? != Token::BeginArray {
         return Err(ParseError::Malformed);
     }
     let mut extent = StorageChangeExtent { block_count: 0, change_count: 0, byte_count: 0 };
+    let mut encoding = HexEncoding::Plain;
     // Bound: every pass reads one change set, consuming input, until the array closes.
     loop {
         let item = reader.read_required()?;
@@ -464,7 +481,7 @@ fn storage_change_extent<C: StorageChanges + ?Sized>(
         if item != Token::BeginObject {
             return Err(ParseError::Malformed);
         }
-        let block = change_set(&mut reader, &mut extent, outputs.as_deref_mut())?;
+        let block = change_set(&mut reader, &mut extent, &mut encoding, outputs.as_deref_mut())?;
         if let Some(slot) =
             outputs.as_deref_mut().and_then(|output| output.blocks.get_mut(extent.block_count))
         {
@@ -473,7 +490,7 @@ fn storage_change_extent<C: StorageChanges + ?Sized>(
         extent.block_count = extent.block_count.checked_add(1).ok_or(ParseError::Malformed)?;
     }
     results::end(&mut reader)?;
-    Ok(extent)
+    Ok((extent, encoding))
 }
 
 /// Reads the members of one change set, whose `{` was just read, into `extent`, writing its
@@ -481,6 +498,7 @@ fn storage_change_extent<C: StorageChanges + ?Sized>(
 fn change_set<C: StorageChanges + ?Sized>(
     reader: &mut Reader<'_>,
     extent: &mut StorageChangeExtent,
+    encoding: &mut HexEncoding,
     mut outputs: Option<&mut ChangeOutputs<'_, C>>,
 ) -> Result<[u8; results::HASH_BYTES], ParseError> {
     let mut block = [0; results::HASH_BYTES];
@@ -501,7 +519,7 @@ fn change_set<C: StorageChanges + ?Sized>(
                 change_count: extent.change_count,
                 byte_count: extent.byte_count,
             };
-            let parsed = change_array(reader, &value, &start, outputs.as_deref_mut())?;
+            let parsed = change_array(reader, &value, &start, encoding, outputs.as_deref_mut())?;
             extent.change_count =
                 extent.change_count.checked_add(parsed.count).ok_or(ParseError::Malformed)?;
             extent.byte_count =
@@ -522,6 +540,7 @@ fn change_array<C: StorageChanges + ?Sized>(
     reader: &mut Reader<'_>,
     first: &Token<'_>,
     start: &ChangeStart,
+    encoding: &mut HexEncoding,
     mut outputs: Option<&mut ChangeOutputs<'_, C>>,
 ) -> Result<ByteSequenceExtent, ParseError> {
     if *first != Token::BeginArray {
@@ -539,7 +558,6 @@ fn change_array<C: StorageChanges + ?Sized>(
             return Err(ParseError::Malformed);
         }
         let key_raw = token::string(&reader.read_required()?)?;
-        let key_size = token::decoded_len(key_raw)?;
         let value_raw = match reader.read_required()? {
             Token::Null => None,
             Token::String(raw) => Some(raw),
@@ -551,27 +569,37 @@ fn change_array<C: StorageChanges + ?Sized>(
             | Token::Number(_)
             | Token::Boolean(_) => return Err(ParseError::Malformed),
         };
-        let value_size = match value_raw {
-            Some(raw) => token::decoded_len(raw)?,
-            None => 0,
-        };
         if reader.read_required()? != Token::EndArray {
             return Err(ParseError::Malformed);
         }
-        if let Some(output) = outputs.as_deref_mut() {
+        let (key_size, value_size) = if let Some(output) = outputs.as_deref_mut() {
+            let offset = start.byte_count.saturating_add(byte_count);
+            let key_len = decode_validated_into(offset, key_raw, output.encoding, output.bytes)?;
+            let value_len = match value_raw {
+                Some(raw) => decode_validated_into(
+                    offset.saturating_add(key_len),
+                    raw,
+                    output.encoding,
+                    output.bytes,
+                )?,
+                None => 0,
+            };
             let change = StorageChange {
                 block_index: start.block_index,
-                key_size,
-                value_size,
+                key_size: key_len,
+                value_size: value_len,
                 value_present: value_raw.is_some(),
             };
             output.changes.set(start.change_count.saturating_add(count), &change);
-            let offset = start.byte_count.saturating_add(byte_count);
-            decode_into(offset, key_raw, key_size, output.bytes)?;
-            if let Some(raw) = value_raw {
-                decode_into(offset.saturating_add(key_size), raw, value_size, output.bytes)?;
-            }
-        }
+            (key_len, value_len)
+        } else {
+            let key_len = measure_hex(key_raw, encoding)?;
+            let value_len = match value_raw {
+                Some(raw) => measure_hex(raw, encoding)?,
+                None => 0,
+            };
+            (key_len, value_len)
+        };
         byte_count = byte_count.checked_add(key_size).ok_or(ParseError::Malformed)?;
         byte_count = byte_count.checked_add(value_size).ok_or(ParseError::Malformed)?;
         count = count.checked_add(1).ok_or(ParseError::Malformed)?;
@@ -579,11 +607,25 @@ fn change_array<C: StorageChanges + ?Sized>(
     Ok(ByteSequenceExtent { count, byte_count })
 }
 
-/// Decodes the hex string `raw` of `len` bytes into `bytes` at `offset`.
-fn decode_into(offset: usize, raw: &[u8], len: usize, bytes: &mut [u8]) -> Result<(), ParseError> {
-    let end_offset = offset.checked_add(len).ok_or(ParseError::Malformed)?;
-    let destination = bytes.get_mut(offset..end_offset).ok_or(ParseError::Malformed)?;
-    token::decode_hex(raw, destination)
+/// Measures the hex string `raw` and records into `encoding` whether it used JSON escapes.
+fn measure_hex(raw: &[u8], encoding: &mut HexEncoding) -> Result<usize, ParseError> {
+    let (len, item_encoding) = token::decoded_len_with_encoding(raw)?;
+    if item_encoding == HexEncoding::Escaped {
+        *encoding = HexEncoding::Escaped;
+    }
+    Ok(len)
+}
+
+/// Decodes the already-validated hex string `raw` into `bytes` starting at `offset` and returns
+/// its byte length.
+fn decode_validated_into(
+    offset: usize,
+    raw: &[u8],
+    encoding: HexEncoding,
+    bytes: &mut [u8],
+) -> Result<usize, ParseError> {
+    let tail = bytes.get_mut(offset..).ok_or(ParseError::Malformed)?;
+    token::decode_validated_hex(raw, encoding, tail)
 }
 
 /// Reads an array of hex strings, whose `[` `first` was just read, and returns its extent and
@@ -591,41 +633,45 @@ fn decode_into(offset: usize, raw: &[u8], len: usize, bytes: &mut [u8]) -> Resul
 fn measure_hex_sequence<'input>(
     reader: &mut Reader<'input>,
     first: &Token<'input>,
-) -> Result<(ByteSequenceExtent, &'input [u8]), ParseError> {
+) -> Result<(ByteSequenceExtent, SequenceJson<'input>), ParseError> {
     if *first != Token::BeginArray {
         return Err(ParseError::Malformed);
     }
     let start = reader.value_start();
     let mut count: usize = 0;
     let mut byte_count: usize = 0;
+    let mut encoding = HexEncoding::Plain;
     // Bound: every pass reads one string, consuming input, until the array closes.
     loop {
         let item = reader.read_required()?;
         if item == Token::EndArray {
             break;
         }
-        let len = token::decoded_len(token::string(&item)?)?;
+        let len = measure_hex(token::string(&item)?, &mut encoding)?;
         byte_count = byte_count.checked_add(len).ok_or(ParseError::Malformed)?;
         count = count.checked_add(1).ok_or(ParseError::Malformed)?;
     }
-    Ok((ByteSequenceExtent { count, byte_count }, reader.span(start)))
+    Ok((
+        ByteSequenceExtent { count, byte_count },
+        SequenceJson { json: reader.span(start), encoding },
+    ))
 }
 
-/// Writes the strings of the measured array `json` into `bytes` and their lengths into
+/// Writes the strings of the measured array `sequence` into `bytes` and their lengths into
 /// `lengths`, one for each slot.
 fn write_hex_sequence(
-    json: &[u8],
+    sequence: &SequenceJson<'_>,
     bytes: &mut [u8],
     lengths: &mut [usize],
 ) -> Result<(), ParseError> {
-    let mut reader = Reader::new(json);
+    let mut reader = Reader::new(sequence.json);
     let _: Token<'_> = reader.read_required()?;
     let mut byte_count: usize = 0;
     for size in lengths {
         let raw = token::string(&reader.read_required()?)?;
-        *size = token::decoded_len(raw)?;
-        decode_into(byte_count, raw, *size, bytes)?;
-        byte_count = byte_count.saturating_add(*size);
+        let written = decode_validated_into(byte_count, raw, sequence.encoding, bytes)?;
+        *size = written;
+        byte_count = byte_count.saturating_add(written);
     }
     Ok(())
 }
@@ -825,5 +871,35 @@ mod tests {
             ),
             Err(ParseError::NestingTooDeep)
         );
+    }
+
+    #[test]
+    fn escaped_hex_sequences_and_storage_changes_decode_in_pass_two() {
+        let mut bytes = [0_u8; 3];
+        let mut lengths = [0_usize; 2];
+        assert_eq!(
+            decode_state_get_keys_paged_result(
+                br#"["0x\u0030\u003102","0x03"]"#,
+                Some(&mut bytes),
+                Some(&mut lengths)
+            ),
+            Ok(ByteSequenceExtent { count: 2, byte_count: 3 })
+        );
+        assert_eq!((bytes, lengths), ([1, 2, 3], [2, 1]));
+
+        let mut blocks = [[0_u8; 32]; 1];
+        let mut changes = [EMPTY_CHANGE; 2];
+        let mut change_bytes = [0_u8; 4];
+        let storage = decode_state_query_storage_at_result(
+            br#"[{"block":"0x1111111111111111111111111111111111111111111111111111111111111111","changes":[["\u0030x01","0x02\u00303"],["0x04",null]]}]"#,
+            Some(&mut blocks),
+            Some(&mut changes[..]),
+            Some(&mut change_bytes),
+        );
+        assert_eq!(
+            storage,
+            Ok(StorageChangeExtent { block_count: 1, change_count: 2, byte_count: 4 })
+        );
+        assert_eq!(change_bytes, [1, 2, 3, 4]);
     }
 }

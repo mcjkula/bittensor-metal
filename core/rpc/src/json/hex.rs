@@ -21,8 +21,12 @@ const SIGN_SHIFT: u32 = 7;
 /// Distance from the character after `9` to `a`.
 const LETTER_GAP: u8 = b'a' - b'9' - 1;
 
-/// Bytes of one machine word for SWAR hex validation.
+/// Bytes of one machine word for SWAR hex validation and decoding.
 const WORD_BYTES: usize = size_of::<usize>();
+
+/// Decoded bytes produced from one machine word of ASCII hex digits.
+#[cfg(target_pointer_width = "64")]
+const HALF_WORD_BYTES: usize = WORD_BYTES / 2;
 
 /// High bit of every byte lane in a machine word.
 const SWAR_HI: usize = usize::from_le_bytes([0x80; WORD_BYTES]);
@@ -42,11 +46,36 @@ const SWAR_GE_A: usize = usize::from_le_bytes([0x80 - b'a'; WORD_BYTES]);
 /// `127 - b'f'` repeated across every byte lane.
 const SWAR_LE_F: usize = usize::from_le_bytes([0x7F - b'f'; WORD_BYTES]);
 
+/// Low nibble mask repeated across every byte lane.
+#[cfg(target_pointer_width = "64")]
+const SWAR_NIBBLE: usize = usize::from_le_bytes([NIBBLE_MASK; WORD_BYTES]);
+
+/// Bit 6 (`0x40`, set on `'A'..='F'` and `'a'..='f'`, clear on `'0'..='9'`) in every byte lane.
+#[cfg(target_pointer_width = "64")]
+const SWAR_ALPHA: usize = usize::from_le_bytes([1 << ALPHA_BIT_SHIFT; WORD_BYTES]);
+
+/// Low byte of every 32-bit lane (`0x0000_00FF` per 4 bytes).
+#[cfg(target_pointer_width = "64")]
+const SWAR_PACK_LO: usize = (usize::MAX / 0xFFFF_FFFF) * 0xFF;
+
+/// Second byte of every 32-bit lane (`0x0000_FF00` per 4 bytes).
+#[cfg(target_pointer_width = "64")]
+const SWAR_PACK_HI: usize = SWAR_PACK_LO << u8::BITS;
+
 /// Shift from bit 6 (`0x40`, set on `'A'..='F'` and `'a'..='f'`, clear on `'0'..='9'`) to bit 0.
 const ALPHA_BIT_SHIFT: u32 = 6;
 
+/// Shift that turns a `0`/`1` alpha indicator into `0`/`8` so `alpha | (alpha << 3)` adds `9`.
+#[cfg(target_pointer_width = "64")]
+const ALPHA_EIGHT_SHIFT: u32 = 3;
+
 /// Offset added to the low nibble of an ASCII hex letter (`'A'` is `0x41`, `1 + 9 = 10`).
 const ALPHA_NIBBLE_OFFSET: u8 = 9;
+
+const _: () = assert!(
+    WORD_BYTES == 4 || WORD_BYTES == 8,
+    "SWAR hex decoding supports 32-bit and 64-bit machine words",
+);
 
 /// The output does not hold the encoding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -92,12 +121,17 @@ pub const fn encoded_len(length: usize) -> Option<usize> {
 pub fn encode(input: &[u8], output: &mut [u8]) -> Result<usize, EncodeError> {
     let required = encoded_len(input.len()).ok_or(EncodeError::OutputTooSmall)?;
     let destination = output.get_mut(..required).ok_or(EncodeError::OutputTooSmall)?;
-    // reason: `destination` holds exactly two digits for each byte of `input`.
+    encode_into(input, destination);
+    Ok(required)
+}
+
+/// Writes the lowercase hex digits of `input` into `destination`, two digits per byte.
+pub(crate) fn encode_into(input: &[u8], destination: &mut [u8]) {
+    // reason: callers pass a destination of two digits for each byte of `input`.
     for ([high, low], &byte) in destination.as_chunks_mut::<2>().0.iter_mut().zip(input) {
         *high = lowercase(byte >> NIBBLE_BITS);
         *low = lowercase(byte & NIBBLE_MASK);
     }
-    Ok(required)
 }
 
 /// The digits of `input` after an optional `0x` prefix.
@@ -159,7 +193,42 @@ pub fn decode(input: &[u8], output: &mut [u8]) -> Result<usize, DecodeError> {
     Ok(required)
 }
 
+/// Decodes `WORD_BYTES` validated ASCII hex digits into `HALF_WORD_BYTES` bytes without carries.
+#[cfg(target_pointer_width = "64")]
+const fn decode_word(chunk: [u8; WORD_BYTES]) -> [u8; HALF_WORD_BYTES] {
+    let word = usize::from_le_bytes(chunk);
+    let alpha = (word & SWAR_ALPHA) >> ALPHA_BIT_SHIFT;
+    let nibbles = (word & SWAR_NIBBLE).wrapping_add(alpha | (alpha << ALPHA_EIGHT_SHIFT));
+    let combined = (nibbles << NIBBLE_BITS) | (nibbles >> u8::BITS);
+    let packed16 = (combined & SWAR_PACK_LO) | ((combined >> u8::BITS) & SWAR_PACK_HI);
+    let packed = packed16 | (packed16 >> u16::BITS);
+    let packed_bytes = packed.to_le_bytes();
+    match packed_bytes.first_chunk::<HALF_WORD_BYTES>() {
+        Some(decoded) => *decoded,
+        None => [0; HALF_WORD_BYTES],
+    }
+}
+
 /// Writes the bytes of `text`, whose every byte is a hex digit, into `destination`.
+#[cfg(target_pointer_width = "64")]
+pub fn decode_valid(text: &[u8], destination: &mut [u8]) {
+    let (word_chunks, _) = text.as_chunks::<WORD_BYTES>();
+    let (out_chunks, _) = destination.as_chunks_mut::<HALF_WORD_BYTES>();
+    let words = word_chunks.len().min(out_chunks.len());
+    // reason: each word of `WORD_BYTES` ASCII digits decodes into `HALF_WORD_BYTES` bytes.
+    for (out_chunk, word_chunk) in out_chunks.iter_mut().zip(word_chunks) {
+        *out_chunk = decode_word(*word_chunk);
+    }
+    let rem_text = text.get(words.saturating_mul(WORD_BYTES)..).unwrap_or(&[]);
+    let rem_out = destination.get_mut(words.saturating_mul(HALF_WORD_BYTES)..).unwrap_or(&mut []);
+    // reason: each remaining byte takes one pair of digits.
+    for (byte, &[high, low]) in rem_out.iter_mut().zip(rem_text.as_chunks::<2>().0) {
+        *byte = (valid_nibble(high) << NIBBLE_BITS) | valid_nibble(low);
+    }
+}
+
+/// Writes the bytes of `text`, whose every byte is a hex digit, into `destination`.
+#[cfg(not(target_pointer_width = "64"))]
 pub fn decode_valid(text: &[u8], destination: &mut [u8]) {
     // reason: callers pass a destination of exactly one byte for each pair of digits.
     for (byte, &[high, low]) in destination.iter_mut().zip(text.as_chunks::<2>().0) {
@@ -228,5 +297,55 @@ mod tests {
         assert_eq!(decoded_len(b"0x"), Some(0));
         assert_eq!(decoded_len(b"0x0"), None);
         assert_eq!(encoded_len(usize::MAX), None);
+    }
+
+    /// Valid hex digits in both cases.
+    const VALID_DIGITS: &[u8] = b"0123456789abcdefABCDEF";
+
+    /// Decoded bytes produced from one machine word of ASCII hex digits.
+    const TEST_HALF_WORD_BYTES: usize = WORD_BYTES / 2;
+
+    #[test]
+    fn swar_decode_valid_matches_scalar_across_all_digits_lanes_and_tails() {
+        let scalar_pair = |high: u8, low: u8| -> u8 {
+            (digit(high).unwrap() << NIBBLE_BITS) | digit(low).unwrap()
+        };
+
+        // Every pair of all 22 valid hex digits tested in every lane of a word (no cross-lane carry).
+        for lane in 0..TEST_HALF_WORD_BYTES {
+            for &high in VALID_DIGITS {
+                for &low in VALID_DIGITS {
+                    let mut text = [b'f'; WORD_BYTES];
+                    text[lane * 2] = high;
+                    text[lane * 2 + 1] = low;
+                    let mut actual = [0_u8; TEST_HALF_WORD_BYTES];
+                    decode_valid(&text, &mut actual);
+                    let mut expected = [0xFF_u8; TEST_HALF_WORD_BYTES];
+                    expected[lane] = scalar_pair(high, low);
+                    assert_eq!(actual, expected);
+                }
+            }
+        }
+
+        // Varying lengths (0..=33 bytes), odd digit tails, and mismatched destination lengths.
+        let mut full_text = [0_u8; 67];
+        for (index, slot) in full_text.iter_mut().enumerate() {
+            *slot = VALID_DIGITS[index % VALID_DIGITS.len()];
+        }
+        for text_len in 0..=full_text.len() {
+            let text = &full_text[..text_len];
+            let pairs = text_len / 2;
+            for dest_len in [0, pairs.saturating_sub(1), pairs, pairs + 1] {
+                let mut actual = [0xA5_u8; 40];
+                let mut expected = [0xA5_u8; 40];
+                decode_valid(text, &mut actual[..dest_len]);
+                for (slot, &[high, low]) in
+                    expected[..dest_len].iter_mut().zip(text.as_chunks::<2>().0)
+                {
+                    *slot = scalar_pair(high, low);
+                }
+                assert_eq!(actual, expected, "text_len={text_len}, dest_len={dest_len}");
+            }
+        }
     }
 }

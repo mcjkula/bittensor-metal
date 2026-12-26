@@ -57,7 +57,7 @@ const EIP7702_TYPE: u8 = 0x04;
 /// The v offset of EIP-155: v = chain id * 2 + 35 + recovery id.
 const EIP155_V_OFFSET: u128 = 35;
 
-/// Bytes of the widest legacy v: twice a `u64` plus 36 needs 65 bits.
+/// Bytes of the widest legacy v: twice a `u64` plus 36 needs 66 bits.
 const LEGACY_V_BYTES: usize = 9;
 
 /// Bytes a signature adds at most to a legacy payload besides v: r and s with their prefixes.
@@ -307,6 +307,9 @@ impl Transaction<'_> {
     }
 
     /// A bound on the signed length, from a signature whose v, r and s are as long as they can be.
+    // reason: keeps the 320-byte `Body` and `Result<Body>` frames off `sign_with` callers' stack
+    // while `sign_into_with` runs on Cortex-M33.
+    #[inline(never)]
     fn signed_len_bound(&self) -> Result<usize, SignError> {
         let body = self.body().map_err(SignError::InvalidTransaction)?;
         let common_len = body.common_len().map_err(|MeasureError::LengthOverflow| {
@@ -316,13 +319,13 @@ impl Transaction<'_> {
             None => {
                 let v_len =
                     Field::BigEndian(&legacy_v(self.chain_id(), MAX_RECOVERY_ID)).encoded_len();
-                add(common_len, v_len)
-                    .and_then(|len| add(len, MAX_LEGACY_SIGNATURE_RS_BYTES))
+                body::add(common_len, v_len)
+                    .and_then(|len| body::add(len, MAX_LEGACY_SIGNATURE_RS_BYTES))
                     .and_then(rlp::encoded_list_len)
             }
-            Some(_) => add(common_len, MAX_TYPED_SIGNATURE_BYTES)
+            Some(_) => body::add(common_len, MAX_TYPED_SIGNATURE_BYTES)
                 .and_then(rlp::encoded_list_len)
-                .and_then(|len| add(len, 1)),
+                .and_then(|len| body::add(len, 1)),
         };
         measured.map_err(|MeasureError::LengthOverflow| SignError::LengthOverflow)
     }
@@ -349,25 +352,39 @@ pub fn sign(
     private_key: &PrivateKey,
     output: &mut [u8],
 ) -> Result<usize, SignError> {
-    if output.is_empty() {
+    sign_with(transaction, private_key, output.len(), |required| output.get_mut(..required))
+}
+
+/// Signs `transaction` with `private_key` into a buffer of `output_len` bytes acquired through
+/// `acquire` only after signing succeeds and the exact encoded length is known.
+///
+/// An `output_len` of zero reads nothing of `private_key`, does not call `acquire`, and reports a
+/// length bound via [`SignError::OutputTooSmall`].
+pub fn sign_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
+    transaction: &Transaction<'_>,
+    private_key: &PrivateKey,
+    output_len: usize,
+    acquire: F,
+) -> Result<usize, SignError> {
+    if output_len == 0 {
         if transaction.chain_id() == 0 {
             return Err(SignError::InvalidChainId);
         }
         let required = transaction.signed_len_bound()?;
         return Err(SignError::OutputTooSmall { required });
     }
-    sign_into(transaction, private_key, output)
+    sign_into_with(transaction, private_key, acquire)
 }
 
-/// [`sign`] into a nonempty `output`.
+/// [`sign_with`] for a nonempty output.
 // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past the
-// restoring of the timing mode; and apart from `sign`, so that a bound query does not carry
+// restoring of the timing mode; and apart from `sign_with`, so that a bound query does not carry
 // the frame of a signer.
 #[inline(never)]
-fn sign_into(
+fn sign_into_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
     transaction: &Transaction<'_>,
     private_key: &PrivateKey,
-    output: &mut [u8],
+    acquire: F,
 ) -> Result<usize, SignError> {
     // Declared first, the guard is dropped last: the scalar and the hash are wiped where they
     // lie before the timing mode is restored.
@@ -386,7 +403,7 @@ fn sign_into(
         .map_err(|failure| SignError::InvalidTransaction(hash_overflow(failure)))?;
     let signature = ecdsa::sign(scalar, digest.expose_secret(), MAX_RECOVERY_ID)
         .map_err(|ecdsa::SignError::InvalidPrivateKey| SignError::InvalidPrivateKey)?;
-    write_signed(&body, common_len, transaction.chain_id(), &signature, output)
+    write_signed_with(&body, common_len, transaction.chain_id(), &signature, acquire)
         .map_err(sign_write_error)
 }
 
@@ -405,28 +422,33 @@ pub fn signed_encode(
     let common_len = body
         .common_len()
         .map_err(|failure| SignedEncodeError::InvalidTransaction(hash_overflow(failure)))?;
-    write_signed(&body, common_len, transaction.chain_id(), &signature, output)
-        .map_err(signed_encode_write_error)
+    write_signed_with(&body, common_len, transaction.chain_id(), &signature, |required| {
+        output.get_mut(..required)
+    })
+    .map_err(signed_encode_write_error)
 }
 
 /// Writes the signed encoding of `body`, whose unsigned fields hold `common_len` bytes, with
-/// `signature` under `chain_id`, at the front of `output`; returns its length.
+/// `signature` under `chain_id`, into the slice `acquire` returns for its exact length.
 // reason: kept out of line so that the wire signature is not in the frame of a signer while it
 // signs: on Cortex-M33 the legacy sign peaked at 3,824 bytes of stack with it inline.
 #[inline(never)]
-fn write_signed(
+fn write_signed_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
     body: &Body<'_>,
     common_len: usize,
     chain_id: u64,
     signature: &Signature,
-    output: &mut [u8],
+    acquire: F,
 ) -> Result<usize, WriteSignedError> {
     let wire = WireSignature::new(body, chain_id, signature);
     let fields = wire.fields();
     let (required, payload_len) = body
         .signed_len(common_len, &fields)
         .map_err(|MeasureError::LengthOverflow| WriteSignedError::LengthOverflow)?;
-    let Some((encoded, _)) = output.split_at_mut_checked(required) else {
+    let Some(buffer) = acquire(required) else {
+        return Err(WriteSignedError::OutputTooSmall { required });
+    };
+    let Some((encoded, _)) = buffer.split_at_mut_checked(required) else {
         return Err(WriteSignedError::OutputTooSmall { required });
     };
     // `signed_len` measured these fields, so the write fits; the error keeps the path
@@ -444,8 +466,8 @@ fn recoverable_signature(
     if recovery_id > MAX_RECOVERY_ID {
         return Err(SignedEncodeError::InvalidSignature);
     }
-    let r_scalar = Scalar::decode(&r_bytes).map_err(SignedEncodeError::InvalidScalar)?;
-    let s_scalar = Scalar::decode(&s_bytes).map_err(SignedEncodeError::InvalidScalar)?;
+    let r_scalar = Scalar::decode(r_bytes).map_err(SignedEncodeError::InvalidScalar)?;
+    let s_scalar = Scalar::decode(s_bytes).map_err(SignedEncodeError::InvalidScalar)?;
     if r_scalar.is_zero() || s_scalar.is_zero() || !s_scalar.is_low_s() {
         return Err(SignedEncodeError::InvalidSignature);
     }
@@ -554,11 +576,6 @@ const fn hash_overflow(failure: MeasureError) -> HashError {
     match failure {
         MeasureError::LengthOverflow => HashError::LengthOverflow,
     }
-}
-
-/// `total` plus `amount`.
-fn add(total: usize, amount: usize) -> Result<usize, MeasureError> {
-    total.checked_add(amount).ok_or(MeasureError::LengthOverflow)
 }
 
 #[cfg(test)]

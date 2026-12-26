@@ -39,27 +39,41 @@ impl Field<'_> {
     ) -> &'encoded [u8] {
         let [_, payload @ ..] = encoded;
         let start = match *self {
-            Self::Quantity(value_le) => {
-                // reason: both arrays hold MAX_FIELD_BYTES bytes.
-                for (slot, byte) in payload.iter_mut().zip(value_le.iter().rev()) {
-                    *slot = *byte;
+            Self::Quantity(value_le) => match value_le.iter().rposition(|&byte| byte != 0) {
+                Some(top) => {
+                    let significant_len = top.saturating_add(1);
+                    let significant_le = value_le.get(..significant_len).unwrap_or(&[]);
+                    // reason: `significant_le` holds at most `MAX_FIELD_BYTES` bytes, written
+                    // least-significant first into the tail of `payload`.
+                    for (slot, &byte) in payload.iter_mut().rev().zip(significant_le) {
+                        *slot = byte;
+                    }
+                    MAX_FIELD_BYTES.saturating_sub(significant_len)
                 }
-                leading_zeros(payload)
-            }
+                None => MAX_FIELD_BYTES,
+            },
+            Self::Integer(0) | Self::Address(None) => MAX_FIELD_BYTES,
             Self::Integer(value) => {
-                payload.fill(0);
-                right_align(&value.to_be_bytes(), payload);
-                leading_zeros(payload)
+                let bytes = value.to_be_bytes();
+                let skip = usize::try_from(value.leading_zeros() / u8::BITS).unwrap_or(0);
+                let significant = bytes.get(skip..).unwrap_or(&[]);
+                right_align(significant, payload);
+                MAX_FIELD_BYTES.saturating_sub(significant.len())
             }
             Self::Address(Some(address)) => {
                 right_align(address, payload);
                 MAX_FIELD_BYTES - h160::ADDRESS_BYTES
             }
-            Self::Address(None) => MAX_FIELD_BYTES,
             Self::BigEndian(value) => {
-                payload.fill(0);
-                right_align(value, payload);
-                leading_zeros(payload)
+                let tail = value.get(value.len().saturating_sub(MAX_FIELD_BYTES)..).unwrap_or(&[]);
+                match tail.iter().position(|&byte| byte != 0) {
+                    Some(first_nz) => {
+                        let significant = tail.get(first_nz..).unwrap_or(&[]);
+                        right_align(significant, payload);
+                        MAX_FIELD_BYTES.saturating_sub(significant.len())
+                    }
+                    None => MAX_FIELD_BYTES,
+                }
             }
         };
         let [.., last] = payload;
@@ -120,11 +134,6 @@ fn right_align(value: &[u8], payload: &mut [u8; MAX_FIELD_BYTES]) {
     for (slot, byte) in payload.iter_mut().rev().zip(value.iter().rev()) {
         *slot = *byte;
     }
-}
-
-/// Number of zero bytes at the front of `payload`.
-fn leading_zeros(payload: &[u8; MAX_FIELD_BYTES]) -> usize {
-    payload.iter().take_while(|byte| **byte == 0).count()
 }
 
 #[cfg(test)]

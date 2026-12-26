@@ -25,9 +25,6 @@ pub const HASHED_DESCRIPTOR_BYTES: usize = 34;
 /// Bytes of an account identifier, public key, or hashed v1 key commitment.
 pub const ACCOUNT_BYTES: usize = 32;
 
-/// Bytes of the UTF-8 encoding of any scalar.
-const MAX_UTF8_BYTES: usize = 4;
-
 /// Base of decimal digits.
 const DECIMAL_BASE: u64 = 10;
 
@@ -93,15 +90,6 @@ const MAX_COMPACT_FOUR: u32 = 0x3FFF_FFFF;
 
 /// Largest value representable as a SCALE `Compact<u32>` length in `usize`.
 const MAX_COMPACT_U32_LEN: usize = 0xFFFF_FFFF;
-
-/// Largest `usize` length encoded in one compact byte.
-const MAX_COMPACT_SINGLE_LEN: usize = 0x3F;
-
-/// Largest `usize` length encoded in two compact bytes.
-const MAX_COMPACT_TWO_LEN: usize = 0x3FFF;
-
-/// Largest `usize` length encoded in four compact bytes.
-const MAX_COMPACT_FOUR_LEN: usize = 0x3FFF_FFFF;
 
 /// Bit shift for SCALE compact mode tags.
 const COMPACT_MODE_SHIFT: u32 = 2;
@@ -571,16 +559,34 @@ impl<'input> Signature<'input> {
 impl<'input> Payload<'input> {
     /// Validates the fields and counts the bytes of the payload.
     pub fn measure(&self) -> Result<PayloadPlan<'_, 'input>, EncodeError> {
+        let (plan, _) = self.measure_with(address_prefix)?;
+        Ok(plan)
+    }
+
+    /// Validates the fields, counts the bytes of the payload, and returns the sender's account id.
+    fn measure_returning_sender(
+        &self,
+    ) -> Result<(PayloadPlan<'_, 'input>, [u8; ACCOUNT_BYTES]), EncodeError> {
+        self.measure_with(|sender| {
+            Ok(ss58::decode(sender).map_err(EncodeError::InvalidAddress)?.account_id)
+        })
+    }
+
+    /// Validates the fields with `validate_sender` and counts the bytes of the payload.
+    fn measure_with<T, F: FnOnce(&[u8]) -> Result<T, EncodeError>>(
+        &self,
+        validate_sender: F,
+    ) -> Result<(PayloadPlan<'_, 'input>, T), EncodeError> {
         let method = line(self.method)?;
         let _: &str = line(self.target)?;
-        let _: u16 = address_prefix(self.sender)?;
+        let sender = validate_sender(self.sender)?;
         if let Some(receiver) = self.receiver {
             let _: u16 = address_prefix(receiver)?;
         }
         let mut measure = Sink::measure();
         self.write_to(method, &[0; sha2::SHA256_DIGEST_BYTES], &mut measure);
         let len = measure.total().ok_or(EncodeError::LengthOverflow)?;
-        Ok(PayloadPlan { payload: self, method, len })
+        Ok((PayloadPlan { payload: self, method, len }, sender))
     }
 
     /// Writes the eight lines of the payload.
@@ -593,10 +599,13 @@ impl<'input> Payload<'input> {
         sink.bytes(b"btauth/1\n");
         sink.bytes(self.scheme.name().as_bytes());
         sink.byte(b'\n');
-        for scalar in method.chars() {
-            for &uppercase in unicode_uppercase::full_mapping(scalar).scalars() {
-                let mut encoded = [0_u8; MAX_UTF8_BYTES];
-                sink.bytes(uppercase.encode_utf8(&mut encoded).as_bytes());
+        if method.is_ascii() {
+            sink.ascii_uppercase(method.as_bytes());
+        } else {
+            for scalar in method.chars() {
+                for &uppercase in unicode_uppercase::full_mapping(scalar).scalars() {
+                    sink.char(uppercase);
+                }
             }
         }
         sink.byte(b'\n');
@@ -752,7 +761,6 @@ pub fn decode_headers<'input, 'signature>(
     input: &'input [u8],
     signature_output: &'signature mut [u8],
 ) -> Result<DecodedHeaders<'input, 'signature>, DecodeError> {
-    let trimmed = strip_trailing_newline(input);
     let mut fields = RawHeaderFields {
         version: None,
         sender: None,
@@ -761,11 +769,24 @@ pub fn decode_headers<'input, 'signature>(
         crypto: None,
         signature: None,
     };
-    if !trimmed.is_empty() {
-        for raw_line in trimmed.split(|&byte| byte == b'\n') {
-            let (name, value) = parse_header_line(raw_line)?;
-            record_header_field(&mut fields, name, value)?;
-        }
+    let mut rest = input;
+    // Bound: every pass splits at `\n` or consumes the final unterminated slice.
+    while !rest.is_empty() {
+        let header_line = match rest.iter().position(|&byte| byte == b'\n') {
+            Some(newline) => {
+                let (before_lf, after_lf) =
+                    rest.split_at_checked(newline).ok_or(DecodeError::MalformedHeader)?;
+                rest = after_lf.strip_prefix(b"\n").unwrap_or(&[]);
+                before_lf.strip_suffix(b"\r").unwrap_or(before_lf)
+            }
+            None => {
+                let last = rest;
+                rest = &[];
+                last
+            }
+        };
+        let (name, value) = parse_header_line(header_line)?;
+        record_header_field(&mut fields, name, value)?;
     }
     let version = fields.version.ok_or(DecodeError::MissingVersion)?;
     if version != b"1" {
@@ -826,7 +847,8 @@ pub const fn hashed_message_payload_len(message_len: usize) -> Option<usize> {
     if message_len > MAX_COMPACT_U32_LEN {
         return None;
     }
-    let compact_len = compact_len_usize(message_len);
+    let [first, second, third, fourth, ..] = message_len.to_le_bytes();
+    let compact_len = compact_u32_len(u32::from_le_bytes([first, second, third, fourth]));
     let prefix_len = HASHED_MESSAGE_DOMAIN.len() + ACCOUNT_BYTES;
     let Some(header_len) = prefix_len.checked_add(compact_len) else { return None };
     header_len.checked_add(message_len)
@@ -843,12 +865,8 @@ pub fn encode_hashed_message_payload(
     let needed = hashed_message_payload_len(message.len())?;
     let exact = output.get_mut(..needed)?;
     let length = u32::try_from(message.len()).ok()?;
-    let (compact, compact_len) = compact_u32_bytes(length);
-    let compact_slice = compact.get(..compact_len)?;
     let mut sink = Sink::write(exact);
-    sink.bytes(HASHED_MESSAGE_DOMAIN);
-    sink.bytes(account);
-    sink.bytes(compact_slice);
+    write_hashed_message_prefix(account, length, &mut sink);
     sink.bytes(message);
     Some(needed)
 }
@@ -1051,9 +1069,6 @@ pub fn verify_request(
         return Err(VerifyError::SchemeMismatch);
     }
     check_receiver_policy(&request.receiver_policy, headers.receiver)?;
-    let sender_account = ss58::decode(headers.sender)
-        .map_err(|error| VerifyError::InvalidPayload(EncodeError::InvalidAddress(error)))?
-        .account_id;
     let payload = Payload {
         scheme: request.expected_scheme,
         method: request.method,
@@ -1063,7 +1078,8 @@ pub fn verify_request(
         sender: headers.sender,
         receiver: headers.receiver,
     };
-    let plan = payload.measure().map_err(VerifyError::InvalidPayload)?;
+    let (plan, sender_account) =
+        payload.measure_returning_sender().map_err(VerifyError::InvalidPayload)?;
     match headers.signature {
         Signature::Sr25519(sig_bytes) | Signature::Ed25519(sig_bytes) => {
             let exact = scratch.get_mut(..plan.len()).ok_or(VerifyError::ScratchTooSmall)?;
@@ -1117,6 +1133,18 @@ fn write_signed_headers(
     sink.hex(signature.as_bytes());
 }
 
+/// Writes `HASHED_MESSAGE_DOMAIN || account || Compact<u32>(message_len)` into `sink`.
+fn write_hashed_message_prefix(
+    account: &[u8; ACCOUNT_BYTES],
+    message_len: u32,
+    sink: &mut Sink<'_>,
+) {
+    let (compact, compact_len) = compact_u32_bytes(message_len);
+    sink.bytes(HASHED_MESSAGE_DOMAIN);
+    sink.bytes(account);
+    sink.bytes(compact.get(..compact_len).unwrap_or(&[]));
+}
+
 /// Verifies a hashed `btauth/1` request in one scratch buffer: `prefix || payload`.
 fn verify_hashed_request(
     expected_scheme: SignatureScheme,
@@ -1129,26 +1157,16 @@ fn verify_hashed_request(
     let payload_len = plan.len();
     let length_u32 = u32::try_from(payload_len)
         .map_err(|_overflow| VerifyError::InvalidPayload(EncodeError::LengthOverflow))?;
-    let (compact, compact_len) = compact_u32_bytes(length_u32);
-    let prefix_len = HASHED_MESSAGE_DOMAIN
-        .len()
-        .checked_add(ACCOUNT_BYTES)
-        .and_then(|value| value.checked_add(compact_len))
+    let total_len = hashed_message_payload_len(payload_len)
         .ok_or(VerifyError::InvalidPayload(EncodeError::LengthOverflow))?;
-    let total_len = prefix_len
-        .checked_add(payload_len)
+    let prefix_len = total_len
+        .checked_sub(payload_len)
         .ok_or(VerifyError::InvalidPayload(EncodeError::LengthOverflow))?;
     let exact = scratch.get_mut(..total_len).ok_or(VerifyError::ScratchTooSmall)?;
     let Some((prefix_dst, payload_dst)) = exact.split_at_mut_checked(prefix_len) else {
         return Err(VerifyError::ScratchTooSmall);
     };
-    let Some(compact_slice) = compact.get(..compact_len) else {
-        return Err(VerifyError::InvalidPayload(EncodeError::LengthOverflow));
-    };
-    let mut prefix_sink = Sink::write(prefix_dst);
-    prefix_sink.bytes(HASHED_MESSAGE_DOMAIN);
-    prefix_sink.bytes(sender_account);
-    prefix_sink.bytes(compact_slice);
+    write_hashed_message_prefix(sender_account, length_u32, &mut Sink::write(prefix_dst));
     let wrote_payload = plan.write(payload_dst).is_some();
     let result = if wrote_payload {
         verify_classical_bytes(expected_scheme, parsed.public_key, parsed.signature, exact)
@@ -1212,26 +1230,14 @@ fn check_receiver_policy(
     }
 }
 
-/// Strips at most one trailing `\r\n` or `\n` from an HTTP header block.
-fn strip_trailing_newline(input: &[u8]) -> &[u8] {
-    if let Some(without_crlf) = input.strip_suffix(b"\r\n") {
-        without_crlf
-    } else if let Some(without_lf) = input.strip_suffix(b"\n") {
-        without_lf
-    } else {
-        input
-    }
-}
-
 /// Parses one header line `Name: Value`, rejecting missing colons, empty names, and control bytes.
-fn parse_header_line(raw_line: &[u8]) -> Result<(&[u8], &[u8]), DecodeError> {
-    let without_cr = raw_line.strip_suffix(b"\r").unwrap_or(raw_line);
-    if has_forbidden_control_byte(without_cr) {
+fn parse_header_line(header_line: &[u8]) -> Result<(&[u8], &[u8]), DecodeError> {
+    if has_forbidden_control_byte(header_line) {
         return Err(DecodeError::MalformedHeader);
     }
     let colon =
-        without_cr.iter().position(|&byte| byte == b':').ok_or(DecodeError::MalformedHeader)?;
-    let (name, rest) = without_cr.split_at_checked(colon).ok_or(DecodeError::MalformedHeader)?;
+        header_line.iter().position(|&byte| byte == b':').ok_or(DecodeError::MalformedHeader)?;
+    let (name, rest) = header_line.split_at_checked(colon).ok_or(DecodeError::MalformedHeader)?;
     let value = rest.strip_prefix(b":").ok_or(DecodeError::MalformedHeader)?;
     if name.is_empty() || name.iter().any(|&byte| byte == b' ' || byte == b'\t') {
         return Err(DecodeError::MalformedHeader);
@@ -1278,34 +1284,9 @@ fn decode_signature_into<'output>(
     digits: &[u8],
     output: &'output mut [u8],
 ) -> Result<Signature<'output>, DecodeError> {
-    match scheme {
-        SignatureScheme::Sr25519 => {
-            let target =
-                output.first_chunk_mut::<SIGNATURE_BYTES>().ok_or(DecodeError::OutputTooSmall)?;
-            hex::decode_valid(digits, target);
-            Ok(Signature::Sr25519(target))
-        }
-        SignatureScheme::Ed25519 => {
-            let target =
-                output.first_chunk_mut::<SIGNATURE_BYTES>().ok_or(DecodeError::OutputTooSmall)?;
-            hex::decode_valid(digits, target);
-            Ok(Signature::Ed25519(target))
-        }
-        SignatureScheme::Hashed => {
-            let target = output
-                .first_chunk_mut::<HASHED_SIGNATURE_BYTES>()
-                .ok_or(DecodeError::OutputTooSmall)?;
-            hex::decode_valid(digits, target);
-            Ok(Signature::Hashed(target))
-        }
-        SignatureScheme::HashedEd25519 => {
-            let target = output
-                .first_chunk_mut::<HASHED_SIGNATURE_BYTES>()
-                .ok_or(DecodeError::OutputTooSmall)?;
-            hex::decode_valid(digits, target);
-            Ok(Signature::HashedEd25519(target))
-        }
-    }
+    let target = output.get_mut(..scheme.signature_len()).ok_or(DecodeError::OutputTooSmall)?;
+    hex::decode_valid(digits, target);
+    Signature::decode(scheme, target).ok_or(DecodeError::OutputTooSmall)
 }
 
 /// Parses a non-empty ASCII decimal `u64` with no sign or whitespace.
@@ -1329,13 +1310,13 @@ fn parse_decimal_u8(text: &[u8]) -> Option<u8> {
     u8::try_from(parse_decimal_u64(text)?).ok()
 }
 
-/// Byte length of the SCALE `Compact<u32>` encoding of `value`, which is at most `u32::MAX`.
-const fn compact_len_usize(value: usize) -> usize {
-    if value <= MAX_COMPACT_SINGLE_LEN {
+/// Byte length of the SCALE `Compact<u32>` encoding of `value`.
+const fn compact_u32_len(value: u32) -> usize {
+    if value <= MAX_COMPACT_SINGLE {
         1
-    } else if value <= MAX_COMPACT_TWO_LEN {
+    } else if value <= MAX_COMPACT_TWO {
         2
-    } else if value <= MAX_COMPACT_FOUR_LEN {
+    } else if value <= MAX_COMPACT_FOUR {
         4
     } else {
         MAX_COMPACT_U32_BYTES
@@ -1600,7 +1581,7 @@ mod tests {
         ];
         for (value, expected) in cases {
             let (bytes, len) = compact_u32_bytes(value);
-            assert_eq!(len, compact_len_usize(usize::try_from(value).unwrap()));
+            assert_eq!(len, compact_u32_len(value));
             assert_eq!(&bytes[..len], expected);
         }
     }

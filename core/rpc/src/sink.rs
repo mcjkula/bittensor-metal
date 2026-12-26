@@ -13,6 +13,9 @@ const MAX_DECIMAL_DIGITS: usize = 20;
 /// Digits of `u64::MAX` in hexadecimal.
 const MAX_HEX_DIGITS: usize = 16;
 
+/// Bytes of the UTF-8 encoding of any scalar.
+const MAX_UTF8_BYTES: usize = 4;
+
 /// Bits of one hex digit.
 const NIBBLE_BITS: u32 = 4;
 
@@ -62,11 +65,28 @@ impl<'output> Sink<'output> {
         self.add(count);
         let Some(count) = count else { return };
         let Some(destination) = self.take(count) else { return };
-        // reason: `take` returns two digits for each byte of `value`.
-        for ([high, low], &byte) in destination.as_chunks_mut::<2>().0.iter_mut().zip(value) {
-            *high = hex::lowercase(byte >> NIBBLE_BITS);
-            *low = hex::lowercase(byte & NIBBLE_MASK);
+        hex::encode_into(value, destination);
+    }
+
+    /// Appends `value` with ASCII lowercase letters folded to uppercase.
+    pub(crate) fn ascii_uppercase(&mut self, value: &[u8]) {
+        self.add(Some(value.len()));
+        if let Some(destination) = self.take(value.len()) {
+            // reason: `take` returned a slice of exact length `value.len()`.
+            for (slot, &byte) in destination.iter_mut().zip(value) {
+                *slot = byte.to_ascii_uppercase();
+            }
         }
+    }
+
+    /// Appends the UTF-8 encoding of `scalar`.
+    pub(crate) fn char(&mut self, scalar: char) {
+        if self.output.is_none() {
+            self.add(Some(scalar.len_utf8()));
+            return;
+        }
+        let mut encoded = [0_u8; MAX_UTF8_BYTES];
+        self.bytes(scalar.encode_utf8(&mut encoded).as_bytes());
     }
 
     /// Appends one byte.
@@ -81,6 +101,17 @@ impl<'output> Sink<'output> {
 
     /// Appends `value` in decimal without leading zeros.
     pub(crate) fn decimal(&mut self, value: u64) {
+        if self.output.is_none() {
+            let mut digits: usize = 1;
+            let mut remaining = value;
+            // Bound: divides `u64` by `DECIMAL_BASE` at most 19 times.
+            while remaining >= DECIMAL_BASE {
+                remaining /= DECIMAL_BASE;
+                digits = digits.saturating_add(1);
+            }
+            self.add(Some(digits));
+            return;
+        }
         let mut digits = [0_u8; MAX_DECIMAL_DIGITS];
         let mut used: usize = 0;
         let mut remaining = value;
@@ -98,6 +129,11 @@ impl<'output> Sink<'output> {
 
     /// Appends `value`, which is not zero, in lowercase hexadecimal without leading zeros.
     pub(crate) fn hex_digits(&mut self, value: u64) {
+        if self.output.is_none() {
+            let digits = usize::try_from(value.bit_width().div_ceil(NIBBLE_BITS)).unwrap_or(0);
+            self.add(Some(digits));
+            return;
+        }
         let mut digits = [0_u8; MAX_HEX_DIGITS];
         let mut used: usize = 0;
         let mut remaining = value;
@@ -123,14 +159,7 @@ impl<'output> Sink<'output> {
 
     /// Takes the next `count` bytes of the output when writing and enough space remains.
     fn take(&mut self, count: usize) -> Option<&'output mut [u8]> {
-        let rest = self.output.take()?;
-        if rest.len() < count {
-            self.output = Some(rest);
-            return None;
-        }
-        let (head, tail) = rest.split_at_mut_checked(count)?;
-        self.output = Some(tail);
-        Some(head)
+        self.output.as_mut()?.split_off_mut(..count)
     }
 }
 
@@ -151,8 +180,17 @@ mod tests {
 
     #[test]
     fn decimal_writes_both_ends_of_u64() {
-        for (value, expected) in [(0, &b"0"[..]), (u64::MAX, b"18446744073709551615"), (10, b"10")]
-        {
+        for (value, expected) in [
+            (0, &b"0"[..]),
+            (1, b"1"),
+            (9, b"9"),
+            (10, b"10"),
+            (99, b"99"),
+            (100, b"100"),
+            (9_999_999_999_999_999_999, b"9999999999999999999"),
+            (10_000_000_000_000_000_000, b"10000000000000000000"),
+            (u64::MAX, b"18446744073709551615"),
+        ] {
             let (output, len) = written(|sink| sink.decimal(value));
             assert_eq!(&output[..len], expected);
         }
@@ -160,7 +198,15 @@ mod tests {
 
     #[test]
     fn hex_digits_drop_leading_zeros() {
-        for (value, expected) in [(1, &b"1"[..]), (0x10, b"10"), (u64::MAX, b"ffffffffffffffff")] {
+        for (value, expected) in [
+            (0, &b""[..]),
+            (1, b"1"),
+            (0x0F, b"f"),
+            (0x10, b"10"),
+            (0xFF, b"ff"),
+            (0x100, b"100"),
+            (u64::MAX, b"ffffffffffffffff"),
+        ] {
             let (output, len) = written(|sink| sink.hex_digits(value));
             assert_eq!(&output[..len], expected);
         }

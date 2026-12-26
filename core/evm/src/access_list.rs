@@ -102,7 +102,7 @@ fn write(
         let keys_payload = key_count.checked_mul(ENCODED_STORAGE_KEY_BYTES)?;
         let keys_prefix = rlp::list_prefix(keys_payload);
         let entry_payload =
-            rlp::encoded_list_len(keys_payload).ok()?.checked_add(ENCODED_ADDRESS_BYTES)?;
+            keys_payload.checked_add(keys_prefix.len())?.checked_add(ENCODED_ADDRESS_BYTES)?;
         writer.put(rlp::list_prefix(entry_payload).as_bytes()).ok()?;
         writer.put(&[ADDRESS_PREFIX]).ok()?;
         writer.put(address).ok()?;

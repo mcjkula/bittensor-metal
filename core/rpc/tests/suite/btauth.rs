@@ -5,8 +5,9 @@ use core::str;
 use crypto::hash::hkdf::HkdfSha256;
 use crypto::{ed25519, sr25519, ss58};
 use rpc::btauth::{
-    self, DecodeError, EnvelopeError, HashedEnvelopeInput, Payload, ReceiverPolicy, SchemeError,
-    Signature, SignatureScheme, SignedHeaders, VerifyError, VerifyRequest,
+    self, DecodeError, DecodedHeaders, EncodeError, EnvelopeError, HashedEnvelopeInput, Payload,
+    ReceiverPolicy, SchemeError, Signature, SignatureScheme, SignedHeaders, VerifyError,
+    VerifyRequest,
 };
 
 use crate::hex;
@@ -887,6 +888,28 @@ fn header_decoding_rejects_malformed_values_and_framing() {
 }
 
 #[test]
+fn header_decoding_rejects_trailing_bare_cr_and_double_cr_lf() {
+    let sig = format!("0x{GOLDEN_ED25519_SIGNATURE_HEX}");
+    let base = format!(
+        "X-Bittensor-Version: 1\r\nX-Bittensor-Hotkey: {ALICE_ED25519_STR}\r\nX-Bittensor-Nonce: 1\r\nX-Bittensor-Signature: {sig}"
+    );
+    for suffix in ["\r\r\n", "\r"] {
+        let raw = format!("{base}{suffix}");
+        let mut output = [0xA5_u8; btauth::HASHED_SIGNATURE_BYTES];
+        assert_eq!(
+            btauth::decode_headers(raw.as_bytes(), &mut output),
+            Err(DecodeError::MalformedHeader)
+        );
+        assert_eq!(output, [0xA5_u8; btauth::HASHED_SIGNATURE_BYTES]);
+    }
+    let valid_trailing_crlf = format!("{base}\r\n");
+    let mut crlf_sig = [0_u8; btauth::SIGNATURE_BYTES];
+    let crlf_decoded =
+        btauth::decode_headers(valid_trailing_crlf.as_bytes(), &mut crlf_sig).expect("valid CRLF");
+    assert_eq!(crlf_decoded.scheme(), SignatureScheme::Sr25519);
+}
+
+#[test]
 fn short_buffers_fail_atomically_for_encoding_and_decoding() {
     let fixture = derive_hashed_fixture(SignatureScheme::Hashed, &[0x03_u8; 32]);
     let payload = encode_payload(&Payload {
@@ -1019,4 +1042,69 @@ fn signature_decode_enforces_exact_length_per_scheme() {
         Some(Signature::HashedEd25519(&hashed))
     );
     assert_eq!(Signature::decode(SignatureScheme::HashedEd25519, &long), None);
+}
+
+#[test]
+fn verify_request_and_scratch_len_share_error_precedence() {
+    let raw_sig = [0x11_u8; btauth::SIGNATURE_BYTES];
+    let bad_sender_headers = DecodedHeaders {
+        nonce_ns: FIXED_NONCE,
+        sender: b"not-valid-ss58",
+        receiver: Some(BOB_SR25519_SS58),
+        signature: Signature::Ed25519(&raw_sig),
+    };
+    let mut scratch = [0xA5_u8; 512];
+    let cases: [(VerifyRequest<'_>, VerifyError); 4] = [
+        (
+            VerifyRequest {
+                expected_scheme: SignatureScheme::Ed25519,
+                method: b"PO\nST",
+                target: TARGET,
+                body: BODY,
+                receiver_policy: ReceiverPolicy::Required(BOB_SR25519_SS58),
+            },
+            VerifyError::InvalidPayload(EncodeError::UnexpectedLineBreak),
+        ),
+        (
+            VerifyRequest {
+                expected_scheme: SignatureScheme::Ed25519,
+                method: b"\xFF",
+                target: TARGET,
+                body: BODY,
+                receiver_policy: ReceiverPolicy::Required(BOB_SR25519_SS58),
+            },
+            VerifyError::InvalidPayload(EncodeError::MalformedLine),
+        ),
+        (
+            VerifyRequest {
+                expected_scheme: SignatureScheme::Ed25519,
+                method: METHOD,
+                target: b"/bad\rtarget",
+                body: BODY,
+                receiver_policy: ReceiverPolicy::Required(BOB_SR25519_SS58),
+            },
+            VerifyError::InvalidPayload(EncodeError::UnexpectedLineBreak),
+        ),
+        (
+            VerifyRequest {
+                expected_scheme: SignatureScheme::Ed25519,
+                method: METHOD,
+                target: b"/bad\xFFtarget",
+                body: BODY,
+                receiver_policy: ReceiverPolicy::Required(BOB_SR25519_SS58),
+            },
+            VerifyError::InvalidPayload(EncodeError::MalformedLine),
+        ),
+    ];
+    for (request, expected) in cases {
+        assert_eq!(
+            btauth::verify_request_scratch_len(&request, &bad_sender_headers),
+            Err(expected)
+        );
+        assert_eq!(
+            btauth::verify_request(&request, &bad_sender_headers, &mut scratch),
+            Err(expected)
+        );
+        assert_eq!(scratch, [0xA5_u8; 512]);
+    }
 }

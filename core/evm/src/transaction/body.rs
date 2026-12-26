@@ -169,7 +169,7 @@ impl<'transaction> Body<'transaction> {
 }
 
 /// `total` plus `amount`.
-fn add(total: usize, amount: usize) -> Result<usize, MeasureError> {
+pub(crate) fn add(total: usize, amount: usize) -> Result<usize, MeasureError> {
     total.checked_add(amount).ok_or(MeasureError::LengthOverflow)
 }
 

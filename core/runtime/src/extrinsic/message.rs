@@ -245,6 +245,38 @@ pub fn write_transaction(
     )
 }
 
+/// Formats the signing message of the transaction `payload` into a caller sink of capacity
+/// `output_len` bytes, invoking `write(offset, chunk)` only after confirming the full message fits.
+pub fn write_transaction_with<F: FnMut(usize, &[u8])>(
+    payload: &Payload<'_>,
+    output_len: usize,
+    mut write: F,
+) -> Result<usize, TransactionMessageError> {
+    let total = payload.byte_len().ok_or(TransactionMessageError::TooLarge)?;
+    let parts = payload.parts();
+    if is_direct(total) {
+        if output_len < total {
+            return Err(TransactionMessageError::OutputTooSmall { required: total });
+        }
+        let mut offset: usize = 0;
+        for part in parts {
+            if !part.is_empty() {
+                write(offset, part);
+                // reason: `total <= MAX_SIGNING_MESSAGE_BYTES` is checked above.
+                offset = offset.saturating_add(part.len());
+            }
+        }
+        return Ok(offset);
+    }
+    if output_len < hash::BLAKE2_256_BYTES {
+        return Err(TransactionMessageError::OutputTooSmall { required: hash::BLAKE2_256_BYTES });
+    }
+    let mut digest = [0_u8; hash::BLAKE2_256_BYTES];
+    hash_parts(&parts, &mut digest);
+    write(0, &digest);
+    Ok(hash::BLAKE2_256_BYTES)
+}
+
 /// Writes the signing message of the transaction `payload` to `output`, which always holds it,
 /// and returns it.
 ///

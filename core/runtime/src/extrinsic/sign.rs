@@ -76,13 +76,30 @@ pub fn ed25519_in_view(
     seed: &Seed,
     output: &mut [u8],
 ) -> Result<usize, SignError<ed25519::SignError>> {
-    transaction(
+    ed25519_in_view_with(metadata, payload, seed, output.len(), |required| {
+        output.get_mut(..required)
+    })
+}
+
+/// Signs `payload` with `seed` using a borrowed [`MetadataView`] into a lazily acquired output.
+///
+/// Calls `acquire` only after validation, capacity check against `output_len`, and signing
+/// succeed.
+pub fn ed25519_in_view_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
+    metadata: &MetadataView<'_, '_>,
+    payload: &Payload<'_>,
+    seed: &Seed,
+    output_len: usize,
+    acquire: F,
+) -> Result<usize, SignError<ed25519::SignError>> {
+    transaction_with(
         metadata,
         payload,
         SigningScheme::Ed25519,
         |bytes: &[u8; ed25519::SIGNATURE_BYTES]| MultiSignature::Ed25519(bytes),
         |message, account, signature| ed25519_message(seed, message, account, signature),
-        output,
+        output_len,
+        acquire,
     )
 }
 
@@ -109,7 +126,24 @@ pub fn sr25519_in_view(
     entropy: &[u8; sr25519::ENTROPY_BYTES],
     output: &mut [u8],
 ) -> Result<usize, SignError<sr25519::SignError>> {
-    transaction(
+    sr25519_in_view_with(metadata, payload, keypair, entropy, output.len(), |required| {
+        output.get_mut(..required)
+    })
+}
+
+/// Signs `payload` with `keypair` using a borrowed [`MetadataView`] into a lazily acquired output.
+///
+/// Calls `acquire` only after validation, capacity check against `output_len`, and signing
+/// succeed.
+pub fn sr25519_in_view_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
+    metadata: &MetadataView<'_, '_>,
+    payload: &Payload<'_>,
+    keypair: &Keypair,
+    entropy: &[u8; sr25519::ENTROPY_BYTES],
+    output_len: usize,
+    acquire: F,
+) -> Result<usize, SignError<sr25519::SignError>> {
+    transaction_with(
         metadata,
         payload,
         SigningScheme::Sr25519,
@@ -117,7 +151,8 @@ pub fn sr25519_in_view(
         |message, account, signature| {
             sr25519_message(keypair, entropy, message, account, signature)
         },
-        output,
+        output_len,
+        acquire,
     )
 }
 
@@ -142,13 +177,31 @@ pub fn ecdsa_in_view(
     private_key: &PrivateKey,
     output: &mut [u8],
 ) -> Result<usize, SignError<ecdsa::SignError>> {
-    transaction(
+    ecdsa_in_view_with(metadata, payload, private_key, output.len(), |required| {
+        output.get_mut(..required)
+    })
+}
+
+/// Signs `payload` with `private_key` using a borrowed [`MetadataView`] into a lazily acquired
+/// output.
+///
+/// Calls `acquire` only after validation, capacity check against `output_len`, and signing
+/// succeed.
+pub fn ecdsa_in_view_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
+    metadata: &MetadataView<'_, '_>,
+    payload: &Payload<'_>,
+    private_key: &PrivateKey,
+    output_len: usize,
+    acquire: F,
+) -> Result<usize, SignError<ecdsa::SignError>> {
+    transaction_with(
         metadata,
         payload,
         SigningScheme::Ecdsa,
         |bytes: &[u8; ecdsa::SIGNATURE_BYTES]| MultiSignature::Ecdsa(bytes),
         |message, account, signature| ecdsa_message(private_key, message, account, signature),
-        output,
+        output_len,
+        acquire,
     )
 }
 
@@ -274,42 +327,51 @@ pub fn verify_ecdsa(
 }
 
 /// Signs `payload` with the signature that `sign` writes for the signing message, of `scheme`,
-/// and writes the signed extrinsic to `output`.
-fn transaction<
+/// and writes the signed extrinsic into the buffer `acquire` returns after signing succeeds.
+fn transaction_with<
+    'output,
     const N: usize,
     E,
     F: FnOnce(&[u8], &mut [u8; ss58::ACCOUNT_ID_BYTES], &mut [u8; N]) -> Result<(), E>,
+    A: FnOnce(usize) -> Option<&'output mut [u8]>,
 >(
     metadata: &MetadataView<'_, '_>,
     payload: &Payload<'_>,
     scheme: SigningScheme,
     multi_signature: fn(&[u8; N]) -> MultiSignature<'_>,
     sign: F,
-    output: &mut [u8],
+    output_len: usize,
+    acquire: A,
 ) -> Result<usize, SignError<E>> {
     let signed = SignedExtensions::validate_in_view(metadata, payload.extension, payload.implicit)
         .map_err(SignError::InvalidSignedExtensions)?;
     walk::validate(metadata, metadata.call_ty(), payload.call).map_err(SignError::InvalidCall)?;
     let validated = signed.payload(payload.call);
-    let mut message = Zeroizing::new(SecretBytes::<{ extrinsic::MAX_SIGNING_MESSAGE_BYTES }>::ZERO);
-    let signed_message = message::write_transaction_fixed(&validated, message.expose_secret_mut())
-        .ok_or(SignError::TooLarge)?;
     let address_tag =
         encoding::address_tag_in_view(metadata).map_err(SignError::InvalidAddressTag)?;
     let signature_tag = encoding::signature_tag_in_view(metadata, scheme)
         .map_err(SignError::InvalidSignatureTag)?;
+    let lengths = Lengths::signed(scheme, validated.extension.len(), validated.call.len())
+        .ok_or(SignError::TooLarge)?;
+    if output_len < lengths.output() {
+        return Err(SignError::OutputTooSmall { required: lengths.output() });
+    }
+    let mut message = Zeroizing::new(SecretBytes::<{ extrinsic::MAX_SIGNING_MESSAGE_BYTES }>::ZERO);
+    let signed_message = message::write_transaction_fixed(&validated, message.expose_secret_mut())
+        .ok_or(SignError::TooLarge)?;
     let mut account_id = Zeroizing::new(SecretBytes::<{ ss58::ACCOUNT_ID_BYTES }>::ZERO);
     let mut signature = Zeroizing::new(SecretBytes::<N>::ZERO);
     sign(signed_message, account_id.expose_secret_mut(), signature.expose_secret_mut())
         .map_err(SignError::Sign)?;
+    let Some(output) = acquire(lengths.output()) else {
+        return Err(SignError::OutputTooSmall { required: lengths.output() });
+    };
     let signer = Signer {
         address_tag,
         account_id: account_id.expose_secret(),
         signature_tag,
         signature: multi_signature(signature.expose_secret()),
     };
-    let lengths = Lengths::signed(scheme, validated.extension.len(), validated.call.len())
-        .ok_or(SignError::TooLarge)?;
     signed::write(lengths, &signer, validated.extension, validated.call, output)
         .map_err(|WriteError::OutputTooSmall { required }| SignError::OutputTooSmall { required })
 }

@@ -9,9 +9,7 @@ use zeroize::Zeroizing;
 
 use crate::rlp::{self, DecodeError, Item};
 use crate::transaction::field::{self, Field};
-use crate::transaction::item::{
-    self, AccessList, AccessListError, AuthorizationList, AuthorizationListError, FieldError,
-};
+use crate::transaction::item::{self, AccessListError, AuthorizationListError, FieldError};
 use crate::{h160, transaction};
 
 /// The smallest v of an EIP-155 signature: chain id 1 and recovery id 0.
@@ -108,12 +106,12 @@ fn legacy(
     rest = field(rest, item::bytes)?;
     let unsigned_fields = consumed(payload, rest)?;
     let (v_item, rest) = required(rest)?;
-    let v_bytes = item::big_endian(&v_item).map_err(malformed)?;
+    let v_bytes = item::integer_bytes(&v_item).map_err(malformed)?;
     let (r_item, rest) = required(rest)?;
     let r_scalar = scalar_of(&r_item)?;
     let (s_item, rest) = required(rest)?;
     let s_scalar = low_s(&s_item)?;
-    let v_value = small_integer(&v_bytes);
+    let v_value = small_integer(v_bytes);
     if !rest.is_empty() || v_value.is_some_and(|value| value < MIN_EIP155_V) {
         // The rest is decoded first, so a malformed trailing item reports its RLP error.
         let _: Option<(Item<'_>, &[u8])> = next_item(rest)?;
@@ -136,6 +134,9 @@ fn legacy(
         .checked_add(chain.len())
         .and_then(|len| len.checked_add(LEGACY_HASH_TAIL.len()))
         .ok_or(RecoverSenderError::MalformedTransaction)?;
+    if r_scalar.is_zero() || s_scalar.is_zero() {
+        return Err(RecoverSenderError::InvalidSignature);
+    }
     let mut keccak = Keccak256::EMPTY;
     keccak.update_public(rlp::list_prefix(payload_len).as_bytes());
     keccak.update_public(unsigned_fields);
@@ -170,12 +171,12 @@ fn typed(
     rest = field(rest, item::address)?;
     rest = field(rest, item::integer_bytes)?;
     rest = field(rest, item::bytes)?;
-    let (access_list, after_access) = encoded_list(rest)?;
+    let (access_entries, after_access) = list_payload(rest)?;
     rest = after_access;
-    let mut authorization_list: &[u8] = &[];
+    let mut authorization_entries: Option<&[u8]> = None;
     if transaction_type == transaction::EIP7702_TYPE {
-        let (encoded_authorizations, after_authorizations) = encoded_list(rest)?;
-        authorization_list = encoded_authorizations;
+        let (entries, after_authorizations) = list_payload(rest)?;
+        authorization_entries = Some(entries);
         rest = after_authorizations;
     }
     let unsigned_fields = consumed(payload, rest)?;
@@ -188,11 +189,14 @@ fn typed(
     if next_item(rest)?.is_some() {
         return Err(RecoverSenderError::MalformedTransaction);
     }
-    let _: AccessList<'_> =
-        item::access_list(access_list).map_err(RecoverSenderError::InvalidAccessList)?;
-    if transaction_type == transaction::EIP7702_TYPE {
-        let _: AuthorizationList<'_> = item::authorization_list(authorization_list)
+    let _: item::AccessList<'_> = item::validate_access_list_entries(access_entries)
+        .map_err(RecoverSenderError::InvalidAccessList)?;
+    if let Some(entries) = authorization_entries {
+        let _: item::AuthorizationList<'_> = item::validate_authorization_list_entries(entries)
             .map_err(RecoverSenderError::InvalidAuthorizationList)?;
+    }
+    if r_scalar.is_zero() || s_scalar.is_zero() {
+        return Err(RecoverSenderError::InvalidSignature);
     }
     let mut keccak = Keccak256::EMPTY;
     keccak.update_public(&[transaction_type]);
@@ -233,11 +237,11 @@ fn field<'input, T>(
     Ok(after)
 }
 
-/// The whole encoding of the list at the front of `rest`, and the bytes after it.
-fn encoded_list(rest: &[u8]) -> Result<(&[u8], &[u8]), RecoverSenderError> {
+/// The payload of the list at the front of `rest`, and the bytes after it.
+fn list_payload(rest: &[u8]) -> Result<(&[u8], &[u8]), RecoverSenderError> {
     let (item, after) = required(rest)?;
-    let Item::List(_) = item else { return Err(RecoverSenderError::MalformedTransaction) };
-    Ok((consumed(rest, after)?, after))
+    let Item::List(entries) = item else { return Err(RecoverSenderError::MalformedTransaction) };
+    Ok((entries, after))
 }
 
 /// The bytes of `whole` before its suffix `rest`; a `rest` longer than `whole` reads as a
@@ -265,14 +269,14 @@ fn low_s(item: &Item<'_>) -> Result<Scalar, RecoverSenderError> {
     Ok(s_scalar)
 }
 
-/// The value of the 32 big-endian bytes `bytes` when it fits a `u128`.
-fn small_integer(bytes: &[u8; field::MAX_FIELD_BYTES]) -> Option<u128> {
+/// The value of the canonical big-endian bytes `bytes` when it fits a `u128`.
+fn small_integer(bytes: &[u8]) -> Option<u128> {
+    if bytes.len() > size_of::<u128>() {
+        return None;
+    }
     let mut value: u128 = 0;
-    for byte in bytes {
-        if value.leading_zeros() < u8::BITS {
-            return None;
-        }
-        value = (value << u8::BITS) | u128::from(*byte);
+    for &byte in bytes {
+        value = (value << u8::BITS) | u128::from(byte);
     }
     Some(value)
 }
@@ -355,11 +359,62 @@ mod tests {
 
     #[test]
     fn small_integer_holds_values_below_two_to_the_128() {
-        let mut bytes = [0_u8; field::MAX_FIELD_BYTES];
-        bytes[16..].fill(0xFF);
-        assert_eq!(small_integer(&bytes), Some(u128::MAX));
-        bytes[15] = 1;
-        assert_eq!(small_integer(&bytes), None);
+        assert_eq!(small_integer(&[]), Some(0));
+        assert_eq!(small_integer(&[0xFF; 16]), Some(u128::MAX));
+        let mut overflow = [0_u8; 17];
+        overflow[0] = 1;
+        assert_eq!(small_integer(&overflow), None);
+    }
+
+    #[test]
+    fn zero_signature_scalars_preserve_precedence_and_fail_as_invalid_signature() {
+        // Valid typed 0x02 transaction with r = 0 (0x80) and s = 1 (0x01): InvalidSignature.
+        let zero_r = [
+            transaction::EIP1559_TYPE,
+            0xCC,
+            0x01,
+            0x80,
+            0x80,
+            0x80,
+            0x80,
+            0x80,
+            0x80,
+            0x80,
+            0xC0,
+            0x80,
+            0x80,
+            0x01,
+        ];
+        assert_eq!(recover(&zero_r), Err(RecoverSenderError::InvalidSignature));
+
+        // Same with an invalid access list entry: InvalidAccessList still precedes zero r.
+        let zero_r_bad_access = [
+            transaction::EIP1559_TYPE,
+            0xCD,
+            0x01,
+            0x80,
+            0x80,
+            0x80,
+            0x80,
+            0x80,
+            0x80,
+            0x80,
+            0xC1,
+            0x80,
+            0x80,
+            0x80,
+            0x01,
+        ];
+        assert_eq!(
+            recover(&zero_r_bad_access),
+            Err(RecoverSenderError::InvalidAccessList(AccessListError::InvalidAccessList))
+        );
+
+        // Legacy with v = 37, r = 1, s = 0: InvalidSignature; with v = 36, MalformedTransaction.
+        let legacy_zero_s = [0xC9, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x25, 0x01, 0x80];
+        assert_eq!(recover(&legacy_zero_s), Err(RecoverSenderError::InvalidSignature));
+        let legacy_bad_v_zero_s = [0xC9, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x24, 0x01, 0x80];
+        assert_eq!(recover(&legacy_bad_v_zero_s), Err(RecoverSenderError::MalformedTransaction));
     }
 
     #[test]

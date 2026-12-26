@@ -94,8 +94,8 @@ pub fn recover(
     signature: &[u8; ecdsa::SIGNATURE_BYTES],
 ) -> Result<[u8; h160::ADDRESS_BYTES], RecoverAddressError> {
     let (r_bytes, s_bytes, v_byte) = signature::split(signature);
-    let r_scalar = Scalar::decode(&r_bytes).map_err(RecoverAddressError::InvalidScalar)?;
-    let s_scalar = Scalar::decode(&s_bytes).map_err(RecoverAddressError::InvalidScalar)?;
+    let r_scalar = Scalar::decode(r_bytes).map_err(RecoverAddressError::InvalidScalar)?;
+    let s_scalar = Scalar::decode(s_bytes).map_err(RecoverAddressError::InvalidScalar)?;
     let recovery_id = v_byte.checked_sub(V_OFFSET).unwrap_or(v_byte);
     let hash = message_hash(hotkey, block_number);
     let public_key = Zeroizing::new(

@@ -133,10 +133,8 @@ fn identified<'bytes, V: IdentifiedExtensions<'bytes> + ?Sized>(
     identifier: &[u8],
 ) -> Result<IdentifiedExtension<'bytes>, EncodeError> {
     let mut found = None;
-    let mut index: usize = 0;
-    // Bound: each pass increments `index` until `values.at(index)` reaches `values.count()`.
-    while let Some(value) = values.at(index) {
-        index = index.saturating_add(1);
+    for index in 0..values.count() {
+        let Some(value) = values.at(index) else { break };
         if value.identifier != identifier {
             continue;
         }
