@@ -190,10 +190,22 @@ const fn converged_lanes(lanes: &[u64; LANES]) -> u64 {
 }
 
 /// One round of a lane over one input word.
+#[cfg(target_pointer_width = "64")]
+const fn round(accumulator: u64, word: u64) -> u64 {
+    round_body(accumulator, word)
+}
+
+/// One round of a lane over one input word.
+#[cfg(not(target_pointer_width = "64"))]
 // reason: keeps the 64-bit multiply-rotate-multiply in registers and stops LLVM from unrolling
 // eight copies across `consume`, `merge`, and `finalize_tail` on 32-bit targets.
 #[inline(never)]
 const fn round(accumulator: u64, word: u64) -> u64 {
+    round_body(accumulator, word)
+}
+
+/// Shared body of [`round`].
+const fn round_body(accumulator: u64, word: u64) -> u64 {
     accumulator
         .wrapping_add(word.wrapping_mul(PRIME_2))
         .rotate_left(ROUND_ROTATION)
@@ -201,8 +213,20 @@ const fn round(accumulator: u64, word: u64) -> u64 {
 }
 
 /// Folds a lane into the combined hash.
-// reason: one out-of-line copy shared across the 4 lanes in `converged_lanes`.
+#[cfg(target_pointer_width = "64")]
+const fn merge(accumulator: u64, lane: u64) -> u64 {
+    merge_body(accumulator, lane)
+}
+
+/// Folds a lane into the combined hash.
+#[cfg(not(target_pointer_width = "64"))]
+// reason: one out-of-line copy shared across the 4 lanes in `converged_lanes` on 32-bit targets.
 #[inline(never)]
 const fn merge(accumulator: u64, lane: u64) -> u64 {
+    merge_body(accumulator, lane)
+}
+
+/// Shared body of [`merge`].
+const fn merge_body(accumulator: u64, lane: u64) -> u64 {
     (accumulator ^ round(0, lane)).wrapping_mul(PRIME_1).wrapping_add(PRIME_4)
 }

@@ -224,19 +224,31 @@ fn checksum_byte(entropy: &[u8]) -> u8 {
 /// Writes the mnemonic of `entropy` to the start of `output`, words separated by single spaces,
 /// and returns its length.
 pub fn entropy_to_mnemonic(entropy: &[u8], output: &mut [u8]) -> Result<usize, EntropyError> {
+    entropy_to_mnemonic_with(entropy, output.len(), |offset, bytes| {
+        let _: usize = put(bytes, offset, output);
+    })
+}
+
+/// Formats the mnemonic of `entropy` into a caller sink of capacity `output_len` bytes, invoking
+/// `write(offset, chunk)` only after confirming the full mnemonic fits.
+pub fn entropy_to_mnemonic_with<F: FnMut(usize, &[u8])>(
+    entropy: &[u8],
+    output_len: usize,
+    mut write: F,
+) -> Result<usize, EntropyError> {
     let Some(words) = words_of_entropy_len(entropy.len()) else {
         return Err(EntropyError::InvalidLength);
     };
     let checksum = checksum_byte(entropy);
     let max_possible = words.saturating_mul(MAX_WORD_BYTES.saturating_add(1)).saturating_sub(1);
-    if output.len() < max_possible {
+    if output_len < max_possible {
         let mut required = words.saturating_sub(1);
         let mut start: usize = 0;
         for _ in 0..words {
             required = required.saturating_add(word_len(read_index(entropy, checksum, start)));
             start = start.saturating_add(WORD_BITS);
         }
-        if output.len() < required {
+        if output_len < required {
             return Err(EntropyError::OutputTooSmall { required });
         }
     }
@@ -244,13 +256,13 @@ pub fn entropy_to_mnemonic(entropy: &[u8], output: &mut [u8]) -> Result<usize, E
     let mut start: usize = 0;
     for position in 0..words {
         if position != 0 {
-            if let Some(space) = output.get_mut(written) {
-                *space = SEPARATOR;
-            }
+            write(written, &[SEPARATOR]);
             // reason: a validated mnemonic is at most `MAX_MNEMONIC_BYTES` bytes.
             written = written.saturating_add(1);
         }
-        written = put(word_at(read_index(entropy, checksum, start)), written, output);
+        let word = word_at(read_index(entropy, checksum, start));
+        write(written, word);
+        written = written.saturating_add(word.len());
         start = start.saturating_add(WORD_BITS);
     }
     Ok(written)
@@ -352,25 +364,24 @@ fn word_len(index: u16) -> usize {
 fn word_at(index: u16) -> &'static [u8] {
     let position = usize::from(index & WORD_INDEX_MASK);
     let checkpoint = position >> english::CHECKPOINT_SHIFT;
-    let mut start = usize::from(english::CHECKPOINTS.get(checkpoint).copied().unwrap_or(0));
     let base_byte = (position & !english::CHECKPOINT_MASK) >> 1_u32;
     let target_byte = position >> 1_u32;
+    let mut start = usize::from(english::CHECKPOINTS.get(checkpoint).copied().unwrap_or(0))
+        .wrapping_add(target_byte.wrapping_sub(base_byte).wrapping_mul(2 * english::MIN_WORD_LEN));
     for &packed in english::LENGTHS.get(base_byte..target_byte).unwrap_or(&[]) {
         start = start
-            .saturating_add(usize::from(packed & 0x0F))
-            .saturating_add(usize::from(packed >> 4_u32))
-            .saturating_add(2 * english::MIN_WORD_LEN);
+            .wrapping_add(usize::from(packed & 0x0F))
+            .wrapping_add(usize::from(packed >> 4_u32));
     }
     let last_packed = english::LENGTHS.get(target_byte).copied().unwrap_or(0);
     let len = if (position & 1) == 0 {
-        usize::from(last_packed & 0x0F).saturating_add(english::MIN_WORD_LEN)
+        usize::from(last_packed & 0x0F).wrapping_add(english::MIN_WORD_LEN)
     } else {
-        start = start
-            .saturating_add(usize::from(last_packed & 0x0F))
-            .saturating_add(english::MIN_WORD_LEN);
-        usize::from(last_packed >> 4_u32).saturating_add(english::MIN_WORD_LEN)
+        start =
+            start.wrapping_add(usize::from(last_packed & 0x0F)).wrapping_add(english::MIN_WORD_LEN);
+        usize::from(last_packed >> 4_u32).wrapping_add(english::MIN_WORD_LEN)
     };
-    let end = start.saturating_add(len);
+    let end = start.wrapping_add(len);
     english::TEXT.get(start..end).unwrap_or(&[])
 }
 

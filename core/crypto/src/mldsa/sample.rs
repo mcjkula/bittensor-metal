@@ -1,26 +1,29 @@
 //! Pseudorandom polynomial sampling for FIPS 204 ML-DSA-65 (`ExpandA` / `RejNTTPoly`,
-//! `ExpandS` / `RejBoundedPoly`, `ExpandMask`, and `SampleInBall`), including Subtensor's
-//! consensus-bounded verification samplers (`<= 894` XOF bytes for `RejNTTPoly`, `<= 221` XOF
-//! bytes for `SampleInBall`).
+//! `ExpandS` / `RejBoundedPoly`, `ExpandMask`, and `SampleInBall`) directly over `[u64; 25]`
+//! Keccak sponges, including Subtensor's consensus-bounded verification samplers (`<= 894` XOF
+//! bytes for `RejNTTPoly`, `<= 221` XOF bytes for `SampleInBall`).
 
 use core::slice;
 
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
-use crate::hash::keccak::{self, Shake128, Shake256};
+use crate::hash::keccak;
 use crate::mldsa::poly::Poly;
 use crate::mldsa::{field, pack};
-use crate::wipe::SecretBytes;
+use crate::wipe;
 
 /// Subtensor consensus maximum logical SHAKE128 output bytes per `ExpandA` polynomial (`298 * 3`).
 pub(crate) const REJ_NTT_MAX_BYTES: usize = 894;
 
 /// Maximum 3-byte draws in bounded `RejNTTPoly` (`894 / 3 = 298`).
-const REJ_NTT_MAX_DRAWS: usize = REJ_NTT_MAX_BYTES / THREE_BYTES;
+pub(crate) const REJ_NTT_MAX_DRAWS: usize = REJ_NTT_MAX_BYTES / THREE_BYTES;
 
 /// Subtensor consensus maximum logical SHAKE256 output bytes for `SampleInBall`, including the
 /// initial 8 sign bytes.
 pub(crate) const SAMPLE_IN_BALL_MAX_BYTES: usize = 221;
+
+/// Maximum index-candidate bytes in bounded `SampleInBall` (`221 - 8 = 213`).
+pub(crate) const SAMPLE_IN_BALL_MAX_INDEX_BYTES: usize = SAMPLE_IN_BALL_MAX_BYTES - SIGN_BYTES;
 
 /// Bytes of a public matrix seed `rho`.
 const RHO_BYTES: usize = 32;
@@ -34,311 +37,579 @@ const THREE_BYTES: usize = 3;
 /// Initial sign-bit bytes squeezed by `SampleInBall`.
 const SIGN_BYTES: usize = 8;
 
-/// Chunk size for `SampleInBall` squeezing (small stack buffer, few Keccak squeeze calls).
-const BALL_CHUNK_BYTES: usize = 64;
+/// Bytes in one 64-bit Keccak lane.
+const LANE_BYTES: usize = size_of::<u64>();
 
-/// Chunk size for `ExpandMask`: 20 bytes = 4 five-byte pairs = 8 coefficients (32 iterations = 640
-/// bytes), avoiding a 640-byte stack buffer on Cortex-M33.
-const MASK_CHUNK_BYTES: usize = 20;
+/// Rate of SHAKE128 in 64-bit lanes (`168 / 8 = 21`).
+pub(crate) const SHAKE128_RATE_LANES: usize = keccak::RATE_SHAKE128 / LANE_BYTES;
 
-/// Coefficients unpacked per [`MASK_CHUNK_BYTES`] chunk of `ExpandMask`.
-const MASK_CHUNK_COEFFS: usize = 8;
+/// Rate of SHAKE256 in 64-bit lanes (`136 / 8 = 17`).
+pub(crate) const SHAKE256_RATE_LANES: usize = keccak::RATE_256 / LANE_BYTES;
+
+/// FIPS 202 SHAKE domain-separation suffix byte (`0x1F`).
+const SHAKE_SUFFIX: u8 = 0x1F;
+
+/// Final Keccak padding bit (`0x80` in the top byte of the last rate lane).
+const KECCAK_FINAL_LANE_BIT: u64 = 1_u64 << 63_u32;
+
+/// Bit mask for a 23-bit `CoeffFromThreeBytes` candidate.
+const MASK_23: u64 = 0x007F_FFFF;
+
+/// Bit mask for a 20-bit `ExpandMask` candidate.
+const MASK_20: u64 = 0x000F_FFFF;
+
+/// Bits in one 64-bit Keccak lane.
+const LANE_BITS: u32 = u64::BITS;
+
+/// Bytes in one 64-bit Keccak lane as `u32` for shift calculations.
+const LANE_BYTES_U32: u32 = 8;
+
+/// Nibbles in one 64-bit Keccak lane (`64 / 4 = 16`).
+const LANE_NIBBLES: u32 = LANE_BITS / 4;
+
+/// Bits per `ExpandMask` coefficient (`gamma1 = 2^19`, range `[-2^19 + 1, 2^19]`).
+const MASK_COEFF_BITS: u32 = 20;
+
+/// Bits per pair of `ExpandMask` coefficients (`2 * 20 = 40`).
+const MASK_PAIR_BITS: u32 = 2 * MASK_COEFF_BITS;
+
+/// Coefficient pairs per `ExpandMask` polynomial (`256 / 2 = 128`).
+const MASK_PAIRS: usize = field::N / 2;
+
+/// Candidates extracted from three 64-bit SHAKE128 lanes (`24 / 3 = 8`).
+const NTT_OCT_COEFFS: usize = 8;
 
 /// Exclusive upper bound on accepted nibbles for `eta = 4` (`0..=8` maps to `4..-4`).
 const MAX_ETA4_EXCLUSIVE: u8 = 9;
-
-/// Mask clearing the top bit of the third byte in `CoeffFromThreeBytes`.
-const THREE_BYTE_HIGH_MASK: u8 = 0x7F;
 
 /// Mask for the low nibble of a byte.
 const LOW_NIBBLE_MASK: u8 = 0x0F;
 
 const _: () = assert!(
     REJ_NTT_MAX_BYTES == REJ_NTT_MAX_DRAWS * THREE_BYTES
-        && keccak::RATE_SHAKE128.is_multiple_of(THREE_BYTES),
-    "REJ_NTT_MAX_BYTES and SHAKE128 rate are exact multiples of 3 bytes"
+        && SHAKE128_RATE_LANES * LANE_BYTES == keccak::RATE_SHAKE128
+        && SHAKE128_RATE_LANES.is_multiple_of(3)
+        && SHAKE256_RATE_LANES * LANE_BYTES == keccak::RATE_256,
+    "Keccak rates and consensus draw budgets align with 64-bit lanes"
 );
 
-/// Byte source abstraction for bounded samplers so tests can exercise exact budget boundaries.
-pub(crate) trait ByteSource {
-    /// Fills `output` with the next logical XOF bytes.
-    fn fill(&mut self, output: &mut [u8]);
+/// Controls whether a fused sampler overwrites or accumulates into its destination polynomial.
+#[derive(Clone, Copy)]
+pub(crate) enum PolyWrite {
+    /// Overwrites each destination coefficient (`dst = term`).
+    Assign,
+    /// Accumulates into each destination coefficient (`dst += term`).
+    AddAssign,
 }
 
-impl<const RATE: usize> ByteSource for keccak::KeccakReader<RATE> {
-    fn fill(&mut self, output: &mut [u8]) {
-        self.squeeze(output);
+/// Zero-copy source of little-endian Keccak rate blocks (`21` lanes for SHAKE128, `17` lanes for
+/// SHAKE256) so tests can exercise exact consensus budget boundaries without copying.
+pub(crate) trait BlockSource {
+    /// Advances the source to the next rate block.
+    fn advance(&mut self);
+
+    /// Borrows the current rate block's little-endian 64-bit lanes.
+    fn block(&self) -> &[u64];
+}
+
+/// Secret 25-lane Keccak state wiped through [`wipe::u64s`] when wrapped in [`Zeroizing`].
+struct SecretLanes {
+    /// The 25 little-endian 64-bit Keccak lanes.
+    lanes: [u64; keccak::LANES],
+}
+
+impl SecretLanes {
+    /// An all-zero Keccak state.
+    const ZERO: Self = Self { lanes: [0_u64; keccak::LANES] };
+}
+
+impl Zeroize for SecretLanes {
+    fn zeroize(&mut self) {
+        wipe::u64s(&mut self.lanes);
     }
 }
 
-/// Decodes a 23-bit candidate from 3 bytes (`CoeffFromThreeBytes`, FIPS 204 Algorithm 14),
-/// returning `Some(coeff)` when `coeff < q`.
-const fn coeff_from_three_bytes(triple: [u8; THREE_BYTES]) -> Option<i32> {
-    let [b0, b1, b2] = triple;
-    let value = i32::from_le_bytes([b0, b1, b2 & THREE_BYTE_HIGH_MASK, 0]);
-    if value < field::MODULUS { Some(value) } else { None }
+/// Direct public SHAKE128 sponge over `[u64; 25]` using [`keccak::permute_public`].
+struct PublicShake128 {
+    /// The 25 little-endian 64-bit Keccak lanes.
+    lanes: [u64; keccak::LANES],
 }
 
-/// Consumes 3-byte candidates from `block` into `slots`, returning `true` once 256 are accepted.
-fn absorb_ntt_triples(block: &[u8], slots: &mut slice::IterMut<'_, i32>) -> bool {
-    let (triples, _) = block.as_chunks::<THREE_BYTES>();
-    for &triple in triples {
-        if let Some(coeff) = coeff_from_three_bytes(triple)
-            && let Some(slot) = slots.next()
-        {
-            *slot = coeff;
-            if slots.len() == 0 {
-                return true;
+impl PublicShake128 {
+    /// Initializes a padded SHAKE128 sponge for `rho || [col, row]` (`34` bytes `< 168`).
+    fn from_rho(rho: &[u8; RHO_BYTES], col: u8, row: u8) -> Self {
+        let mut lanes = [0_u64; keccak::LANES];
+        let (rho_words, _) = rho.as_chunks::<LANE_BYTES>();
+        // reason: `rho` is 32 bytes (4 lanes), which fits within the first 4 of 25 Keccak lanes.
+        for (lane, &word) in lanes.iter_mut().zip(rho_words) {
+            *lane = u64::from_le_bytes(word);
+        }
+        lanes[4] = u64::from_le_bytes([col, row, SHAKE_SUFFIX, 0, 0, 0, 0, 0]);
+        lanes[SHAKE128_RATE_LANES - 1] |= KECCAK_FINAL_LANE_BIT;
+        Self { lanes }
+    }
+}
+
+impl BlockSource for PublicShake128 {
+    fn advance(&mut self) {
+        keccak::permute_public(&mut self.lanes);
+    }
+
+    fn block(&self) -> &[u64] {
+        &self.lanes[..SHAKE128_RATE_LANES]
+    }
+}
+
+/// Direct public SHAKE256 sponge over `[u64; 25]` using [`keccak::permute_public`].
+struct PublicShake256 {
+    /// The 25 little-endian 64-bit Keccak lanes.
+    lanes: [u64; keccak::LANES],
+}
+
+impl PublicShake256 {
+    /// Initializes a padded SHAKE256 sponge for `c_tilde` (`48` bytes `< 136`).
+    fn from_c_tilde(c_tilde: &[u8; field::C_TILDE_BYTES]) -> Self {
+        let mut lanes = [0_u64; keccak::LANES];
+        load_c_tilde_lanes(c_tilde, &mut lanes);
+        Self { lanes }
+    }
+}
+
+impl BlockSource for PublicShake256 {
+    fn advance(&mut self) {
+        keccak::permute_public(&mut self.lanes);
+    }
+
+    fn block(&self) -> &[u64] {
+        &self.lanes[..SHAKE256_RATE_LANES]
+    }
+}
+
+/// Direct secret SHAKE256 sponge wrapped in [`Zeroizing`] using [`keccak::permute_secret`].
+struct SecretShake256 {
+    /// Zeroized 25-lane Keccak state.
+    state: Zeroizing<SecretLanes>,
+}
+
+impl SecretShake256 {
+    /// Initializes a padded secret SHAKE256 sponge for `c_tilde` (`48` bytes `< 136`).
+    fn from_c_tilde(c_tilde: &[u8; field::C_TILDE_BYTES]) -> Self {
+        let mut state = Zeroizing::new(SecretLanes::ZERO);
+        load_c_tilde_lanes(c_tilde, &mut state.lanes);
+        Self { state }
+    }
+}
+
+impl BlockSource for SecretShake256 {
+    fn advance(&mut self) {
+        keccak::permute_secret(&mut self.state.lanes);
+    }
+
+    fn block(&self) -> &[u64] {
+        &self.state.lanes[..SHAKE256_RATE_LANES]
+    }
+}
+
+/// Loads `c_tilde` (`48` bytes = 6 lanes) and SHAKE256 padding into zeroed `lanes`.
+fn load_c_tilde_lanes(c_tilde: &[u8; field::C_TILDE_BYTES], lanes: &mut [u64; keccak::LANES]) {
+    let (words, _) = c_tilde.as_chunks::<LANE_BYTES>();
+    // reason: `c_tilde` is 48 bytes (6 lanes), fitting in the leading 6 of 25 Keccak lanes.
+    for (lane, &word) in lanes.iter_mut().zip(words) {
+        *lane = u64::from_le_bytes(word);
+    }
+    lanes[6] = u64::from(SHAKE_SUFFIX);
+    lanes[SHAKE256_RATE_LANES - 1] |= KECCAK_FINAL_LANE_BIT;
+}
+
+/// Loads `seed || nonce.to_le_bytes()` (`66` bytes `< 136`) and SHAKE256 padding into zeroed
+/// `lanes`.
+fn load_seed64_nonce_lanes(
+    seed: &[u8; SEED_64_BYTES],
+    nonce: u16,
+    lanes: &mut [u64; keccak::LANES],
+) {
+    let (words, _) = seed.as_chunks::<LANE_BYTES>();
+    // reason: `seed` is 64 bytes (8 lanes), fitting in the leading 8 of 25 Keccak lanes.
+    for (lane, &word) in lanes.iter_mut().zip(words) {
+        *lane = u64::from_le_bytes(word);
+    }
+    let [nonce_low, nonce_high] = nonce.to_le_bytes();
+    lanes[8] = u64::from_le_bytes([nonce_low, nonce_high, SHAKE_SUFFIX, 0, 0, 0, 0, 0]);
+    lanes[SHAKE256_RATE_LANES - 1] |= KECCAK_FINAL_LANE_BIT;
+}
+
+/// Extracts eight 23-bit `CoeffFromThreeBytes` candidates from three little-endian Keccak lanes.
+const fn extract_ntt_oct(w0: u64, w1: u64, w2: u64) -> [i32; NTT_OCT_COEFFS] {
+    [
+        crate::cast::truncate_u64_to_u32(w0 & MASK_23).cast_signed(),
+        crate::cast::truncate_u64_to_u32((w0 >> 24_u32) & MASK_23).cast_signed(),
+        crate::cast::truncate_u64_to_u32(((w0 >> 48_u32) | (w1 << 16_u32)) & MASK_23).cast_signed(),
+        crate::cast::truncate_u64_to_u32((w1 >> 8_u32) & MASK_23).cast_signed(),
+        crate::cast::truncate_u64_to_u32((w1 >> 32_u32) & MASK_23).cast_signed(),
+        crate::cast::truncate_u64_to_u32(((w1 >> 56_u32) | (w2 << 8_u32)) & MASK_23).cast_signed(),
+        crate::cast::truncate_u64_to_u32((w2 >> 16_u32) & MASK_23).cast_signed(),
+        crate::cast::truncate_u64_to_u32((w2 >> 40_u32) & MASK_23).cast_signed(),
+    ]
+}
+
+/// Feeds one 8-candidate oct into `accept`, returning `Some(true)` once 256 coefficients are
+/// filled, `Some(false)` on budget exhaustion, or `None` to continue.
+fn absorb_ntt_oct<F: FnMut(i32)>(
+    oct: &[i32; NTT_OCT_COEFFS],
+    accepted: &mut usize,
+    remaining_draws: &mut usize,
+    accept: &mut F,
+) -> Option<bool> {
+    for &candidate in oct {
+        if *remaining_draws == 0 {
+            return Some(false);
+        }
+        *remaining_draws = remaining_draws.saturating_sub(1);
+        if candidate < field::MODULUS {
+            accept(candidate);
+            *accepted = accepted.wrapping_add(1);
+            if *accepted == field::N {
+                return Some(true);
             }
         }
     }
-    slots.len() == 0
+    None
 }
 
-/// Samples one matrix entry `A_hat[row][col]` with FIPS 204 Algorithm 30 (`RejNTTPoly`) for
-/// keygen and signing, absorbing `rho || [col, row]` into SHAKE128.
-// reason: stack-frame barrier keeping the 168-byte SHAKE128 block and sponge out of keygen and
-// sign loop frames.
-#[inline(never)]
-pub(crate) fn rej_ntt_poly_unbounded(rho: &[u8; RHO_BYTES], col: u8, row: u8, output: &mut Poly) {
-    let mut xof = Shake128::EMPTY;
-    xof.update(rho);
-    xof.update(&[col, row]);
-    let mut reader = xof.reader();
-    let mut block = [0_u8; keccak::RATE_SHAKE128];
-    let mut slots = output.coefficients_mut().iter_mut();
-    // Bound: none in FIPS 204. Each pass squeezes 56 three-byte candidates, each rejected with
-    // probability `8191 / 8388608 < 10^-3`, so 5 blocks fill 256 coefficients for almost all seeds.
-    while slots.len() != 0 {
-        reader.squeeze(&mut block);
-        if absorb_ntt_triples(&block, &mut slots) {
-            break;
+/// Unified `RejNTTPoly` stream consuming at most `max_draws` 3-byte candidates from `source` and
+/// passing each accepted coefficient (`< q`) to `accept`. Returns `false` on budget exhaustion.
+pub(crate) fn rej_ntt_stream<S: BlockSource, F: FnMut(i32)>(
+    source: &mut S,
+    max_draws: usize,
+    mut accept: F,
+) -> bool {
+    let mut accepted: usize = 0;
+    let mut remaining_draws = max_draws;
+    // Bound: bounded verification caps `remaining_draws` at `REJ_NTT_MAX_DRAWS = 298` (at most 6
+    // blocks); unbounded callers follow FIPS 204 (`< 10^-3` reject probability per triple).
+    while accepted < field::N {
+        if remaining_draws == 0 {
+            return false;
+        }
+        source.advance();
+        let (triples, _) = source.block().as_chunks::<3>();
+        for &[w0, w1, w2] in triples {
+            let oct = extract_ntt_oct(w0, w1, w2);
+            if let Some(done) =
+                absorb_ntt_oct(&oct, &mut accepted, &mut remaining_draws, &mut accept)
+            {
+                return done;
+            }
         }
     }
+    true
 }
 
-/// Samples one matrix entry `A_hat[row][col]` under Subtensor's consensus bound (`<= 894` logical
-/// SHAKE128 bytes = 298 three-byte draws), returning `false` if the budget is exhausted.
-// reason: stack-frame barrier keeping the 168-byte SHAKE128 block and sponge out of verify's frame.
+/// Streams `A_hat[row][col]` from `source`, multiplying by `factor` and assigning or accumulating
+/// into `output` without a scratch polynomial.
+fn rej_ntt_mul_from_source<S: BlockSource>(
+    source: &mut S,
+    max_draws: usize,
+    factor: &Poly,
+    write_mode: PolyWrite,
+    output: &mut Poly,
+) -> bool {
+    let keep_mask: i32 = match write_mode {
+        PolyWrite::Assign => 0_i32,
+        PolyWrite::AddAssign => -1_i32,
+    };
+    // reason: both polynomials hold `N = 256` coefficients by their type.
+    let mut pairs = output.coefficients_mut().iter_mut().zip(factor.coefficients());
+    rej_ntt_stream(source, max_draws, |coeff| {
+        if let Some((slot, &rhs)) = pairs.next() {
+            // reason: at most 6 Montgomery products in `(-q, q)` are summed, staying in `(-6q, 6q)`.
+            *slot = (*slot & keep_mask).wrapping_add(field::montgomery_multiply(coeff, rhs));
+        }
+    })
+}
+
+/// Streams `A_hat[row][col]` (FIPS 204 Algorithm 30, unbounded) directly from a public SHAKE128
+/// sponge, multiplying by `factor` and assigning (`col == 0`) or accumulating (`col > 0`) into
+/// `output`.
+// reason: stack-frame barrier keeping the 200-byte SHAKE128 sponge out of keygen and sign loop
+// frames.
 #[inline(never)]
-pub(crate) fn rej_ntt_poly_bounded(
+pub(crate) fn rej_ntt_poly_unbounded_mul(
     rho: &[u8; RHO_BYTES],
     col: u8,
     row: u8,
+    factor: &Poly,
+    write_mode: PolyWrite,
     output: &mut Poly,
-) -> bool {
-    let mut xof = Shake128::EMPTY;
-    xof.update(rho);
-    xof.update(&[col, row]);
-    let mut reader = xof.reader();
-    rej_ntt_poly_bounded_from_source(&mut reader, output)
+) {
+    let mut sponge = PublicShake128::from_rho(rho, col, row);
+    let _ = rej_ntt_mul_from_source(&mut sponge, usize::MAX, factor, write_mode, output);
 }
 
-/// Core bounded `RejNTTPoly` reading at most [`REJ_NTT_MAX_BYTES`] bytes from `source`.
-pub(crate) fn rej_ntt_poly_bounded_from_source<S: ByteSource>(
-    source: &mut S,
+/// Streams `A_hat[row][col]` under Subtensor's consensus bound (`<= 894` logical SHAKE128 bytes =
+/// 298 draws) and accumulates `A_hat[row][col] * factor` into `output`, returning `false` on
+/// exhaustion.
+// reason: stack-frame barrier keeping the 200-byte SHAKE128 sponge out of verify's frame.
+#[inline(never)]
+pub(crate) fn rej_ntt_poly_bounded_mul_add(
+    rho: &[u8; RHO_BYTES],
+    col: u8,
+    row: u8,
+    factor: &Poly,
     output: &mut Poly,
 ) -> bool {
-    let mut block = [0_u8; keccak::RATE_SHAKE128];
-    let mut slots = output.coefficients_mut().iter_mut();
-    let mut remaining = REJ_NTT_MAX_BYTES;
-    // Bound: `remaining` decreases by at least 3 bytes per pass, at most 6 passes (`894` bytes).
-    while remaining != 0 && slots.len() != 0 {
-        let take = remaining.min(block.len());
-        let Some(slice) = block.get_mut(..take) else { return false };
-        source.fill(slice);
-        remaining = remaining.saturating_sub(take);
-        if absorb_ntt_triples(slice, &mut slots) {
+    let mut sponge = PublicShake128::from_rho(rho, col, row);
+    rej_ntt_mul_from_source(&mut sponge, REJ_NTT_MAX_DRAWS, factor, PolyWrite::AddAssign, output)
+}
+
+/// Consumes 16 nibbles from one Keccak lane, writing accepted pairs into `coeffs` and `packed`,
+/// and returns `true` once all 128 pairs are filled.
+fn absorb_eta_lane(
+    raw_lane: u64,
+    keep_mask: i32,
+    pending_low: &mut Option<u8>,
+    coeffs: &mut slice::IterMut<'_, [i32; 2]>,
+    packed: &mut slice::IterMut<'_, u8>,
+) -> bool {
+    let mut lane = raw_lane;
+    for _ in 0..LANE_NIBBLES {
+        let [low_byte, ..] = lane.to_le_bytes();
+        let nibble = low_byte & LOW_NIBBLE_MASK;
+        lane >>= 4_u32;
+        if nibble >= MAX_ETA4_EXCLUSIVE {
+            continue;
+        }
+        let existing = *pending_low;
+        let Some(low_nibble) = existing else {
+            *pending_low = Some(nibble);
+            continue;
+        };
+        *pending_low = None;
+        if let (Some([first, second]), Some(packed_slot)) = (coeffs.next(), packed.next()) {
+            // reason: nibbles lie in `[0, 8]`, so `4 - nibble` lies in `[-4, 4]`, and adding into
+            // an `inverse_ntt()` coefficient in `(-q, q)` never wraps.
+            *first =
+                (*first & keep_mask).wrapping_add(field::ETA.wrapping_sub(i32::from(low_nibble)));
+            *second =
+                (*second & keep_mask).wrapping_add(field::ETA.wrapping_sub(i32::from(nibble)));
+            *packed_slot = low_nibble | (nibble << 4_u32);
+        }
+        if coeffs.len() == 0 {
             return true;
         }
     }
-    slots.len() == 0
+    false
 }
 
 /// Samples one secret polynomial `s1[r]` or `s2[r]` with FIPS 204 Algorithm 31 (`RejBoundedPoly`,
-/// `eta = 4`), absorbing `rho_prime || nonce.to_le_bytes()` into SHAKE256.
-// reason: stack-frame barrier keeping the secret SHAKE256 sponge and 136-byte rate buffer out of
-// keygen's frame.
+/// `eta = 4`), packing accepted nibble pairs directly into `output_packed` while writing (`s1`) or
+/// adding (`s2`) `4 - nibble` into `output_poly`.
+// reason: stack-frame barrier keeping the 200-byte secret SHAKE256 sponge out of keygen's frame.
 #[inline(never)]
-pub(crate) fn rej_bounded_poly(rho_prime: &[u8; SEED_64_BYTES], nonce: u16, output: &mut Poly) {
-    let mut xof = Zeroizing::new(Shake256::EMPTY);
-    xof.update(rho_prime);
-    xof.update(&nonce.to_le_bytes());
-    let mut reader = Zeroizing::new(xof.reader());
-    let mut block = Zeroizing::new(SecretBytes::<{ keccak::RATE_256 }>::ZERO);
-    let mut slots = output.coefficients_mut().iter_mut();
-    // Bound: none in FIPS 204. Each pass squeezes 272 nibbles, each accepted with probability 9/16,
-    // so 2-3 blocks fill all 256 coefficients in virtually every case.
-    while slots.len() != 0 {
-        reader.squeeze(block.expose_secret_mut());
-        for &byte in block.expose_secret() {
-            accept_eta4_nibble(byte & LOW_NIBBLE_MASK, &mut slots);
-            accept_eta4_nibble(byte >> 4_u32, &mut slots);
-            if slots.len() == 0 {
-                break;
+pub(crate) fn rej_bounded_poly_pack(
+    rho_prime: &[u8; SEED_64_BYTES],
+    nonce: u16,
+    write_mode: PolyWrite,
+    output_poly: &mut Poly,
+    output_packed: &mut [u8; field::ETA_POLY_BYTES],
+) {
+    let keep_mask: i32 = match write_mode {
+        PolyWrite::Assign => 0_i32,
+        PolyWrite::AddAssign => -1_i32,
+    };
+    let mut state = Zeroizing::new(SecretLanes::ZERO);
+    load_seed64_nonce_lanes(rho_prime, nonce, &mut state.lanes);
+    let (coeff_pairs, _) = output_poly.coefficients_mut().as_chunks_mut::<2>();
+    let mut coeffs = coeff_pairs.iter_mut();
+    let mut packed = output_packed.iter_mut();
+    let mut pending_low: Option<u8> = None;
+    // Bound: none in FIPS 204. Each permutation yields 272 nibbles, each accepted with probability
+    // 9/16, so 2-3 blocks fill all 256 coefficients in virtually every case.
+    while coeffs.len() != 0 {
+        keccak::permute_secret(&mut state.lanes);
+        for &raw_lane in &state.lanes[..SHAKE256_RATE_LANES] {
+            if absorb_eta_lane(raw_lane, keep_mask, &mut pending_low, &mut coeffs, &mut packed) {
+                return;
             }
         }
     }
 }
 
-/// Accepts one nibble `0..=8` as `4 - nibble` into `slots`.
-fn accept_eta4_nibble(nibble: u8, slots: &mut slice::IterMut<'_, i32>) {
-    if nibble < MAX_ETA4_EXCLUSIVE
-        && let Some(slot) = slots.next()
-    {
-        // reason: `nibble <= 8`, so `4 - nibble` is in `[-4, 4]`.
-        *slot = field::ETA.wrapping_sub(i32::from(nibble));
+/// Streams the 128 coefficient pairs of FIPS 204 Algorithm 34 (`ExpandMask`, `gamma1 = 2^19`)
+/// directly from a `Zeroizing` SHAKE256 sponge, passing each `[y0, y1]` pair to `consume`.
+fn expand_mask_stream<F: FnMut(i32, i32)>(
+    rho_prime_prime: &[u8; SEED_64_BYTES],
+    nonce: u16,
+    mut consume: F,
+) {
+    let mut state = Zeroizing::new(SecretLanes::ZERO);
+    load_seed64_nonce_lanes(rho_prime_prime, nonce, &mut state.lanes);
+    let mut lane_index = SHAKE256_RATE_LANES;
+    let mut bits: u64 = 0;
+    let mut avail: u32 = 0;
+    for _ in 0..MASK_PAIRS {
+        let pair_bits = if avail >= MASK_PAIR_BITS {
+            let raw = bits;
+            bits >>= MASK_PAIR_BITS;
+            avail = avail.wrapping_sub(MASK_PAIR_BITS);
+            raw
+        } else {
+            if lane_index == SHAKE256_RATE_LANES {
+                keccak::permute_secret(&mut state.lanes);
+                lane_index = 0;
+            }
+            let lane = state.lanes.get(lane_index).copied().unwrap_or(0);
+            lane_index = lane_index.wrapping_add(1);
+            let raw = bits | lane.wrapping_shl(avail);
+            let need = MASK_PAIR_BITS.wrapping_sub(avail);
+            bits = lane.wrapping_shr(need);
+            avail = LANE_BITS.wrapping_sub(need);
+            raw
+        };
+        let v0 = crate::cast::truncate_u64_to_u32(pair_bits & MASK_20).cast_signed();
+        let v1 = crate::cast::truncate_u64_to_u32((pair_bits >> MASK_COEFF_BITS) & MASK_20)
+            .cast_signed();
+        // reason: `v0` and `v1` are in `[0, 2^20 - 1]`, so `GAMMA1 - v` is in `[-GAMMA1 + 1, GAMMA1]`.
+        consume(field::GAMMA1.wrapping_sub(v0), field::GAMMA1.wrapping_sub(v1));
     }
 }
 
-/// Samples one masking polynomial `y[r]` with FIPS 204 Algorithm 34 (`ExpandMask`,
-/// `gamma1 = 2^19`), streaming 20-byte chunks from `SHAKE256(rho_prime_prime || nonce_le)`.
-// reason: stack-frame barrier keeping the secret SHAKE256 sponge out of signing's loop frame.
+/// Samples one masking polynomial `y[r]` with FIPS 204 Algorithm 34 (`ExpandMask`, `gamma1 = 2^19`)
+/// directly from a `Zeroizing` SHAKE256 sponge.
+// reason: stack-frame barrier keeping the 200-byte secret SHAKE256 sponge out of signing's loop
+// frame.
 #[inline(never)]
 pub(crate) fn expand_mask_poly(
     rho_prime_prime: &[u8; SEED_64_BYTES],
     nonce: u16,
     output: &mut Poly,
 ) {
-    let mut xof = Zeroizing::new(Shake256::EMPTY);
-    xof.update(rho_prime_prime);
-    xof.update(&nonce.to_le_bytes());
-    let mut reader = Zeroizing::new(xof.reader());
-    let mut chunk = Zeroizing::new(SecretBytes::<MASK_CHUNK_BYTES>::ZERO);
-    let (coeff_groups, _) = output.coefficients_mut().as_chunks_mut::<MASK_CHUNK_COEFFS>();
-    for group in coeff_groups {
-        reader.squeeze(chunk.expose_secret_mut());
-        let (five_byte_chunks, _) = chunk.expose_secret().as_chunks::<{ pack::Z_PAIR_BYTES }>();
-        let (pairs, _) = group.as_chunks_mut::<2>();
-        // reason: 20 bytes hold 4 five-byte chunks matching 4 pairs of 8 coefficients.
-        for (pair, &five) in pairs.iter_mut().zip(five_byte_chunks) {
-            *pair = pack::unpack_z_pair(five);
+    let (pairs, _) = output.coefficients_mut().as_chunks_mut::<2>();
+    let mut pair_iter = pairs.iter_mut();
+    expand_mask_stream(rho_prime_prime, nonce, |y0, y1| {
+        if let Some(pair) = pair_iter.next() {
+            *pair = [y0, y1];
         }
-    }
+    });
 }
 
-/// Samples the sparse challenge polynomial `c` (FIPS 204 Algorithm 29, `tau = 49`) for signing.
-// reason: stack-frame barrier keeping the SHAKE256 sponge and chunk buffer out of signing's frame.
+/// Streams `y = ExpandMask(rho_prime_prime, nonce)`, computes `z = center_mod(y + cs1)`, packs
+/// `z` into `output_z`, and returns a constant-time `u32` mask nonzero iff `||z||_inf >= bound`.
+// reason: stack-frame barrier keeping the 200-byte secret SHAKE256 sponge out of signing's loop
+// frame.
+#[inline(never)]
+pub(crate) fn expand_mask_add_check_pack(
+    rho_prime_prime: &[u8; SEED_64_BYTES],
+    nonce: u16,
+    cs1: &Poly,
+    bound: i32,
+    output_z: &mut [u8; field::Z_POLY_BYTES],
+) -> u32 {
+    let (cs1_pairs, _) = cs1.coefficients().as_chunks::<2>();
+    let (z_chunks, _) = output_z.as_chunks_mut::<{ pack::Z_PAIR_BYTES }>();
+    // reason: 128 coefficient pairs match 128 five-byte packed `z` chunks (640 bytes).
+    let mut pair_iter = cs1_pairs.iter().zip(z_chunks.iter_mut());
+    let mut rejected_mask: u32 = 0;
+    expand_mask_stream(rho_prime_prime, nonce, |y0, y1| {
+        if let Some((&[cs0, cs1_coeff], z_chunk)) = pair_iter.next() {
+            // reason: `y` is in `[-GAMMA1 + 1, GAMMA1]` and `c * s1` is in `(-q, q)`.
+            let z0 = field::center_mod(y0.wrapping_add(cs0));
+            let z1 = field::center_mod(y1.wrapping_add(cs1_coeff));
+            rejected_mask |= field::centered_exceeds_norm_mask(z0, bound);
+            rejected_mask |= field::centered_exceeds_norm_mask(z1, bound);
+            *z_chunk = pack::z_pair(z0, z1);
+        }
+    });
+    rejected_mask
+}
+
+/// Samples the sparse challenge polynomial `c` (FIPS 204 Algorithm 29, `tau = 49`) for signing
+/// using a `Zeroizing` secret SHAKE256 sponge so rejected signing attempts leave no stack residue.
+// reason: stack-frame barrier keeping the 200-byte secret SHAKE256 sponge out of signing's frame.
 #[inline(never)]
 pub(crate) fn in_ball_unbounded(c_tilde: &[u8; field::C_TILDE_BYTES], output: &mut Poly) {
-    let mut xof = Shake256::EMPTY;
-    xof.update(c_tilde);
-    let mut reader = xof.reader();
-    let mut signs = [0_u8; SIGN_BYTES];
-    reader.squeeze(&mut signs);
-    output.clear();
-    let mut buffer = [0_u8; BALL_CHUNK_BYTES];
-    let mut cursor = buffer.len();
-    let start = field::N.saturating_sub(field::TAU);
-    for target in start..field::N {
-        let pick = next_bounded_pick_unbounded(&mut reader, &mut buffer, &mut cursor, target);
-        apply_ball_step(signs, target, pick, output);
-    }
+    let mut sponge = SecretShake256::from_c_tilde(c_tilde);
+    let _ = in_ball_from_source(&mut sponge, usize::MAX, output);
 }
 
 /// Samples the sparse challenge polynomial `c` under Subtensor's consensus bound
-/// (`<= 221` logical SHAKE256 bytes including the 8 sign bytes), returning `false` on exhaustion.
-// reason: stack-frame barrier keeping the SHAKE256 sponge and chunk buffer out of verify's frame.
+/// (`<= 221` logical SHAKE256 bytes including the 8 sign bytes) using a public SHAKE256 sponge,
+/// returning `false` on exhaustion.
+// reason: stack-frame barrier keeping the 200-byte SHAKE256 sponge out of verify's frame.
 #[inline(never)]
 pub(crate) fn in_ball_bounded(c_tilde: &[u8; field::C_TILDE_BYTES], output: &mut Poly) -> bool {
-    let mut xof = Shake256::EMPTY;
-    xof.update(c_tilde);
-    let mut reader = xof.reader();
-    in_ball_bounded_from_source(&mut reader, output)
+    let mut sponge = PublicShake256::from_c_tilde(c_tilde);
+    in_ball_from_source(&mut sponge, SAMPLE_IN_BALL_MAX_INDEX_BYTES, output)
 }
 
-/// Core bounded `SampleInBall` reading at most [`SAMPLE_IN_BALL_MAX_BYTES`] bytes from `source`.
-pub(crate) fn in_ball_bounded_from_source<S: ByteSource>(
+/// Unified `SampleInBall` reading 8 sign bytes from lane 0 of the first block and at most
+/// `max_index_bytes` subsequent index bytes from `source`.
+pub(crate) fn in_ball_from_source<S: BlockSource>(
     source: &mut S,
+    max_index_bytes: usize,
     output: &mut Poly,
 ) -> bool {
-    let mut signs = [0_u8; SIGN_BYTES];
-    source.fill(&mut signs);
     output.clear();
-    let mut buffer = [0_u8; BALL_CHUNK_BYTES];
-    let mut position: usize = 0;
-    let mut valid: usize = 0;
-    let mut remaining = SAMPLE_IN_BALL_MAX_BYTES.saturating_sub(SIGN_BYTES);
+    source.advance();
+    let mut signs = Zeroizing::new(source.block().first().copied().unwrap_or(0_u64));
+    let mut lane_index: usize = 1;
+    let mut byte_in_lane: u32 = 0;
+    let mut remaining_bytes = max_index_bytes;
     let start = field::N.saturating_sub(field::TAU);
     for target in start..field::N {
-        let Some(pick) = next_bounded_pick_capped(
+        let Some(pick) = next_ball_pick(
             source,
-            &mut buffer,
-            &mut position,
-            &mut valid,
-            &mut remaining,
+            &mut lane_index,
+            &mut byte_in_lane,
+            &mut remaining_bytes,
             target,
         ) else {
             return false;
         };
-        apply_ball_step(signs, target, pick, output);
+        let moved = output.coefficients().get(pick).copied().unwrap_or(0_i32);
+        if let Some(target_slot) = output.coefficients_mut().get_mut(target) {
+            *target_slot = moved;
+        }
+        let [low_byte, ..] = signs.to_le_bytes();
+        let bit = i32::from(low_byte & 1);
+        *signs >>= 1_u32;
+        // reason: `bit` is `0` or `1`, so `1 - 2 * bit` is `+1` or `-1`.
+        let sign = 1_i32.wrapping_sub(bit.wrapping_mul(2));
+        if let Some(pick_slot) = output.coefficients_mut().get_mut(pick) {
+            *pick_slot = sign;
+        }
     }
     true
 }
 
-/// Applies one Fisher-Yates placement step of `SampleInBall`.
-fn apply_ball_step(signs: [u8; SIGN_BYTES], target: usize, pick: usize, output: &mut Poly) {
-    let moved = output.coefficients().get(pick).copied().unwrap_or(0_i32);
-    if let Some(target_slot) = output.coefficients_mut().get_mut(target) {
-        *target_slot = moved;
-    }
-    let bit_index = target.saturating_sub(field::N.saturating_sub(field::TAU));
-    let sign_byte = signs.get(bit_index >> 3_u32).copied().unwrap_or(0);
-    let shift = u32::try_from(bit_index & 7).unwrap_or(0);
-    let bit = sign_byte.wrapping_shr(shift) & 1;
-    // reason: `bit` is `0` or `1`, so `1 - 2 * bit` is `+1` or `-1`.
-    let sign = 1_i32.wrapping_sub(i32::from(bit).wrapping_mul(2));
-    if let Some(pick_slot) = output.coefficients_mut().get_mut(pick) {
-        *pick_slot = sign;
-    }
-}
-
-/// Draws bytes from `reader` until one satisfies `usize::from(byte) <= target`.
-fn next_bounded_pick_unbounded(
-    reader: &mut keccak::KeccakReader<{ keccak::RATE_256 }>,
-    buffer: &mut [u8; BALL_CHUNK_BYTES],
-    cursor: &mut usize,
-    target: usize,
-) -> usize {
-    // Bound: none in FIPS 204. `target >= 207`, so each byte succeeds with probability >= 208/256.
-    loop {
-        if *cursor >= buffer.len() {
-            reader.squeeze(buffer);
-            *cursor = 0;
-        }
-        let byte = buffer.get(*cursor).copied().unwrap_or(0);
-        *cursor = cursor.saturating_add(1);
-        let pick = usize::from(byte);
-        if pick <= target {
-            return pick;
-        }
-    }
-}
-
-/// Draws bytes from `source` within `remaining` budget until `usize::from(byte) <= target`.
-fn next_bounded_pick_capped<S: ByteSource>(
+/// Draws bytes from `source` within `remaining_bytes` until `usize::from(byte) <= target`.
+fn next_ball_pick<S: BlockSource>(
     source: &mut S,
-    buffer: &mut [u8; BALL_CHUNK_BYTES],
-    position: &mut usize,
-    valid: &mut usize,
-    remaining: &mut usize,
+    lane_index: &mut usize,
+    byte_in_lane: &mut u32,
+    remaining_bytes: &mut usize,
     target: usize,
 ) -> Option<usize> {
-    // Bound: each iteration advances `position` or reduces `remaining`, at most 213 iterations.
+    // Bound: bounded verification caps `remaining_bytes` at 213; unbounded signing follows FIPS
+    // 204 where `target >= 207` accepts each byte with probability >= 208/256.
     loop {
-        if *position >= *valid {
-            if *remaining == 0 {
-                return None;
-            }
-            let take = (*remaining).min(buffer.len());
-            let slice = buffer.get_mut(..take)?;
-            source.fill(slice);
-            *remaining = remaining.saturating_sub(take);
-            *position = 0;
-            *valid = take;
+        if *remaining_bytes == 0 {
+            return None;
         }
-        let byte = buffer.get(*position).copied()?;
-        *position = position.saturating_add(1);
+        if *byte_in_lane == LANE_BYTES_U32 {
+            *byte_in_lane = 0;
+            *lane_index = lane_index.wrapping_add(1);
+        }
+        if *lane_index >= source.block().len() {
+            source.advance();
+            *lane_index = 0;
+            *byte_in_lane = 0;
+        }
+        let lane = source.block().get(*lane_index).copied()?;
+        let shift = (*byte_in_lane).wrapping_mul(u8::BITS);
+        let [byte, ..] = lane.wrapping_shr(shift).to_le_bytes();
+        *byte_in_lane = byte_in_lane.wrapping_add(1);
+        *remaining_bytes = remaining_bytes.saturating_sub(1);
         let pick = usize::from(byte);
         if pick <= target {
             return Some(pick);

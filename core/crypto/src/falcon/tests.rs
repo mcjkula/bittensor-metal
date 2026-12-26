@@ -13,7 +13,7 @@ use crate::falcon::keygen::KeygenWork;
 use crate::falcon::{
     self, HashToPoint, KeygenScratch512, KeygenScratch1024, SecretKey512, SecretKey1024,
     SignScratch512, SignScratch1024, VerifyError, VerifyScratch512, VerifyScratch1024, codec,
-    keygen, mp31, mq, verify,
+    keygen, mp31, mq, sampler, verify,
 };
 use crate::hash::hkdf::HkdfSha512;
 use crate::hash::keccak::Shake256;
@@ -244,7 +244,7 @@ fn boxed_keygen_scratch_1024() -> boxed::Box<KeygenScratch1024> {
 #[test]
 fn fpr_arithmetic_and_rounding_edge_cases() {
     let zero = Fpr::ZERO;
-    let neg_zero = Fpr::NEG_ZERO;
+    let neg_zero = Fpr::ZERO.neg();
     let one = Fpr::ONE;
     let half = one.half();
     let two = Fpr::from_i32(2);
@@ -930,4 +930,193 @@ fn secret_types_redact_debug_and_zeroize() {
     assert_eq!(sk512.expose_secret(), &[0_u8; falcon::SECRET_KEY_BYTES_512]);
     sk1024.zeroize();
     assert_eq!(sk1024.expose_secret(), &[0_u8; falcon::SECRET_KEY_BYTES_1024]);
+}
+
+#[test]
+fn verify_point_rejects_noncanonical_coefficients() {
+    let pk512 = decode_hex_array::<{ falcon::PUBLIC_KEY_BYTES_512 }>(PORNIN_512_PK_HEX);
+    let msg512 = decode_hex_array::<16>(PORNIN_512_MSG_HEX);
+    let sig512 = decode_hex_array::<{ falcon::SIGNATURE_BYTES_512 }>(PORNIN_512_SIG_HEX);
+    let mut scratch512 = VerifyScratch512::EMPTY;
+    let mut point512 = [0_u16; falcon::DEGREE_512];
+    let nonce512 =
+        sig512[1..1 + falcon::NONCE_BYTES].first_chunk::<{ falcon::NONCE_BYTES }>().unwrap();
+    let mut h512 = HashToPoint::new(nonce512);
+    h512.update(&msg512);
+    assert!(h512.finish_512(&mut point512));
+    assert_eq!(falcon::verify_512_point(&pk512, &point512, &sig512, &mut scratch512), Ok(()));
+
+    let mut aliased512 = point512;
+    aliased512[0] = point512[0] + falcon::MODULUS;
+    assert_eq!(
+        falcon::verify_512_point(&pk512, &aliased512, &sig512, &mut scratch512),
+        Err(VerifyError::InvalidSignature)
+    );
+    let mut exact_mod512 = point512;
+    exact_mod512[0] = falcon::MODULUS;
+    assert_eq!(
+        falcon::verify_512_point(&pk512, &exact_mod512, &sig512, &mut scratch512),
+        Err(VerifyError::InvalidSignature)
+    );
+    let mut tail_bad512 = point512;
+    tail_bad512[falcon::DEGREE_512 - 1] = u16::MAX;
+    assert_eq!(
+        falcon::verify_512_point(&pk512, &tail_bad512, &sig512, &mut scratch512),
+        Err(VerifyError::InvalidSignature)
+    );
+
+    let pk1024 = decode_hex_array::<{ falcon::PUBLIC_KEY_BYTES_1024 }>(PORNIN_1024_PK_HEX);
+    let msg1024 = decode_hex_array::<16>(PORNIN_1024_MSG_HEX);
+    let sig1024 = decode_hex_array::<{ falcon::SIGNATURE_BYTES_1024 }>(PORNIN_1024_SIG_HEX);
+    let mut scratch1024 = VerifyScratch1024::EMPTY;
+    let mut point1024 = [0_u16; falcon::DEGREE_1024];
+    let nonce1024 =
+        sig1024[1..1 + falcon::NONCE_BYTES].first_chunk::<{ falcon::NONCE_BYTES }>().unwrap();
+    let mut h1024 = HashToPoint::new(nonce1024);
+    h1024.update(&msg1024);
+    assert!(h1024.finish_1024(&mut point1024));
+    assert_eq!(falcon::verify_1024_point(&pk1024, &point1024, &sig1024, &mut scratch1024), Ok(()));
+
+    let mut aliased1024 = point1024;
+    aliased1024[0] = point1024[0] + falcon::MODULUS;
+    assert_eq!(
+        falcon::verify_1024_point(&pk1024, &aliased1024, &sig1024, &mut scratch1024),
+        Err(VerifyError::InvalidSignature)
+    );
+    let mut exact_mod1024 = point1024;
+    exact_mod1024[0] = falcon::MODULUS;
+    assert_eq!(
+        falcon::verify_1024_point(&pk1024, &exact_mod1024, &sig1024, &mut scratch1024),
+        Err(VerifyError::InvalidSignature)
+    );
+}
+
+#[test]
+fn verify_point_accepts_zero_s2_signature() {
+    let pk512 = decode_hex_array::<{ falcon::PUBLIC_KEY_BYTES_512 }>(PORNIN_512_PK_HEX);
+    let mut sig512 = [0_u8; falcon::SIGNATURE_BYTES_512];
+    sig512[0] = falcon::SIGNATURE_HEADER_512;
+    let zero_s2_512 = [0_u16; falcon::DEGREE_512];
+    assert!(codec::comp_encode_u16_bits(&zero_s2_512, &mut sig512[1 + falcon::NONCE_BYTES..]));
+
+    let mut scratch512 = VerifyScratch512::EMPTY;
+    let zero_point_512 = [0_u16; falcon::DEGREE_512];
+    assert_eq!(falcon::verify_512_point(&pk512, &zero_point_512, &sig512, &mut scratch512), Ok(()));
+
+    let mut small_point_512 = zero_point_512;
+    small_point_512[0] = 100;
+    assert_eq!(
+        falcon::verify_512_point(&pk512, &small_point_512, &sig512, &mut scratch512),
+        Ok(())
+    );
+    let huge_point_512 = [6_000_u16; falcon::DEGREE_512];
+    assert_eq!(
+        falcon::verify_512_point(&pk512, &huge_point_512, &sig512, &mut scratch512),
+        Err(VerifyError::NormExceeded)
+    );
+
+    let pk1024 = decode_hex_array::<{ falcon::PUBLIC_KEY_BYTES_1024 }>(PORNIN_1024_PK_HEX);
+    let mut sig1024 = [0_u8; falcon::SIGNATURE_BYTES_1024];
+    sig1024[0] = falcon::SIGNATURE_HEADER_1024;
+    let zero_s2_1024 = [0_u16; falcon::DEGREE_1024];
+    assert!(codec::comp_encode_u16_bits(&zero_s2_1024, &mut sig1024[1 + falcon::NONCE_BYTES..]));
+    let mut scratch1024 = VerifyScratch1024::EMPTY;
+    let zero_point_1024 = [0_u16; falcon::DEGREE_1024];
+    assert_eq!(
+        falcon::verify_1024_point(&pk1024, &zero_point_1024, &sig1024, &mut scratch1024),
+        Ok(())
+    );
+}
+
+#[test]
+fn reduce_point_candidate_matches_modulo_exhaustively() {
+    for candidate in 0_u16..61_445 {
+        assert_eq!(verify::reduce_point_candidate(candidate), candidate % falcon::MODULUS);
+    }
+}
+
+#[test]
+fn mp31_radix4_ntt_and_derived_igm_match_reference() {
+    for &prime_idx in &[0_usize, 1, 7, 150, 307] {
+        let spec = &mp31::PRIMES[prime_idx];
+        let prime = spec.prime();
+        let p0i = spec.p0i();
+        let r2 = spec.r2();
+        for logn in 0_u32..=10 {
+            let degree = 1_usize << logn;
+            let mut gm = vec![0_u32; degree];
+            let mut igm_derived = vec![0_u32; degree];
+            let mut igm_direct = vec![0_u32; degree];
+            mp31::mp_mkgmigm(logn, spec, &mut gm, &mut igm_derived);
+            mp31::mp_mkigm(logn, spec, &mut igm_direct);
+            assert_eq!(igm_derived, igm_direct, "prime_idx={prime_idx} logn={logn}");
+
+            let mut poly = vec![0_u32; degree];
+            for (index, slot) in poly.iter_mut().enumerate() {
+                let idx_u32 = u32::try_from(index).unwrap();
+                *slot = (idx_u32.wrapping_mul(1_234_567).wrapping_add(89)) % prime;
+            }
+            let original = poly.clone();
+            mp31::mp_ntt(logn, &mut poly, &gm, spec);
+            mp31::mp_intt(logn, &mut poly, &igm_derived, spec);
+            assert_eq!(poly, original, "round-trip failed prime_idx={prime_idx} logn={logn}");
+        }
+
+        // Negacyclic convolution parity against schoolbook for both even and odd degrees.
+        for logn in [4_u32, 5, 6, 7] {
+            let degree = 1_usize << logn;
+            let mut gm = vec![0_u32; degree];
+            let mut igm = vec![0_u32; degree];
+            mp31::mp_mkgmigm(logn, spec, &mut gm, &mut igm);
+            let mut poly_a = vec![0_u32; degree];
+            let mut poly_b = vec![0_u32; degree];
+            for index in 0..degree {
+                let idx_u32 = u32::try_from(index).unwrap();
+                poly_a[index] = (idx_u32.wrapping_mul(997).wrapping_add(13)) % prime;
+                poly_b[index] = (idx_u32.wrapping_mul(1_009).wrapping_add(29)) % prime;
+            }
+            let mut expected = vec![0_i128; degree];
+            let prime_i128 = i128::from(prime);
+            for (first, &a_val) in poly_a.iter().enumerate() {
+                for (second, &b_val) in poly_b.iter().enumerate() {
+                    let prod = i128::from(a_val) * i128::from(b_val);
+                    if first + second < degree {
+                        expected[first + second] += prod;
+                    } else {
+                        expected[first + second - degree] -= prod;
+                    }
+                }
+            }
+            let mut expected_u32 = vec![0_u32; degree];
+            for (slot, &value) in expected_u32.iter_mut().zip(&expected) {
+                *slot = u32::try_from(value.checked_rem_euclid(prime_i128).unwrap()).unwrap();
+            }
+
+            mp31::mp_ntt(logn, &mut poly_a, &gm, spec);
+            mp31::mp_ntt(logn, &mut poly_b, &gm, spec);
+            for (slot, &rhs) in poly_a.iter_mut().zip(&poly_b) {
+                *slot = mp31::mp_mmul(mp31::mp_mmul(*slot, rhs, prime, p0i), r2, prime, p0i);
+            }
+            mp31::mp_intt(logn, &mut poly_a, &igm, spec);
+            assert_eq!(poly_a, expected_u32);
+        }
+    }
+}
+
+#[test]
+fn sampler_ber_exp_shift_clamp_and_codec_trim_edges() {
+    for raw in 0_u32..=63 {
+        assert_eq!(sampler::clamp_ber_exp_shift(raw), raw);
+    }
+    for &overflow_raw in &[64_u32, 65, 128, 65_599, 65_600, 65_601, 0x0001_0040, 0x7FFF_FFFF] {
+        assert_eq!(sampler::clamp_ber_exp_shift(overflow_raw), 63);
+    }
+
+    // Branchless `trim_i8_decode` rejects forbidden `-128` at first, middle, and final positions.
+    for position in [0_usize, 255, 511] {
+        let mut encoded = [0_u8; falcon::DEGREE_512];
+        encoded[position] = 0x80;
+        let mut decoded = [0_i8; falcon::DEGREE_512];
+        assert_eq!(codec::trim_i8_decode(&encoded, &mut decoded, 8), None);
+    }
 }

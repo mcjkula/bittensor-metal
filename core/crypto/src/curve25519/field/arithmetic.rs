@@ -69,7 +69,8 @@ pub(crate) fn is_canonical(bytes: &[u8; field::ENCODED_BYTES]) -> bool {
     let low_at_least_p =
         u16::from(MAX_CANONICAL_LOW_BYTE).wrapping_sub(u16::from(first)) >> u8::BITS;
     let top_bit = u16::from(last >> TOP_BIT_SHIFT);
-    (((high_all_ones & low_at_least_p) | top_bit) & 1) == 0
+    let [rejected, _] = ((high_all_ones & low_at_least_p) | top_bit).to_le_bytes();
+    timing::opaque_predicate(rejected ^ 1)
 }
 
 /// Returns whether `element` is zero, whatever form its limbs hold.
@@ -212,8 +213,8 @@ fn square_repeated(element: &FieldElement, count: u32) -> FieldElement {
 /// Returns the multiplicative inverse of `element` modulo `p = 2^255 - 19`, or zero for zero,
 /// via constant-time Bernstein-Yang `safegcd`.
 pub(crate) fn invert(element: &FieldElement) -> FieldElement {
-    let words = element.limbs.to_canonical_words();
-    let inverted = crate::safegcd::invert(&words, &crate::safegcd::CURVE25519_P);
+    let words = Zeroizing::new(element.limbs.to_canonical_words());
+    let inverted = Zeroizing::new(crate::safegcd::invert(&words, &crate::safegcd::CURVE25519_P));
     FieldElement { limbs: FieldCodec::from_canonical_words(&inverted) }
 }
 
@@ -357,5 +358,27 @@ mod tests {
             assert!(is_equivalent(&absolute, &element) || is_equivalent(&absolute, &negated));
             assert!(is_zero(&add(&element, &negated)));
         }
+    }
+
+    #[test]
+    fn chained_public_additions_feed_mul_square_sub_and_neg_safely() {
+        let mut p_minus_1 = [0xFF_u8; 32];
+        p_minus_1[0] = 0xEC;
+        p_minus_1[31] = 0x7F;
+        let base = FieldElement::decode(&p_minus_1).unwrap();
+        let mut sum = base;
+        for _ in 0..8_u32 {
+            sum = sum.add(&base);
+        }
+        // `9 * (p - 1) == -9 (mod p)`.
+        let mut nine_bytes = [0_u8; 32];
+        nine_bytes[0] = 9;
+        let nine = FieldElement::decode(&nine_bytes).unwrap();
+        let neg_nine = nine.neg();
+        assert_eq!(sum.encode(), neg_nine.encode());
+        assert_eq!(sum.mul(&sum).encode(), nine.mul(&nine).encode());
+        assert_eq!(sum.square().encode(), nine.square().encode());
+        assert_eq!(FieldElement::ZERO.sub(&sum).encode(), nine.encode());
+        assert_eq!(sum.neg().encode(), nine.encode());
     }
 }

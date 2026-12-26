@@ -60,6 +60,10 @@ const SIGNING_CONTEXT: &[u8; 14] = b"SigningContext";
 /// The label of every derivation transcript.
 const DERIVATION_CONTEXT: &[u8; 20] = b"SchnorrRistrettoHDKD";
 
+/// Words of stack below [`Keypair::sign`]'s frame that its calls reach on the Cortex-M33,
+/// cleared by [`timing::wipe_stack`] on both success and early failure.
+const SIGN_STACK_WORDS: usize = 304;
+
 /// A compressed ristretto255 public key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PublicKey {
@@ -192,59 +196,9 @@ impl Keypair {
         signature: &mut [u8; SIGNATURE_BYTES],
     ) -> Result<(), SignError> {
         let _timing_guard = DataIndependentTiming::enable();
-        let [secret, nonce, public] = &self.parts;
-        let mut wide = Zeroizing::new(SecretBytes::<SHA512_DIGEST_BYTES>::ZERO);
-        let mut witness_scalar = CanonicalScalar::ZERO;
-        let commitment_bytes;
-        // The block wipes the transcript where it lies: `drop` would move it and wipe only the
-        // copy.
-        {
-            let mut transcript = Transcript::EMPTY;
-            start_signing(signing, &mut transcript).map_err(SignError::TooLong)?;
-            transcript.append_array(b"proto-name", b"Schnorr-sig");
-            transcript.append_array(b"sign:pk", public);
-            // The block wipes the nonce-keyed transcript where it lies, likewise.
-            {
-                let mut witness = Transcript::EMPTY;
-                witness.assign(&transcript);
-                witness.rekey_with_witness_array(b"signing", nonce);
-                witness.finalize_rng(b"rng", entropy);
-                witness.fill_array(wide.expose_secret_mut());
-            }
-            CanonicalScalar::from_wide_bytes_into(wide.expose_secret(), &mut witness_scalar);
-            let mut commitment = Zeroizing::new(Ristretto255::IDENTITY);
-            if !Ristretto255::mul_base(&witness_scalar, &mut commitment) {
-                return Err(SignError::UnexpectedIdentity);
-            }
-            commitment_bytes = commitment.encode();
-            transcript.append_array(b"sign:R", &commitment_bytes);
-            transcript.challenge_array(b"sign:c", wide.expose_secret_mut());
-        }
-        let mut challenge = CanonicalScalar::ZERO;
-        CanonicalScalar::from_wide_bytes_into(wide.expose_secret(), &mut challenge);
-        let mut response = CanonicalScalar::ZERO;
-        CanonicalScalar::mul_add_into(
-            challenge.expose_secret(),
-            secret,
-            witness_scalar.expose_secret(),
-            &mut response,
-        );
-        // Every failure lies above, so the signature is written only once it is made.
-        let bytes = signature;
-        // reason: the commitment and the response are 32 bytes each, together the signature.
-        for (slot, byte) in
-            bytes.iter_mut().zip(commitment_bytes.iter().chain(response.expose_secret()))
-        {
-            *slot = *byte;
-        }
-        let [.., last] = bytes;
-        *last |= SIGNATURE_MARKER;
-        if cfg!(target_arch = "aarch64") {
-            // reason: hides the marked byte from the optimizer on AArch64 so that the store of
-            // the response stays one sequence of plain stores.
-            *last = timing::opaque(*last);
-        }
-        Ok(())
+        let signed = self.sign_steps(signing, entropy, signature);
+        timing::wipe_stack::<SIGN_STACK_WORDS>();
+        signed
     }
 
     /// Derives into `child` the hard child of chain code `chain_code`: a mini-secret drawn from the
@@ -330,6 +284,69 @@ impl Keypair {
     /// Copies `source` into this keypair, in place.
     pub const fn assign(&mut self, source: &Self) {
         self.parts = source.parts;
+    }
+
+    /// Core signing steps of [`Keypair::sign`] inside data-independent timing mode; all secret
+    /// locals drop before [`Keypair::sign`] wipes the stack below its frame.
+    fn sign_steps(
+        &self,
+        signing: &SignInput<'_>,
+        entropy: &[u8; ENTROPY_BYTES],
+        signature: &mut [u8; SIGNATURE_BYTES],
+    ) -> Result<(), SignError> {
+        let [secret, nonce, public] = &self.parts;
+        let mut wide = Zeroizing::new(SecretBytes::<SHA512_DIGEST_BYTES>::ZERO);
+        let mut witness_scalar = CanonicalScalar::ZERO;
+        let commitment_bytes;
+        // The block wipes the transcript where it lies: `drop` would move it and wipe only the
+        // copy.
+        {
+            let mut transcript = Transcript::EMPTY;
+            start_signing(signing, &mut transcript).map_err(SignError::TooLong)?;
+            transcript.append_array(b"proto-name", b"Schnorr-sig");
+            transcript.append_array(b"sign:pk", public);
+            // The block wipes the nonce-keyed transcript where it lies, likewise.
+            {
+                let mut witness = Transcript::EMPTY;
+                witness.assign(&transcript);
+                witness.rekey_with_witness_array(b"signing", nonce);
+                witness.finalize_rng(b"rng", entropy);
+                witness.fill_array(wide.expose_secret_mut());
+            }
+            CanonicalScalar::from_wide_bytes_into(wide.expose_secret(), &mut witness_scalar);
+            let mut commitment = Zeroizing::new(Ristretto255::IDENTITY);
+            if !Ristretto255::mul_base(&witness_scalar, &mut commitment) {
+                return Err(SignError::UnexpectedIdentity);
+            }
+            commitment_bytes = commitment.encode();
+            transcript.append_array(b"sign:R", &commitment_bytes);
+            transcript.challenge_array(b"sign:c", wide.expose_secret_mut());
+        }
+        let mut challenge = CanonicalScalar::ZERO;
+        CanonicalScalar::from_wide_bytes_into(wide.expose_secret(), &mut challenge);
+        let mut response = CanonicalScalar::ZERO;
+        CanonicalScalar::mul_add_reduced_into(
+            challenge.expose_secret(),
+            secret,
+            witness_scalar.expose_secret(),
+            &mut response,
+        );
+        // Every failure lies above, so the signature is written only once it is made.
+        let bytes = signature;
+        // reason: the commitment and the response are 32 bytes each, together the signature.
+        for (slot, byte) in
+            bytes.iter_mut().zip(commitment_bytes.iter().chain(response.expose_secret()))
+        {
+            *slot = *byte;
+        }
+        let [.., last] = bytes;
+        *last |= SIGNATURE_MARKER;
+        if cfg!(target_arch = "aarch64") {
+            // reason: hides the marked byte from the optimizer on AArch64 so that the store of
+            // the response stays one sequence of plain stores.
+            *last = timing::opaque(*last);
+        }
+        Ok(())
     }
 }
 

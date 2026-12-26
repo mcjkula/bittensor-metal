@@ -97,6 +97,12 @@ const BYTE_BORROW_SHIFT: u32 = u16::BITS - 1;
 /// The bits of the top byte below bit 252.
 const LOW_252_TOP_MASK: u8 = 0x0F;
 
+/// Bits of limb 4 below bit 252 (`252 - 4 * 56`), where the 4-bit quotient starts.
+const TOP_QUOTIENT_SHIFT: u32 = 28;
+
+/// Mask of the low 28 bits of limb 4 (`0..2^252`).
+const TOP_LOW_MASK: u64 = (1_u64 << TOP_QUOTIENT_SHIFT) - 1;
+
 /// The bits of the lowest byte that clamping keeps: a multiple of the
 /// cofactor 8.
 const CLAMP_LOW_MASK: u8 = 0xF8;
@@ -153,6 +159,7 @@ impl CanonicalScalar {
 
     /// Writes the scalar of the low 252 bits of the little-endian `bytes` into `output`.
     pub fn from_low_252_bits_into(bytes: &[u8; ENCODED_BYTES], output: &mut Self) {
+        let _timing_guard = DataIndependentTiming::enable();
         let target = output.bytes.expose_secret_mut();
         *target = *bytes;
         let [.., top] = target;
@@ -245,6 +252,24 @@ impl CanonicalScalar {
         timing::wipe_stack::<MUL_ADD_STACK_WORDS>();
     }
 
+    /// Writes `left * right + addend` modulo L to `output` without running the stack wipe; for
+    /// callers in this crate that run a single wider stack wipe on return.
+    // reason: barrier so that its frame lies below the caller's, where the stack wipe reaches it.
+    #[inline(never)]
+    pub(crate) fn mul_add_reduced_into(
+        left: &[u8; ENCODED_BYTES],
+        right: &[u8; ENCODED_BYTES],
+        addend: &[u8; ENCODED_BYTES],
+        output: &mut Self,
+    ) {
+        let _timing_guard = DataIndependentTiming::enable();
+        let left_limbs = Zeroizing::new(ScalarLimbs::unreduced_from_bytes(left));
+        let right_limbs = Zeroizing::new(ScalarLimbs::unreduced_from_bytes(right));
+        let addend_limbs = Zeroizing::new(ScalarLimbs::unreduced_from_bytes(addend));
+        let sum = Zeroizing::new(ScalarLimbs::mul_add(&left_limbs, &right_limbs, &addend_limbs));
+        sum.write_to_scalar(output);
+    }
+
     /// Returns `L - self`, or zero for zero.
     pub fn negate(&self) -> Self {
         let mut negated = Self::ZERO;
@@ -283,23 +308,6 @@ impl CanonicalScalar {
     pub const fn expose_secret(&self) -> &[u8; ENCODED_BYTES] {
         self.bytes.expose_secret()
     }
-
-    /// [`CanonicalScalar::mul_add_into`] before the stack wipe.
-    // reason: barrier so that its frame lies below the caller's, where the stack wipe reaches it.
-    #[inline(never)]
-    fn mul_add_reduced_into(
-        left: &[u8; ENCODED_BYTES],
-        right: &[u8; ENCODED_BYTES],
-        addend: &[u8; ENCODED_BYTES],
-        output: &mut Self,
-    ) {
-        let _timing_guard = DataIndependentTiming::enable();
-        let left_limbs = Zeroizing::new(ScalarLimbs::unreduced_from_bytes(left));
-        let right_limbs = Zeroizing::new(ScalarLimbs::unreduced_from_bytes(right));
-        let addend_limbs = Zeroizing::new(ScalarLimbs::unreduced_from_bytes(addend));
-        let sum = Zeroizing::new(ScalarLimbs::mul_add(&left_limbs, &right_limbs, &addend_limbs));
-        sum.write_to_scalar(output);
-    }
 }
 
 impl Zeroize for CanonicalScalar {
@@ -327,10 +335,34 @@ struct ScalarLimbs {
 }
 
 impl ScalarLimbs {
-    /// Returns the 256-bit little-endian integer `bytes` modulo L.
+    /// Returns the 256-bit little-endian integer `bytes` modulo L via exact 4-bit quotient
+    /// reduction.
+    ///
+    /// Writing `x = q * 2^252 + r` with `q in [0, 15]` and `r < 2^252`, `x == r - q * C (mod L)`
+    /// where `C = L - 2^252 < 2^125`. Since `-L < -15C <= r - q * C < 2^252 < L`, one conditional
+    /// addition of `L` yields the canonical residue.
     fn reduced_from_bytes(bytes: &[u8; ENCODED_BYTES]) -> Self {
-        let wide = Zeroizing::new(WideScalarLimbs::from_bytes(bytes));
-        wide.reduce()
+        let mut value = Zeroizing::new(Self::unreduced_from_bytes(bytes));
+        let [limb0, limb1, limb2, limb3, limb4] = &mut value.limbs;
+        let quotient = *limb4 >> TOP_QUOTIENT_SHIFT;
+        *limb4 &= TOP_LOW_MASK;
+        let prod0 = quotient.wrapping_mul(ORDER_LIMBS[0]);
+        let prod1 = quotient.wrapping_mul(ORDER_LIMBS[1]).wrapping_add(prod0 >> LIMB_BITS);
+        let prod2 = quotient.wrapping_mul(ORDER_LIMBS[2]).wrapping_add(prod1 >> LIMB_BITS);
+        let mut borrow = sub_limb(limb0, prod0 & LIMB_MASK, 0);
+        borrow = sub_limb(limb1, prod1 & LIMB_MASK, borrow);
+        borrow = sub_limb(limb2, prod2, borrow);
+        borrow = sub_limb(limb3, 0, borrow);
+        borrow = sub_limb(limb4, 0, borrow);
+        let mask = timing::opaque_u64(0_u64.wrapping_sub(borrow));
+        let mut carry: u64 = 0;
+        // reason: both arrays hold five 56-bit limbs.
+        for (limb, &order) in value.limbs.iter_mut().zip(&ORDER_LIMBS) {
+            let sum = limb.wrapping_add(order & mask).wrapping_add(carry);
+            *limb = sum & LIMB_MASK;
+            carry = sum >> LIMB_BITS;
+        }
+        Self { limbs: value.limbs }
     }
 
     /// Returns the 256-bit little-endian integer `bytes` in limbs, without
@@ -418,14 +450,6 @@ struct WideScalarLimbs {
 }
 
 impl WideScalarLimbs {
-    /// Returns the 256-bit little-endian integer `bytes` in limbs.
-    fn from_bytes(bytes: &[u8; ENCODED_BYTES]) -> Self {
-        let mut limbs = [0_u64; WIDE_LIMB_COUNT];
-        load_limbs(bytes, &mut limbs);
-        limbs[TOP_LIMB] = top_limb(bytes);
-        Self { limbs }
-    }
-
     /// Returns the 512-bit little-endian integer `bytes` in limbs.
     fn from_wide_bytes(bytes: &[u8; WIDE_BYTES]) -> Self {
         let mut limbs = [0_u64; WIDE_LIMB_COUNT];
@@ -631,6 +655,14 @@ fn carry_low_coefficients(
     *limb4 &= TOP_LIMB_MASK;
 }
 
+/// Subtracts `subtrahend + borrow` from `*limb` in radix 2^56, returning the next borrow (0 or 1).
+const fn sub_limb(limb: &mut u64, subtrahend: u64, borrow: u64) -> u64 {
+    let difference = limb.wrapping_sub(subtrahend.wrapping_add(borrow));
+    let next_borrow = difference >> BORROW_SHIFT;
+    *limb = difference.wrapping_add(next_borrow << LIMB_BITS);
+    next_borrow
+}
+
 /// Writes `value - L`, with a borrow into each limb, to `output`, and
 /// returns the final borrow: 1 when `value` is below L.
 fn subtract_order(value: &[u64; LIMB_COUNT], output: &mut [u64; LIMB_COUNT]) -> u64 {
@@ -668,6 +700,7 @@ mod tests {
 
     use alloc::format;
 
+    use testing::SplitMix64;
     use vectors::crypto;
 
     use super::*;
@@ -858,5 +891,101 @@ mod tests {
 
         product.zeroize();
         assert_eq!(*product.expose_secret(), [0; ENCODED_BYTES]);
+    }
+
+    /// Adds two 256-bit little-endian byte arrays modulo 2^256.
+    fn add_le_bytes(
+        left: &[u8; ENCODED_BYTES],
+        right: &[u8; ENCODED_BYTES],
+    ) -> [u8; ENCODED_BYTES] {
+        let mut output = [0_u8; ENCODED_BYTES];
+        let mut carry = 0_u16;
+        // reason: all three arrays hold 32 bytes.
+        for (slot, (&left_byte, &right_byte)) in output.iter_mut().zip(left.iter().zip(right)) {
+            let sum = u16::from(left_byte) + u16::from(right_byte) + carry;
+            *slot = low_byte(sum);
+            carry = sum >> u8::BITS;
+        }
+        output
+    }
+
+    /// Subtracts `right` from `left` modulo 2^256.
+    fn sub_le_bytes(
+        left: &[u8; ENCODED_BYTES],
+        right: &[u8; ENCODED_BYTES],
+    ) -> [u8; ENCODED_BYTES] {
+        let mut output = [0_u8; ENCODED_BYTES];
+        let mut borrow = 0_u16;
+        // reason: all three arrays hold 32 bytes.
+        for (slot, (&left_byte, &right_byte)) in output.iter_mut().zip(left.iter().zip(right)) {
+            let diff =
+                u16::from(left_byte).wrapping_sub(u16::from(right_byte)).wrapping_sub(borrow);
+            *slot = low_byte(diff);
+            borrow = diff >> BYTE_BORROW_SHIFT;
+        }
+        output
+    }
+
+    /// Verifies exact 4-bit reduction agrees with 512-bit Barrett reduction on `input`.
+    fn assert_reduced_matches_wide(input: &[u8; ENCODED_BYTES]) {
+        let mut fast = CanonicalScalar::ZERO;
+        ScalarLimbs::reduced_from_bytes(input).write_to_scalar(&mut fast);
+        let mut wide = [0_u8; WIDE_BYTES];
+        *wide.first_chunk_mut::<ENCODED_BYTES>().unwrap() = *input;
+        let expected = CanonicalScalar::from_wide_bytes(&wide);
+        assert_eq!(fast.expose_secret(), expected.expose_secret(), "input={input:02x?}");
+        assert!(CanonicalScalar::decode(fast.expose_secret()).is_some());
+    }
+
+    #[test]
+    fn exact_4bit_reduction_matches_wide_barrett_on_boundaries_and_random_draws() {
+        let one = small(1);
+        let l_minus_1 = sub_le_bytes(&ORDER_BYTES, &one);
+        let l_plus_1 = add_le_bytes(&ORDER_BYTES, &one);
+        let mut two_pow_252 = [0_u8; ENCODED_BYTES];
+        two_pow_252[31] = 0x10;
+        let two_pow_252_minus_1 = sub_le_bytes(&two_pow_252, &one);
+        let two_pow_252_plus_1 = add_le_bytes(&two_pow_252, &one);
+        let mut fifteen_l = [0_u8; ENCODED_BYTES];
+        for _ in 0..15_u8 {
+            fifteen_l = add_le_bytes(&fifteen_l, &ORDER_BYTES);
+        }
+        let fifteen_l_minus_1 = sub_le_bytes(&fifteen_l, &one);
+        let fifteen_l_plus_1 = add_le_bytes(&fifteen_l, &one);
+        let two_l = add_le_bytes(&ORDER_BYTES, &ORDER_BYTES);
+        let two_l_minus_1 = sub_le_bytes(&two_l, &one);
+
+        let boundaries = [
+            [0_u8; ENCODED_BYTES],
+            one,
+            two_pow_252_minus_1,
+            two_pow_252,
+            two_pow_252_plus_1,
+            l_minus_1,
+            ORDER_BYTES,
+            l_plus_1,
+            two_l_minus_1,
+            two_l,
+            fifteen_l_minus_1,
+            fifteen_l,
+            fifteen_l_plus_1,
+            [0xFF_u8; ENCODED_BYTES],
+        ];
+
+        for boundary in &boundaries {
+            assert_reduced_matches_wide(boundary);
+        }
+        let mut reduced_fifteen_l = CanonicalScalar::ZERO;
+        ScalarLimbs::reduced_from_bytes(&fifteen_l).write_to_scalar(&mut reduced_fifteen_l);
+        assert_eq!(*reduced_fifteen_l.expose_secret(), [0_u8; ENCODED_BYTES]);
+
+        let mut rng = SplitMix64::new(0x2551_95CA_1A40_0001);
+        for _ in 0..1_000_u32 {
+            let mut input = [0_u8; ENCODED_BYTES];
+            for chunk in input.as_chunks_mut::<8>().0 {
+                *chunk = rng.draw().to_le_bytes();
+            }
+            assert_reduced_matches_wide(&input);
+        }
     }
 }

@@ -148,8 +148,7 @@ fn attempt(
     let affine = Zeroizing::new(Point::mul_generator_affine(nonce));
     let mut x_bytes = Zeroizing::new(SecretBytes::<{ field::ENCODED_BYTES }>::ZERO);
     x_bytes.init_in_place(|slot| *slot = field::encode(affine.x_coordinate()));
-    let r_scalar = Scalar::reduce(x_bytes.expose_secret());
-    let x_reduced = scalar::is_at_least_order(x_bytes.expose_secret());
+    let (r_scalar, x_reduced) = Scalar::reduce_with_carry(x_bytes.expose_secret());
     if r_scalar.is_zero() {
         return None;
     }
@@ -161,8 +160,7 @@ fn attempt(
     if s_raw.is_zero() {
         return None;
     }
-    let s_scalar = s_raw.low_s();
-    let negated = u8::from(!s_scalar.equivalent(&s_raw));
+    let (s_scalar, negated) = s_raw.low_s_with_flag();
     let recovery_id = ((x_reduced << 1_u32) | parity) ^ negated;
     if recovery_id > max_recovery_id {
         return None;
@@ -193,11 +191,7 @@ pub fn recover(
     let negated = message.negate();
     let message_term = negated.mul(&r_inverse);
     let signature_term = s_scalar.mul(&r_inverse);
-    let public_key = Zeroizing::new(Point::mul_double_scalar_public(
-        &message_term,
-        &signature_term,
-        &nonce_point,
-    ));
+    let public_key = Point::mul_double_scalar_public(&message_term, &signature_term, &nonce_point);
     public_key.to_affine().ok_or(RecoverError::InvalidSignature)
 }
 

@@ -68,11 +68,11 @@ impl Generator {
             message_bytes.expose_secret(),
         ];
         let first_key = key.expose_secret_mut();
-        HmacSha256::with_key(&INITIAL_KEY, |keyed| mac_parts(step_d, keyed, first_key));
+        HmacSha256::with_key_in_timing(&INITIAL_KEY, |keyed| mac_parts(step_d, keyed, first_key));
         let step_f: &[&[u8]] =
             &[&[STEP_F_SEPARATOR], private_bytes.expose_secret(), message_bytes.expose_secret()];
         let outputs = (&mut self.value, &mut self.key);
-        HmacSha256::with_key(key.expose_secret(), |keyed| rekey(step_f, keyed, outputs));
+        HmacSha256::with_key_in_timing(key.expose_secret(), |keyed| rekey(step_f, keyed, outputs));
         Ok(())
     }
 
@@ -85,7 +85,7 @@ impl Generator {
         let _timing_guard = DataIndependentTiming::enable();
         // Bound: RFC 6979 iterates step h until a nonzero scalar below n is produced.
         loop {
-            HmacSha256::with_key(&self.key, |keyed| advance(keyed, &mut self.value));
+            HmacSha256::with_key_in_timing(&self.key, |keyed| advance(keyed, &mut self.value));
             match Scalar::decode_private_key_into(&self.value, output) {
                 Ok(()) => return,
                 Err(scalar::PrivateKeyError::InvalidPrivateKey) => self.reject(),
@@ -103,7 +103,9 @@ impl Generator {
         let mut key = Zeroizing::new(SecretBytes::<{ sha2::SHA256_DIGEST_BYTES }>::ZERO);
         key.init_in_place(|slot| *slot = self.key);
         let parts: &[&[u8]] = &[&self.value, &[STEP_D_SEPARATOR]];
-        HmacSha256::with_key(key.expose_secret(), |keyed| mac_parts(parts, keyed, &mut self.key));
+        HmacSha256::with_key_in_timing(key.expose_secret(), |keyed| {
+            mac_parts(parts, keyed, &mut self.key);
+        });
     }
 }
 
@@ -141,9 +143,9 @@ fn mac_parts(
     output: &mut [u8; sha2::SHA256_DIGEST_BYTES],
 ) {
     for part in parts {
-        keyed.update(part);
+        keyed.update_in_timing(part);
     }
-    keyed.finalize(output);
+    keyed.finalize_in_timing(output);
 }
 
 /// Writes V' = `HMAC_K(V)`, V the initial value, to the first output through a copy of the keyed
@@ -155,7 +157,7 @@ fn rekey(
 ) {
     let (value, key) = outputs;
     keyed.with_copy(|state| mac_parts(&[&INITIAL_VALUE], state, value));
-    keyed.update(value);
+    keyed.update_in_timing(value);
     mac_parts(suffix, keyed, key);
 }
 

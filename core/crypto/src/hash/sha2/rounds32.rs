@@ -3,10 +3,12 @@
 //! Each 64-bit word is split into `(hi, lo)` `u32` halves so every 64-bit rotation compiles to
 //! shifted-operand 32-bit `EOR` instructions (`big_sigma0`/`big_sigma1` in 12 instructions,
 //! `small_sigma0`/`small_sigma1` in 11 instructions) and `t1` stays in registers instead of
-//! reloading `work[h]` six times per round, while keeping `timing::read_opaque` on schedule reads.
+//! reloading `work[h]` six times per round, folding directly into the chaining value.
+
+use zeroize::Zeroize as _;
 
 use crate::cast;
-use crate::hash::sha2;
+use crate::hash::sha2::{self, Scrub};
 
 /// Splits a 64-bit word into `(high, low)` 32-bit halves.
 const fn split(word: u64) -> (u32, u32) {
@@ -19,6 +21,7 @@ fn join(pair: (u32, u32)) -> u64 {
 }
 
 /// Adds two split 64-bit words modulo `2^64` (`ADDS` + `ADCS` on Cortex-M33).
+#[inline]
 fn add64(left: (u32, u32), right: (u32, u32)) -> (u32, u32) {
     let (lo, carry) = left.1.carrying_add(right.1, false);
     let (hi, _) = left.0.carrying_add(right.0, carry);
@@ -82,6 +85,7 @@ const fn small_sigma1(word: (u32, u32)) -> (u32, u32) {
 }
 
 /// Extends the SHA-512 schedule ring at `round`, stores the new word, and returns it split.
+#[inline]
 fn extend_word(round: usize, words: &mut [u64; sha2::SCHEDULE_WORDS]) -> (u32, u32) {
     let mut sum = split(sha2::ring_word(words, round));
     sum = add64(
@@ -100,6 +104,7 @@ fn extend_word(round: usize, words: &mut [u64; sha2::SCHEDULE_WORDS]) -> (u32, u
 }
 
 /// Returns the split message word for `round`, extending the schedule ring past the first block.
+#[inline]
 fn step_word(round: usize, schedule: &mut [u64; sha2::SCHEDULE_WORDS]) -> (u32, u32) {
     if round < sha2::SCHEDULE_WORDS {
         split(sha2::ring_word(schedule, round))
@@ -109,6 +114,7 @@ fn step_word(round: usize, schedule: &mut [u64; sha2::SCHEDULE_WORDS]) -> (u32, 
 }
 
 /// Runs one split-word SHA-512 round with statically assigned role references.
+#[inline]
 fn round_step(roles: [&mut (u32, u32); sha2::CHAINING_WORDS], addend: (u32, u32)) {
     let [va, vb, vc, vd, ve, vf, vg, vh] = roles;
     let choice = (vg.0 ^ (ve.0 & (vf.0 ^ vg.0)), vg.1 ^ (ve.1 & (vf.1 ^ vg.1)));
@@ -121,12 +127,14 @@ fn round_step(roles: [&mut (u32, u32); sha2::CHAINING_WORDS], addend: (u32, u32)
     *vh = add64(add64(t1, big_sigma0(*va)), majority);
 }
 
-/// Runs all 80 SHA-512 rounds over `work` in 8-round statically rotated groups.
+/// Runs all 80 SHA-512 rounds over `state` in 8-round statically rotated groups and folds the
+/// result directly back into `state`, wiping `split_work` when `scrub` is [`Scrub::Wipe`].
 pub(crate) fn rounds(
     words: &mut [u64; sha2::SCHEDULE_WORDS],
-    work: &mut [u64; sha2::CHAINING_WORDS],
+    state: &mut [u64; sha2::CHAINING_WORDS],
+    scrub: Scrub,
 ) {
-    let mut split_work = work.map(split);
+    let mut split_work = state.map(split);
     let [v0, v1, v2, v3, v4, v5, v6, v7] = &mut split_work;
     // reason: the 80 round constants are stored as 10 groups of 8 rounds.
     for (first, constants) in
@@ -174,9 +182,16 @@ pub(crate) fn rounds(
             a7,
         );
     }
-    // reason: both arrays hold the eight working variables.
-    for (slot, pair) in work.iter_mut().zip(split_work) {
-        *slot = join(pair);
+    // reason: both arrays hold the eight chaining words.
+    for (state_word, pair) in state.iter_mut().zip(split_work) {
+        // reason: as in SHA-256, the barrier keeps each chaining word one stored value.
+        *state_word = timing::opaque_u64(state_word.wrapping_add(join(pair)));
+    }
+    if scrub == Scrub::Wipe {
+        for (hi, lo) in &mut split_work {
+            hi.zeroize();
+            lo.zeroize();
+        }
     }
 }
 
@@ -217,22 +232,33 @@ mod tests {
     fn rounds32_agrees_with_64bit_twins_on_256_random_blocks() {
         let mut draws = SplitMix64::new(0x5348_4135_3132_4633);
         for _ in 0_u32..256 {
-            let mut work = [0_u64; sha2::CHAINING_WORDS];
+            let mut initial = [0_u64; sha2::CHAINING_WORDS];
             let mut words = [0_u64; sha2::SCHEDULE_WORDS];
-            for value in work.iter_mut().chain(words.iter_mut()) {
+            for value in initial.iter_mut().chain(words.iter_mut()) {
                 *value = draws.draw();
             }
-            let mut work32 = work;
-            let mut words32 = words;
-            let mut work_compact = work;
+            let mut state32_wipe = initial;
+            let mut words32_wipe = words;
+            let mut state32_keep = initial;
+            let mut words32_keep = words;
+            let mut work = initial;
+            let mut work_compact = initial;
             let mut words_compact = words;
-            rounds(&mut words32, &mut work32);
+            rounds(&mut words32_wipe, &mut state32_wipe, Scrub::Wipe);
+            rounds(&mut words32_keep, &mut state32_keep, Scrub::Keep);
             sha2::rounds::rounds(&mut words, &mut work);
             rounds_compact::rounds(&mut words_compact, &mut work_compact);
-            assert_eq!(work32, work);
-            assert_eq!(words32, words);
-            assert_eq!(work32, work_compact);
-            assert_eq!(words32, words_compact);
+            let mut expected = initial;
+            // reason: both arrays hold the eight chaining words.
+            for (slot, delta) in expected.iter_mut().zip(work) {
+                *slot = slot.wrapping_add(delta);
+            }
+            assert_eq!(state32_wipe, expected);
+            assert_eq!(state32_keep, expected);
+            assert_eq!(words32_wipe, words);
+            assert_eq!(words32_keep, words);
+            assert_eq!(work_compact, work);
+            assert_eq!(words_compact, words);
         }
     }
 }

@@ -12,12 +12,38 @@ use crate::wipe;
 mod permute32;
 mod permute64;
 
-/// Runs Keccak-f\[1600\] through the target-appropriate lane representation.
-fn permute(state: &mut [u64; LANES]) {
+/// Whether permutations wipe the 64-bit round-23 scratch state before returning.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Scrub {
+    /// Wipe scratch for secret sponge state.
+    Wipe,
+    /// Skip scratch wipe for public sponge state.
+    Keep,
+}
+
+/// Runs Keccak-f\[1600\] for secret sponge state, wiping 64-bit permutation scratch.
+pub(crate) fn permute_secret(lanes: &mut [u64; LANES]) {
     if cfg!(target_pointer_width = "32") {
-        permute32::permute(state);
+        permute32::permute(lanes);
     } else {
-        permute64::permute(state);
+        permute64::permute_secret(lanes);
+    }
+}
+
+/// Runs Keccak-f\[1600\] for public sponge state without wiping permutation scratch.
+pub(crate) fn permute_public(lanes: &mut [u64; LANES]) {
+    if cfg!(target_pointer_width = "32") {
+        permute32::permute(lanes);
+    } else {
+        permute64::permute(lanes);
+    }
+}
+
+/// Runs Keccak-f\[1600\] through the target-appropriate lane representation.
+fn permute(lanes: &mut [u64; LANES], scrub: Scrub) {
+    match scrub {
+        Scrub::Wipe => permute_secret(lanes),
+        Scrub::Keep => permute_public(lanes),
     }
 }
 
@@ -139,16 +165,16 @@ impl<const RATE: usize> Keccak<RATE> {
     };
 
     /// Absorbs `input`.
-    fn update(&mut self, input: &[u8]) {
+    fn update(&mut self, input: &[u8], scrub: Scrub) {
         let (bytes, len) = self.pending.parts_mut();
-        absorb_bytes(bytes, len, &mut self.lanes, input);
+        absorb_bytes(bytes, len, &mut self.lanes, input, scrub);
     }
 
     /// Pads the message with `suffix` and absorbs the last block through one rate-independent
     /// helper.
-    fn pad(&mut self, suffix: u8) {
+    fn pad(&mut self, suffix: u8, scrub: Scrub) {
         let (bytes, len) = self.pending.parts_mut();
-        pad_and_permute(bytes, len, &mut self.lanes, suffix);
+        pad_and_permute(bytes, len, &mut self.lanes, suffix, scrub);
     }
 }
 
@@ -187,14 +213,14 @@ impl<const RATE: usize, const SUFFIX: u8, const BYTES: usize> KeccakDigest<RATE,
     /// Writes the digest of public `input` without enabling DIT or wiping state.
     pub fn hash_public(input: &[u8], output: &mut [u8; BYTES]) {
         let mut digest = Self::EMPTY;
-        digest.state.update(input);
+        digest.state.update(input, Scrub::Keep);
         digest.finalize_public(output);
     }
 
     /// [`KeccakDigest::hash`] for a caller that holds the timing mode.
     pub(crate) fn hash_in_timing(input: &[u8], output: &mut [u8; BYTES]) {
         let mut digest = Self::EMPTY;
-        digest.state.update(input);
+        digest.state.update(input, Scrub::Wipe);
         digest.finalize_in_timing(output);
     }
 
@@ -204,12 +230,12 @@ impl<const RATE: usize, const SUFFIX: u8, const BYTES: usize> KeccakDigest<RATE,
     #[inline(never)]
     pub fn update(&mut self, input: &[u8]) {
         let _timing_guard = DataIndependentTiming::enable();
-        self.state.update(input);
+        self.state.update(input, Scrub::Wipe);
     }
 
     /// Absorbs public `input` without changing processor timing mode.
     pub fn update_public(&mut self, input: &[u8]) {
-        self.state.update(input);
+        self.state.update(input, Scrub::Keep);
     }
 
     /// Writes the digest and wipes the state.
@@ -224,13 +250,13 @@ impl<const RATE: usize, const SUFFIX: u8, const BYTES: usize> KeccakDigest<RATE,
     /// Writes the digest of public input without changing processor timing mode or wiping.
     pub fn finalize_public(&mut self, output: &mut [u8; BYTES]) {
         let (bytes, len) = self.state.pending.parts_mut();
-        finalize_slice(bytes, len, &mut self.state.lanes, SUFFIX, output);
+        finalize_slice(bytes, len, &mut self.state.lanes, SUFFIX, Scrub::Keep, output);
     }
 
     /// [`KeccakDigest::finalize`] for a caller that holds the timing mode.
     fn finalize_in_timing(&mut self, output: &mut [u8; BYTES]) {
         let (bytes, len) = self.state.pending.parts_mut();
-        finalize_slice(bytes, len, &mut self.state.lanes, SUFFIX, output);
+        finalize_slice(bytes, len, &mut self.state.lanes, SUFFIX, Scrub::Wipe, output);
         self.state.zeroize();
     }
 }
@@ -279,7 +305,12 @@ impl<const RATE: usize> KeccakXof<RATE> {
     #[inline(never)]
     pub fn update(&mut self, input: &[u8]) {
         let _timing_guard = DataIndependentTiming::enable();
-        self.state.update(input);
+        self.state.update(input, Scrub::Wipe);
+    }
+
+    /// Absorbs public `input` without changing processor timing mode or wiping scratch.
+    pub fn update_public(&mut self, input: &[u8]) {
+        self.state.update(input, Scrub::Keep);
     }
 
     /// Finishes the input and returns the reader of the output. The absorbing state is wiped;
@@ -289,10 +320,17 @@ impl<const RATE: usize> KeccakXof<RATE> {
     #[inline(never)]
     pub fn reader(&mut self) -> KeccakReader<RATE> {
         let _timing_guard = DataIndependentTiming::enable();
-        self.state.pad(SHAKE_SUFFIX);
+        self.state.pad(SHAKE_SUFFIX, Scrub::Wipe);
         let reader = KeccakReader { lanes: self.state.lanes, offset: 0 };
         self.state.zeroize();
         reader
+    }
+
+    /// Finishes public input and returns a reader without changing processor timing mode or
+    /// wiping state.
+    pub fn reader_public(&mut self) -> KeccakReader<RATE> {
+        self.state.pad(SHAKE_SUFFIX, Scrub::Keep);
+        KeccakReader { lanes: self.state.lanes, offset: 0 }
     }
 }
 
@@ -318,9 +356,29 @@ impl<const RATE: usize> KeccakReader<RATE> {
         self.squeeze_in_timing(output);
     }
 
+    /// Fills `output` from a public sponge without changing processor timing mode or wiping
+    /// scratch.
+    pub fn squeeze_public(&mut self, output: &mut [u8]) {
+        squeeze_core(&mut self.lanes, &mut self.offset, RATE, Scrub::Keep, output);
+    }
+
+    /// Reads the next big-endian `u16` directly from a public sponge without an intermediate block
+    /// buffer; requires `self.offset` to be even.
+    pub(crate) fn squeeze_u16_be_public(&mut self) -> u16 {
+        if self.offset >= RATE {
+            permute(&mut self.lanes, Scrub::Keep);
+            self.offset = 0;
+        }
+        let lane = self.lanes.get(self.offset / LANE_BYTES).copied().unwrap_or(0);
+        let shift = u32::try_from((self.offset % LANE_BYTES).wrapping_mul(8)).unwrap_or(0);
+        self.offset = self.offset.wrapping_add(2);
+        let [hi, lo, ..] = lane.wrapping_shr(shift).to_le_bytes();
+        u16::from_be_bytes([hi, lo])
+    }
+
     /// [`KeccakReader::squeeze`] for a caller that holds the timing mode.
     fn squeeze_in_timing(&mut self, output: &mut [u8]) {
-        squeeze_core(&mut self.lanes, &mut self.offset, RATE, output);
+        squeeze_core(&mut self.lanes, &mut self.offset, RATE, Scrub::Wipe, output);
     }
 }
 
@@ -340,7 +398,13 @@ impl<const RATE: usize> fmt::Debug for KeccakReader<RATE> {
 /// Pads `pending[..*len]` with `suffix`, absorbs the final block, and resets `*len` to 0.
 // reason: one non-generic out-of-line body serves all 3 Keccak rates (72, 136, 168).
 #[inline(never)]
-fn pad_and_permute(pending: &mut [u8], len: &mut usize, lanes: &mut [u64; LANES], suffix: u8) {
+fn pad_and_permute(
+    pending: &mut [u8],
+    len: &mut usize,
+    lanes: &mut [u64; LANES],
+    suffix: u8,
+    scrub: Scrub,
+) {
     let mut free = pending.iter_mut().skip(*len);
     if let Some(first) = free.next() {
         *first = suffix;
@@ -352,7 +416,7 @@ fn pad_and_permute(pending: &mut [u8], len: &mut usize, lanes: &mut [u64; LANES]
         *last |= KECCAK_FINAL_BIT;
     }
     *len = 0;
-    absorb_block_slice(pending, lanes);
+    absorb_block_slice(pending, lanes, scrub);
 }
 
 /// Pads, permutes, and writes whole-lane digest bytes directly into `output`.
@@ -363,9 +427,10 @@ fn finalize_slice(
     len: &mut usize,
     lanes: &mut [u64; LANES],
     suffix: u8,
+    scrub: Scrub,
     output: &mut [u8],
 ) {
-    pad_and_permute(pending, len, lanes, suffix);
+    pad_and_permute(pending, len, lanes, suffix, scrub);
     let (words, _) = output.as_chunks_mut::<LANE_BYTES>();
     // reason: every Keccak digest is whole lanes within one rate block.
     for (word, lane) in words.iter_mut().zip(lanes.iter()) {
@@ -373,30 +438,60 @@ fn finalize_slice(
     }
 }
 
+/// Copies `full_lanes` whole little-endian lanes starting at `lane_start` into `head`.
+fn copy_lanes(lanes: &[u64; LANES], lane_start: usize, full_lanes: usize, head: &mut [u8]) {
+    let (words, _) = head.as_chunks_mut::<LANE_BYTES>();
+    if let Some(source) = lanes.get(lane_start..lane_start.wrapping_add(full_lanes)) {
+        // reason: `words` and `source` both hold `full_lanes` 64-bit lanes.
+        for (word, lane) in words.iter_mut().zip(source) {
+            *word = lane.to_le_bytes();
+        }
+    }
+}
+
 /// Squeezes XOF bytes directly from `lanes` into `output` without a rate-sized stack buffer.
 // reason: one non-generic out-of-line body serves both XOF rates (136 and 168 bytes).
 #[inline(never)]
-fn squeeze_core(lanes: &mut [u64; LANES], offset: &mut usize, rate: usize, output: &mut [u8]) {
+fn squeeze_core(
+    lanes: &mut [u64; LANES],
+    offset: &mut usize,
+    rate: usize,
+    scrub: Scrub,
+    output: &mut [u8],
+) {
     let mut rest = output;
     // Bound: each iteration advances `rest` by at least one byte.
     while !rest.is_empty() {
         if *offset == rate {
-            permute(lanes);
+            permute(lanes, scrub);
             *offset = 0;
         }
-        let lane_idx = *offset / LANE_BYTES;
-        let byte_idx = *offset % LANE_BYTES;
-        let lane_bytes = lanes.get(lane_idx).copied().unwrap_or(0).to_le_bytes();
-        let unread = lane_bytes.get(byte_idx..).unwrap_or(&[]);
         let avail_in_block = rate.saturating_sub(*offset);
-        let take = unread.len().min(avail_in_block).min(rest.len());
-        let Some((now, later)) = mem::take(&mut rest).split_at_mut_checked(take) else { return };
-        // reason: `now` is bounded by `unread.len()`, so every byte of `now` is filled.
-        for (slot, byte) in now.iter_mut().zip(unread) {
-            *slot = *byte;
+        if (*offset & 7) == 0 && rest.len() >= LANE_BYTES && avail_in_block >= LANE_BYTES {
+            let full_lanes = avail_in_block.min(rest.len()) >> 3_u32;
+            let byte_count = full_lanes << 3_u32;
+            let Some((head, later)) = mem::take(&mut rest).split_at_mut_checked(byte_count) else {
+                return;
+            };
+            copy_lanes(lanes, *offset >> 3_u32, full_lanes, head);
+            *offset = offset.wrapping_add(byte_count);
+            rest = later;
+        } else {
+            let lane_idx = *offset >> 3_u32;
+            let byte_idx = *offset & 7;
+            let lane_bytes = lanes.get(lane_idx).copied().unwrap_or(0).to_le_bytes();
+            let unread = lane_bytes.get(byte_idx..).unwrap_or(&[]);
+            let take = unread.len().min(avail_in_block).min(rest.len());
+            let Some((now, later)) = mem::take(&mut rest).split_at_mut_checked(take) else {
+                return;
+            };
+            // reason: `now` is bounded by `unread.len()`, so every byte of `now` is filled.
+            for (slot, byte) in now.iter_mut().zip(unread) {
+                *slot = *byte;
+            }
+            *offset = offset.checked_add(take).unwrap_or(rate);
+            rest = later;
         }
-        *offset = offset.checked_add(take).unwrap_or(rate);
-        rest = later;
     }
 }
 
@@ -407,7 +502,7 @@ fn squeeze_core(lanes: &mut [u64; LANES], offset: &mut usize, rate: usize, outpu
 #[inline(never)]
 pub fn f1600(state: &mut [u64; LANES]) {
     let _timing_guard = DataIndependentTiming::enable();
-    permute(state);
+    permute_secret(state);
 }
 
 /// Absorbs `input` into a Keccak sponge whose rate is `pending.len()`, completing any partial
@@ -415,7 +510,13 @@ pub fn f1600(state: &mut [u64; LANES]) {
 // reason: one non-generic out-of-line function serves every Keccak rate (72, 136, 168) across
 // `crypto`, `shield`, and other crates instead of duplicating monomorphized `Pending::absorb`.
 #[inline(never)]
-fn absorb_bytes(pending: &mut [u8], len: &mut usize, lanes: &mut [u64; LANES], input: &[u8]) {
+fn absorb_bytes(
+    pending: &mut [u8],
+    len: &mut usize,
+    lanes: &mut [u64; LANES],
+    input: &[u8],
+    scrub: Scrub,
+) {
     let rate = pending.len();
     let mut rest = input;
     if *len != 0 {
@@ -430,12 +531,12 @@ fn absorb_bytes(pending: &mut [u8], len: &mut usize, lanes: &mut [u64; LANES], i
         if *len != rate {
             return;
         }
-        absorb_block_slice(pending, lanes);
+        absorb_block_slice(pending, lanes, scrub);
         *len = 0;
     }
     // Bound: every pass splits off one whole rate-sized block from `rest`, and `rate` is nonzero.
     while let Some((block, tail)) = rest.split_at_checked(rate) {
-        absorb_block_slice(block, lanes);
+        absorb_block_slice(block, lanes, scrub);
         rest = tail;
     }
     // reason: `rest` is shorter than `pending`, so the copy takes all of it.
@@ -449,14 +550,14 @@ fn absorb_bytes(pending: &mut [u8], len: &mut usize, lanes: &mut [u64; LANES], i
 // reason: one non-generic out-of-line loop shared across all 3 Keccak rates (72, 136, 168);
 // `permute` sits in tail position so it adds no stack depth during the permutation.
 #[inline(never)]
-fn absorb_block_slice(block: &[u8], lanes: &mut [u64; LANES]) {
+fn absorb_block_slice(block: &[u8], lanes: &mut [u64; LANES], scrub: Scrub) {
     let (words, _) = block.as_chunks::<LANE_BYTES>();
     // reason: the rate is below the state width, so its words are fewer than the lanes and bound
     // the loop.
     for (lane, word) in lanes.iter_mut().zip(words) {
         *lane ^= u64::from_le_bytes(*word);
     }
-    permute(lanes);
+    permute(lanes, scrub);
 }
 
 #[cfg(test)]
@@ -594,5 +695,16 @@ mod tests {
         reader.zeroize();
         assert_eq!(reader.lanes, [0; LANES]);
         assert_eq!(reader.offset, 0);
+
+        let mut public_xof = Shake128::EMPTY;
+        public_xof.update_public(b"sec");
+        public_xof.update_public(b"ret");
+        let mut public_reader = public_xof.reader_public();
+        let mut public_out = [0_u8; 3 * RATE_SHAKE128 + 7];
+        public_reader.squeeze_public(&mut public_out[..3]);
+        public_reader.squeeze_public(&mut public_out[3..19]);
+        public_reader.squeeze_public(&mut public_out[19..24]);
+        public_reader.squeeze_public(&mut public_out[24..]);
+        assert_eq!(public_out, whole);
     }
 }

@@ -158,6 +158,10 @@ impl FieldLinear for [u64; LIMB_COUNT] {
         *out0 = out0.wrapping_add(TOP_CARRY_FACTOR.wrapping_mul(carry));
         output
     }
+
+    fn weak_carry_in_place(&mut self) {
+        *self = weak_reduce_limbs(self);
+    }
 }
 
 impl FieldSelect for [u64; LIMB_COUNT] {

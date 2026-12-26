@@ -62,6 +62,9 @@ pub(crate) trait FieldLinear: Copy {
 
     /// Returns `-self` against the subtraction bias.
     fn neg(&self) -> Self;
+
+    /// Runs one weak carry pass over `self` in place so chained public additions stay bounded.
+    fn weak_carry_in_place(&mut self);
 }
 
 /// Target-specific multiplicative operations for Curve25519 field limbs.
@@ -210,11 +213,12 @@ impl FieldElement {
         arithmetic::encode(self)
     }
 
-    /// Returns the sum, without reduction: each limb is the sum of the two
-    /// limbs.
+    /// Returns the weakly reduced sum of `self` and `other`.
     pub fn add(&self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
-        arithmetic::add(self, other)
+        let mut output = arithmetic::add(self, other);
+        output.limbs.weak_carry_in_place();
+        output
     }
 
     /// Returns the difference, through a bias multiple of p and a weak reduction.

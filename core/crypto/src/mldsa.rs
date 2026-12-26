@@ -1,7 +1,7 @@
 //! FIPS 204 ML-DSA-65 signatures with Subtensor consensus bounded rejection sampling.
 //!
 //! All operations are `no_std`, allocation-free, panic-free, and take caller-owned scratch
-//! buffers (`KeygenScratch` = 7,168 B, `VerifyScratch` = 8,192 B, `SignScratch` = 9,216 B) by
+//! buffers (`KeygenScratch` = 6,144 B, `VerifyScratch` = 7,168 B, `SignScratch` = 8,192 B) by
 //! streaming `ExpandA` one polynomial at a time. Verification enforces Subtensor's consensus XOF
 //! budgets (`<= 894` bytes per `RejNTTPoly` and `<= 221` bytes for `SampleInBall`) and supports
 //! caller-streamed `mu` via [`verify_mu`].
@@ -71,7 +71,7 @@ const _: () = assert!(
     "ML-DSA-65 encoded sizes match FIPS 204 Table 2"
 );
 
-/// Caller-owned working memory for [`keygen_from_seed`]: `7,168` bytes (`7 KiB`).
+/// Caller-owned working memory for [`keygen_from_seed`]: `6,144` bytes (`6 KiB`).
 ///
 /// Holds secret polynomials during key generation, is wiped before returning and on drop, is
 /// neither `Clone` nor `PartialEq`, and redacts its `Debug` representation.
@@ -80,27 +80,24 @@ const _: () = assert!(
 pub struct KeygenScratch {
     /// Transformed secret vector `s1_hat`.
     s1_hat: [Poly; field::RANK_L],
-    /// Current row accumulator `t[row]` / `t0[row]`.
+    /// Current row accumulator `t[row]`.
     row: Poly,
-    /// Temporary polynomial for `A[row][col]`, `s2[row]`, and `t1[row]`.
-    work: Poly,
 }
 
 const _: () = assert!(
-    size_of::<KeygenScratch>() == 7 * size_of::<Poly>()
-        && size_of::<KeygenScratch>() == 7_168
+    size_of::<KeygenScratch>() == 6 * size_of::<Poly>()
+        && size_of::<KeygenScratch>() == 6_144
         && align_of::<KeygenScratch>() == align_of::<i32>(),
-    "KeygenScratch is 7 polynomials (7,168 bytes) with no padding"
+    "KeygenScratch is 6 polynomials (6,144 bytes) with no padding"
 );
 
 impl KeygenScratch {
     /// An empty zeroed scratch workspace.
-    pub const EMPTY: Self =
-        Self { s1_hat: [Poly::ZERO; field::RANK_L], row: Poly::ZERO, work: Poly::ZERO };
+    pub const EMPTY: Self = Self { s1_hat: [Poly::ZERO; field::RANK_L], row: Poly::ZERO };
 
-    /// Borrows all three working areas disjointly.
-    pub(crate) const fn parts_mut(&mut self) -> (&mut [Poly; field::RANK_L], &mut Poly, &mut Poly) {
-        (&mut self.s1_hat, &mut self.row, &mut self.work)
+    /// Borrows both working areas disjointly.
+    pub(crate) const fn parts_mut(&mut self) -> (&mut [Poly; field::RANK_L], &mut Poly) {
+        (&mut self.s1_hat, &mut self.row)
     }
 }
 
@@ -110,7 +107,6 @@ impl Zeroize for KeygenScratch {
             poly.zeroize();
         }
         self.row.zeroize();
-        self.work.zeroize();
     }
 }
 
@@ -126,7 +122,7 @@ impl fmt::Debug for KeygenScratch {
     }
 }
 
-/// Disjoint mutable borrows of [`SignScratch`]'s four working areas.
+/// Disjoint mutable borrows of [`SignScratch`]'s three working areas.
 pub(crate) struct SignParts<'scratch> {
     /// Commitment vector `w` (later overwritten with `w - c * s2`).
     pub commitment: &'scratch mut [Poly; field::K],
@@ -134,11 +130,9 @@ pub(crate) struct SignParts<'scratch> {
     pub c_hat: &'scratch mut Poly,
     /// Temporary working polynomial.
     pub work: &'scratch mut Poly,
-    /// Auxiliary polynomial.
-    pub aux: &'scratch mut Poly,
 }
 
-/// Disjoint mutable borrows of [`VerifyScratch`]'s four working areas.
+/// Disjoint mutable borrows of [`VerifyScratch`]'s three working areas.
 pub(crate) struct VerifyParts<'scratch> {
     /// Transformed response vector `z_hat`.
     pub z_hat: &'scratch mut [Poly; field::RANK_L],
@@ -146,11 +140,9 @@ pub(crate) struct VerifyParts<'scratch> {
     pub c_hat: &'scratch mut Poly,
     /// Row accumulator polynomial.
     pub row: &'scratch mut Poly,
-    /// Temporary working polynomial.
-    pub work: &'scratch mut Poly,
 }
 
-/// Caller-owned working memory for ML-DSA-65 signing: `9,216` bytes (`9 KiB`).
+/// Caller-owned working memory for ML-DSA-65 signing: `8,192` bytes (`8 KiB`).
 ///
 /// Holds secret intermediate polynomials during signing, is wiped before returning and on drop,
 /// is neither `Clone` nor `PartialEq`, and redacts its `Debug` representation.
@@ -161,36 +153,25 @@ pub struct SignScratch {
     commitment: [Poly; field::K],
     /// Transformed challenge polynomial `c_hat`.
     c_hat: Poly,
-    /// Temporary polynomial for `y[col]`, `s1[col]`, `s2[row]`, `t0[row]`, and `z[col]`.
+    /// Temporary polynomial for `y[col]`, `c * s1[col]`, `c * s2[row]`, and `c * t0[row]`.
     work: Poly,
-    /// Auxiliary polynomial for `A[row][col]`, `c * s1[col]`, `c * s2[row]`, and `c * t0[row]`.
-    aux: Poly,
 }
 
 const _: () = assert!(
-    size_of::<SignScratch>() == 9 * size_of::<Poly>()
-        && size_of::<SignScratch>() == 9_216
+    size_of::<SignScratch>() == 8 * size_of::<Poly>()
+        && size_of::<SignScratch>() == 8_192
         && align_of::<SignScratch>() == align_of::<i32>(),
-    "SignScratch is 9 polynomials (9,216 bytes) with no padding"
+    "SignScratch is 8 polynomials (8,192 bytes) with no padding"
 );
 
 impl SignScratch {
     /// An empty zeroed scratch workspace.
-    pub const EMPTY: Self = Self {
-        commitment: [Poly::ZERO; field::K],
-        c_hat: Poly::ZERO,
-        work: Poly::ZERO,
-        aux: Poly::ZERO,
-    };
+    pub const EMPTY: Self =
+        Self { commitment: [Poly::ZERO; field::K], c_hat: Poly::ZERO, work: Poly::ZERO };
 
-    /// Borrows all four working areas disjointly.
+    /// Borrows all three working areas disjointly.
     pub(crate) const fn parts_mut(&mut self) -> SignParts<'_> {
-        SignParts {
-            commitment: &mut self.commitment,
-            c_hat: &mut self.c_hat,
-            work: &mut self.work,
-            aux: &mut self.aux,
-        }
+        SignParts { commitment: &mut self.commitment, c_hat: &mut self.c_hat, work: &mut self.work }
     }
 }
 
@@ -201,7 +182,6 @@ impl Zeroize for SignScratch {
         }
         self.c_hat.zeroize();
         self.work.zeroize();
-        self.aux.zeroize();
     }
 }
 
@@ -217,7 +197,7 @@ impl fmt::Debug for SignScratch {
     }
 }
 
-/// Caller-owned working memory for ML-DSA-65 verification: `8,192` bytes (`8 KiB`).
+/// Caller-owned working memory for ML-DSA-65 verification: `7,168` bytes (`7 KiB`).
 ///
 /// Operates exclusively on public inputs (public key, message representative, and signature).
 #[repr(C)]
@@ -228,34 +208,23 @@ pub struct VerifyScratch {
     c_hat: Poly,
     /// Current row accumulator `A[row] * z_hat - c_hat * (t1[row] * 2^d)_hat`, then `w'_Approx`.
     row: Poly,
-    /// Temporary polynomial for `A[row][col]` and `t1[row] * 2^d`.
-    work: Poly,
 }
 
 const _: () = assert!(
-    size_of::<VerifyScratch>() == 8 * size_of::<Poly>()
-        && size_of::<VerifyScratch>() == 8_192
+    size_of::<VerifyScratch>() == 7 * size_of::<Poly>()
+        && size_of::<VerifyScratch>() == 7_168
         && align_of::<VerifyScratch>() == align_of::<i32>(),
-    "VerifyScratch is 8 polynomials (8,192 bytes) with no padding"
+    "VerifyScratch is 7 polynomials (7,168 bytes) with no padding"
 );
 
 impl VerifyScratch {
     /// An empty zeroed verification scratch workspace.
-    pub const EMPTY: Self = Self {
-        z_hat: [Poly::ZERO; field::RANK_L],
-        c_hat: Poly::ZERO,
-        row: Poly::ZERO,
-        work: Poly::ZERO,
-    };
+    pub const EMPTY: Self =
+        Self { z_hat: [Poly::ZERO; field::RANK_L], c_hat: Poly::ZERO, row: Poly::ZERO };
 
-    /// Borrows all four working areas disjointly.
+    /// Borrows all three working areas disjointly.
     pub(crate) const fn parts_mut(&mut self) -> VerifyParts<'_> {
-        VerifyParts {
-            z_hat: &mut self.z_hat,
-            c_hat: &mut self.c_hat,
-            row: &mut self.row,
-            work: &mut self.work,
-        }
+        VerifyParts { z_hat: &mut self.z_hat, c_hat: &mut self.c_hat, row: &mut self.row }
     }
 }
 
@@ -266,7 +235,6 @@ impl Zeroize for VerifyScratch {
         }
         self.c_hat.zeroize();
         self.row.zeroize();
-        self.work.zeroize();
     }
 }
 
@@ -428,7 +396,18 @@ impl SigningKey {
         output_public: &mut VerifyingKey,
         output_secret: &mut Self,
     ) {
-        keygen::from_seed(seed, scratch, &mut output_public.bytes, &mut output_secret.bytes);
+        Self::generate_into_bytes(seed, scratch, &mut output_public.bytes, output_secret);
+    }
+
+    /// Derives a key pair from `seed` directly into raw public-key bytes `output_public` and
+    /// `output_secret`.
+    pub fn generate_into_bytes(
+        seed: &[u8; SEED_BYTES],
+        scratch: &mut KeygenScratch,
+        output_public: &mut [u8; PUBLIC_KEY_BYTES],
+        output_secret: &mut Self,
+    ) {
+        keygen::from_seed(seed, scratch, output_public, &mut output_secret.bytes);
     }
 
     /// Validates `bytes` and copies them into `output`, wiping `output` on error.
@@ -509,7 +488,7 @@ impl fmt::Debug for SigningKey {
 }
 
 /// Derives an ML-DSA-65 public/secret key pair from a 32-byte seed `xi` (FIPS 204 Algorithm 6),
-/// streaming `A` one polynomial at a time so peak working memory stays at `7,168` bytes.
+/// streaming `A` one polynomial at a time so peak working memory stays at `6,144` bytes.
 ///
 /// Wipes `scratch` and dead stack frames before returning.
 pub fn keygen_from_seed(
@@ -524,9 +503,9 @@ pub fn keygen_from_seed(
 /// Computes the 64-byte public key digest `tr = SHAKE256(public_key, 64)`.
 pub fn compute_tr(public_key: &[u8; PUBLIC_KEY_BYTES], output: &mut [u8; TR_BYTES]) {
     let mut xof = Shake256::EMPTY;
-    xof.update(public_key);
-    let mut reader = xof.reader();
-    reader.squeeze(output);
+    xof.update_public(public_key);
+    let mut reader = xof.reader_public();
+    reader.squeeze_public(output);
 }
 
 /// Computes the FIPS 204 pure-mode message representative
@@ -547,6 +526,24 @@ pub fn compute_mu(
     xof.update(message);
     let mut reader = xof.reader();
     reader.squeeze(output);
+    Ok(())
+}
+
+/// Public-input [`compute_mu`] for verification without DIT barriers or scratch wiping.
+pub(crate) fn compute_mu_public(
+    tr: &[u8; TR_BYTES],
+    context: &[u8],
+    message: &[u8],
+    output: &mut [u8; MU_BYTES],
+) -> Result<(), ContextError> {
+    let Ok(context_len) = u8::try_from(context.len()) else { return Err(ContextError::TooLong) };
+    let mut xof = Shake256::EMPTY;
+    xof.update_public(tr);
+    xof.update_public(&[PURE_MODE_PREFIX, context_len]);
+    xof.update_public(context);
+    xof.update_public(message);
+    let mut reader = xof.reader_public();
+    reader.squeeze_public(output);
     Ok(())
 }
 

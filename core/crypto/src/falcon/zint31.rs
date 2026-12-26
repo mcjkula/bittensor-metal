@@ -1,5 +1,6 @@
 //! Multi-limb base-`2^31` integer arithmetic, CRT rebuild, and extended binary GCD for keygen.
 
+use crate::cast;
 use crate::falcon::mp31::{self, SmallPrime};
 
 /// 31-bit limb mask (`2^31 - 1`).
@@ -65,32 +66,13 @@ impl ScaleShift {
     }
 }
 
-/// Extracts the low 32 bits of a `u64`.
-#[inline]
-const fn low_u32(value: u64) -> u32 {
-    let [b0, b1, b2, b3, ..] = value.to_le_bytes();
-    u32::from_le_bytes([b0, b1, b2, b3])
-}
-
-/// Extracts the low 32 bits of an `i64`.
-#[inline]
-const fn low_u32_i64(value: i64) -> u32 {
-    low_u32(value.cast_unsigned())
-}
-
-/// Extracts the low signed 32-bit word of an `i64`.
-#[inline]
-const fn low_i32(value: i64) -> i32 {
-    low_u32_i64(value).cast_signed()
-}
-
 /// Multiplies `limbs` (stride 1, base `2^31`) in place by `factor < 2^31`, returning the carry.
 pub(crate) fn zint_mul_small(limbs: &mut [u32], factor: u32) -> u32 {
     let mut carry: u32 = 0;
     for word in limbs.iter_mut() {
         let prod = u64::from(*word).wrapping_mul(u64::from(factor)).wrapping_add(u64::from(carry));
-        *word = low_u32(prod) & LIMB_MASK;
-        carry = low_u32(prod >> LIMB_BITS);
+        *word = cast::truncate_u64_to_u32(prod) & LIMB_MASK;
+        carry = cast::truncate_u64_to_u32(prod >> LIMB_BITS);
     }
     carry
 }
@@ -144,10 +126,10 @@ fn zint_add_mul_small(target: &mut [u32], stride: usize, source: &[u32], factor:
             .wrapping_add(u64::from(cur_word))
             .wrapping_add(u64::from(carry));
         if let Some(slot) = target.get_mut(offset) {
-            *slot = low_u32(prod) & LIMB_MASK;
+            *slot = cast::truncate_u64_to_u32(prod) & LIMB_MASK;
         }
         offset = offset.wrapping_add(stride);
-        carry = low_u32(prod >> LIMB_BITS);
+        carry = cast::truncate_u64_to_u32(prod >> LIMB_BITS);
     }
     if let Some(slot) = target.get_mut(offset) {
         *slot = carry;
@@ -292,23 +274,23 @@ fn zint_co_lin_div31_abs(
         if index > 0 {
             let previous = index.wrapping_sub(1);
             if let Some(slot) = first.get_mut(previous) {
-                *slot = low_u32(sum_a) & LIMB_MASK;
+                *slot = cast::truncate_u64_to_u32(sum_a) & LIMB_MASK;
             }
             if let Some(slot) = second.get_mut(previous) {
-                *slot = low_u32(sum_b) & LIMB_MASK;
+                *slot = cast::truncate_u64_to_u32(sum_b) & LIMB_MASK;
             }
         }
         carry_a = sum_a.cast_signed() >> LIMB_BITS;
         carry_b = sum_b.cast_signed() >> LIMB_BITS;
     }
     if let Some(last) = first.last_mut() {
-        *last = low_u32_i64(carry_a) & LIMB_MASK;
+        *last = cast::truncate_u64_to_u32(carry_a.cast_unsigned()) & LIMB_MASK;
     }
     if let Some(last) = second.last_mut() {
-        *last = low_u32_i64(carry_b) & LIMB_MASK;
+        *last = cast::truncate_u64_to_u32(carry_b.cast_unsigned()) & LIMB_MASK;
     }
-    let neg_a = low_u32_i64(carry_a >> 63);
-    let neg_b = low_u32_i64(carry_b >> 63);
+    let neg_a = cast::truncate_u64_to_u32((carry_a >> 63).cast_unsigned());
+    let neg_b = cast::truncate_u64_to_u32((carry_b >> 63).cast_unsigned());
     zint_negate(first, neg_a);
     zint_negate(second, neg_b);
     (neg_a, neg_b)
@@ -344,13 +326,13 @@ fn zint_co_lin_mod(
     let first0 = first.first().copied().unwrap_or(0);
     let second0 = second.first().copied().unwrap_or(0);
     let factor_a = first0
-        .wrapping_mul(low_u32_i64(factors.xa))
-        .wrapping_add(second0.wrapping_mul(low_u32_i64(factors.xb)))
+        .wrapping_mul(cast::truncate_u64_to_u32(factors.xa.cast_unsigned()))
+        .wrapping_add(second0.wrapping_mul(cast::truncate_u64_to_u32(factors.xb.cast_unsigned())))
         .wrapping_mul(m0i)
         & LIMB_MASK;
     let factor_b = first0
-        .wrapping_mul(low_u32_i64(factors.ya))
-        .wrapping_add(second0.wrapping_mul(low_u32_i64(factors.yb)))
+        .wrapping_mul(cast::truncate_u64_to_u32(factors.ya.cast_unsigned()))
+        .wrapping_add(second0.wrapping_mul(cast::truncate_u64_to_u32(factors.yb.cast_unsigned())))
         .wrapping_mul(m0i)
         & LIMB_MASK;
 
@@ -374,23 +356,23 @@ fn zint_co_lin_mod(
         if index > 0 {
             let previous = index.wrapping_sub(1);
             if let Some(slot) = first.get_mut(previous) {
-                *slot = low_u32(sum_a) & LIMB_MASK;
+                *slot = cast::truncate_u64_to_u32(sum_a) & LIMB_MASK;
             }
             if let Some(slot) = second.get_mut(previous) {
-                *slot = low_u32(sum_b) & LIMB_MASK;
+                *slot = cast::truncate_u64_to_u32(sum_b) & LIMB_MASK;
             }
         }
         carry_a = sum_a.cast_signed() >> LIMB_BITS;
         carry_b = sum_b.cast_signed() >> LIMB_BITS;
     }
     if let Some(last) = first.last_mut() {
-        *last = low_u32_i64(carry_a);
+        *last = cast::truncate_u64_to_u32(carry_a.cast_unsigned());
     }
     if let Some(last) = second.last_mut() {
-        *last = low_u32_i64(carry_b);
+        *last = cast::truncate_u64_to_u32(carry_b.cast_unsigned());
     }
-    zint_finish_mod(first, modulus, low_u32_i64(carry_a >> 63));
-    zint_finish_mod(second, modulus, low_u32_i64(carry_b >> 63));
+    zint_finish_mod(first, modulus, cast::truncate_u64_to_u32((carry_a >> 63).cast_unsigned()));
+    zint_finish_mod(second, modulus, cast::truncate_u64_to_u32((carry_b >> 63).cast_unsigned()));
 }
 
 /// Computes `-1 / odd_word mod 2^31`.
@@ -403,7 +385,25 @@ const fn ninv31(odd_word: u32) -> u32 {
     inv.wrapping_neg() & LIMB_MASK
 }
 
-/// Constant-time leading-zero count for a 32-bit word (`0..=32`).
+/// Constant-time leading-zero count for a 32-bit word (`0..=32`) on hardware-CLZ targets.
+#[cfg(any(
+    target_arch = "x86_64",
+    target_arch = "aarch64",
+    target_arch = "arm64ec",
+    all(target_arch = "arm", target_abi = "eabihf"),
+))]
+#[inline]
+const fn lzcnt32(word: u32) -> u32 {
+    word.leading_zeros()
+}
+
+/// Constant-time leading-zero count for a 32-bit word (`0..=32`) via dichotomic bit folding.
+#[cfg(not(any(
+    target_arch = "x86_64",
+    target_arch = "aarch64",
+    target_arch = "arm64ec",
+    all(target_arch = "arm", target_abi = "eabihf"),
+)))]
 const fn lzcnt32(word: u32) -> u32 {
     let mask16 = mp31::tbmask((word >> 16_u32).wrapping_sub(1));
     let count = mask16 & 16;
@@ -591,9 +591,9 @@ pub(crate) fn zint_add_scaled_mul_small(
             .wrapping_add(cur_x)
             .wrapping_add(i64::from(carry));
         if let Some(slot) = target.get_mut(target_offset) {
-            *slot = low_u32_i64(sum) & LIMB_MASK;
+            *slot = cast::truncate_u64_to_u32(sum.cast_unsigned()) & LIMB_MASK;
         }
-        carry = low_i32(sum >> LIMB_BITS);
+        carry = cast::truncate_i64_to_i32(sum >> LIMB_BITS);
         target_offset = target_offset.wrapping_add(stride);
     }
 }
@@ -639,8 +639,10 @@ pub(crate) fn zint_sub_scaled(
 /// Copies `source` into equal-length `target`.
 #[inline]
 fn copy_u32_slice(target: &mut [u32], source: &[u32]) {
-    // reason: callers pass equal-length limb slices.
-    for (slot, &word) in target.iter_mut().zip(source) {
-        *slot = word;
-    }
+    let Some((prefix, _)) = target.split_at_mut_checked(source.len()) else { return };
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "prefix has source.len() elements: it was cut by split_at_mut_checked above"
+    )]
+    prefix.copy_from_slice(source);
 }

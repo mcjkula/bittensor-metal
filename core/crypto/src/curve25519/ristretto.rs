@@ -171,13 +171,12 @@ fn inverse_square_root(ratio: &FieldElement) -> FieldElement {
     arithmetic::abs(root)
 }
 
-/// Returns `SQRT_RATIO_M1(1, v)` of RFC 9496: `(sqrt(1/v), true)` when `v`
-/// is a nonzero square, `(0, false)` when `v` is zero, and
-/// `(sqrt(i/v), false)` otherwise, the root taken nonnegative.
+/// Returns `(sqrt(1/v), true)` when `v` is a nonzero square (taken nonnegative), and `(_, false)`
+/// otherwise, as [`Ristretto255::decode`] requires of RFC 9496 `SQRT_RATIO_M1(1, v)`.
 #[expect(clippy::min_ident_chars, reason = "v and r are the names of RFC 9496")]
 fn sqrt_ratio_m1(v: &FieldElement) -> (FieldElement, bool) {
     // One wiped set of temporaries; `power` holds v^2, v^6, v^7, its power (p - 5) / 8 and r^2
-    // in turn, and `work` each of the three checks, then r times the square root of -1.
+    // in turn, and `work` each of the two squareness checks, then r times the square root of -1.
     let mut scratch = Zeroizing::new([FieldElement::ZERO; SQRT_RATIO_TEMPORARIES]);
     let [v3, power, r, check, work] = &mut *scratch;
     *power = arithmetic::square(v);
@@ -192,11 +191,8 @@ fn sqrt_ratio_m1(v: &FieldElement) -> (FieldElement, bool) {
     let correct_sign_sqrt = arithmetic::is_zero(work);
     *work = arithmetic::add(check, &FieldElement::ONE);
     let flipped_sign_sqrt = arithmetic::is_zero(work);
-    *work = arithmetic::add(&FieldElement::SQRT_M1, check);
-    let flipped_sign_sqrt_i = arithmetic::is_zero(work);
     *work = arithmetic::mul(r, &FieldElement::SQRT_M1);
-    let rotate = u8::from(flipped_sign_sqrt) | u8::from(flipped_sign_sqrt_i);
-    arithmetic::conditional_assign(work, Choice::from_low_bit(rotate), r);
+    arithmetic::conditional_assign(work, Choice::from_low_bit(u8::from(flipped_sign_sqrt)), r);
     let was_square = (u8::from(correct_sign_sqrt) | u8::from(flipped_sign_sqrt)) == 1;
     (arithmetic::abs(r), was_square)
 }

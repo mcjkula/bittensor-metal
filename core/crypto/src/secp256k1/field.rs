@@ -203,8 +203,8 @@ fn square_repeated_mul(count: u32, factor: &FieldElement, element: &mut FieldEle
 // reason: barrier so the 256-bit safegcd inversion frame is released before callers proceed.
 #[inline(never)]
 pub(crate) fn invert(element: &FieldElement) -> FieldElement {
-    let words = element.limbs.to_words();
-    let inverted = crate::safegcd::invert(&words, &crate::safegcd::SECP256K1_P);
+    let words = Zeroizing::new(element.limbs.to_words());
+    let inverted = Zeroizing::new(crate::safegcd::invert(&words, &crate::safegcd::SECP256K1_P));
     from_words(&inverted)
 }
 

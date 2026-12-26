@@ -176,12 +176,12 @@ nesswolfwomanwonderwoodwoolwordworkworldworryworthwrapwreckwrestlewristwritewron
 ouyoungyouthzebrazerozonezoo\
 ";
 
-/// Byte offset in [`TEXT`] of every 64th word, followed by [`TEXT`]'s length.
+/// Byte offset in [`TEXT`] of every 64th word.
 #[rustfmt::skip]
-pub(crate) static CHECKPOINTS: [u16; 33] = [
+pub(crate) static CHECKPOINTS: [u16; 32] = [
     0, 358, 726, 1071, 1407, 1756, 2118, 2464, 2856, 3191, 3569, 3910, 4237, 4564, 4881, 5259,
     5570, 5902, 6258, 6603, 6943, 7284, 7678, 8042, 8366, 8724, 9042, 9395, 9730, 10068, 10414,
-    10762, 11068,
+    10762,
 ];
 
 /// Packed 4-bit `(word_len - 3)` nibbles for all 2,048 words: even word in the low nibble, odd

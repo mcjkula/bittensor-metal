@@ -628,33 +628,29 @@ impl HashToPoint {
     #[must_use]
     pub fn new(nonce: &[u8; NONCE_BYTES]) -> Self {
         let mut sponge = Shake256::EMPTY;
-        sponge.update(nonce);
+        sponge.update_public(nonce);
         Self { sponge }
     }
 
     /// Absorbs a chunk of `message` bytes.
     pub fn update(&mut self, bytes: &[u8]) {
-        self.sponge.update(bytes);
+        self.sponge.update_public(bytes);
     }
 
     /// Finishes hashing into a Falcon-512 challenge polynomial `point` (`512` elements in
     /// `[0, 12_288]`).
     #[must_use]
     pub fn finish_512(&mut self, point: &mut [u16; DEGREE_512]) -> bool {
-        let mut reader = self.sponge.reader();
-        let ok = verify::finish_hash_to_point(&mut reader, point);
-        reader.zeroize();
-        ok
+        let mut reader = self.sponge.reader_public();
+        verify::finish_hash_to_point(&mut reader, point)
     }
 
     /// Finishes hashing into a Falcon-1024 challenge polynomial `point` (`1,024` elements in
     /// `[0, 12_288]`).
     #[must_use]
     pub fn finish_1024(&mut self, point: &mut [u16; DEGREE_1024]) -> bool {
-        let mut reader = self.sponge.reader();
-        let ok = verify::finish_hash_to_point(&mut reader, point);
-        reader.zeroize();
-        ok
+        let mut reader = self.sponge.reader_public();
+        verify::finish_hash_to_point(&mut reader, point)
     }
 }
 

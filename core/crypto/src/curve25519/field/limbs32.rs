@@ -372,6 +372,10 @@ impl FieldLinear for [u32; LIMB_COUNT] {
         *first = first.wrapping_add(TOP_CARRY_FACTOR.wrapping_mul(carry));
         output
     }
+
+    fn weak_carry_in_place(&mut self) {
+        weak_carry_in_place_inner(self);
+    }
 }
 
 impl FieldSelect for [u32; LIMB_COUNT] {
@@ -414,7 +418,7 @@ impl FieldProduct for [u32; LIMB_COUNT] {
 }
 
 /// Runs one weak carry pass over `limbs` in place.
-fn weak_carry_in_place(limbs: &mut [u32; LIMB_COUNT]) {
+fn weak_carry_in_place_inner(limbs: &mut [u32; LIMB_COUNT]) {
     let (weak_pairs, _) = limbs.as_chunks_mut::<2>();
     let mut carry: u32 = 0;
     for [even, odd] in weak_pairs {
@@ -432,7 +436,7 @@ fn weak_carry_in_place(limbs: &mut [u32; LIMB_COUNT]) {
 
 /// Reduces `limbs` in place to its unique canonical value below `p`.
 fn reduce_in_place(limbs: &mut [u32; LIMB_COUNT]) {
-    weak_carry_in_place(limbs);
+    weak_carry_in_place_inner(limbs);
     let (quotient_pairs, _) = limbs.as_chunks::<2>();
     let mut quotient = TOP_CARRY_FACTOR;
     for [even, odd] in quotient_pairs {
@@ -890,7 +894,7 @@ mod tests {
             let a32 = <[u32; LIMB_COUNT]>::from_bytes(left_bytes);
             assert_eq!(a32.encode(), a64.encode());
             let mut weak32 = a32;
-            weak_carry_in_place(&mut weak32);
+            weak32.weak_carry_in_place();
             assert_eq!(weak32.encode(), a64.encode());
             assert_eq!(from_radix51(&a64).encode(), a64.encode());
             assert_eq!(a32.is_zero(), a64.is_zero());
@@ -966,7 +970,7 @@ mod tests {
             sum32.add_into(&a32, &mut sum3_32);
             assert_eq!(sum3_32.encode(), sum3_64.encode());
             let mut weak32 = sum3_32;
-            weak_carry_in_place(&mut weak32);
+            weak32.weak_carry_in_place();
             assert_eq!(weak32.encode(), sum3_64.encode());
 
             let mut diff64 = [0_u64; field::RADIX51_LIMB_COUNT];
@@ -987,6 +991,42 @@ mod tests {
                     FieldElement::from_bytes(&left_bytes).pow_p58().encode(),
                 );
             }
+        }
+    }
+
+    #[test]
+    fn chained_weak_carry_additions_stay_bounded_on_32_bit_limbs() {
+        let mut p_minus_1 = [0xFF_u8; field::ENCODED_BYTES];
+        p_minus_1[0] = 0xEC;
+        p_minus_1[31] = 0x7F;
+        for seed_bytes in [p_minus_1, [0xFF_u8; field::ENCODED_BYTES]] {
+            let base32 = <[u32; LIMB_COUNT]>::from_bytes(&seed_bytes);
+            let base64 = <[u64; field::RADIX51_LIMB_COUNT]>::from_bytes(&seed_bytes);
+            let mut sum32 = base32;
+            let mut sum64 = base64;
+            for _ in 0..8_u32 {
+                let mut next32 = [0_u32; LIMB_COUNT];
+                sum32.add_into(&base32, &mut next32);
+                FieldLinear::weak_carry_in_place(&mut next32);
+                sum32 = next32;
+
+                let mut next64 = [0_u64; field::RADIX51_LIMB_COUNT];
+                sum64.add_into(&base64, &mut next64);
+                FieldLinear::weak_carry_in_place(&mut next64);
+                sum64 = next64;
+            }
+            assert_eq!(sum32.encode(), sum64.encode());
+            assert_eq!(
+                sum32.multiply_limbs(&sum32).encode(),
+                sum64.multiply_limbs(&sum64).encode()
+            );
+            assert_eq!(sum32.square_limbs().encode(), sum64.square_limbs().encode());
+            let mut diff32 = [0_u32; LIMB_COUNT];
+            let mut diff64 = [0_u64; field::RADIX51_LIMB_COUNT];
+            base32.sub_into(&sum32, &mut diff32);
+            base64.sub_into(&sum64, &mut diff64);
+            assert_eq!(diff32.encode(), diff64.encode());
+            assert_eq!(sum32.neg().encode(), sum64.neg().encode());
         }
     }
 }

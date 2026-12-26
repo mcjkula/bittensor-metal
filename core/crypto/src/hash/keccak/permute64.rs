@@ -4,38 +4,51 @@
 //! iota in a single pass per round with zero full-state copies between rounds.
 
 use crate::hash::keccak;
+use crate::wipe;
 
-/// Keccak-f\[1600\] in 12 ping-pong pairs of fused rounds, using the 6-lane complementing
-/// transform on non-BMI1 `x86_64` targets.
+/// Keccak-f\[1600\] for public inputs, leaving the round-23 scratch buffer unwiped.
 pub(crate) fn permute(state: &mut [u64; keccak::LANES]) {
+    let mut scratch = [0_u64; keccak::LANES];
+    permute_with(state, &mut scratch);
+}
+
+/// Keccak-f\[1600\] for secret inputs, wiping the invertible round-23 scratch buffer before
+/// returning.
+pub(crate) fn permute_secret(state: &mut [u64; keccak::LANES]) {
+    let mut scratch = [0_u64; keccak::LANES];
+    permute_with(state, &mut scratch);
+    wipe::u64s(&mut scratch);
+}
+
+/// Runs 12 ping-pong pairs of fused rounds using `scratch`, with lane complementing on non-BMI1
+/// `x86_64` targets.
+fn permute_with(state: &mut [u64; keccak::LANES], scratch: &mut [u64; keccak::LANES]) {
     if cfg!(all(target_arch = "x86_64", not(target_feature = "bmi1"))) {
-        permute_complemented(state);
+        permute_complemented(state, scratch);
     } else {
-        permute_standard(state);
+        permute_standard(state, scratch);
     }
 }
 
 /// Standard 12-pair ping-pong Keccak-f\[1600\] using native `and-not` (`bic` / `andn`).
-fn permute_standard(state: &mut [u64; keccak::LANES]) {
-    let mut scratch = [0_u64; keccak::LANES];
+fn permute_standard(state: &mut [u64; keccak::LANES], scratch: &mut [u64; keccak::LANES]) {
     let (pairs, _) = keccak::ROUND_CONSTANTS.as_chunks::<2>();
     // reason: 12 pairs of round constants cover all 24 rounds.
     for &[rc0, rc1] in pairs {
-        fused_round(state, &mut scratch, rc0);
-        fused_round(&scratch, state, rc1);
+        fused_round(state, scratch, rc0);
+        fused_round(scratch, state, rc1);
     }
 }
 
 /// Lane-complemented 12-pair ping-pong Keccak-f\[1600\] complementing lanes `{1, 2, 8, 12, 17, 20}`
 /// to cut 25 NOT instructions per round down to 8 on targets without `andn`.
-fn permute_complemented(state: &mut [u64; keccak::LANES]) {
+fn permute_complemented(state: &mut [u64; keccak::LANES], scratch: &mut [u64; keccak::LANES]) {
     toggle_complemented_lanes(state);
-    let mut scratch = [0_u64; keccak::LANES];
     let (pairs, _) = keccak::ROUND_CONSTANTS.as_chunks::<2>();
     // reason: 12 pairs of round constants cover all 24 rounds.
     for &[rc0, rc1] in pairs {
-        fused_round_complemented(state, &mut scratch, rc0);
-        fused_round_complemented(&scratch, state, rc1);
+        fused_round_complemented(state, scratch, rc0);
+        fused_round_complemented(scratch, state, rc1);
     }
     toggle_complemented_lanes(state);
 }
@@ -245,8 +258,12 @@ mod tests {
             *lane = 0x9E37_79B9_7F4A_7C15_u64.wrapping_mul(u64::try_from(index).unwrap() + 1);
         }
         let mut complemented = standard;
-        permute_standard(&mut standard);
-        permute_complemented(&mut complemented);
+        let mut secret = standard;
+        let mut scratch = [0_u64; keccak::LANES];
+        permute_standard(&mut standard, &mut scratch);
+        permute_complemented(&mut complemented, &mut scratch);
+        permute_secret(&mut secret);
         assert_eq!(standard, complemented);
+        assert_eq!(standard, secret);
     }
 }

@@ -80,6 +80,15 @@ const IV: [u32; CHAINING_WORDS] = [
     0x5BE0_CD19,
 ];
 
+/// Whether compression wipes its temporary block, node, and working state before returning.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Scrub {
+    /// Wipe temporary buffers for secret input.
+    Wipe,
+    /// Leave temporary buffers unwiped for public input.
+    Keep,
+}
+
 /// Incremental accumulator for the single active 1024-byte chunk, holding one 64-byte block buffer.
 struct ChunkHasher {
     /// Current chaining value within this chunk.
@@ -128,20 +137,23 @@ impl ChunkHasher {
     }
 
     /// Absorbs `input` (at most `CHUNK_BYTES - self.len()` bytes) into this chunk.
-    fn update(&mut self, mut input: &[u8]) {
+    fn update(&mut self, mut input: &[u8], scrub: Scrub) {
         // Bound: each pass consumes at least one byte from `input` into the active block until `input` is empty.
         while !input.is_empty() {
             if usize::from(self.block_len) == BLOCK_BYTES {
-                let block_words = words(&self.block);
+                let mut block_words = words(&self.block);
                 self.chaining = compress(
                     &self.chaining,
                     &block_words,
                     self.chunk_counter,
                     cast::truncate_usize_to_u32(BLOCK_BYTES),
                     self.start_flag(),
+                    scrub,
                 );
+                if scrub == Scrub::Wipe {
+                    wipe::u32s(&mut block_words);
+                }
                 self.blocks_compressed = self.blocks_compressed.wrapping_add(1);
-                self.block = [0; BLOCK_BYTES];
                 self.block_len = 0;
             }
             let filled = usize::from(self.block_len);
@@ -160,14 +172,18 @@ impl ChunkHasher {
     }
 
     /// Produces the final [`Node`] representing this chunk.
-    fn output(&self) -> Node {
+    fn output(&self, scrub: Scrub) -> Node {
         let mut padded = self.block;
         for byte in padded.iter_mut().skip(usize::from(self.block_len)) {
             *byte = 0;
         }
+        let block = words(&padded);
+        if scrub == Scrub::Wipe {
+            wipe::bytes(&mut padded);
+        }
         Node {
             chaining: self.chaining,
-            block: words(&padded),
+            block,
             counter: self.chunk_counter,
             block_len: u32::from(self.block_len),
             flags: self.start_flag() | CHUNK_END,
@@ -222,7 +238,7 @@ impl Blake3 {
 
     /// Writes the root hash of public input without changing processor timing mode or wiping.
     pub fn finalize_public(&self, digest: &mut [u8; DIGEST_BYTES]) {
-        self.finalize_raw(digest);
+        self.finalize_raw(digest, Scrub::Keep);
     }
 
     /// Absorbs `input`; nothing of it is kept borrowed.
@@ -231,12 +247,12 @@ impl Blake3 {
     #[inline(never)]
     pub fn update(&mut self, input: &[u8]) {
         let _timing_guard = DataIndependentTiming::enable();
-        self.update_core(input);
+        self.update_core(input, Scrub::Wipe);
     }
 
     /// Absorbs public `input` without changing processor timing mode.
     pub fn update_public(&mut self, input: &[u8]) {
-        self.update_core(input);
+        self.update_core(input, Scrub::Keep);
     }
 
     /// Writes the root hash and wipes the state.
@@ -245,40 +261,52 @@ impl Blake3 {
     #[inline(never)]
     pub fn finalize(&mut self, digest: &mut [u8; DIGEST_BYTES]) {
         let _timing_guard = DataIndependentTiming::enable();
-        self.finalize_raw(digest);
+        self.finalize_raw(digest, Scrub::Wipe);
         self.zeroize();
     }
 
     /// Core streaming absorption shared by secret and public entrypoints.
-    fn update_core(&mut self, mut input: &[u8]) {
+    fn update_core(&mut self, mut input: &[u8], scrub: Scrub) {
         let stack: &mut ChainStack<[[u32; CHAINING_WORDS]]> = &mut self.stack;
         // Bound: each pass consumes at least one byte from `input` into a chunk until `input` is empty.
         while !input.is_empty() {
             if self.chunk.len() == CHUNK_BYTES {
-                let cv = self.chunk.output().chaining_value();
+                let mut node = self.chunk.output(scrub);
+                let mut cv = node.chaining_value(scrub);
                 let next_counter = self.chunk.chunk_counter.wrapping_add(1);
-                stack.push_cv(cv, next_counter);
+                stack.push_cv(cv, next_counter, scrub);
+                if scrub == Scrub::Wipe {
+                    node.zeroize();
+                    wipe::u32s(&mut cv);
+                    self.chunk.zeroize();
+                }
                 self.chunk = ChunkHasher::new(next_counter);
             }
             if cfg!(target_pointer_width = "64")
                 && self.chunk.len() == 0
                 && input.len() > PARALLEL_CHUNKS * CHUNK_BYTES
             {
-                input = absorb_parallel_chunks(stack, &mut self.chunk.chunk_counter, input);
+                input = absorb_parallel_chunks(stack, &mut self.chunk.chunk_counter, input, scrub);
+            } else if self.chunk.len() == 0 && input.len() > CHUNK_BYTES {
+                let Some((head, tail)) = input.split_at_checked(CHUNK_BYTES) else { return };
+                if let Some(chunk) = head.first_chunk::<CHUNK_BYTES>() {
+                    stack.push_chunk(chunk, &mut self.chunk.chunk_counter, scrub);
+                }
+                input = tail;
             } else {
                 let want = CHUNK_BYTES.saturating_sub(self.chunk.len());
                 let take = want.min(input.len());
                 let Some((head, tail)) = input.split_at_checked(take) else { return };
-                self.chunk.update(head);
+                self.chunk.update(head, scrub);
                 input = tail;
             }
         }
     }
 
     /// Writes the root hash without wiping `self`.
-    fn finalize_raw(&self, digest: &mut [u8; DIGEST_BYTES]) {
+    fn finalize_raw(&self, digest: &mut [u8; DIGEST_BYTES], scrub: Scrub) {
         let stack: &ChainStack<[[u32; CHAINING_WORDS]]> = &self.stack;
-        stack.root_from_node(self.chunk.output(), digest);
+        stack.root_from_node(self.chunk.output(scrub), digest, scrub);
     }
 }
 
@@ -316,31 +344,48 @@ impl<const LEVELS: usize> ChainStack<[[u32; CHAINING_WORDS]; LEVELS]> {
 impl ChainStack<[[u32; CHAINING_WORDS]]> {
     /// Pushes a completed chunk chaining value whose 1-based chunk count is `total_chunks`,
     /// merging every pair of equal subtrees it completes.
-    fn push_cv(&mut self, mut chaining: [u32; CHAINING_WORDS], total_chunks: u64) {
+    fn push_cv(&mut self, mut chaining: [u32; CHAINING_WORDS], total_chunks: u64, scrub: Scrub) {
         for _ in 0..total_chunks.trailing_zeros() {
-            let Some(left) = self.pop() else { break };
-            chaining = Node::parent(&left, &chaining).chaining_value();
+            let Some(mut left) = self.pop() else { break };
+            let mut parent = Node::parent(&left, &chaining);
+            chaining = parent.chaining_value(scrub);
+            if scrub == Scrub::Wipe {
+                wipe::u32s(&mut left);
+                parent.zeroize();
+            }
         }
         if let Some(slot) = self.values.get_mut(self.len) {
             *slot = chaining;
             self.len = self.len.wrapping_add(1);
         }
+        if scrub == Scrub::Wipe {
+            wipe::u32s(&mut chaining);
+        }
     }
 
     /// Adds the chunk numbered `chunk_count`, merging every pair of equal subtrees it completes.
-    fn push_chunk(&mut self, chunk: &[u8; CHUNK_BYTES], chunk_count: &mut u64) {
-        let cv = chunk_chaining_value(chunk, *chunk_count);
+    fn push_chunk(&mut self, chunk: &[u8; CHUNK_BYTES], chunk_count: &mut u64, scrub: Scrub) {
+        let mut cv = chunk_chaining_value(chunk, *chunk_count, scrub);
         *chunk_count = chunk_count.wrapping_add(1);
-        self.push_cv(cv, *chunk_count);
+        self.push_cv(cv, *chunk_count, scrub);
+        if scrub == Scrub::Wipe {
+            wipe::u32s(&mut cv);
+        }
     }
 
     /// Writes the root hash of the subtrees and `last_node`.
-    fn root_from_node(&self, mut node: Node, digest: &mut [u8; DIGEST_BYTES]) {
+    fn root_from_node(&self, mut node: Node, digest: &mut [u8; DIGEST_BYTES], scrub: Scrub) {
         for left in self.values.iter().take(self.len).rev() {
-            let chaining = node.chaining_value();
+            let mut chaining = node.chaining_value(scrub);
             node = Node::parent(left, &chaining);
+            if scrub == Scrub::Wipe {
+                wipe::u32s(&mut chaining);
+            }
         }
-        node.root_hash(digest);
+        node.root_hash(digest, scrub);
+        if scrub == Scrub::Wipe {
+            node.zeroize();
+        }
     }
 
     /// Takes the newest chaining value off the stack.
@@ -366,31 +411,40 @@ impl<V: ?Sized> fmt::Debug for ChainStack<V> {
 impl Node {
     /// The node of a chunk numbered `counter`: every block of `input` but the last is compressed
     /// into the chaining value, and the last block waits.
-    fn chunk(input: &[u8], counter: u64) -> Self {
+    fn chunk(input: &[u8], counter: u64, scrub: Scrub) -> Self {
         let mut chaining = IV;
         let (blocks, last) = block::split_last::<BLOCK_BYTES>(input);
+        let mut block_words = [0_u32; WORDS];
         let mut index: usize = 0;
         for full in blocks {
             let flags = if index == 0 { CHUNK_START } else { NO_FLAGS };
-            let block_words = words(full);
+            load_words(full, &mut block_words);
             chaining = compress(
                 &chaining,
                 &block_words,
                 counter,
                 cast::truncate_usize_to_u32(BLOCK_BYTES),
                 flags,
+                scrub,
             );
             index = index.wrapping_add(1);
+        }
+        if scrub == Scrub::Wipe && !blocks.is_empty() {
+            wipe::u32s(&mut block_words);
         }
         let mut padded = [0_u8; BLOCK_BYTES];
         // reason: the last block is at most one block long, so it bounds the copy.
         for (slot, byte) in padded.iter_mut().zip(last) {
             *slot = *byte;
         }
+        let last_words = words(&padded);
+        if scrub == Scrub::Wipe {
+            wipe::bytes(&mut padded);
+        }
         let start = if blocks.is_empty() { CHUNK_START } else { NO_FLAGS };
         Self {
             chaining,
-            block: words(&padded),
+            block: last_words,
             counter,
             block_len: cast::truncate_usize_to_u32(last.len()),
             flags: CHUNK_END | start,
@@ -411,18 +465,32 @@ impl Node {
     }
 
     /// The chaining value the node passes to its parent.
-    fn chaining_value(&self) -> [u32; CHAINING_WORDS] {
-        compress(&self.chaining, &self.block, self.counter, self.block_len, self.flags)
+    fn chaining_value(&self, scrub: Scrub) -> [u32; CHAINING_WORDS] {
+        compress(&self.chaining, &self.block, self.counter, self.block_len, self.flags, scrub)
     }
 
     /// Writes the root output of the node.
-    fn root_hash(&self, digest: &mut [u8; DIGEST_BYTES]) {
-        let output = compress(&self.chaining, &self.block, 0, self.block_len, self.flags | ROOT);
+    fn root_hash(&self, digest: &mut [u8; DIGEST_BYTES], scrub: Scrub) {
+        let mut output =
+            compress(&self.chaining, &self.block, 0, self.block_len, self.flags | ROOT, scrub);
         let (chunks, _) = digest.as_chunks_mut::<WORD_BYTES>();
         // reason: the digest holds one word per word of the output, by their types.
         for (chunk, word) in chunks.iter_mut().zip(output) {
             *chunk = word.to_le_bytes();
         }
+        if scrub == Scrub::Wipe {
+            wipe::u32s(&mut output);
+        }
+    }
+}
+
+impl Zeroize for Node {
+    fn zeroize(&mut self) {
+        wipe::u32s(&mut self.chaining);
+        wipe::u32s(&mut self.block);
+        self.counter.zeroize();
+        self.block_len.zeroize();
+        self.flags.zeroize();
     }
 }
 
@@ -431,6 +499,7 @@ fn absorb_parallel_chunks<'input>(
     stack: &mut ChainStack<[[u32; CHAINING_WORDS]]>,
     chunk_counter: &mut u64,
     mut input: &'input [u8],
+    scrub: Scrub,
 ) -> &'input [u8] {
     let mut counter = *chunk_counter;
     // Bound: each pass consumes `PARALLEL_CHUNKS * CHUNK_BYTES` bytes from `input` while strictly more remain.
@@ -440,10 +509,13 @@ fn absorb_parallel_chunks<'input>(
         };
         let (chunks, _) = four_bytes.as_chunks::<CHUNK_BYTES>();
         if let Some(quad) = chunks.first_chunk::<PARALLEL_CHUNKS>() {
-            let cvs = compress_4_chunks(quad, counter);
+            let mut cvs = compress_4_chunks(quad, counter, scrub);
             for cv in cvs {
                 counter = counter.wrapping_add(1);
-                stack.push_cv(cv, counter);
+                stack.push_cv(cv, counter, scrub);
+            }
+            if scrub == Scrub::Wipe {
+                wipe::u32s(cvs.as_flattened_mut());
             }
         }
         input = rest;
@@ -453,9 +525,14 @@ fn absorb_parallel_chunks<'input>(
 }
 
 /// Computes the chaining value of one full 1024-byte chunk.
-fn chunk_chaining_value(chunk: &[u8; CHUNK_BYTES], counter: u64) -> [u32; CHAINING_WORDS] {
+fn chunk_chaining_value(
+    chunk: &[u8; CHUNK_BYTES],
+    counter: u64,
+    scrub: Scrub,
+) -> [u32; CHAINING_WORDS] {
     let mut chaining = IV;
     let (blocks, _) = chunk.as_chunks::<BLOCK_BYTES>();
+    let mut block_words = [0_u32; WORDS];
     let mut index: usize = 0;
     for full in blocks {
         let flags = if index == 0 {
@@ -465,30 +542,60 @@ fn chunk_chaining_value(chunk: &[u8; CHUNK_BYTES], counter: u64) -> [u32; CHAINI
         } else {
             NO_FLAGS
         };
-        let block_words = words(full);
+        load_words(full, &mut block_words);
         chaining = compress(
             &chaining,
             &block_words,
             counter,
             cast::truncate_usize_to_u32(BLOCK_BYTES),
             flags,
+            scrub,
         );
         index = index.wrapping_add(1);
+    }
+    if scrub == Scrub::Wipe {
+        wipe::u32s(&mut block_words);
     }
     chaining
 }
 
-/// Writes the BLAKE3 digest of `input` under the caller's timing mode, wiping the subtree stack.
+/// Writes the BLAKE3 digest of `input` under the caller's timing mode, wiping secret temporaries.
 pub(crate) fn hash_in_timing(input: &[u8], digest: &mut [u8; DIGEST_BYTES]) {
-    let mut storage =
-        Zeroizing::new(ChainStack::<[[u32; CHAINING_WORDS]; MAX_ONE_SHOT_LEVELS]>::EMPTY);
-    hash_with_stack(&mut *storage, input, digest);
+    if input.len() <= CHUNK_BYTES {
+        let mut node = Node::chunk(input, 0, Scrub::Wipe);
+        node.root_hash(digest, Scrub::Wipe);
+        node.zeroize();
+        return;
+    }
+    hash_multi_chunk_in_timing(input, digest);
 }
 
 /// Writes the BLAKE3 digest of public `input` without wiping.
 fn hash_core(input: &[u8], digest: &mut [u8; DIGEST_BYTES]) {
+    if input.len() <= CHUNK_BYTES {
+        Node::chunk(input, 0, Scrub::Keep).root_hash(digest, Scrub::Keep);
+        return;
+    }
+    hash_multi_chunk_public(input, digest);
+}
+
+/// Multi-chunk one-shot BLAKE3 path for secret input.
+// reason: keeps the 1,736-byte (64-bit) / 708-byte (32-bit) `ChainStack` frame off the
+// single-chunk fast path so inputs `<= 1,024` bytes allocate, zero, and wipe no subtree stack.
+#[inline(never)]
+fn hash_multi_chunk_in_timing(input: &[u8], digest: &mut [u8; DIGEST_BYTES]) {
+    let mut storage =
+        Zeroizing::new(ChainStack::<[[u32; CHAINING_WORDS]; MAX_ONE_SHOT_LEVELS]>::EMPTY);
+    hash_with_stack(&mut *storage, input, digest, Scrub::Wipe);
+}
+
+/// Multi-chunk one-shot BLAKE3 path for public input.
+// reason: keeps the 1,736-byte (64-bit) / 708-byte (32-bit) `ChainStack` frame off the
+// single-chunk fast path so inputs `<= 1,024` bytes allocate and zero no subtree stack.
+#[inline(never)]
+fn hash_multi_chunk_public(input: &[u8], digest: &mut [u8; DIGEST_BYTES]) {
     let mut storage = ChainStack::<[[u32; CHAINING_WORDS]; MAX_ONE_SHOT_LEVELS]>::EMPTY;
-    hash_with_stack(&mut storage, input, digest);
+    hash_with_stack(&mut storage, input, digest, Scrub::Keep);
 }
 
 /// Core one-shot tree hashing using `stack`.
@@ -496,16 +603,20 @@ fn hash_with_stack(
     stack: &mut ChainStack<[[u32; CHAINING_WORDS]]>,
     input: &[u8],
     digest: &mut [u8; DIGEST_BYTES],
+    scrub: Scrub,
 ) {
     let mut chunk_count: u64 = 0;
     let (chunks, last) = block::split_last::<CHUNK_BYTES>(input);
     let remaining = if cfg!(target_pointer_width = "64") {
         let (quads, rest_chunks) = chunks.as_chunks::<PARALLEL_CHUNKS>();
         for quad in quads {
-            let cvs = compress_4_chunks(quad, chunk_count);
+            let mut cvs = compress_4_chunks(quad, chunk_count, scrub);
             for cv in cvs {
                 chunk_count = chunk_count.wrapping_add(1);
-                stack.push_cv(cv, chunk_count);
+                stack.push_cv(cv, chunk_count, scrub);
+            }
+            if scrub == Scrub::Wipe {
+                wipe::u32s(cvs.as_flattened_mut());
             }
         }
         rest_chunks
@@ -513,9 +624,9 @@ fn hash_with_stack(
         chunks
     };
     for chunk in remaining {
-        stack.push_chunk(chunk, &mut chunk_count);
+        stack.push_chunk(chunk, &mut chunk_count, scrub);
     }
-    stack.root_from_node(Node::chunk(last, chunk_count), digest);
+    stack.root_from_node(Node::chunk(last, chunk_count, scrub), digest, scrub);
 }
 
 /// Low byte of a length bounded by [`BLOCK_BYTES`].
@@ -524,14 +635,19 @@ const fn low_byte_len(len: usize) -> u8 {
     low
 }
 
-/// The words of a block, least significant byte first.
-fn words(block: &[u8; BLOCK_BYTES]) -> [u32; WORDS] {
-    let mut output = [0_u32; WORDS];
+/// Loads the little-endian 32-bit words of `block` into `output`.
+fn load_words(block: &[u8; BLOCK_BYTES], output: &mut [u32; WORDS]) {
     let (chunks, _) = block.as_chunks::<WORD_BYTES>();
     // reason: a block holds `WORDS` words, by the types of both sides.
     for (word, chunk) in output.iter_mut().zip(chunks) {
         *word = u32::from_le_bytes(*chunk);
     }
+}
+
+/// The words of a block, least significant byte first.
+fn words(block: &[u8; BLOCK_BYTES]) -> [u32; WORDS] {
+    let mut output = [0_u32; WORDS];
+    load_words(block, &mut output);
     output
 }
 
@@ -543,6 +659,7 @@ fn compress(
     counter: u64,
     block_len: u32,
     flags: u32,
+    scrub: Scrub,
 ) -> [u32; CHAINING_WORDS] {
     let [c0, c1, c2, c3, c4, c5, c6, c7] = *chaining;
     let [i0, i1, i2, i3, ..] = IV;
@@ -594,7 +711,11 @@ fn compress(
         &mut state,
     );
     let [a0, a1, a2, a3, a4, a5, a6, a7, b0, b1, b2, b3, b4, b5, b6, b7] = state;
-    [a0 ^ b0, a1 ^ b1, a2 ^ b2, a3 ^ b3, a4 ^ b4, a5 ^ b5, a6 ^ b6, a7 ^ b7]
+    let output = [a0 ^ b0, a1 ^ b1, a2 ^ b2, a3 ^ b3, a4 ^ b4, a5 ^ b5, a6 ^ b6, a7 ^ b7];
+    if scrub == Scrub::Wipe {
+        wipe::u32s(&mut state);
+    }
+    output
 }
 
 /// One round: G over the four columns, then over the four diagonals.
@@ -630,6 +751,7 @@ const fn mix(line: [&mut u32; MIX_WORDS], message: [u32; MIX_MESSAGE_WORDS]) {
 fn compress_4_chunks(
     chunks: &[[u8; CHUNK_BYTES]; PARALLEL_CHUNKS],
     base_counter: u64,
+    scrub: Scrub,
 ) -> [[u32; CHAINING_WORDS]; PARALLEL_CHUNKS] {
     let [ch0, ch1, ch2, ch3] = chunks;
     let (blocks0, _) = ch0.as_chunks::<BLOCK_BYTES>();
@@ -637,6 +759,7 @@ fn compress_4_chunks(
     let (blocks2, _) = ch2.as_chunks::<BLOCK_BYTES>();
     let (blocks3, _) = ch3.as_chunks::<BLOCK_BYTES>();
     let mut cv = IV.map(|word| [word; PARALLEL_CHUNKS]);
+    let mut message = [[0_u32; PARALLEL_CHUNKS]; WORDS];
     let counters = [
         base_counter,
         base_counter.wrapping_add(1),
@@ -648,7 +771,7 @@ fn compress_4_chunks(
     let mut block_index: usize = 0;
     // reason: all four chunks hold `BLOCKS_PER_CHUNK` blocks of `BLOCK_BYTES` bytes.
     for (((b0, b1), b2), b3) in blocks0.iter().zip(blocks1).zip(blocks2).zip(blocks3) {
-        let message = transpose_blocks(&[b0, b1, b2, b3]);
+        transpose_blocks_into(b0, b1, b2, b3, &mut message);
         let flag = if block_index == 0 {
             CHUNK_START
         } else if block_index == BLOCKS_PER_CHUNK - 1 {
@@ -656,39 +779,54 @@ fn compress_4_chunks(
         } else {
             NO_FLAGS
         };
-        cv = compress_4x_block(&cv, &message, t_low, t_high, flag);
+        cv = compress_4x_block(&cv, &message, t_low, t_high, flag, scrub);
         block_index = block_index.wrapping_add(1);
     }
     let [v0, v1, v2, v3, v4, v5, v6, v7] = cv;
-    [
+    let output = [
         [v0[0], v1[0], v2[0], v3[0], v4[0], v5[0], v6[0], v7[0]],
         [v0[1], v1[1], v2[1], v3[1], v4[1], v5[1], v6[1], v7[1]],
         [v0[2], v1[2], v2[2], v3[2], v4[2], v5[2], v6[2], v7[2]],
         [v0[3], v1[3], v2[3], v3[3], v4[3], v5[3], v6[3], v7[3]],
-    ]
+    ];
+    if scrub == Scrub::Wipe {
+        wipe::u32s(message.as_flattened_mut());
+        wipe::u32s(cv.as_flattened_mut());
+    }
+    output
 }
 
-/// Transposes four 64-byte blocks into sixteen 4-lane message vectors.
-fn transpose_blocks(
-    blocks: &[&[u8; BLOCK_BYTES]; PARALLEL_CHUNKS],
-) -> [[u32; PARALLEL_CHUNKS]; WORDS] {
-    let [w0, w1, w2, w3] = (*blocks).map(words);
-    let mut message = [[0_u32; PARALLEL_CHUNKS]; WORDS];
-    // reason: all arrays hold `WORDS` elements.
-    for (slot, (((x0, x1), x2), x3)) in message.iter_mut().zip(w0.iter().zip(&w1).zip(&w2).zip(&w3))
-    {
-        *slot = [*x0, *x1, *x2, *x3];
+/// Transposes four 64-byte blocks directly into sixteen 4-lane message vectors.
+fn transpose_blocks_into(
+    b0: &[u8; BLOCK_BYTES],
+    b1: &[u8; BLOCK_BYTES],
+    b2: &[u8; BLOCK_BYTES],
+    b3: &[u8; BLOCK_BYTES],
+    message: &mut [[u32; PARALLEL_CHUNKS]; WORDS],
+) {
+    let (c0, _) = b0.as_chunks::<WORD_BYTES>();
+    let (c1, _) = b1.as_chunks::<WORD_BYTES>();
+    let (c2, _) = b2.as_chunks::<WORD_BYTES>();
+    let (c3, _) = b3.as_chunks::<WORD_BYTES>();
+    // reason: all four blocks hold `WORDS` 4-byte little-endian words.
+    for (slot, (((x0, x1), x2), x3)) in message.iter_mut().zip(c0.iter().zip(c1).zip(c2).zip(c3)) {
+        *slot = [
+            u32::from_le_bytes(*x0),
+            u32::from_le_bytes(*x1),
+            u32::from_le_bytes(*x2),
+            u32::from_le_bytes(*x3),
+        ];
     }
-    message
 }
 
 /// Runs all 7 rounds of 4-way BLAKE3 compression on one transposed block.
-const fn compress_4x_block(
+fn compress_4x_block(
     cv: &[[u32; PARALLEL_CHUNKS]; CHAINING_WORDS],
     message: &[[u32; PARALLEL_CHUNKS]; WORDS],
     t_low: [u32; PARALLEL_CHUNKS],
     t_high: [u32; PARALLEL_CHUNKS],
     flag: u32,
+    scrub: Scrub,
 ) -> [[u32; PARALLEL_CHUNKS]; CHAINING_WORDS] {
     let [i0, i1, i2, i3, ..] = IV;
     let block_len_vec = [cast::truncate_usize_to_u32(BLOCK_BYTES); PARALLEL_CHUNKS];
@@ -719,7 +857,7 @@ const fn compress_4x_block(
     round_4x(&[m9, m14, m11, m5, m8, m12, m15, m1, m13, m3, m0, m10, m2, m6, m4, m7], &mut state);
     round_4x(&[m11, m15, m5, m0, m1, m9, m8, m6, m14, m10, m2, m12, m3, m4, m7, m13], &mut state);
     let [a0, a1, a2, a3, a4, a5, a6, a7, s0, s1, s2, s3, s4, s5, s6, s7] = state;
-    [
+    let output = [
         xor4(a0, s0),
         xor4(a1, s1),
         xor4(a2, s2),
@@ -728,7 +866,11 @@ const fn compress_4x_block(
         xor4(a5, s5),
         xor4(a6, s6),
         xor4(a7, s7),
-    ]
+    ];
+    if scrub == Scrub::Wipe {
+        wipe::u32s(state.as_flattened_mut());
+    }
+    output
 }
 
 /// Lane-wise wrapping add of two 4-lane vectors.

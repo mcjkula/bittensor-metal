@@ -7,10 +7,8 @@
 
 use core::{fmt, iter};
 
-use timing::{Choice, DataIndependentTiming};
-use zeroize::Zeroizing;
-
-use crate::cast;
+use timing::{Choice, DataIndependentTiming, Select as _};
+use zeroize::{Zeroize, Zeroizing};
 
 /// Bytes of an encoded scalar.
 pub const ENCODED_BYTES: usize = 32;
@@ -20,6 +18,9 @@ pub(crate) const LIMB_COUNT: usize = 4;
 
 /// Limbs of the 512-bit integer that a reduction takes.
 const WIDE_LIMB_COUNT: usize = 8;
+
+/// Limbs of a 192-bit signed GLV lattice product (`|r1|, |r2| < 2^128 < 2^191`).
+const GLV_LIMB_COUNT: usize = 3;
 
 /// Bits of a limb.
 const LIMB_BITS: u32 = 64;
@@ -34,13 +35,17 @@ pub(crate) const MODULUS: [u64; LIMB_COUNT] =
 /// `2^256 - n`, the factor that folds a high limb into the low ones; it fits three limbs.
 const COMPLEMENT: [u64; 3] = [0x402D_A173_2FC9_BEBF, 0x4551_2319_50B7_5FC4, 0x1];
 
+/// Low limb of `2^256 - n`.
+const COMPLEMENT_0: u64 = COMPLEMENT[0];
+
+/// Middle limb of `2^256 - n`.
+const COMPLEMENT_1: u64 = COMPLEMENT[1];
+
+const _: () = assert!(COMPLEMENT[2] == 1, "fold unrolls the top limb of 2^256 - n as an add");
+
 /// `(n + 1) / 2`, the least scalar that low-S normalization negates.
 const HALF_PLUS_ONE: [u64; LIMB_COUNT] =
     [0xDFE9_2F46_681B_20A1, 0x5D57_6E73_57A4_501D, 0xFFFF_FFFF_FFFF_FFFF, 0x7FFF_FFFF_FFFF_FFFF];
-
-/// GLV endomorphism scalar `lambda` (`lambda^3 = 1 mod n`, `lambda * G = (beta * G.x, G.y)`).
-pub(crate) const GLV_LAMBDA: [u64; LIMB_COUNT] =
-    [0xDF02_967C_1B23_BD72, 0x122E_22EA_2081_6678, 0xA526_1C02_8812_645A, 0x5363_AD4C_C05C_30E0];
 
 /// Babai rounding multiplier `round(2^384 * b2 / n)` for GLV scalar splitting.
 const GLV_G1: [u64; LIMB_COUNT] =
@@ -50,16 +55,34 @@ const GLV_G1: [u64; LIMB_COUNT] =
 const GLV_G2: [u64; LIMB_COUNT] =
     [0x1571_B4AE_8AC4_7F71, 0x2212_08AC_9DF5_06C6, 0x6F54_7FA9_0ABF_E4C4, 0xE443_7ED6_010E_8828];
 
-/// GLV lattice vector component `-b1`.
-const GLV_MINUS_B1: [u64; LIMB_COUNT] =
-    [0x6F54_7FA9_0ABF_E4C3, 0xE443_7ED6_010E_8828, 0x0000_0000_0000_0000, 0x0000_0000_0000_0000];
+/// GLV lattice vector component `a1 = b2` in three 64-bit limbs.
+const GLV_A1: [u64; GLV_LIMB_COUNT] = [0xE86C_90E4_9284_EB15, 0x3086_D221_A7D4_6BCD, 0];
 
-/// GLV lattice vector component `-b2 mod n`.
-const GLV_MINUS_B2: [u64; LIMB_COUNT] =
-    [0xD765_CDA8_3DB1_562C, 0x8A28_0AC5_0774_346D, 0xFFFF_FFFF_FFFF_FFFE, 0xFFFF_FFFF_FFFF_FFFF];
+/// GLV lattice vector component `-b1` in three 64-bit limbs.
+const GLV_MINUS_B1: [u64; GLV_LIMB_COUNT] = [0x6F54_7FA9_0ABF_E4C3, 0xE443_7ED6_010E_8828, 0];
 
-/// The rows of the first two folds of a reduction, every high limb; the last two fold one.
-const FULL_FOLD_ROWS: usize = 4;
+/// GLV lattice vector component `a2 = a1 - b1` in three 64-bit limbs.
+const GLV_A2: [u64; GLV_LIMB_COUNT] = [0x57C1_108D_9D44_CFD8, 0x14CA_50F7_A8E2_F3F6, 1];
+
+/// High-limb rows folded in the first reduction pass (all four high limbs of a 512-bit product).
+const FIRST_FOLD_ROWS: usize = 4;
+
+/// High-limb rows folded in the second reduction pass (`W1 < 2^385`, so limb 7 is zero).
+const SECOND_FOLD_ROWS: usize = 3;
+
+/// Fixed array of secret scalar limbs wiped through [`crate::wipe::u64s`].
+struct LimbScratch<const N: usize>([u64; N]);
+
+impl<const N: usize> LimbScratch<N> {
+    /// All-zero scratch limbs.
+    const ZERO: Self = Self([0; N]);
+}
+
+impl<const N: usize> Zeroize for LimbScratch<N> {
+    fn zeroize(&mut self) {
+        crate::wipe::u64s(&mut self.0);
+    }
+}
 
 /// One 128-bit signed half-scalar from a secp256k1 GLV decomposition.
 #[derive(Clone, Copy)]
@@ -91,20 +114,21 @@ impl GlvSplit {
 ///
 /// The limbs are wiped when the value is dropped. The type is neither `Clone` nor `PartialEq`,
 /// and its `Debug` output holds no limb of it.
+#[clippy::has_significant_drop]
 pub struct Scalar {
-    /// The value, least significant limb first, below n. The container wipes it on drop.
-    limbs: Zeroizing<[u64; LIMB_COUNT]>,
+    /// The value, least significant limb first, below n. Wiped on drop.
+    limbs: [u64; LIMB_COUNT],
 }
 
 impl Scalar {
     /// Returns zero.
-    pub fn zero() -> Self {
-        Self::from_limbs(&[0; LIMB_COUNT])
+    pub const fn zero() -> Self {
+        Self { limbs: [0; LIMB_COUNT] }
     }
 
     /// Returns one.
-    pub fn one() -> Self {
-        Self::from_limbs(&[1, 0, 0, 0])
+    pub const fn one() -> Self {
+        Self { limbs: [1, 0, 0, 0] }
     }
 
     /// Returns the scalar encoded big-endian by `bytes`.
@@ -130,16 +154,16 @@ impl Scalar {
     ) -> Result<(), PrivateKeyError> {
         let _timing_guard = DataIndependentTiming::enable();
         let (chunks, _) = bytes.as_chunks::<LIMB_BYTES>();
-        let mut borrow: u64 = 0;
+        let mut borrow = false;
         let mut nonzero: u64 = 0;
         // reason: the last chunk is the lowest limb. Each limb is read once here and once when
         // written below so that one word of the value is held at a time.
         for (chunk, modulus) in chunks.iter().rev().zip(&MODULUS) {
             let limb = u64::from_be_bytes(timing::read_opaque(chunk));
             nonzero |= limb;
-            (_, borrow) = subtract_word(limb, *modulus, borrow);
+            (_, borrow) = limb.borrowing_sub(*modulus, borrow);
         }
-        let is_below = u8::from(!timing::is_zero_u64(borrow));
+        let is_below = u8::from(!timing::is_zero_u64(u64::from(borrow)));
         let is_nonzero = u8::from(!timing::is_zero_u64(nonzero));
         if !timing::opaque_predicate(is_below & is_nonzero) {
             return Err(PrivateKeyError::InvalidPrivateKey);
@@ -154,16 +178,31 @@ impl Scalar {
     /// Returns the big-endian integer `bytes` modulo n via a single conditional subtraction
     /// (since `2^256 < 2n`).
     pub fn reduce(bytes: &[u8; ENCODED_BYTES]) -> Self {
+        Self::reduce_with_carry(bytes).0
+    }
+
+    /// Returns `(bytes mod n, overflow)` where `overflow` is `1` when the 256-bit big-endian
+    /// integer `bytes` is `n` or more and `0` otherwise.
+    pub(crate) fn reduce_with_carry(bytes: &[u8; ENCODED_BYTES]) -> (Self, u8) {
         let _timing_guard = DataIndependentTiming::enable();
-        let mut value = [0_u64; LIMB_COUNT];
+        let mut value = Zeroizing::new(LimbScratch::<LIMB_COUNT>::ZERO);
         let (chunks, _) = bytes.as_chunks::<LIMB_BYTES>();
         // reason: the four big-endian chunks fill the four limbs, the last chunk the lowest.
-        for (limb, chunk) in value.iter_mut().rev().zip(chunks) {
+        for (limb, chunk) in value.0.iter_mut().rev().zip(chunks) {
             *limb = u64::from_be_bytes(*chunk);
         }
-        let mut difference = [0_u64; LIMB_COUNT];
-        let borrow = subtract_words(&value, &MODULUS, &mut difference);
-        Self::from_limbs(&timing::select(difference, value, choice(borrow ^ 1)))
+        let mut difference = Zeroizing::new(LimbScratch::<LIMB_COUNT>::ZERO);
+        let borrow = subtract_words(&value.0, &MODULUS, &mut difference.0);
+        let overflow = borrow ^ 1;
+        let mut output = Self::zero();
+        <[u64; LIMB_COUNT]>::select_into(
+            &difference.0,
+            &value.0,
+            choice(overflow),
+            &mut output.limbs,
+        );
+        let [overflow_byte, ..] = overflow.to_le_bytes();
+        (output, overflow_byte)
     }
 
     /// Returns the canonical big-endian encoding.
@@ -187,59 +226,72 @@ impl Scalar {
     /// (since `self, other < n` implies `self + other < 2n`).
     pub fn add(&self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
-        let mut sum = [0_u64; LIMB_COUNT];
+        let mut sum = Zeroizing::new(LimbScratch::<LIMB_COUNT>::ZERO);
         let mut carry = false;
         // reason: all three arrays hold four limbs.
-        for (slot, (left, right)) in sum.iter_mut().zip(self.limbs.iter().zip(other.limbs.iter())) {
+        for (slot, (left, right)) in sum.0.iter_mut().zip(self.limbs.iter().zip(other.limbs.iter()))
+        {
             let (word, next_carry) = left.carrying_add(*right, carry);
             *slot = word;
             carry = next_carry;
         }
-        let mut difference = [0_u64; LIMB_COUNT];
-        let borrow = subtract_words(&sum, &MODULUS, &mut difference);
+        let mut difference = Zeroizing::new(LimbScratch::<LIMB_COUNT>::ZERO);
+        let borrow = subtract_words(&sum.0, &MODULUS, &mut difference.0);
         let reduce = u64::from(carry) | (borrow ^ 1);
-        Self::from_limbs(&timing::select(difference, sum, choice(reduce)))
+        let mut output = Self::zero();
+        <[u64; LIMB_COUNT]>::select_into(&difference.0, &sum.0, choice(reduce), &mut output.limbs);
+        output
     }
 
     /// Returns `self - other` modulo n.
     pub fn sub(&self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
-        Self::from_limbs(&sub_limbs(&self.limbs, &other.limbs))
+        let mut output = Self::zero();
+        sub_limbs_into(&self.limbs, &other.limbs, &mut output.limbs);
+        output
     }
 
     /// Returns `n - self`, or zero for zero.
     pub fn negate(&self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
-        Self::from_limbs(&sub_limbs(&[0; LIMB_COUNT], &self.limbs))
+        let mut output = Self::zero();
+        sub_limbs_into(&[0; LIMB_COUNT], &self.limbs, &mut output.limbs);
+        output
     }
 
     /// Returns `self * other` modulo n.
     pub fn mul(&self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
-        Self::from_limbs(&mul_limbs(&self.limbs, &other.limbs))
+        let mut output = Self::zero();
+        mul_limbs_into(&self.limbs, &other.limbs, &mut output.limbs);
+        output
     }
 
     /// Returns the inverse `self^(-1) mod n`, or zero for zero, via constant-time
     /// Bernstein-Yang `safegcd`.
     pub fn inverse(&self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
-        let inverted = crate::safegcd::invert(&self.limbs, &crate::safegcd::SECP256K1_N);
-        Self::from_limbs(&inverted)
+        Self { limbs: crate::safegcd::invert(&self.limbs, &crate::safegcd::SECP256K1_N) }
     }
 
     /// Returns `self` or `n - self`, whichever is below `(n + 1) / 2`.
     pub fn low_s(&self) -> Self {
+        self.low_s_with_flag().0
+    }
+
+    /// Returns `(min(self, n - self), negated)` where `negated` is `1` when `self >= (n + 1) / 2`
+    /// and `0` otherwise.
+    pub(crate) fn low_s_with_flag(&self) -> (Self, u8) {
         let _timing_guard = DataIndependentTiming::enable();
-        let mut difference = Zeroizing::new([0_u64; LIMB_COUNT]);
-        let borrow = subtract_words(&self.limbs, &HALF_PLUS_ONE, &mut difference);
-        let negated = Zeroizing::new(sub_limbs(&[0; LIMB_COUNT], &self.limbs));
-        Self::from_limbs(&timing::select(*negated, *self.limbs, choice(borrow ^ 1)))
+        let mut output = Self::zero();
+        let negated = self.half_representative_into(&mut output.limbs);
+        (output, negated.get())
     }
 
     /// Returns whether the scalar is zero.
     pub fn is_zero(&self) -> bool {
         let _timing_guard = DataIndependentTiming::enable();
-        let [limb0, limb1, limb2, limb3] = *self.limbs;
+        let [limb0, limb1, limb2, limb3] = self.limbs;
         timing::is_zero_u64(limb0 | limb1 | limb2 | limb3)
     }
 
@@ -257,43 +309,55 @@ impl Scalar {
     /// Returns whether the scalar is below `(n + 1) / 2`.
     pub fn is_low_s(&self) -> bool {
         let _timing_guard = DataIndependentTiming::enable();
-        let mut difference = Zeroizing::new([0_u64; LIMB_COUNT]);
-        let borrow = subtract_words(&self.limbs, &HALF_PLUS_ONE, &mut difference);
+        let mut difference = Zeroizing::new(LimbScratch::<LIMB_COUNT>::ZERO);
+        let borrow = subtract_words(&self.limbs, &HALF_PLUS_ONE, &mut difference.0);
         let [low, ..] = timing::opaque_u64(borrow).to_le_bytes();
         timing::opaque_predicate(low)
     }
 
     /// The limbs, least significant first.
-    pub(crate) fn limbs(&self) -> &[u64; LIMB_COUNT] {
+    pub(crate) const fn limbs(&self) -> &[u64; LIMB_COUNT] {
         &self.limbs
     }
 
-    /// Returns `(min(self, n - self), is_negated)` in constant time for a caller already holding
-    /// data-independent timing mode.
-    pub(crate) fn half_representative(&self) -> ([u64; LIMB_COUNT], Choice) {
-        let mut difference = Zeroizing::new([0_u64; LIMB_COUNT]);
-        let borrow = subtract_words(&self.limbs, &HALF_PLUS_ONE, &mut difference);
+    /// Writes `min(self, n - self)` into `output` and returns whether `self` was negated, in
+    /// constant time for a caller already holding data-independent timing mode.
+    pub(crate) fn half_representative_into(&self, output: &mut [u64; LIMB_COUNT]) -> Choice {
+        let mut difference = Zeroizing::new(LimbScratch::<LIMB_COUNT>::ZERO);
+        let borrow = subtract_words(&self.limbs, &HALF_PLUS_ONE, &mut difference.0);
         let is_high = choice(borrow ^ 1);
-        let negated = Zeroizing::new(sub_limbs(&[0; LIMB_COUNT], &self.limbs));
-        (timing::select(*negated, *self.limbs, is_high), is_high)
+        let mut negated = Zeroizing::new(LimbScratch::<LIMB_COUNT>::ZERO);
+        sub_limbs_into(&[0; LIMB_COUNT], &self.limbs, &mut negated.0);
+        <[u64; LIMB_COUNT]>::select_into(&negated.0, &self.limbs, is_high, output);
+        is_high
     }
 
     /// Splits a public scalar `k` into two signed 128-bit half-scalars such that
     /// `first + second * lambda == k (mod n)`.
+    ///
+    /// Because Babai rounding guarantees `|r1|, |r2| < 2^128 < 2^191`, exact 3-limb (192-bit)
+    /// wrapping products `r2 = c1 * (-b1) - c2 * b2` and `r1 = k - c1 * a1 - c2 * a2` recover
+    /// both signed half-scalars without modular reductions.
     pub(crate) fn split_lambda_public(&self) -> GlvSplit {
         let c1 = mul_shift_384(&self.limbs, &GLV_G1);
         let c2 = mul_shift_384(&self.limbs, &GLV_G2);
-        let term1 = mul_limbs(&c1, &GLV_MINUS_B1);
-        let term2 = mul_limbs(&c2, &GLV_MINUS_B2);
-        let r2 = add_limbs_public(&term1, &term2);
-        let r2_lambda = mul_limbs(&r2, &GLV_LAMBDA);
-        let r1 = sub_limbs(&self.limbs, &r2_lambda);
-        GlvSplit { first: signed_128_public(&r1), second: signed_128_public(&r2) }
+        let r2 = sub_192(&mul_128x192(c1, &GLV_MINUS_B1), &mul_128x192(c2, &GLV_A1));
+        let [k0, k1, k2, _] = self.limbs;
+        let r1_mid = sub_192(&[k0, k1, k2], &mul_128x192(c1, &GLV_A1));
+        let r1 = sub_192(&r1_mid, &mul_128x192(c2, &GLV_A2));
+        GlvSplit { first: signed_from_192(&r1), second: signed_from_192(&r2) }
     }
+}
 
-    /// The scalar of `limbs`, which hold a value below n.
-    fn from_limbs(limbs: &[u64; LIMB_COUNT]) -> Self {
-        Self { limbs: Zeroizing::new(*limbs) }
+impl Zeroize for Scalar {
+    fn zeroize(&mut self) {
+        crate::wipe::u64s(&mut self.limbs);
+    }
+}
+
+impl Drop for Scalar {
+    fn drop(&mut self) {
+        self.zeroize();
     }
 }
 
@@ -346,15 +410,15 @@ fn decode_into_in_timing(
     output: &mut Scalar,
 ) -> Result<(), DecodeError> {
     let (chunks, _) = bytes.as_chunks::<LIMB_BYTES>();
-    let mut borrow: u64 = 0;
+    let mut borrow = false;
     // reason: the last chunk is the lowest limb. Each limb is read where it is used, here and
     // below, so that one word of the value is held at a time: held whole, on Cortex-M33 three
     // words of a private key spilled to the frame, where no wipe reaches them.
     for (chunk, modulus) in chunks.iter().rev().zip(&MODULUS) {
         let limb = u64::from_be_bytes(timing::read_opaque(chunk));
-        (_, borrow) = subtract_word(limb, *modulus, borrow);
+        (_, borrow) = limb.borrowing_sub(*modulus, borrow);
     }
-    if timing::is_zero_u64(borrow) {
+    if timing::is_zero_u64(u64::from(borrow)) {
         return Err(DecodeError::NonCanonical);
     }
     // reason: the four big-endian chunks fill the four limbs, the last chunk the lowest.
@@ -364,34 +428,22 @@ fn decode_into_in_timing(
     Ok(())
 }
 
-/// Returns 1 when the big-endian integer `bytes` is n or more, else 0, without a branch.
-pub(crate) fn is_at_least_order(bytes: &[u8; ENCODED_BYTES]) -> u8 {
-    let mut limbs = Zeroizing::new([0_u64; LIMB_COUNT]);
-    let (chunks, _) = bytes.as_chunks::<LIMB_BYTES>();
-    // reason: the four big-endian chunks fill the four limbs, the last chunk the lowest.
-    for (limb, chunk) in limbs.iter_mut().rev().zip(chunks) {
-        *limb = u64::from_be_bytes(*chunk);
+/// Writes `left - right` modulo n into `output`, for two values below n.
+fn sub_limbs_into(
+    left: &[u64; LIMB_COUNT],
+    right: &[u64; LIMB_COUNT],
+    output: &mut [u64; LIMB_COUNT],
+) {
+    let mut difference = Zeroizing::new(LimbScratch::<LIMB_COUNT>::ZERO);
+    let borrow = subtract_words(left, right, &mut difference.0);
+    let mask = timing::opaque_u64(0_u64.wrapping_sub(borrow));
+    let mut carry = false;
+    // reason: all three arrays hold four limbs each.
+    for (slot, (&word, &order_word)) in output.iter_mut().zip(difference.0.iter().zip(&MODULUS)) {
+        let (sum, next_carry) = word.carrying_add(order_word & mask, carry);
+        *slot = sum;
+        carry = next_carry;
     }
-    let mut difference = Zeroizing::new([0_u64; LIMB_COUNT]);
-    let [low, ..] = (subtract_words(&limbs, &MODULUS, &mut difference) ^ 1).to_le_bytes();
-    low
-}
-
-/// Returns `left - right` modulo n, for two values below n.
-fn sub_limbs(left: &[u64; LIMB_COUNT], right: &[u64; LIMB_COUNT]) -> [u64; LIMB_COUNT] {
-    let mut difference = Zeroizing::new([0_u64; LIMB_COUNT]);
-    let borrow = subtract_words(left, right, &mut difference);
-    let addend = Zeroizing::new(timing::select(MODULUS, [0; LIMB_COUNT], choice(borrow)));
-    let mut output = [0_u64; LIMB_COUNT];
-    let mut carry: u128 = 0;
-    // reason: the three arrays hold four limbs each. Two limbs and a carry of 0 or 1 fit 65
-    // bits.
-    for (slot, (word, add)) in output.iter_mut().zip(difference.iter().zip(addend.iter())) {
-        let sum = u128::from(*word).wrapping_add(u128::from(*add)).wrapping_add(carry);
-        *slot = cast::truncate_u128_to_u64(sum);
-        carry = sum >> LIMB_BITS;
-    }
-    output
 }
 
 /// Writes the 512-bit product `left * right` into `product` (which must be zero-initialized).
@@ -400,124 +452,119 @@ fn mul_wide_limbs(
     right: &[u64; LIMB_COUNT],
     product: &mut [u64; WIDE_LIMB_COUNT],
 ) {
-    for (row, left_limb) in left.iter().enumerate() {
-        let mut carry: u128 = 0;
+    for (row, &left_limb) in left.iter().enumerate() {
+        let mut carry: u64 = 0;
         // reason: row `row` adds four products from limb `row` on and writes its carry to limb
-        // `row + 4`, which no earlier row reached; the multiplier zero takes that carry. With
-        // M = 2^64 - 1, M * M + M + M = 2^128 - 1, so the carry fits a limb.
-        for (slot, right_limb) in product.iter_mut().skip(row).zip(right.iter().chain(&[0])) {
-            let total = u128::from(*left_limb)
-                .wrapping_mul(u128::from(*right_limb))
-                .wrapping_add(u128::from(*slot))
-                .wrapping_add(carry);
-            *slot = cast::truncate_u128_to_u64(total);
-            carry = total >> LIMB_BITS;
+        // `row + 4`, which no earlier row reached; the multiplier zero takes that carry.
+        for (slot, &right_limb) in product.iter_mut().skip(row).zip(right.iter().chain(&[0])) {
+            let (low, high) = left_limb.carrying_mul_add(right_limb, *slot, carry);
+            *slot = low;
+            carry = high;
         }
     }
 }
 
-/// Returns `round(left * right / 2^384)` as a 4-limb integer (public GLV helper).
-fn mul_shift_384(left: &[u64; LIMB_COUNT], right: &[u64; LIMB_COUNT]) -> [u64; LIMB_COUNT] {
+/// Returns `round(left * right / 2^384)` as a 128-bit integer `[low, high]` (public GLV helper).
+fn mul_shift_384(left: &[u64; LIMB_COUNT], right: &[u64; LIMB_COUNT]) -> [u64; 2] {
     let mut product = [0_u64; WIDE_LIMB_COUNT];
     mul_wide_limbs(left, right, &mut product);
     let round_bit = product[5] >> 63_u32;
     let (low, carry0) = product[6].carrying_add(round_bit, false);
-    let (high, carry1) = product[7].carrying_add(0, carry0);
-    [low, high, u64::from(carry1), 0]
+    let (high, _) = product[7].carrying_add(0, carry0);
+    [low, high]
 }
 
-/// Returns `left + right` modulo `n` for public scalars below `n`.
-fn add_limbs_public(left: &[u64; LIMB_COUNT], right: &[u64; LIMB_COUNT]) -> [u64; LIMB_COUNT] {
-    let mut sum = [0_u64; LIMB_COUNT];
-    let mut carry = false;
-    // reason: all three arrays hold four limbs.
-    for (slot, (left_word, right_word)) in sum.iter_mut().zip(left.iter().zip(right)) {
-        (*slot, carry) = left_word.carrying_add(*right_word, carry);
-    }
-    let mut difference = [0_u64; LIMB_COUNT];
-    let borrow = subtract_words(&sum, &MODULUS, &mut difference);
-    if carry || borrow == 0 { difference } else { sum }
+/// Returns `factor * basis mod 2^192` for a 128-bit `factor` and 192-bit `basis` (public GLV).
+fn mul_128x192(factor: [u64; 2], basis: &[u64; GLV_LIMB_COUNT]) -> [u64; GLV_LIMB_COUNT] {
+    let [f0, f1] = factor;
+    let [b0, b1, b2] = *basis;
+    let (p0, carry0) = f0.carrying_mul_add(b0, 0, 0);
+    let (p1, carry1) = f0.carrying_mul_add(b1, carry0, 0);
+    let p2 = f0.wrapping_mul(b2).wrapping_add(carry1);
+    let (q1, carry2) = f1.carrying_mul_add(b0, p1, 0);
+    let q2 = f1.wrapping_mul(b1).wrapping_add(p2).wrapping_add(carry2);
+    [p0, q1, q2]
 }
 
-/// Converts a reduced public scalar `limbs` (known to satisfy `min(r, n - r) < 2^128`) into a
-/// signed 128-bit half-scalar.
-fn signed_128_public(limbs: &[u64; LIMB_COUNT]) -> GlvHalfScalar {
-    let mut difference = [0_u64; LIMB_COUNT];
-    let borrow = subtract_words(limbs, &HALF_PLUS_ONE, &mut difference);
-    if borrow == 0 {
-        let negated = sub_limbs(&[0; LIMB_COUNT], limbs);
-        GlvHalfScalar {
-            magnitude: u128::from(negated[0]) | (u128::from(negated[1]) << LIMB_BITS),
-            negative: true,
-        }
+/// Returns `left - right mod 2^192` (public GLV).
+fn sub_192(left: &[u64; GLV_LIMB_COUNT], right: &[u64; GLV_LIMB_COUNT]) -> [u64; GLV_LIMB_COUNT] {
+    let (d0, borrow0) = left[0].borrowing_sub(right[0], false);
+    let (d1, borrow1) = left[1].borrowing_sub(right[1], borrow0);
+    let (d2, _) = left[2].borrowing_sub(right[2], borrow1);
+    [d0, d1, d2]
+}
+
+/// Converts a 192-bit two's-complement signed integer known to satisfy `|value| < 2^128` into a
+/// [`GlvHalfScalar`].
+fn signed_from_192(limbs: &[u64; GLV_LIMB_COUNT]) -> GlvHalfScalar {
+    let [low, high, top] = *limbs;
+    let bits = u128::from(low) | (u128::from(high) << LIMB_BITS);
+    if (top >> 63_u32) != 0 {
+        GlvHalfScalar { magnitude: 0_u128.wrapping_sub(bits), negative: true }
     } else {
-        GlvHalfScalar {
-            magnitude: u128::from(limbs[0]) | (u128::from(limbs[1]) << LIMB_BITS),
-            negative: false,
-        }
+        GlvHalfScalar { magnitude: bits, negative: false }
     }
 }
 
-/// Returns `left * right` modulo n, for two values below 2^256.
+/// Writes `left * right` modulo n into `output`, for two values below 2^256.
 // reason: one copy for every caller: inlined, the Cortex-M33 KAT link took 9,008 more bytes of
 // code and ECDSA signing 152 more bytes of stack.
 #[inline(never)]
-fn mul_limbs(left: &[u64; LIMB_COUNT], right: &[u64; LIMB_COUNT]) -> [u64; LIMB_COUNT] {
-    let mut product = Zeroizing::new([0_u64; WIDE_LIMB_COUNT]);
-    mul_wide_limbs(left, right, &mut product);
-    reduce_wide(&mut product)
+fn mul_limbs_into(
+    left: &[u64; LIMB_COUNT],
+    right: &[u64; LIMB_COUNT],
+    output: &mut [u64; LIMB_COUNT],
+) {
+    let mut product = Zeroizing::new(LimbScratch::<WIDE_LIMB_COUNT>::ZERO);
+    mul_wide_limbs(left, right, &mut product.0);
+    reduce_wide_into(&mut product.0, output);
 }
 
-/// Returns the 512-bit `wide` modulo n; `wide` is consumed as scratch.
+/// Writes the 512-bit `wide` modulo n into `output`; `wide` is consumed as scratch.
 ///
-/// With C = 2^256 - n < 2^129, the folds of `low + high * C` leave values below 2^256 + 2^385,
-/// 2^256 + 2^258 and 2^256 + 5 * 2^129, so the last two folds read one high limb and leave a
-/// value below 2^256 < 2n, which one subtraction makes canonical.
-fn reduce_wide(wide: &mut [u64; WIDE_LIMB_COUNT]) -> [u64; LIMB_COUNT] {
-    fold::<FULL_FOLD_ROWS>(wide);
-    fold::<FULL_FOLD_ROWS>(wide);
+/// With `C = 2^256 - n < 1.271 * 2^128`:
+/// - `fold::<4>` leaves `W1 < 1.271 * 2^384` (limb 7 is zero, 3 high limbs remain);
+/// - `fold::<3>` leaves `W2 < 2.616 * 2^256` (limb 4 is at most 2, limbs 5..8 are zero);
+/// - `fold::<1>` leaves `W3 < 2^256 + 2C < 2n` (limb 4 is 0 or 1);
+/// - one carry-aware conditional subtraction of `n` yields the canonical residue.
+fn reduce_wide_into(wide: &mut [u64; WIDE_LIMB_COUNT], output: &mut [u64; LIMB_COUNT]) {
+    fold::<FIRST_FOLD_ROWS>(wide);
+    fold::<SECOND_FOLD_ROWS>(wide);
     fold::<1>(wide);
-    fold::<1>(wide);
-    let [limb0, limb1, limb2, limb3, ..] = *wide;
-    let value = Zeroizing::new([limb0, limb1, limb2, limb3]);
-    let mut difference = Zeroizing::new([0_u64; LIMB_COUNT]);
-    let borrow = subtract_words(&value, &MODULUS, &mut difference);
-    timing::select(*difference, *value, choice(borrow ^ 1))
+    let [low @ .., carry, _, _, _] = &*wide;
+    let mut difference = Zeroizing::new(LimbScratch::<LIMB_COUNT>::ZERO);
+    let borrow = subtract_words(low, &MODULUS, &mut difference.0);
+    let reduce = carry | (borrow ^ 1);
+    <[u64; LIMB_COUNT]>::select_into(&difference.0, low, choice(reduce), output);
 }
 
-/// Replaces `value` by its low four limbs plus its `rows` high limbs times `2^256 - n`.
+/// Replaces `value` by its low four limbs plus its `ROWS` high limbs times `2^256 - n`.
 // reason: const generic row count lets each fold run only its rows and limbs: the Cortex-M33
 // KAT runs 0.88 million fewer instructions than with a single runtime count.
 fn fold<const ROWS: usize>(value: &mut [u64; WIDE_LIMB_COUNT]) {
-    let mut product = Zeroizing::new([0_u64; WIDE_LIMB_COUNT]);
-    for (row, high) in value.iter().skip(LIMB_COUNT).take(ROWS).enumerate() {
-        let mut carry: u128 = 0;
-        // reason: row `row` adds three products from limb `row` on. With M = 2^64 - 1,
-        // M * M + M + M = 2^128 - 1, so the carry fits a limb.
-        for (slot, factor) in product.iter_mut().skip(row).zip(&COMPLEMENT) {
-            let total = u128::from(*high)
-                .wrapping_mul(u128::from(*factor))
-                .wrapping_add(u128::from(*slot))
-                .wrapping_add(carry);
-            *slot = cast::truncate_u128_to_u64(total);
-            carry = total >> LIMB_BITS;
-        }
-        // The carry goes to limb `row + 3`, which no earlier row reached.
-        if let Some(slot) = product.get_mut(row.wrapping_add(COMPLEMENT.len())) {
-            *slot = cast::truncate_u128_to_u64(carry);
+    let mut product = Zeroizing::new(LimbScratch::<WIDE_LIMB_COUNT>::ZERO);
+    for (row, &high) in value.iter().skip(LIMB_COUNT).take(ROWS).enumerate() {
+        if let Some([slot0, slot1, slot2, slot3, ..]) = product.0.get_mut(row..) {
+            let (lo0, carry0) = high.carrying_mul_add(COMPLEMENT_0, *slot0, 0);
+            *slot0 = lo0;
+            let (lo1, carry1) = high.carrying_mul_add(COMPLEMENT_1, *slot1, carry0);
+            *slot1 = lo1;
+            let (sum2_a, carry2_a) = slot2.carrying_add(high, false);
+            let (sum2_b, carry2_b) = sum2_a.carrying_add(carry1, false);
+            *slot2 = sum2_b;
+            *slot3 = u64::from(carry2_a).wrapping_add(u64::from(carry2_b));
         }
     }
-    let mut carry: u128 = 0;
+    let mut carry = false;
     let low_limbs = value.iter().take(LIMB_COUNT).chain(iter::repeat(&0));
     // reason: the products reach `ROWS + 4` limbs and their sum with the low limbs fits them,
-    // so the limbs above stay zero and no carry leaves the last. Two limbs and a carry of 0 or 1
-    // fit 65 bits.
-    for (slot, low) in product.iter_mut().take(ROWS.wrapping_add(LIMB_COUNT)).zip(low_limbs) {
-        let total = u128::from(*slot).wrapping_add(u128::from(*low)).wrapping_add(carry);
-        *slot = cast::truncate_u128_to_u64(total);
-        carry = total >> LIMB_BITS;
+    // so the limbs above stay zero and no carry leaves the last.
+    for (slot, low) in product.0.iter_mut().take(ROWS.wrapping_add(LIMB_COUNT)).zip(low_limbs) {
+        let (sum, next_carry) = slot.carrying_add(*low, carry);
+        *slot = sum;
+        carry = next_carry;
     }
-    *value = *product;
+    *value = product.0;
 }
 
 /// Writes `left - right` modulo 2^256 to `difference` and returns the borrow, 0 or 1.
@@ -526,26 +573,12 @@ fn subtract_words(
     right: &[u64; LIMB_COUNT],
     difference: &mut [u64; LIMB_COUNT],
 ) -> u64 {
-    let mut borrow: u64 = 0;
+    let mut borrow = false;
     // reason: the three arrays hold four limbs each.
-    for (slot, (minuend, subtrahend)) in difference.iter_mut().zip(left.iter().zip(right)) {
-        (*slot, borrow) = subtract_word(*minuend, *subtrahend, borrow);
+    for (slot, (&minuend, &subtrahend)) in difference.iter_mut().zip(left.iter().zip(right)) {
+        (*slot, borrow) = minuend.borrowing_sub(subtrahend, borrow);
     }
-    borrow
-}
-
-/// Returns `minuend - subtrahend - borrow` modulo 2^64 and the next borrow, 0 or 1, for a
-/// `borrow` of 0 or 1.
-fn subtract_word(minuend: u64, subtrahend: u64, borrow: u64) -> (u64, u64) {
-    // The difference biased by 2^64 lies in [0, 2^65), so its high word is 0 or 1.
-    let biased = (1_u128 << LIMB_BITS)
-        .wrapping_add(u128::from(minuend))
-        .wrapping_sub(u128::from(subtrahend))
-        .wrapping_sub(u128::from(borrow));
-    (
-        cast::truncate_u128_to_u64(biased),
-        1_u64.wrapping_sub(cast::truncate_u128_to_u64(biased >> LIMB_BITS)),
-    )
+    u64::from(borrow)
 }
 
 /// The choice of the low bit of `bit`.
@@ -561,7 +594,17 @@ mod tests {
     use alloc::format;
     use core::str;
 
+    use testing::SplitMix64;
+
     use super::*;
+
+    /// GLV endomorphism eigenvalue `lambda` (`lambda^3 == 1 mod n`) used to verify GLV splits.
+    const TEST_GLV_LAMBDA: [u64; LIMB_COUNT] = [
+        0xDF02_967C_1B23_BD72,
+        0x122E_22EA_2081_6678,
+        0xA526_1C02_8812_645A,
+        0x5363_AD4C_C05C_30E0,
+    ];
 
     /// Scalar decoding boundary test rows.
     const DECODING_ROWS: [DecodingRow; 7] = [
@@ -635,7 +678,7 @@ mod tests {
     }
 
     fn of(limbs: &[u64; LIMB_COUNT]) -> Scalar {
-        Scalar::from_limbs(limbs)
+        Scalar { limbs: *limbs }
     }
 
     fn n_minus_one() -> Scalar {
@@ -647,17 +690,15 @@ mod tests {
     #[test]
     fn the_constants_are_the_order_and_its_derived_values() {
         let mut sum = [0_u64; LIMB_COUNT];
-        let mut carry = 0_u128;
+        let mut carry = false;
         let complement = COMPLEMENT.iter().chain(&[0]);
         // reason: n holds four limbs, and its complement three and a zero.
         let addends = MODULUS.iter().zip(complement);
         // reason: the sum and the addends hold four limbs each.
-        for (slot, (order, folded)) in sum.iter_mut().zip(addends) {
-            let total = u128::from(*order) + u128::from(*folded) + carry;
-            *slot = cast::truncate_u128_to_u64(total);
-            carry = total >> LIMB_BITS;
+        for (slot, (&order, &folded)) in sum.iter_mut().zip(addends) {
+            (*slot, carry) = order.carrying_add(folded, carry);
         }
-        assert_eq!((sum, carry), ([0; LIMB_COUNT], 1));
+        assert_eq!((sum, carry), ([0; LIMB_COUNT], true));
         assert_eq!(of(&HALF_PLUS_ONE).add(&of(&HALF_PLUS_ONE)).limbs(), &[1, 0, 0, 0]);
     }
 
@@ -667,7 +708,22 @@ mod tests {
         let two = of(&[2, 0, 0, 0]);
         let [first, second, third, fourth] = MODULUS;
         let mut wide = [first, second, third, fourth, 0, 0, 0, 0];
-        assert_eq!(reduce_wide(&mut wide), [0; LIMB_COUNT]);
+        let mut reduced = [0_u64; LIMB_COUNT];
+        reduce_wide_into(&mut wide, &mut reduced);
+        assert_eq!(reduced, [0; LIMB_COUNT]);
+        // Maximum 512-bit input `(2^256 - 1)^2` and `2^512 - 1`.
+        let max_u256 = [u64::MAX; LIMB_COUNT];
+        let mut max_wide = [u64::MAX; WIDE_LIMB_COUNT];
+        reduce_wide_into(&mut max_wide, &mut reduced);
+        let max_mod = Scalar::reduce(&[0xFF; ENCODED_BYTES]);
+        // `2^512 - 1 = (2^256 - 1) * (2^256 + 1)`.
+        let two_256_plus_one = max_mod.add(&two);
+        assert_eq!(reduced, *max_mod.mul(&two_256_plus_one).limbs());
+        let mut prod_max = [0_u64; WIDE_LIMB_COUNT];
+        mul_wide_limbs(&max_u256, &max_u256, &mut prod_max);
+        reduce_wide_into(&mut prod_max, &mut reduced);
+        assert_eq!(reduced, *max_mod.mul(&max_mod).limbs());
+
         assert_eq!(n_minus_one.add(&Scalar::one()).limbs(), &[0; LIMB_COUNT]);
         assert_eq!(Scalar::zero().sub(&Scalar::one()).limbs(), n_minus_one.limbs());
         assert_eq!(two.mul(&two).limbs(), &[4, 0, 0, 0]);
@@ -677,6 +733,10 @@ mod tests {
         assert_eq!(Scalar::one().negate().limbs(), n_minus_one.limbs());
         assert_eq!(n_minus_one.low_s().limbs(), &[1, 0, 0, 0]);
         assert_eq!(Scalar::one().low_s().limbs(), &[1, 0, 0, 0]);
+        let (low_n_minus_1, flag_high) = n_minus_one.low_s_with_flag();
+        assert_eq!((low_n_minus_1.limbs(), flag_high), (&[1, 0, 0, 0], 1));
+        let (low_one, flag_low) = Scalar::one().low_s_with_flag();
+        assert_eq!((low_one.limbs(), flag_low), (&[1, 0, 0, 0], 0));
         let order = hex("fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141");
         assert_eq!(Scalar::decode(&order).err(), Some(DecodeError::NonCanonical));
         assert_eq!(Scalar::decode(&[0xFF; 32]).err(), Some(DecodeError::NonCanonical));
@@ -737,6 +797,9 @@ mod tests {
     fn decoding_and_reduction_read_big_endian_limbs() {
         for row in &DECODING_ROWS {
             let bytes = hex(row.text);
+            let (reduced, overflow) = Scalar::reduce_with_carry(&bytes);
+            assert_eq!(reduced.limbs(), &row.limbs, "{}", row.text);
+            assert_eq!(overflow, u8::from(!row.canonical), "{}", row.text);
             assert_eq!(Scalar::reduce(&bytes).limbs(), &row.limbs, "{}", row.text);
             let decoded = Scalar::decode(&bytes);
             if row.canonical {
@@ -749,6 +812,61 @@ mod tests {
             let private_key = Scalar::decode_private_key(&bytes);
             let accepted = row.canonical && row.limbs != [0; LIMB_COUNT];
             assert_eq!(private_key.is_ok(), accepted, "{}", row.text);
+        }
+    }
+
+    /// Converts a signed 128-bit GLV half-scalar back into a canonical scalar modulo `n`.
+    fn half_to_scalar(half: &GlvHalfScalar) -> Scalar {
+        let [b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15] =
+            half.magnitude.to_le_bytes();
+        let lo = u64::from_le_bytes([b0, b1, b2, b3, b4, b5, b6, b7]);
+        let hi = u64::from_le_bytes([b8, b9, b10, b11, b12, b13, b14, b15]);
+        let base = of(&[lo, hi, 0, 0]);
+        if half.negative { base.negate() } else { base }
+    }
+
+    /// Verifies `first + second * lambda == scalar (mod n)`.
+    fn assert_glv_split(scalar: &Scalar, lambda: &Scalar) {
+        let split = scalar.split_lambda_public();
+        let r1 = half_to_scalar(&split.first);
+        let r2 = half_to_scalar(&split.second);
+        let reconstructed = r1.add(&r2.mul(lambda));
+        assert_eq!(reconstructed.limbs(), scalar.limbs());
+    }
+
+    #[test]
+    fn glv_split_reconstructs_scalar_on_boundaries_and_random_draws() {
+        let lambda = of(&TEST_GLV_LAMBDA);
+        let half_plus = of(&HALF_PLUS_ONE);
+        let half_minus = half_plus.sub(&Scalar::one());
+        let boundaries = [
+            Scalar::zero(),
+            Scalar::one(),
+            of(&[2, 0, 0, 0]),
+            n_minus_one(),
+            n_minus_one().sub(&Scalar::one()),
+            half_minus,
+            half_plus,
+            of(&[0, 1 << 63_u32, 0, 0]),
+            of(&[u64::MAX, u64::MAX, 0, 0]),
+            of(&[0, 0, 1, 0]),
+            of(&[0, 0, 0, 1 << 63_u32]),
+            of(&[u64::MAX, u64::MAX, u64::MAX, (1 << 63_u32) - 1]),
+            of(&[GLV_A1[0], GLV_A1[1], 0, 0]),
+            of(&[GLV_MINUS_B1[0], GLV_MINUS_B1[1], 0, 0]),
+            of(&[GLV_A2[0], GLV_A2[1], GLV_A2[2], 0]),
+        ];
+
+        for scalar in &boundaries {
+            assert_glv_split(scalar, &lambda);
+        }
+        let mut rng = SplitMix64::new(0x5EC2_6C76_5017_0001);
+        for _ in 0..1_000_u32 {
+            let mut bytes = [0_u8; ENCODED_BYTES];
+            for chunk in bytes.as_chunks_mut::<8>().0 {
+                *chunk = rng.draw().to_le_bytes();
+            }
+            assert_glv_split(&Scalar::reduce(&bytes), &lambda);
         }
     }
 

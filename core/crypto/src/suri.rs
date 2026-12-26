@@ -9,15 +9,15 @@
 //! is the little-endian `u64` of a decimal text, else the SCALE encoding of the text when it fits
 //! 32 bytes, else the BLAKE2b-256 of that encoding.
 
-use scale::sequence::{self, SequenceEncodeError};
-use zeroize::{Zeroize as _, Zeroizing};
+use timing::DataIndependentTiming;
+use zeroize::Zeroizing;
 
 use crate::bip39::{self, MnemonicError};
 use crate::ed25519::{self, Seed};
 use crate::hash::blake2b::Blake2b;
 use crate::prefixed;
 use crate::sr25519::{CHAIN_CODE_BYTES, Keypair, MINI_SECRET_BYTES, SoftDeriveError};
-use crate::wipe::SecretBytes;
+use crate::wipe::{self, SecretBytes};
 
 /// The phrase of a URI that names none: Substrate's development phrase.
 pub const DEVELOPMENT_PHRASE: &[u8] =
@@ -52,6 +52,9 @@ const NIBBLE_BITS: u32 = 4;
 
 /// The value of the hex digit `a`.
 const HEX_TEN: u8 = 10;
+
+/// All-ones validity mask returned when every decoded hex digit is valid.
+const HEX_VALID_MASK: u8 = 0xFF;
 
 /// Words of stack below [`derive_seed_path_into`]'s frame that [`timing::wipe_stack`] clears
 /// after the derivation: on the Cortex-M33 the seed words the calls leave lie within the first 20
@@ -197,27 +200,44 @@ pub fn junction_chain_code_into(
     text: &[u8],
     chain_code: &mut [u8; CHAIN_CODE_BYTES],
 ) -> Result<(), JunctionError> {
-    if u32::try_from(text.len()).is_err() {
-        return Err(JunctionError::TooLong);
-    }
-    // The length is bounded above, so no step below fails once the output is written.
-    *chain_code = [0; CHAIN_CODE_BYTES];
+    let Ok(text_len) = u32::try_from(text.len()) else { return Err(JunctionError::TooLong) };
     if let Some(number) = parse_u64(text) {
+        *chain_code = [0; CHAIN_CODE_BYTES];
         if let Some((slot, _)) = chain_code.split_first_chunk_mut() {
             *slot = number.to_le_bytes();
         }
         return Ok(());
     }
-    match sequence::encode_bytes_into(text, chain_code) {
-        Ok(_) => return Ok(()),
-        Err(SequenceEncodeError::TooLong) => return Err(JunctionError::TooLong),
-        Err(SequenceEncodeError::OutputTooSmall) => {}
+    if text.len() < CHAIN_CODE_BYTES {
+        *chain_code = [0; CHAIN_CODE_BYTES];
+        let [prefix, body @ ..] = chain_code;
+        *prefix = low_byte(text.len()) << 2_u32;
+        // reason: `text.len() < CHAIN_CODE_BYTES == 32`, so `text` fits in the 31-byte `body`.
+        for (slot, byte) in body.iter_mut().zip(text) {
+            *slot = *byte;
+        }
+        return Ok(());
     }
-    let mut hash = Blake2b::<CHAIN_CODE_BYTES>::EMPTY;
-    prefixed::absorb_length(text.len(), &mut hash).ok_or(JunctionError::TooLong)?;
-    hash.update(text);
-    hash.finalize(chain_code);
+    hash_long_junction(text_len, text, chain_code);
     Ok(())
+}
+
+/// Hashes a SCALE-prefixed long junction text (`>= 32` bytes) under one timing guard.
+// reason: timing barrier keeping secret junction hashing from moving past the restoring of the
+// timing mode.
+#[inline(never)]
+fn hash_long_junction(text_len: u32, text: &[u8], chain_code: &mut [u8; CHAIN_CODE_BYTES]) {
+    let _timing_guard = DataIndependentTiming::enable();
+    let mut hash = Blake2b::<CHAIN_CODE_BYTES>::EMPTY;
+    prefixed::absorb_u32_in_timing(text_len, &mut hash);
+    hash.update_in_timing(text);
+    hash.finalize_in_timing(chain_code);
+}
+
+/// The low byte of `value`.
+const fn low_byte(value: usize) -> u8 {
+    let [low, ..] = value.to_le_bytes();
+    low
 }
 
 /// Writes the root mini-secret of `uri` to `mini_secret` and returns the path behind its phrase.
@@ -248,7 +268,7 @@ pub fn root<'uri>(
             .map_err(UriError::InvalidMnemonic),
     };
     if decoded.is_err() {
-        mini_secret.zeroize();
+        wipe::bytes(mini_secret);
     }
     decoded.map(|()| path)
 }
@@ -268,6 +288,10 @@ fn derive_from_root(
 ) -> Result<(), UriError> {
     let mut mini_secret = Zeroizing::new(SecretBytes::<MINI_SECRET_BYTES>::ZERO);
     let path = root(uri, mini_secret.expose_secret_mut())?;
+    if path.is_empty() {
+        keypair.expand(mini_secret.expose_secret());
+        return Ok(());
+    }
     parent.expand(mini_secret.expose_secret());
     derive_path(parent, path, keypair).map_err(UriError::InvalidPath)
 }
@@ -275,6 +299,10 @@ fn derive_from_root(
 /// Derives into `child` the junctions of `path` from `parent`, left to right; each failure is
 /// reported when its junction is reached, and nothing is written on failure.
 pub fn derive_path(parent: &Keypair, path: &[u8], child: &mut Keypair) -> Result<(), PathError> {
+    if path.is_empty() {
+        child.assign(parent);
+        return Ok(());
+    }
     let mut current = Keypair::ZERO;
     derive_junctions(parent, path, &mut current)?;
     child.assign(&current);
@@ -287,11 +315,19 @@ fn derive_junctions(parent: &Keypair, path: &[u8], current: &mut Keypair) -> Res
     let mut next_chain_code = Zeroizing::new(SecretBytes::<CHAIN_CODE_BYTES>::ZERO);
     current.assign(parent);
     for junction in junctions(path) {
-        match junction.map_err(path_error)? {
-            Junction::Hard(chain_code) => current.derive_hard(&chain_code, &mut next),
-            Junction::Soft(chain_code) => current
-                .derive_soft(&chain_code, &mut next, next_chain_code.expose_secret_mut())
-                .map_err(|SoftDeriveError::UnexpectedIdentity| PathError::UnexpectedIdentity)?,
+        let mut parsed = junction.map_err(path_error)?;
+        match &mut parsed {
+            Junction::Hard(chain_code) => {
+                current.derive_hard(chain_code, &mut next);
+                wipe::bytes(chain_code);
+            }
+            Junction::Soft(chain_code) => {
+                let outcome = current
+                    .derive_soft(chain_code, &mut next, next_chain_code.expose_secret_mut())
+                    .map_err(|SoftDeriveError::UnexpectedIdentity| PathError::UnexpectedIdentity);
+                wipe::bytes(chain_code);
+                outcome?;
+            }
         }
         current.assign(&next);
     }
@@ -354,9 +390,16 @@ fn derive_hard_junctions(
     let mut next = Seed::ZERO;
     current.fill(parent);
     for junction in junctions(path) {
-        match junction.map_err(hard_path_error)? {
-            Junction::Hard(chain_code) => current.derive_hard(&chain_code, &mut next),
-            Junction::Soft(_) => return Err(HardPathError::UnexpectedSoftJunction),
+        let mut parsed = junction.map_err(hard_path_error)?;
+        match &mut parsed {
+            Junction::Hard(chain_code) => {
+                current.derive_hard(chain_code, &mut next);
+                wipe::bytes(chain_code);
+            }
+            Junction::Soft(chain_code) => {
+                wipe::bytes(chain_code);
+                return Err(HardPathError::UnexpectedSoftJunction);
+            }
         }
         current.assign(&next);
     }
@@ -395,31 +438,49 @@ fn hex_seed(phrase: &[u8]) -> Option<&[u8; HEX_SEED_DIGITS]> {
     <&[u8; HEX_SEED_DIGITS]>::try_from(phrase.strip_prefix(HEX_PREFIX)?).ok()
 }
 
-/// Decodes the 64 hex digits of a seed, of either case, into `seed`; a failure leaves it partly
-/// written.
+/// Decodes the 64 hex digits of a seed, of either case, into `seed` in constant time; a failure
+/// leaves `seed` written for the caller to wipe.
+// reason: timing barrier keeping secret hex decoding from moving past the restoring of the
+// timing mode.
+#[inline(never)]
 fn decode_hex_seed(
     digits: &[u8; HEX_SEED_DIGITS],
     seed: &mut [u8; MINI_SECRET_BYTES],
 ) -> Result<(), UriError> {
+    let _timing_guard = DataIndependentTiming::enable();
+    let mut valid: u8 = HEX_VALID_MASK;
     let (pairs, _) = digits.as_chunks::<DIGITS_PER_BYTE>();
     // reason: 64 digits are the 32 pairs of the seed's bytes.
-    for (slot, [high, low]) in seed.iter_mut().zip(pairs) {
-        let (Some(high), Some(low)) = (hex_value(*high), hex_value(*low)) else {
-            return Err(UriError::InvalidHex);
-        };
-        *slot = (high << NIBBLE_BITS) | low;
+    for (slot, &[high, low]) in seed.iter_mut().zip(pairs) {
+        let (high_nibble, high_ok) = hex_nibble(high);
+        let (low_nibble, low_ok) = hex_nibble(low);
+        valid &= high_ok & low_ok;
+        *slot = (high_nibble << NIBBLE_BITS) | low_nibble;
     }
-    Ok(())
+    if timing::opaque(valid) == HEX_VALID_MASK { Ok(()) } else { Err(UriError::InvalidHex) }
 }
 
-/// The value of the hex digit `digit`, of either case.
-const fn hex_value(digit: u8) -> Option<u8> {
-    match digit {
-        b'0'..=b'9' => Some(digit.wrapping_sub(b'0')),
-        b'a'..=b'f' => Some(digit.wrapping_sub(b'a').wrapping_add(HEX_TEN)),
-        b'A'..=b'F' => Some(digit.wrapping_sub(b'A').wrapping_add(HEX_TEN)),
-        _ => None,
-    }
+/// Returns `0xFF` when `diff < bound` and `0x00` otherwise, without branching.
+const fn ct_lt_mask(diff: u8, bound: u8) -> u8 {
+    let wide = u16::from_le_bytes([diff, 0]).wrapping_sub(u16::from_le_bytes([bound, 0]));
+    let [_, high] = wide.to_le_bytes();
+    high
+}
+
+/// Branchlessly decodes one ASCII hex digit into `(value, valid_mask)`, with `valid_mask == 0xFF`
+/// for valid hex digits and `0x00` otherwise.
+const fn hex_nibble(digit: u8) -> (u8, u8) {
+    let dec = digit.wrapping_sub(b'0');
+    let dec_mask = ct_lt_mask(dec, 10);
+    let lower = digit.wrapping_sub(b'a');
+    let lower_mask = ct_lt_mask(lower, 6);
+    let upper = digit.wrapping_sub(b'A');
+    let upper_mask = ct_lt_mask(upper, 6);
+    let value = (dec & dec_mask)
+        | (lower.wrapping_add(HEX_TEN) & lower_mask)
+        | (upper.wrapping_add(HEX_TEN) & upper_mask);
+    let valid = dec_mask | lower_mask | upper_mask;
+    (value, valid)
 }
 
 /// The value of a decimal junction: digits after an optional `+`, within `u64`.
@@ -700,5 +761,34 @@ mod tests {
             Err(ParseError::MalformedJunction),
         ];
         assert!(junctions(b"/a//").eq(failing));
+    }
+
+    #[test]
+    fn branchless_hex_nibble_covers_all_bytes_and_junction_boundaries() {
+        for byte in 0..=u8::MAX {
+            let expected = match byte {
+                b'0'..=b'9' => (byte - b'0', 0xFF),
+                b'a'..=b'f' => (byte - b'a' + 10, 0xFF),
+                b'A'..=b'F' => (byte - b'A' + 10, 0xFF),
+                _ => (0, 0x00),
+            };
+            assert_eq!(hex_nibble(byte), expected, "byte {byte:#x}");
+        }
+        let exact_31 = [b'x'; 31];
+        let mut expected_31 = [0_u8; 32];
+        expected_31[0] = 31_u8 << 2_u32;
+        // reason: `expected_31[1..]` and `exact_31` both hold 31 bytes.
+        for (slot, byte) in expected_31.iter_mut().skip(1).zip(&exact_31) {
+            *slot = *byte;
+        }
+        assert_eq!(junction_chain_code(&exact_31), Ok(expected_31));
+
+        let exact_32 = [b'x'; 32];
+        let mut expected_32 = [0_u8; 32];
+        let mut hash = Blake2b::<32>::EMPTY;
+        hash.update_public(&[32_u8 << 2_u32]);
+        hash.update_public(&exact_32);
+        hash.finalize_public(&mut expected_32);
+        assert_eq!(junction_chain_code(&exact_32), Ok(expected_32));
     }
 }

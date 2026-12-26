@@ -39,6 +39,12 @@ impl ShakePrng {
 
     /// Returns the next little-endian `u16`.
     pub(crate) fn next_u16(&mut self) -> u16 {
+        if let Some(rest) = self.block.get(self.offset..)
+            && let Some(&bytes) = rest.first_chunk::<2>()
+        {
+            self.offset = self.offset.wrapping_add(2);
+            return u16::from_le_bytes(bytes);
+        }
         let low = self.next_u8();
         let high = self.next_u8();
         u16::from_le_bytes([low, high])
@@ -46,6 +52,12 @@ impl ShakePrng {
 
     /// Returns the next little-endian `u64`.
     pub(crate) fn next_u64(&mut self) -> u64 {
+        if let Some(rest) = self.block.get(self.offset..)
+            && let Some(&bytes) = rest.first_chunk::<8>()
+        {
+            self.offset = self.offset.wrapping_add(8);
+            return u64::from_le_bytes(bytes);
+        }
         let bytes = [
             self.next_u8(),
             self.next_u8(),

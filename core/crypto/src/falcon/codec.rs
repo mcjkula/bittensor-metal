@@ -1,5 +1,6 @@
 //! Wire encodings for Falcon public keys, secret keys, and Golomb-Rice signatures.
 
+use crate::cast;
 use crate::falcon::mq;
 
 /// Mask for one 14-bit public-key coefficient.
@@ -41,33 +42,6 @@ const COMP_LOW_BITS: u32 = 7;
 /// Bits in one byte.
 const BYTE_BITS: u32 = 8;
 
-/// Extracts the low byte of a 32-bit word.
-#[inline]
-const fn low_u8(word: u32) -> u8 {
-    let [byte0, ..] = word.to_le_bytes();
-    byte0
-}
-
-/// Extracts the low signed byte of a 32-bit word.
-#[inline]
-const fn low_i8(word: u32) -> i8 {
-    low_u8(word).cast_signed()
-}
-
-/// Extracts the low 16 bits of a 32-bit word.
-#[inline]
-const fn low_u16(word: u32) -> u16 {
-    let [byte0, byte1, ..] = word.to_le_bytes();
-    u16::from_le_bytes([byte0, byte1])
-}
-
-/// Extracts the low 32 bits of a 64-bit word.
-#[inline]
-const fn low_u32(word: u64) -> u32 {
-    let [b0, b1, b2, b3, ..] = word.to_le_bytes();
-    u32::from_le_bytes([b0, b1, b2, b3])
-}
-
 /// Encodes `coeffs` (each in `[0, q - 1]`, length a multiple of 4) into 14-bit big-endian groups.
 ///
 /// Returns the number of bytes written.
@@ -107,15 +81,20 @@ pub(crate) fn modq_decode(encoded: &[u8], coeffs: &mut [u16]) -> Option<usize> {
     // reason: `encoded.len() == 7 * (coeffs.len() / 4)` was checked above.
     for (target, &[b1, b2, b3, b4, b5, b6, b7]) in coeff_groups.iter_mut().zip(byte_groups) {
         let packed = u64::from_be_bytes([0, b1, b2, b3, b4, b5, b6, b7]);
-        let h0 = low_u32(packed >> MODQ_SHIFT_3) & MODQ_MASK;
-        let h1 = low_u32(packed >> MODQ_SHIFT_2) & MODQ_MASK;
-        let h2 = low_u32(packed >> MODQ_BITS) & MODQ_MASK;
-        let h3 = low_u32(packed) & MODQ_MASK;
+        let h0 = cast::truncate_u64_to_u32(packed >> MODQ_SHIFT_3) & MODQ_MASK;
+        let h1 = cast::truncate_u64_to_u32(packed >> MODQ_SHIFT_2) & MODQ_MASK;
+        let h2 = cast::truncate_u64_to_u32(packed >> MODQ_BITS) & MODQ_MASK;
+        let h3 = cast::truncate_u64_to_u32(packed) & MODQ_MASK;
         check &= h0.wrapping_sub(mq::MODULUS_U32);
         check &= h1.wrapping_sub(mq::MODULUS_U32);
         check &= h2.wrapping_sub(mq::MODULUS_U32);
         check &= h3.wrapping_sub(mq::MODULUS_U32);
-        *target = [low_u16(h0), low_u16(h1), low_u16(h2), low_u16(h3)];
+        *target = [
+            cast::truncate_u32_to_u16(h0),
+            cast::truncate_u32_to_u16(h1),
+            cast::truncate_u32_to_u16(h2),
+            cast::truncate_u32_to_u16(h3),
+        ];
     }
     if (check & 0x8000) == 0 {
         return None;
@@ -138,14 +117,16 @@ pub(crate) fn trim_i8_encode(coeffs: &[i8], nbits: u32, output: &mut [u8]) -> us
         while bit_count >= BYTE_BITS {
             bit_count = bit_count.wrapping_sub(BYTE_BITS);
             if let Some(slot) = output.get_mut(written) {
-                *slot = low_u8(accumulator.wrapping_shr(bit_count));
+                *slot = cast::truncate_u32_to_u8(accumulator.wrapping_shr(bit_count));
             }
             written = written.wrapping_add(1);
         }
     }
     if bit_count > 0 {
         if let Some(slot) = output.get_mut(written) {
-            *slot = low_u8(accumulator.wrapping_shl(BYTE_BITS.wrapping_sub(bit_count)));
+            *slot = cast::truncate_u32_to_u8(
+                accumulator.wrapping_shl(BYTE_BITS.wrapping_sub(bit_count)),
+            );
         }
         written = written.wrapping_add(1);
     }
@@ -165,6 +146,7 @@ pub(crate) fn trim_i8_decode(encoded: &[u8], coeffs: &mut [i8], nbits: u32) -> O
     let mut accumulator: u32 = 0;
     let mut bit_count: u32 = 0;
     let mut index: usize = 0;
+    let mut invalid: u32 = 0;
     for &byte in bytes {
         accumulator = accumulator.wrapping_shl(BYTE_BITS) | u32::from(byte);
         bit_count = bit_count.wrapping_add(BYTE_BITS);
@@ -173,18 +155,18 @@ pub(crate) fn trim_i8_decode(encoded: &[u8], coeffs: &mut [i8], nbits: u32) -> O
             bit_count = bit_count.wrapping_sub(nbits);
             let raw = accumulator.wrapping_shr(bit_count) & mask_low;
             let signed = raw | (raw & sign_bit).wrapping_neg();
-            if signed == forbidden {
-                return None;
-            }
+            let diff = signed ^ forbidden;
+            invalid |= ((diff | diff.wrapping_neg()) >> 31_u32) ^ 1;
             let slot = coeffs.get_mut(index)?;
-            *slot = low_i8(signed);
+            *slot = cast::truncate_u32_to_i8(signed);
             index = index.wrapping_add(1);
         }
     }
     if index != count {
         return None;
     }
-    if (accumulator & 1_u32.wrapping_shl(bit_count).wrapping_sub(1)) != 0 {
+    invalid |= accumulator & 1_u32.wrapping_shl(bit_count).wrapping_sub(1);
+    if invalid != 0 {
         return None;
     }
     Some(needed)
@@ -218,13 +200,14 @@ pub(crate) fn comp_encode_u16_bits(coeffs_bits: &[u16], output: &mut [u8]) -> bo
         while bit_count >= BYTE_BITS {
             bit_count = bit_count.wrapping_sub(BYTE_BITS);
             let Some(slot) = output.get_mut(written) else { return false };
-            *slot = low_u8(accumulator.wrapping_shr(bit_count));
+            *slot = cast::truncate_u32_to_u8(accumulator.wrapping_shr(bit_count));
             written = written.wrapping_add(1);
         }
     }
     if bit_count > 0 {
         let Some(slot) = output.get_mut(written) else { return false };
-        *slot = low_u8(accumulator.wrapping_shl(BYTE_BITS.wrapping_sub(bit_count)));
+        *slot =
+            cast::truncate_u32_to_u8(accumulator.wrapping_shl(BYTE_BITS.wrapping_sub(bit_count)));
         written = written.wrapping_add(1);
     }
     if let Some(tail) = output.get_mut(written..) {
@@ -272,7 +255,8 @@ pub(crate) fn comp_decode_to_mq_and_sqnorm(encoded: &[u8], output: &mut [u16]) -
             return None;
         }
         let sign_mask = sign_bit.wrapping_neg();
-        let signed = low_u16((magnitude ^ sign_mask).wrapping_sub(sign_mask)).cast_signed();
+        let signed = cast::truncate_u32_to_u16((magnitude ^ sign_mask).wrapping_sub(sign_mask))
+            .cast_signed();
         let signed_i32 = i32::from(signed);
         norm_sq = norm_sq.wrapping_add(signed_i32.wrapping_mul(signed_i32).cast_unsigned());
         *slot = mq::signed_to_int(signed);

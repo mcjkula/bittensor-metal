@@ -36,8 +36,8 @@ pub const CHAIN_CODE_BYTES: usize = 32;
 /// then the 11 bytes of the label.
 const HDKD_LABEL: &[u8; 12] = b"\x2cEd25519HDKD";
 
-/// Words of stack below [`Seed::public_key`]'s frame that its calls reach on the Cortex-M33,
-/// which [`timing::wipe_stack`] clears after the key is encoded.
+/// Words of stack below [`Seed::public_key`]'s and [`sign_into`]'s frames that their calls reach
+/// on the Cortex-M33, which [`timing::wipe_stack`] clears before returning.
 const PUBLIC_KEY_STACK_WORDS: usize = 316;
 
 /// Mask that clears the sign bit in the top byte of a compressed Edwards25519 encoding.
@@ -269,6 +269,25 @@ pub fn is_small_order_encoding(bytes: &[u8; PUBLIC_KEY_BYTES]) -> bool {
     false
 }
 
+/// Hashes `R || A || message` with public SHA-512 and reduces the wide digest into `challenge`.
+// reason: keeps the 216-byte `Sha512` state, 64-byte digest, and compression frame off
+// `verify`'s stack while `mul_double_base_vartime` runs on Cortex-M33.
+#[inline(never)]
+fn hash_challenge_public(
+    commitment: &[u8; HALF_BYTES],
+    public_key: &[u8; PUBLIC_KEY_BYTES],
+    message: &[u8],
+    challenge: &mut CanonicalScalar,
+) {
+    let mut hash = Sha512::EMPTY;
+    hash.update_public(commitment);
+    hash.update_public(public_key);
+    hash.update_public(message);
+    let mut challenge_wide = [0_u8; SHA512_DIGEST_BYTES];
+    hash.finalize_public(&mut challenge_wide);
+    CanonicalScalar::from_wide_bytes_into(&challenge_wide, challenge);
+}
+
 /// Returns whether `signature` signs `message` under `public_key`, by the cofactored equation
 /// `[8](S B - k A - R) = 0` with k the reduced SHA-512 of `R || A || message`.
 pub fn verify(
@@ -285,22 +304,15 @@ pub fn verify(
         Edwards25519::decode(&public_key.bytes).ok_or(VerifyError::InvalidPublicKey)?.neg();
     let expected = Edwards25519::decode(&commitment).ok_or(VerifyError::InvalidCommitment)?;
     let mut challenge = CanonicalScalar::ZERO;
-    {
-        let mut hash = Sha512::EMPTY;
-        hash.update_public(&commitment);
-        hash.update_public(&public_key.bytes);
-        hash.update_public(message);
-        let mut challenge_wide = [0_u8; SHA512_DIGEST_BYTES];
-        hash.finalize_public(&mut challenge_wide);
-        CanonicalScalar::from_wide_bytes_into(&challenge_wide, &mut challenge);
-    }
+    hash_challenge_public(&commitment, &public_key.bytes, message, &mut challenge);
     let combination = Edwards25519::mul_double_base_vartime(&response_scalar, &negated, &challenge)
         .sub(&expected)
         .clear_cofactor();
     Ok(combination.is_identity())
 }
 
-/// Signs `message` with `seed` and returns the signature with the public key it derived.
+/// Signs `message` with `seed` and writes the signature and derived public key, wiping dead child
+/// frames on both success and early failure.
 // reason: barrier so that no secret arithmetic of the caller moves past
 // the restoring of the timing mode.
 #[inline(never)]
@@ -311,41 +323,65 @@ fn sign_into(
     public_key: &mut PublicKey,
 ) -> Result<(), SignError> {
     let _timing_guard = DataIndependentTiming::enable();
-    // The blocks and the end of the function wipe each secret where it lies: `drop` would move
-    // it and wipe only the copy.
-    let mut digest = Zeroizing::new(SecretBytes::<SHA512_DIGEST_BYTES>::ZERO);
-    Sha512::hash(&seed.bytes, digest.expose_secret_mut());
-    // The halves are used in place in the digest: the low half becomes the secret scalar, and
-    // the high half, the nonce prefix, is hashed before the digest is reused.
-    let (halves, _) = digest.expose_secret_mut().as_chunks_mut::<HALF_BYTES>();
-    let [low, prefix] = halves else { unreachable!("a SHA-512 digest is two halves of 32 bytes") };
+    let signed = sign_steps(seed, message, signature, public_key);
+    timing::wipe_stack::<PUBLIC_KEY_STACK_WORDS>();
+    signed
+}
+
+/// Core signing steps of [`sign_into`] inside data-independent timing mode; all secret locals
+/// drop before [`sign_into`] wipes the stack below its frame.
+fn sign_steps(
+    seed: &Seed,
+    message: &[u8],
+    signature: &mut Signature,
+    public_key: &mut PublicKey,
+) -> Result<(), SignError> {
+    // Each secret is wiped where it lies on scope exit: `drop` would move it and wipe only the
+    // copy.
     let mut secret_scalar = CanonicalScalar::ZERO;
-    CanonicalScalar::from_clamped_into(low, &mut secret_scalar);
-    let public_point = Zeroizing::new(Edwards25519::mul_base(&secret_scalar));
-    // One hash state serves the nonce, then the challenge.
-    let mut hash = Sha512::EMPTY;
-    hash.update(prefix);
-    hash.update(message);
-    hash.finalize(digest.expose_secret_mut());
     let mut nonce = CanonicalScalar::ZERO;
-    CanonicalScalar::from_wide_bytes_into(digest.expose_secret(), &mut nonce);
-    let mut commitment_point = Zeroizing::new(Edwards25519::IDENTITY);
-    if !Edwards25519::mul_base_checked(&nonce, &mut commitment_point) {
-        return Err(SignError::UnexpectedIdentity);
+    {
+        let mut digest = Zeroizing::new(SecretBytes::<SHA512_DIGEST_BYTES>::ZERO);
+        Sha512::hash(&seed.bytes, digest.expose_secret_mut());
+        // The halves are used in place in the digest: the low half becomes the secret scalar, and
+        // the high half, the nonce prefix, is hashed before the digest is reused.
+        let (halves, _) = digest.expose_secret_mut().as_chunks_mut::<HALF_BYTES>();
+        let [low, prefix] = halves else {
+            unreachable!("a SHA-512 digest is two halves of 32 bytes")
+        };
+        CanonicalScalar::from_clamped_into(low, &mut secret_scalar);
+        {
+            let mut hash = Sha512::EMPTY;
+            hash.update(prefix);
+            hash.update(message);
+            hash.finalize(digest.expose_secret_mut());
+        }
+        CanonicalScalar::from_wide_bytes_into(digest.expose_secret(), &mut nonce);
     }
-    // Encode both points with one shared field inversion via Montgomery's batch trick.
-    let (public_bytes, commitment) =
-        Edwards25519::encode_pair_in_timing(&public_point, &commitment_point);
-    *public_key = PublicKey { bytes: public_bytes };
-    hash = Sha512::EMPTY;
-    hash.update(&commitment);
-    hash.update(&public_key.bytes);
-    hash.update(message);
-    hash.finalize(digest.expose_secret_mut());
+    let commitment = {
+        let public_point = Zeroizing::new(Edwards25519::mul_base(&secret_scalar));
+        let mut commitment_point = Zeroizing::new(Edwards25519::IDENTITY);
+        if !Edwards25519::mul_base_checked(&nonce, &mut commitment_point) {
+            return Err(SignError::UnexpectedIdentity);
+        }
+        // Encode both points with one shared field inversion via Montgomery's batch trick.
+        let (public_bytes, commitment) =
+            Edwards25519::encode_pair_in_timing(&public_point, &commitment_point);
+        *public_key = PublicKey { bytes: public_bytes };
+        commitment
+    };
     let mut challenge = CanonicalScalar::ZERO;
-    CanonicalScalar::from_wide_bytes_into(digest.expose_secret(), &mut challenge);
+    {
+        let mut digest = Zeroizing::new(SecretBytes::<SHA512_DIGEST_BYTES>::ZERO);
+        let mut hash = Sha512::EMPTY;
+        hash.update(&commitment);
+        hash.update(&public_key.bytes);
+        hash.update(message);
+        hash.finalize(digest.expose_secret_mut());
+        CanonicalScalar::from_wide_bytes_into(digest.expose_secret(), &mut challenge);
+    }
     let mut response = CanonicalScalar::ZERO;
-    CanonicalScalar::mul_add_into(
+    CanonicalScalar::mul_add_reduced_into(
         challenge.expose_secret(),
         secret_scalar.expose_secret(),
         nonce.expose_secret(),

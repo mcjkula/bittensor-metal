@@ -527,5 +527,15 @@ mod tests {
         let identity =
             Edwards25519::mul_double_base_vartime(&zero, &Edwards25519::BASE_POINT, &zero);
         assert!(identity.is_identity());
+        let seven = Edwards25519::mul_base(&small(7));
+        for (base_factor, point_factor) in [(1_u8, 0_u8), (0, 1), (1, 1), (2, 0), (0, 2), (2, 3)] {
+            let expected = Edwards25519::mul_base(&small(base_factor + point_factor * 7));
+            let actual = Edwards25519::mul_double_base_vartime(
+                &small(base_factor),
+                &seven,
+                &small(point_factor),
+            );
+            assert_eq!(actual.encode(), expected.encode(), "base={base_factor}, pt={point_factor}");
+        }
     }
 }

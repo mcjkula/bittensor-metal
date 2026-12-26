@@ -1,6 +1,6 @@
 //! FIPS 204 ML-DSA-65 verification (`Verify_internal`) with Subtensor consensus bounded rejection
 //! sampling (`<= 894` XOF bytes for `ExpandA`, `<= 221` XOF bytes for `SampleInBall`) and
-//! row-streamed `ExpandA` / `t1` / `w1` in `8,192` bytes of scratch.
+//! row-streamed `ExpandA` / `t1` / `w1` in `7,168` bytes of scratch.
 
 use crate::hash::keccak::Shake256;
 use crate::mldsa::{self, VerifyScratch, field, pack, sample};
@@ -22,7 +22,7 @@ pub(crate) fn with_context(
     let mut tr = [0_u8; mldsa::TR_BYTES];
     mldsa::compute_tr(public_key, &mut tr);
     let mut mu = [0_u8; mldsa::MU_BYTES];
-    if mldsa::compute_mu(&tr, context, message, &mut mu).is_err() {
+    if mldsa::compute_mu_public(&tr, context, message, &mut mu).is_err() {
         return false;
     }
     from_mu(public_key, &mu, signature, scratch)
@@ -54,10 +54,11 @@ pub(crate) fn from_mu(
     let (sig_z_chunks, _) = sig_z_bytes.as_chunks::<{ field::Z_POLY_BYTES }>();
     // reason: `z_hat` and `sig_z_chunks` both hold `L = 5` polynomials.
     for (z_poly, z_chunk) in parts.z_hat.iter_mut().zip(sig_z_chunks) {
-        pack::unpack_z(z_chunk, z_poly);
-        if z_poly.exceeds_norm(field::GAMMA1 - field::BETA) {
+        if !pack::unpack_z_checked(z_chunk, z_poly) {
             return false;
         }
+    }
+    for z_poly in parts.z_hat.iter_mut() {
         z_poly.ntt();
     }
 
@@ -67,31 +68,28 @@ pub(crate) fn from_mu(
     parts.c_hat.ntt();
 
     let mut xof = Shake256::EMPTY;
-    xof.update(mu);
-    let mut hint_bits = [0_u8; pack::ROW_HINT_BITS_BYTES];
+    xof.update_public(mu);
     let mut w1_row = [0_u8; field::W1_POLY_BYTES];
     let (t1_chunks, _) = pk_t1.as_chunks::<{ field::T1_POLY_BYTES }>();
     for (row_index, t1_chunk) in t1_chunks.iter().enumerate() {
         let row_byte = u8::try_from(row_index).unwrap_or(0);
-        parts.row.clear();
+        pack::unpack_t1_shifted(t1_chunk, parts.row);
+        parts.row.ntt();
+        parts.row.pointwise_mont_neg_mul_assign(parts.c_hat);
         for (col_index, z_poly) in parts.z_hat.iter().enumerate() {
             let col_byte = u8::try_from(col_index).unwrap_or(0);
-            if !sample::rej_ntt_poly_bounded(rho, col_byte, row_byte, parts.work) {
+            if !sample::rej_ntt_poly_bounded_mul_add(rho, col_byte, row_byte, z_poly, parts.row) {
                 return false;
             }
-            parts.row.pointwise_mont_add(parts.work, z_poly);
         }
-        pack::unpack_t1_shifted(t1_chunk, parts.work);
-        parts.work.ntt();
-        parts.row.pointwise_mont_sub(parts.c_hat, parts.work);
         parts.row.inverse_ntt();
-        pack::fill_row_hints(sig_hints, row_index, &mut hint_bits);
-        pack::w1_from_use_hint(parts.row, &hint_bits, &mut w1_row);
-        xof.update(&w1_row);
+        pack::w1_from_high_bits(parts.row, &mut w1_row);
+        pack::apply_row_hints(parts.row, sig_hints, row_index, &mut w1_row);
+        xof.update_public(&w1_row);
     }
 
     let mut computed_c_tilde = [0_u8; field::C_TILDE_BYTES];
-    let mut reader = xof.reader();
-    reader.squeeze(&mut computed_c_tilde);
+    let mut reader = xof.reader_public();
+    reader.squeeze_public(&mut computed_c_tilde);
     *c_tilde == computed_c_tilde
 }

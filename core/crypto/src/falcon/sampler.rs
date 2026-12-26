@@ -1,9 +1,11 @@
-//! Constant-time Gaussian sampler (`SamplerZ`) and iterative `ffSampling` for Falcon signing.
+//! Constant-time discrete Gaussian sampler (`SamplerZ`) and iterative `ffSampling` for Falcon
+//! signing.
 
 use core::fmt;
 
 use zeroize::Zeroize;
 
+use crate::cast;
 use crate::falcon::fft;
 use crate::falcon::fpr::{self, Fpr};
 use crate::falcon::prng::ShakePrng;
@@ -29,7 +31,39 @@ const SIGMA_MIN_512: Fpr = Fpr::scaled(5_754_851_361_258_101, -52);
 /// Minimum standard deviation `sigma_min` for Falcon-1024 (`logn = 10`).
 const SIGMA_MIN_1024: Fpr = Fpr::scaled(5_846_934_829_975_396, -52);
 
-/// 18-entry reverse cumulative distribution table (RCDT) in base `2^24` for `gaussian0`.
+/// Packs three 24-bit base-`2^24` RCDT limbs into one 72-bit `u128` threshold.
+#[cfg(target_pointer_width = "64")]
+const fn rcdt_u128(hi: u128, mid: u128, lo: u128) -> u128 {
+    (hi << 48_u32) | (mid << 24_u32) | lo
+}
+
+/// 18-entry reverse cumulative distribution table (RCDT) packed as 72-bit `u128` thresholds on
+/// 64-bit targets.
+#[cfg(target_pointer_width = "64")]
+static GAUSS0_RCDT: [u128; 18] = [
+    rcdt_u128(10_745_844, 3_068_844, 3_741_698),
+    rcdt_u128(5_559_083, 1_580_863, 8_248_194),
+    rcdt_u128(2_260_429, 13_669_192, 2_736_639),
+    rcdt_u128(708_981, 4_421_575, 10_046_180),
+    rcdt_u128(169_348, 7_122_675, 4_136_815),
+    rcdt_u128(30_538, 13_063_405, 7_650_655),
+    rcdt_u128(4_132, 14_505_003, 7_826_148),
+    rcdt_u128(417, 16_768_101, 11_363_290),
+    rcdt_u128(31, 8_444_042, 8_086_568),
+    rcdt_u128(1, 12_844_466, 265_321),
+    rcdt_u128(0, 1_232_676, 13_644_283),
+    rcdt_u128(0, 38_047, 9_111_839),
+    rcdt_u128(0, 870, 6_138_264),
+    rcdt_u128(0, 14, 12_545_723),
+    rcdt_u128(0, 0, 3_104_126),
+    rcdt_u128(0, 0, 28_824),
+    rcdt_u128(0, 0, 198),
+    rcdt_u128(0, 0, 1),
+];
+
+/// 18-entry reverse cumulative distribution table (RCDT) in base `2^24` for `gaussian0` on 32-bit
+/// targets.
+#[cfg(not(target_pointer_width = "64"))]
 static GAUSS0_RCDT: [[u32; 3]; 18] = [
     [10_745_844, 3_068_844, 3_741_698],
     [5_559_083, 1_580_863, 8_248_194],
@@ -51,7 +85,8 @@ static GAUSS0_RCDT: [[u32; 3]; 18] = [
     [0, 0, 1],
 ];
 
-/// 24-bit limb mask for `gaussian0`.
+/// 24-bit limb mask for `gaussian0` on 32-bit targets.
+#[cfg(not(target_pointer_width = "64"))]
 const LIMB_24_MASK: u32 = 0x00FF_FFFF;
 
 /// Logarithmic degree for Falcon-512 (`2^9 = 512`).
@@ -66,48 +101,36 @@ const MAX_TREE_DEPTH: usize = 10;
 /// Maximum rejection iterations inside `Sampler::next` (acceptance probability is > 0.5 per draw).
 const MAX_SAMPLE_RETRIES: usize = 4_096;
 
-/// Extracts the low 32 bits of a `u64`.
+/// Clamps a non-negative `ber_exp` shift count (`0..=i32::MAX`) to `[0, 63]` without branching.
 #[inline]
-const fn low_u32(value: u64) -> u32 {
-    let [b0, b1, b2, b3, ..] = value.to_le_bytes();
-    u32::from_le_bytes([b0, b1, b2, b3])
-}
-
-/// Extracts the low byte of a `u64`.
-#[inline]
-const fn low_u8(value: u64) -> u8 {
-    let [byte0, ..] = value.to_le_bytes();
-    byte0
-}
-
-/// Extracts the low signed 32-bit integer of an `i64`.
-#[inline]
-const fn low_i32(value: i64) -> i32 {
-    let [b0, b1, b2, b3, ..] = value.to_le_bytes();
-    i32::from_le_bytes([b0, b1, b2, b3])
+pub(crate) const fn clamp_ber_exp_shift(shift_raw: u32) -> u32 {
+    (shift_raw | (63_i32.wrapping_sub(shift_raw.cast_signed()) >> 31_u32).cast_unsigned()) & 0x3F
 }
 
 /// Copies `len` non-overlapping elements inside `slice` from `from_offset` to `to_offset`.
-pub(crate) fn copy_disjoint(slice: &mut [Fpr], from_offset: usize, to_offset: usize, len: usize) {
+fn copy_disjoint(slice: &mut [Fpr], from_offset: usize, to_offset: usize, len: usize) {
     if from_offset == to_offset || len == 0 {
         return;
     }
     if from_offset < to_offset {
         let Some((left, right)) = slice.split_at_mut_checked(to_offset) else { return };
         let Some(source) = left.get(from_offset..from_offset.wrapping_add(len)) else { return };
-        let Some(target) = right.get_mut(..len) else { return };
-        // reason: both slices have length `len`.
-        for (slot, &item) in target.iter_mut().zip(source) {
-            *slot = item;
-        }
+        let Some((target, _)) = right.split_at_mut_checked(source.len()) else { return };
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "target has source.len() elements: it was cut by split_at_mut_checked above"
+        )]
+        target.copy_from_slice(source);
     } else {
         let Some((left, right)) = slice.split_at_mut_checked(from_offset) else { return };
-        let Some(target) = left.get_mut(to_offset..to_offset.wrapping_add(len)) else { return };
         let Some(source) = right.get(..len) else { return };
-        // reason: both slices have length `len`.
-        for (slot, &item) in target.iter_mut().zip(source) {
-            *slot = item;
-        }
+        let Some(dst_tail) = left.get_mut(to_offset..) else { return };
+        let Some((target, _)) = dst_tail.split_at_mut_checked(source.len()) else { return };
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "target has source.len() elements: it was cut by split_at_mut_checked above"
+        )]
+        target.copy_from_slice(source);
     }
 }
 
@@ -155,37 +178,42 @@ enum SamplePhase {
     AfterLeft,
 }
 
-/// One stack frame in iterative `ffSampling` (offsets into `SignScratch::flr`).
+/// One stack frame in iterative `ffSampling` (offsets into `SignScratch::flr`, max `9 * 1024`).
 #[derive(Clone, Copy)]
 struct SampleFrame {
-    /// Logarithmic degree at this tree level (`1..=10`).
-    logn: u32,
     /// Offset of `t0` (`2^logn` elements).
-    t0_offset: usize,
+    t0_offset: u16,
     /// Offset of `t1` (`2^logn` elements).
-    t1_offset: usize,
+    t1_offset: u16,
     /// Offset of `g00` (`2^logn` elements).
-    g00_offset: usize,
+    g00_offset: u16,
     /// Offset of `g01` (`2^logn` elements).
-    g01_offset: usize,
+    g01_offset: u16,
     /// Offset of `g11` (`2^logn` elements).
-    g11_offset: usize,
+    g11_offset: u16,
     /// Offset of working area (`4 * 2^logn` elements, strictly greater than all above).
-    work_offset: usize,
+    work_offset: u16,
+    /// Logarithmic degree at this tree level (`1..=10`).
+    logn: u8,
     /// Current state-machine phase.
     phase: SamplePhase,
 }
 
+const _: () = assert!(
+    size_of::<[SampleFrame; MAX_TREE_DEPTH]>() <= 160,
+    "iterative ffSampling stack stays at most 160 bytes"
+);
+
 impl SampleFrame {
     /// Empty placeholder frame.
     const EMPTY: Self = Self {
-        logn: 0,
         t0_offset: 0,
         t1_offset: 0,
         g00_offset: 0,
         g01_offset: 0,
         g11_offset: 0,
         work_offset: 0,
+        logn: 0,
         phase: SamplePhase::Enter,
     };
 }
@@ -218,7 +246,7 @@ impl Sampler {
     pub(crate) fn next(&mut self, center: Fpr, inv_sigma: Fpr) -> i32 {
         let floor_center = center.floor();
         let frac = center.sub(Fpr::from_i64(floor_center));
-        let base = low_i32(floor_center);
+        let base = cast::truncate_i64_to_i32(floor_center);
         let half_inv_var = inv_sigma.square().half();
         let scale = inv_sigma.mul(self.sigma_min);
         for _ in 0..MAX_SAMPLE_RETRIES {
@@ -242,16 +270,18 @@ impl Sampler {
     #[inline(never)]
     pub(crate) fn ffsamp_fft(&mut self, flr: &mut [Fpr]) {
         let degree = 1_usize.wrapping_shl(self.logn);
+        let degree_u16 = 1_u16.wrapping_shl(self.logn);
+        let logn_u8 = cast::truncate_u32_to_u8(self.logn);
         let mut frames = [SampleFrame::EMPTY; MAX_TREE_DEPTH];
         if let Some(root) = frames.first_mut() {
             *root = SampleFrame {
-                logn: self.logn,
-                t0_offset: degree.wrapping_mul(3),
-                t1_offset: degree.wrapping_mul(4),
+                t0_offset: degree_u16.wrapping_mul(3),
+                t1_offset: degree_u16.wrapping_mul(4),
                 g00_offset: 0,
-                g01_offset: degree,
-                g11_offset: degree.wrapping_mul(2),
-                work_offset: degree.wrapping_mul(5),
+                g01_offset: degree_u16,
+                g11_offset: degree_u16.wrapping_mul(2),
+                work_offset: degree_u16.wrapping_mul(5),
+                logn: logn_u8,
                 phase: SamplePhase::Enter,
             };
         }
@@ -277,30 +307,49 @@ impl Sampler {
         match frame.phase {
             SamplePhase::Enter => {
                 if frame.logn == 1 {
-                    self.sample_leaf(flr, &frame);
+                    self.sample_leaf(flr, frame);
                     return current_index;
                 }
-                let child = prepare_right_child(flr, &frame);
-                push_child_frame(frames, current_index, depth, SamplePhase::AfterRight, &child)
+                let child = prepare_right_child(flr, frame);
+                push_child_frame(frames, current_index, depth, SamplePhase::AfterRight, child)
             }
             SamplePhase::AfterRight => {
-                let child = merge_right_and_prepare_left(flr, &frame);
-                push_child_frame(frames, current_index, depth, SamplePhase::AfterLeft, &child)
+                let child = merge_right_and_prepare_left(flr, frame);
+                push_child_frame(frames, current_index, depth, SamplePhase::AfterLeft, child)
             }
             SamplePhase::AfterLeft => {
-                finish_left_child(flr, &frame);
+                finish_left_child(flr, frame);
                 current_index
             }
         }
     }
 
-    /// Samples a non-negative integer from the half-Gaussian RCDT using 72 random bits.
+    /// Samples a non-negative integer from the half-Gaussian RCDT using 72 random bits via `u128`
+    /// comparisons on 64-bit targets.
+    #[cfg(target_pointer_width = "64")]
+    fn gaussian0(&mut self) -> i32 {
+        let low = u128::from(self.rng.next_u64());
+        let high = u128::from(self.rng.next_u8());
+        let sample = low | (high << 64_u32);
+        let mut count: i32 = 0;
+        for &entry in &GAUSS0_RCDT {
+            let borrow = cast::truncate_u64_to_u32(cast::truncate_u128_to_u64(
+                sample.wrapping_sub(entry) >> 127_u32,
+            ));
+            count = count.wrapping_add(borrow.cast_signed());
+        }
+        count
+    }
+
+    /// Samples a non-negative integer from the half-Gaussian RCDT using 72 random bits on 32-bit
+    /// targets.
+    #[cfg(not(target_pointer_width = "64"))]
     fn gaussian0(&mut self) -> i32 {
         let low = self.rng.next_u64();
         let high = u32::from(self.rng.next_u8());
-        let limb0 = low_u32(low) & LIMB_24_MASK;
-        let limb1 = low_u32(low >> 24) & LIMB_24_MASK;
-        let limb2 = low_u32(low >> 48) | (high << 16_u32);
+        let limb0 = cast::truncate_u64_to_u32(low) & LIMB_24_MASK;
+        let limb1 = cast::truncate_u64_to_u32(low >> 24) & LIMB_24_MASK;
+        let limb2 = cast::truncate_u64_to_u32(low >> 48) | (high << 16_u32);
         let mut count: i32 = 0;
         for &[row_hi, row_mid, row_lo] in &GAUSS0_RCDT {
             let borrow0 = limb0.wrapping_sub(row_lo) >> 31_u32;
@@ -315,13 +364,15 @@ impl Sampler {
     fn ber_exp(&mut self, exponent: Fpr, scale: Fpr) -> bool {
         let whole = exponent.mul(INV_LOG2).trunc();
         let reduced = exponent.sub(Fpr::from_i64(whole).mul(LOG2));
-        let shift_raw = low_i32(whole).cast_unsigned();
-        let shift = (shift_raw | (63_u32.wrapping_sub(shift_raw) >> 16_u32)) & 0x3F;
+        let shift_raw = cast::truncate_i64_to_i32(whole).cast_unsigned();
+        let shift = clamp_ber_exp_shift(shift_raw);
         let threshold = fpr::ursh((reduced.expm_p63(scale) << 1).wrapping_sub(1), shift);
         for byte_index in 0..BER_EXP_BYTES {
             let sample = self.rng.next_u8();
             let bit_offset = 56_u32.wrapping_sub(byte_index.wrapping_shl(3));
-            let limit = low_u8(threshold.wrapping_shr(bit_offset));
+            let limit = cast::truncate_u32_to_u8(cast::truncate_u64_to_u32(
+                threshold.wrapping_shr(bit_offset),
+            ));
             if sample != limit {
                 return sample < limit;
             }
@@ -330,11 +381,17 @@ impl Sampler {
     }
 
     /// Executes the `logn == 1` leaf of `ffSampling`, bit-exact with `fn-dsa-sign 0.3.0`.
-    fn sample_leaf(&mut self, flr: &mut [Fpr], frame: &SampleFrame) {
-        let g00_re = flr.get(frame.g00_offset).copied().unwrap_or(Fpr::ONE);
-        let g01_re = flr.get(frame.g01_offset).copied().unwrap_or(Fpr::ZERO);
-        let g01_im = flr.get(frame.g01_offset.wrapping_add(1)).copied().unwrap_or(Fpr::ZERO);
-        let g11_re = flr.get(frame.g11_offset).copied().unwrap_or(Fpr::ONE);
+    fn sample_leaf(&mut self, flr: &mut [Fpr], frame: SampleFrame) {
+        let g00_off = usize::from(frame.g00_offset);
+        let g01_off = usize::from(frame.g01_offset);
+        let g11_off = usize::from(frame.g11_offset);
+        let t0_off = usize::from(frame.t0_offset);
+        let t1_off = usize::from(frame.t1_offset);
+
+        let g00_re = flr.get(g00_off).copied().unwrap_or(Fpr::ONE);
+        let g01_re = flr.get(g01_off).copied().unwrap_or(Fpr::ZERO);
+        let g01_im = flr.get(g01_off.wrapping_add(1)).copied().unwrap_or(Fpr::ZERO);
+        let g11_re = flr.get(g11_off).copied().unwrap_or(Fpr::ONE);
 
         let inv_g00 = Fpr::ONE.div(g00_re);
         let mu_re = g01_re.mul(inv_g00);
@@ -344,30 +401,30 @@ impl Sampler {
         let l01_im = mu_im.neg();
         let d11_re = g11_re.sub(zo_re);
 
-        let w0 = flr.get(frame.t1_offset).copied().unwrap_or(Fpr::ZERO);
-        let w1 = flr.get(frame.t1_offset.wrapping_add(1)).copied().unwrap_or(Fpr::ZERO);
+        let w0 = flr.get(t1_off).copied().unwrap_or(Fpr::ZERO);
+        let w1 = flr.get(t1_off.wrapping_add(1)).copied().unwrap_or(Fpr::ZERO);
         let leaf_right = d11_re.sqrt().mul(self.inv_sigma);
         let y0 = Fpr::from_i32(self.next(w0, leaf_right));
         let y1 = Fpr::from_i32(self.next(w1, leaf_right));
 
         let (diff_re, diff_im) = fft::flc_mul(w0.sub(y0), w1.sub(y1), l01_re, l01_im);
-        let t0_0 = flr.get(frame.t0_offset).copied().unwrap_or(Fpr::ZERO);
-        let t0_1 = flr.get(frame.t0_offset.wrapping_add(1)).copied().unwrap_or(Fpr::ZERO);
+        let t0_0 = flr.get(t0_off).copied().unwrap_or(Fpr::ZERO);
+        let t0_1 = flr.get(t0_off.wrapping_add(1)).copied().unwrap_or(Fpr::ZERO);
         let x0 = t0_0.add(diff_re);
         let x1 = t0_1.add(diff_im);
-        if let Some(slot) = flr.get_mut(frame.t1_offset) {
+        if let Some(slot) = flr.get_mut(t1_off) {
             *slot = y0;
         }
-        if let Some(slot) = flr.get_mut(frame.t1_offset.wrapping_add(1)) {
+        if let Some(slot) = flr.get_mut(t1_off.wrapping_add(1)) {
             *slot = y1;
         }
         let leaf_left = g00_re.sqrt().mul(self.inv_sigma);
         let z0 = Fpr::from_i32(self.next(x0, leaf_left));
         let z1 = Fpr::from_i32(self.next(x1, leaf_left));
-        if let Some(slot) = flr.get_mut(frame.t0_offset) {
+        if let Some(slot) = flr.get_mut(t0_off) {
             *slot = z0;
         }
-        if let Some(slot) = flr.get_mut(frame.t0_offset.wrapping_add(1)) {
+        if let Some(slot) = flr.get_mut(t0_off.wrapping_add(1)) {
             *slot = z1;
         }
     }
@@ -379,144 +436,153 @@ fn push_child_frame(
     current_index: usize,
     depth: usize,
     next_phase: SamplePhase,
-    child: &SampleFrame,
+    child: SampleFrame,
 ) -> usize {
     if let Some(slot) = frames.get_mut(current_index) {
         slot.phase = next_phase;
     }
     if let Some(slot) = frames.get_mut(depth) {
-        *slot = *child;
+        *slot = child;
         return depth.wrapping_add(1);
     }
     depth
 }
 
 /// Executes phase 1 (`Enter`) of an internal node (`logn >= 2`) and returns its right child frame.
-fn prepare_right_child(flr: &mut [Fpr], frame: &SampleFrame) -> SampleFrame {
-    let degree = 1_usize.wrapping_shl(frame.logn);
-    let half_degree = degree >> 1_u32;
-    poly_ldl_at(flr, frame.logn, frame.g00_offset, frame.g01_offset, frame.g11_offset);
+fn prepare_right_child(flr: &mut [Fpr], frame: SampleFrame) -> SampleFrame {
+    let logn = u32::from(frame.logn);
+    let degree_u16 = 1_u16.wrapping_shl(logn);
+    let half_u16 = degree_u16 >> 1_u32;
+    let degree = usize::from(degree_u16);
+    let half_degree = usize::from(half_u16);
+    let g00_off = usize::from(frame.g00_offset);
+    let g01_off = usize::from(frame.g01_offset);
+    let g11_off = usize::from(frame.g11_offset);
+    let t1_off = usize::from(frame.t1_offset);
+    let work_off = usize::from(frame.work_offset);
+
+    poly_ldl_at(flr, logn, g00_off, g01_off, g11_off);
 
     // Split `g00` into `work[0..hn]` and `work[hn..n]`, then copy back over `g00`.
-    if let Some((prefix, work)) = flr.split_at_mut_checked(frame.work_offset)
-        && let Some(g00_source) =
-            prefix.get(frame.g00_offset..frame.g00_offset.wrapping_add(degree))
+    if let Some((prefix, work)) = flr.split_at_mut_checked(work_off)
+        && let Some(g00_source) = prefix.get(g00_off..g00_off.wrapping_add(degree))
         && let Some((w0, rest)) = work.split_at_mut_checked(half_degree)
         && let Some(w1) = rest.get_mut(..half_degree)
     {
-        fft::poly_split_selfadj(frame.logn, w0, w1, g00_source);
+        fft::poly_split_selfadj(logn, w0, w1, g00_source);
     }
-    copy_disjoint(flr, frame.work_offset, frame.g00_offset, degree);
+    copy_disjoint(flr, work_off, g00_off, degree);
 
     // Split `g11` into `work[0..hn]` and `work[hn..n]`, then copy back over `g11`.
-    if let Some((prefix, work)) = flr.split_at_mut_checked(frame.work_offset)
-        && let Some(g11_source) =
-            prefix.get(frame.g11_offset..frame.g11_offset.wrapping_add(degree))
+    if let Some((prefix, work)) = flr.split_at_mut_checked(work_off)
+        && let Some(g11_source) = prefix.get(g11_off..g11_off.wrapping_add(degree))
         && let Some((w0, rest)) = work.split_at_mut_checked(half_degree)
         && let Some(w1) = rest.get_mut(..half_degree)
     {
-        fft::poly_split_selfadj(frame.logn, w0, w1, g11_source);
+        fft::poly_split_selfadj(logn, w0, w1, g11_source);
     }
-    copy_disjoint(flr, frame.work_offset, frame.g11_offset, degree);
+    copy_disjoint(flr, work_off, g11_off, degree);
 
     // Save `l10` (`g01`) into `work[0..n]`, and populate `left_11` / `right_11` into `g01`.
-    copy_disjoint(flr, frame.g01_offset, frame.work_offset, degree);
-    copy_disjoint(flr, frame.g00_offset, frame.g01_offset, half_degree);
-    copy_disjoint(flr, frame.g11_offset, frame.g01_offset.wrapping_add(half_degree), half_degree);
+    copy_disjoint(flr, g01_off, work_off, degree);
+    copy_disjoint(flr, g00_off, g01_off, half_degree);
+    copy_disjoint(flr, g11_off, g01_off.wrapping_add(half_degree), half_degree);
 
     // Split `t1` into `work[n..n+hn]` and `work[n+hn..2*n]`.
-    if let Some((prefix, work)) = flr.split_at_mut_checked(frame.work_offset)
-        && let Some(t1_source) = prefix.get(frame.t1_offset..frame.t1_offset.wrapping_add(degree))
+    if let Some((prefix, work)) = flr.split_at_mut_checked(work_off)
+        && let Some(t1_source) = prefix.get(t1_off..t1_off.wrapping_add(degree))
         && let Some(after_l10) = work.get_mut(degree..)
         && let Some((w0, rest)) = after_l10.split_at_mut_checked(half_degree)
         && let Some(w1) = rest.get_mut(..half_degree)
     {
-        fft::poly_split(frame.logn, w0, w1, t1_source);
+        fft::poly_split(logn, w0, w1, t1_source);
     }
 
     SampleFrame {
-        logn: frame.logn.wrapping_sub(1),
-        t0_offset: frame.work_offset.wrapping_add(degree),
-        t1_offset: frame.work_offset.wrapping_add(degree).wrapping_add(half_degree),
+        t0_offset: frame.work_offset.wrapping_add(degree_u16),
+        t1_offset: frame.work_offset.wrapping_add(degree_u16).wrapping_add(half_u16),
         g00_offset: frame.g11_offset,
-        g01_offset: frame.g11_offset.wrapping_add(half_degree),
-        g11_offset: frame.g01_offset.wrapping_add(half_degree),
-        work_offset: frame.work_offset.wrapping_add(degree.wrapping_mul(2)),
+        g01_offset: frame.g11_offset.wrapping_add(half_u16),
+        g11_offset: frame.g01_offset.wrapping_add(half_u16),
+        work_offset: frame.work_offset.wrapping_add(degree_u16.wrapping_mul(2)),
+        logn: frame.logn.wrapping_sub(1),
         phase: SamplePhase::Enter,
     }
 }
 
 /// Executes phase 2 (`AfterRight`) of an internal node and returns its left child frame.
-fn merge_right_and_prepare_left(flr: &mut [Fpr], frame: &SampleFrame) -> SampleFrame {
-    let degree = 1_usize.wrapping_shl(frame.logn);
-    let half_degree = degree >> 1_u32;
+fn merge_right_and_prepare_left(flr: &mut [Fpr], frame: SampleFrame) -> SampleFrame {
+    let logn = u32::from(frame.logn);
+    let degree_u16 = 1_u16.wrapping_shl(logn);
+    let half_u16 = degree_u16 >> 1_u32;
+    let degree = usize::from(degree_u16);
+    let half_degree = usize::from(half_u16);
+    let t0_off = usize::from(frame.t0_offset);
+    let t1_off = usize::from(frame.t1_offset);
+    let work_off = usize::from(frame.work_offset);
 
     // Merge `w0` (`work[n..n+hn]`) and `w1` (`work[n+hn..2*n]`) into `z1` (`work[2*n..3*n]`).
-    if let Some(work) = flr.get_mut(frame.work_offset..)
+    if let Some(work) = flr.get_mut(work_off..)
         && let Some((_, after_l10)) = work.split_at_mut_checked(degree)
         && let Some((w0, rest)) = after_l10.split_at_mut_checked(half_degree)
         && let Some((w1, z1)) = rest.split_at_mut_checked(half_degree)
     {
-        fft::poly_merge(frame.logn, z1, w0, w1);
+        fft::poly_merge(logn, z1, w0, w1);
     }
 
     // `w` (`work[n..2*n]`) <- `t1 - z1`; `t1` <- `z1`; `l10` (`work[0..n]`) *= `w`; `t0` += `l10`.
-    copy_disjoint(flr, frame.t1_offset, frame.work_offset.wrapping_add(degree), degree);
-    if let Some(work) = flr.get_mut(frame.work_offset..)
+    copy_disjoint(flr, t1_off, work_off.wrapping_add(degree), degree);
+    if let Some(work) = flr.get_mut(work_off..)
         && let Some((l10, rest)) = work.split_at_mut_checked(degree)
         && let Some((diff_w, z1)) = rest.split_at_mut_checked(degree)
         && let Some(z1_slice) = z1.get(..degree)
     {
         fft::poly_sub(diff_w, z1_slice);
-        fft::poly_mul(frame.logn, l10, diff_w);
+        fft::poly_mul(logn, l10, diff_w);
     }
-    copy_disjoint(
-        flr,
-        frame.work_offset.wrapping_add(degree.wrapping_mul(2)),
-        frame.t1_offset,
-        degree,
-    );
-    if let Some((prefix, work)) = flr.split_at_mut_checked(frame.work_offset)
-        && let Some(t0_slice) =
-            prefix.get_mut(frame.t0_offset..frame.t0_offset.wrapping_add(degree))
+    copy_disjoint(flr, work_off.wrapping_add(degree.wrapping_mul(2)), t1_off, degree);
+    if let Some((prefix, work)) = flr.split_at_mut_checked(work_off)
+        && let Some(t0_slice) = prefix.get_mut(t0_off..t0_off.wrapping_add(degree))
         && let Some(l10) = work.get(..degree)
     {
         fft::poly_add(t0_slice, l10);
     }
 
     // Split updated `t0` into `work[0..hn]` and `work[hn..n]`.
-    if let Some((prefix, work)) = flr.split_at_mut_checked(frame.work_offset)
-        && let Some(t0_source) = prefix.get(frame.t0_offset..frame.t0_offset.wrapping_add(degree))
+    if let Some((prefix, work)) = flr.split_at_mut_checked(work_off)
+        && let Some(t0_source) = prefix.get(t0_off..t0_off.wrapping_add(degree))
         && let Some((w0, rest)) = work.split_at_mut_checked(half_degree)
         && let Some(w1) = rest.get_mut(..half_degree)
     {
-        fft::poly_split(frame.logn, w0, w1, t0_source);
+        fft::poly_split(logn, w0, w1, t0_source);
     }
 
     SampleFrame {
-        logn: frame.logn.wrapping_sub(1),
         t0_offset: frame.work_offset,
-        t1_offset: frame.work_offset.wrapping_add(half_degree),
+        t1_offset: frame.work_offset.wrapping_add(half_u16),
         g00_offset: frame.g00_offset,
-        g01_offset: frame.g00_offset.wrapping_add(half_degree),
+        g01_offset: frame.g00_offset.wrapping_add(half_u16),
         g11_offset: frame.g01_offset,
-        work_offset: frame.work_offset.wrapping_add(degree),
+        work_offset: frame.work_offset.wrapping_add(degree_u16),
+        logn: frame.logn.wrapping_sub(1),
         phase: SamplePhase::Enter,
     }
 }
 
 /// Executes phase 3 (`AfterLeft`) of an internal node: merges `work[0..hn]` and `work[hn..n]` into
 /// `t0`.
-fn finish_left_child(flr: &mut [Fpr], frame: &SampleFrame) {
-    let degree = 1_usize.wrapping_shl(frame.logn);
+fn finish_left_child(flr: &mut [Fpr], frame: SampleFrame) {
+    let logn = u32::from(frame.logn);
+    let degree = 1_usize.wrapping_shl(logn);
     let half_degree = degree >> 1_u32;
-    if let Some((prefix, work)) = flr.split_at_mut_checked(frame.work_offset)
-        && let Some(t0_target) =
-            prefix.get_mut(frame.t0_offset..frame.t0_offset.wrapping_add(degree))
+    let t0_off = usize::from(frame.t0_offset);
+    let work_off = usize::from(frame.work_offset);
+    if let Some((prefix, work)) = flr.split_at_mut_checked(work_off)
+        && let Some(t0_target) = prefix.get_mut(t0_off..t0_off.wrapping_add(degree))
         && let Some((w0, rest)) = work.split_at_checked(half_degree)
         && let Some(w1) = rest.get(..half_degree)
     {
-        fft::poly_merge(frame.logn, t0_target, w0, w1);
+        fft::poly_merge(logn, t0_target, w0, w1);
     }
 }
 

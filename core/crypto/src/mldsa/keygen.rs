@@ -1,18 +1,23 @@
-//! FIPS 204 ML-DSA-65 key generation (`KeyGen_internal`) with row-streamed `ExpandA`.
+//! FIPS 204 ML-DSA-65 key generation (`KeyGen_internal`) with row-streamed `ExpandA` in `6,144`
+//! bytes of scratch.
 
 use timing::DataIndependentTiming;
 use zeroize::{Zeroize as _, Zeroizing};
 
 use crate::hash::keccak::Shake256;
 use crate::mldsa::poly::Poly;
-use crate::mldsa::{self, KeygenScratch, field, pack, sample};
+use crate::mldsa::sample::{self, PolyWrite};
+use crate::mldsa::{self, KeygenScratch, field, pack};
 use crate::wipe::SecretBytes;
 
 /// Bytes of a public matrix seed `rho` or secret signing key `K`.
 const SEED_32_BYTES: usize = 32;
 
-/// Bytes of the secret noise seed `rho_prime` or combined `rho || K` header.
+/// Bytes of the secret noise seed `rho_prime`.
 const SEED_64_BYTES: usize = 64;
+
+/// Byte offset of `tr` inside an encoded secret key (`rho (32) || K (32)`).
+const TR_OFFSET: usize = SEED_32_BYTES + SEED_32_BYTES;
 
 /// Bytes of the SHAKE256 seed expansion: `rho (32) || rho_prime (64) || K (32)`.
 const EXPANDED_SEED_BYTES: usize = 128;
@@ -96,13 +101,13 @@ fn expand_keypair(
             return;
         };
 
-        let (s1_hat, row_poly, work_poly) = scratch.parts_mut();
+        let (s1_hat, row_poly) = scratch.parts_mut();
         expand_and_pack_s1(rho_prime, s1_hat, sk_s1);
         let mut outputs = RowOutputs { pk_t1, sk_s2, sk_t0 };
-        compute_and_pack_rows(rho, rho_prime, s1_hat, row_poly, work_poly, &mut outputs);
+        compute_and_pack_rows(rho, rho_prime, s1_hat, row_poly, &mut outputs);
     }
 
-    if let Some((_, after_rho_k)) = output_secret.split_first_chunk_mut::<SEED_64_BYTES>()
+    if let Some((_, after_rho_k)) = output_secret.split_first_chunk_mut::<TR_OFFSET>()
         && let Some((sk_tr, _)) = after_rho_k.split_first_chunk_mut::<{ mldsa::TR_BYTES }>()
     {
         mldsa::compute_tr(output_public, sk_tr);
@@ -119,8 +124,7 @@ fn expand_and_pack_s1(
     let mut nonce: u16 = 0;
     // reason: `s1_hat` has `L = 5` polynomials and `output_s1` is `L * 128` bytes.
     for (poly, out_chunk) in s1_hat.iter_mut().zip(s1_chunks) {
-        sample::rej_bounded_poly(rho_prime, nonce, poly);
-        pack::eta(poly, out_chunk);
+        sample::rej_bounded_poly_pack(rho_prime, nonce, PolyWrite::Assign, poly, out_chunk);
         poly.ntt();
         nonce = nonce.wrapping_add(1);
     }
@@ -132,7 +136,6 @@ fn compute_and_pack_rows(
     rho_prime: &[u8; SEED_64_BYTES],
     s1_hat: &[Poly; field::RANK_L],
     scratch_row: &mut Poly,
-    scratch_work: &mut Poly,
     output_rows: &mut RowOutputs<'_>,
 ) {
     let (t1_chunks, _) = output_rows.pk_t1.as_chunks_mut::<{ field::T1_POLY_BYTES }>();
@@ -142,28 +145,27 @@ fn compute_and_pack_rows(
     let mut s2_nonce: u16 = 5;
     // reason: all three output slices hold `K = 6` polynomial chunks by construction.
     for ((t1_out, s2_out), t0_out) in t1_chunks.iter_mut().zip(s2_chunks).zip(t0_chunks) {
-        scratch_row.clear();
-        let mut col_byte: u8 = 0;
-        for s1_poly in s1_hat {
-            sample::rej_ntt_poly_unbounded(rho, col_byte, row_byte, scratch_work);
-            scratch_row.pointwise_mont_add(scratch_work, s1_poly);
-            col_byte = col_byte.wrapping_add(1);
+        for (col_index, s1_poly) in s1_hat.iter().enumerate() {
+            let col_byte = u8::try_from(col_index).unwrap_or(0);
+            let write_mode = if col_index == 0 { PolyWrite::Assign } else { PolyWrite::AddAssign };
+            sample::rej_ntt_poly_unbounded_mul(
+                rho,
+                col_byte,
+                row_byte,
+                s1_poly,
+                write_mode,
+                scratch_row,
+            );
         }
         scratch_row.inverse_ntt();
-        sample::rej_bounded_poly(rho_prime, s2_nonce, scratch_work);
-        pack::eta(scratch_work, s2_out);
-        scratch_row.add_assign(scratch_work);
-        scratch_row.freeze();
-        // reason: both polynomials hold `N = 256` coefficients by their type.
-        for (t0_slot, t1_slot) in
-            scratch_row.coefficients_mut().iter_mut().zip(scratch_work.coefficients_mut())
-        {
-            let (high, low) = field::power2round(*t0_slot);
-            *t1_slot = high;
-            *t0_slot = low;
-        }
-        pack::t1(scratch_work, t1_out);
-        pack::t0(scratch_row, t0_out);
+        sample::rej_bounded_poly_pack(
+            rho_prime,
+            s2_nonce,
+            PolyWrite::AddAssign,
+            scratch_row,
+            s2_out,
+        );
+        pack::power2round_and_pack_t1_t0(scratch_row, t1_out, t0_out);
         row_byte = row_byte.wrapping_add(1);
         s2_nonce = s2_nonce.wrapping_add(1);
     }

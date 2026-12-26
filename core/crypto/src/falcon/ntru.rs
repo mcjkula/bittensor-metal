@@ -71,49 +71,32 @@ const fn divrem31(value: u32) -> (u32, u32) {
     (quot, rem)
 }
 
-/// Extracts the low signed byte of a 32-bit word.
-#[inline]
-const fn low_i8(word: u32) -> i8 {
-    let [byte0, ..] = word.to_le_bytes();
-    byte0.cast_signed()
-}
-
-/// Extracts the low 32 bits of a `u64`.
-#[inline]
-const fn low_u32(value: u64) -> u32 {
-    let [b0, b1, b2, b3, ..] = value.to_le_bytes();
-    u32::from_le_bytes([b0, b1, b2, b3])
-}
-
 /// Moves `len` words within `slice` from `from_offset` to `to_offset`, handling overlap safely.
 fn move_u32s(slice: &mut [u32], from_offset: usize, to_offset: usize, len: usize) {
     if from_offset == to_offset || len == 0 {
         return;
     }
-    if to_offset < from_offset {
-        for step in 0..len {
-            let word = slice.get(from_offset.wrapping_add(step)).copied().unwrap_or(0);
-            if let Some(slot) = slice.get_mut(to_offset.wrapping_add(step)) {
-                *slot = word;
-            }
-        }
-    } else {
-        for step in (0..len).rev() {
-            let word = slice.get(from_offset.wrapping_add(step)).copied().unwrap_or(0);
-            if let Some(slot) = slice.get_mut(to_offset.wrapping_add(step)) {
-                *slot = word;
-            }
-        }
+    let Some(src_end) = from_offset.checked_add(len) else { return };
+    let Some(max_dest) = slice.len().checked_sub(len) else { return };
+    if from_offset > src_end || src_end > slice.len() || to_offset > max_dest {
+        return;
     }
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "source range and destination bound are checked above against slice.len()"
+    )]
+    slice.copy_within(from_offset..src_end, to_offset);
 }
 
 /// Copies `source` into equal-length `target`.
 #[inline]
 fn copy_u32s(target: &mut [u32], source: &[u32]) {
-    // reason: callers pass equal-length slices.
-    for (slot, &word) in target.iter_mut().zip(source) {
-        *slot = word;
-    }
+    let Some((prefix, _)) = target.split_at_mut_checked(source.len()) else { return };
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "prefix has source.len() elements: it was cut by split_at_mut_checked above"
+    )]
+    prefix.copy_from_slice(source);
 }
 
 /// Checks whether `(poly_f, poly_g)` has an acceptable orthogonalized norm (`work` >= `2.5 * N`).
@@ -261,64 +244,108 @@ fn poly_sub_scaled(
     }
 }
 
-/// Parameters for [`poly_sub_scaled_ntt`].
+/// Parameters for [`poly_sub_kfg_scaled_ntt`].
 #[derive(Clone, Copy)]
 struct SubScaledNttParams {
-    /// Logarithmic degree at this level (`>= 3`).
+    /// Logarithmic degree at this level (`>= 4`).
     logn: u32,
-    /// Limb count of `big`.
-    big_len: usize,
-    /// Plain limb count of `small` (`small` is stored in RNS+NTT over `small_len + 1` primes).
-    small_len: usize,
+    /// Limb count of `big_f` and `big_g` (`<= 308`).
+    big_len: u32,
+    /// Plain limb count of `small` (`<= 207`; `fgt_ntt` uses `small_len + 1` primes).
+    small_len: u32,
     /// Bit scale `scale_k`.
     scale: u32,
 }
 
-/// Subtracts `small * factor_k * 2^scale` from `big` using RNS+NTT multiplication.
-fn poly_sub_scaled_ntt(
-    params: &SubScaledNttParams,
-    big: &mut [u32],
-    small_ntt: &[u32],
-    factor_k: &[u32],
-    work: &mut [u32],
+/// Multiplies `k_ntt` pointwise by `small_lane` in NTT domain and transforms back to plain residues
+/// in `prod_lane`.
+fn ntt_mul_and_intt_lane(
+    logn: u32,
+    spec: &SmallPrime,
+    igm: &[u32],
+    k_ntt: &[u32],
+    small_lane: &[u32],
+    prod_lane: &mut [u32],
 ) {
-    let degree = 1_usize.wrapping_shl(params.logn);
-    let tlen = params.small_len.wrapping_add(1);
-    let Some((gm, rest)) = work.split_at_mut_checked(degree) else { return };
+    let prime = spec.prime();
+    let p0i = spec.p0i();
+    let r2 = spec.r2();
+    // reason: `prod_lane`, `k_ntt`, and `small_lane` all have length `2^logn`.
+    for ((slot, &k_val), &small_val) in prod_lane.iter_mut().zip(k_ntt).zip(small_lane) {
+        let prod = mp31::mp_mmul(k_val, small_val, prime, p0i);
+        *slot = mp31::mp_mmul(prod, r2, prime, p0i);
+    }
+    mp31::mp_intt(logn, prod_lane, igm, spec);
+}
+
+/// Computes RNS residues `(ft * k, gt * k)` over `tlen` primes into `prod_fkgk` using `scratch`.
+fn poly_mul_kfg_rns(
+    logn: u32,
+    tlen: usize,
+    fgt_ntt: &[u32],
+    factor_k: &[u32],
+    prod_fkgk: &mut [u32],
+    scratch: &mut [u32],
+) {
+    let degree = 1_usize.wrapping_shl(logn);
+    let set_words = tlen.wrapping_mul(degree);
+    let Some((ft_ntt, gt_ntt)) = fgt_ntt.split_at_checked(set_words) else { return };
+    let Some((prod_fk, prod_gk)) = prod_fkgk.split_at_mut_checked(set_words) else { return };
+    let Some((gm, rest)) = scratch.split_at_mut_checked(degree) else { return };
     let Some((igm, rest)) = rest.split_at_mut_checked(degree) else { return };
-    let Some((prod_fk, scratch)) = rest.split_at_mut_checked(tlen.wrapping_mul(degree)) else {
-        return;
-    };
-    let Some(t1) = scratch.get_mut(..degree) else { return };
+    let Some(k_ntt) = rest.get_mut(..degree) else { return };
 
     for prime_index in 0..tlen {
         let Some(spec) = mp31::PRIMES.get(prime_index) else { return };
         let prime = spec.prime();
-        let p0i = spec.p0i();
-        let r2 = spec.r2();
-        mp31::mp_mkgmigm(params.logn, spec, gm, igm);
-        // reason: `t1` and `factor_k[..degree]` have length `degree`.
-        for (slot, &k_word) in t1.iter_mut().zip(factor_k) {
+        mp31::mp_mkgmigm(logn, spec, gm, igm);
+        // reason: `k_ntt` and `factor_k[..degree]` have length `degree`.
+        for (slot, &k_word) in k_ntt.iter_mut().zip(factor_k) {
             *slot = mp31::mp_set(k_word.cast_signed(), prime);
         }
-        mp31::mp_ntt(params.logn, t1, gm, spec);
-        let base = prime_index.wrapping_shl(params.logn);
-        let Some(fs) = small_ntt.get(base..base.wrapping_add(degree)) else { return };
-        let Some(ff) = prod_fk.get_mut(base..base.wrapping_add(degree)) else { return };
-        // reason: all three slices have length `degree`.
-        for ((slot, &k_ntt), &f_ntt) in ff.iter_mut().zip(t1.iter()).zip(fs) {
-            let prod = mp31::mp_mmul(k_ntt, f_ntt, prime, p0i);
-            *slot = mp31::mp_mmul(prod, r2, prime, p0i);
+        mp31::mp_ntt(logn, k_ntt, gm, spec);
+        let base = prime_index.wrapping_shl(logn);
+        let end = base.wrapping_add(degree);
+        if let (Some(fs), Some(ff)) = (ft_ntt.get(base..end), prod_fk.get_mut(base..end)) {
+            ntt_mul_and_intt_lane(logn, spec, igm, k_ntt, fs, ff);
         }
-        mp31::mp_intt(params.logn, ff, igm, spec);
+        if let (Some(gs), Some(gg)) = (gt_ntt.get(base..end), prod_gk.get_mut(base..end)) {
+            ntt_mul_and_intt_lane(logn, spec, igm, k_ntt, gs, gg);
+        }
     }
+}
 
-    zint31::zint_rebuild_crt(prod_fk, tlen, degree, 1, CrtSignedness::Signed, scratch);
+/// Subtracts `(ft * k * 2^scale, gt * k * 2^scale)` from `(big_f, big_g)` in one fused RNS+NTT
+/// and CRT rebuild pass (sharing `mp_mkgmigm`, `mp_ntt(k)`, and `zint_rebuild_crt` product
+/// modulus).
+fn poly_sub_kfg_scaled_ntt(
+    params: SubScaledNttParams,
+    big_f: &mut [u32],
+    big_g: &mut [u32],
+    fgt_ntt: &[u32],
+    factor_k: &[u32],
+    work: &mut [u32],
+) {
+    let degree = 1_usize.wrapping_shl(params.logn);
+    let big_len = cast::widen_u32_to_usize(params.big_len);
+    let tlen = cast::widen_u32_to_usize(params.small_len).wrapping_add(1);
+    let set_words = tlen.wrapping_mul(degree);
+    let Some((prod_fkgk, scratch)) = work.split_at_mut_checked(set_words.wrapping_mul(2)) else {
+        return;
+    };
+
+    poly_mul_kfg_rns(params.logn, tlen, fgt_ntt, factor_k, prod_fkgk, scratch);
+    zint31::zint_rebuild_crt(prod_fkgk, tlen, degree, 2, CrtSignedness::Signed, scratch);
+
+    let Some((prod_fk, prod_gk)) = prod_fkgk.split_at_checked(set_words) else { return };
     let (sch_u32, scl) = divrem31(params.scale);
     let shift = ScaleShift::new(cast::widen_u32_to_usize(sch_u32), scl);
     for coeff in 0..degree {
-        if let (Some(big_entry), Some(fk_entry)) = (big.get_mut(coeff..), prod_fk.get(coeff..)) {
-            zint31::zint_sub_scaled(big_entry, params.big_len, fk_entry, tlen, degree, shift);
+        if let (Some(big_entry), Some(fk_entry)) = (big_f.get_mut(coeff..), prod_fk.get(coeff..)) {
+            zint31::zint_sub_scaled(big_entry, big_len, fk_entry, tlen, degree, shift);
+        }
+        if let (Some(big_entry), Some(gk_entry)) = (big_g.get_mut(coeff..), prod_gk.get(coeff..)) {
+            zint31::zint_sub_scaled(big_entry, big_len, gk_entry, tlen, degree, shift);
         }
     }
 }
@@ -460,8 +487,7 @@ fn depth1_rns_to_plain(degree: usize, fg_len: usize, big_f: &mut [u32], big_g: &
         for (lo_slot, hi_slot) in lo_slice.iter_mut().zip(hi_slice.iter_mut()) {
             let x0 = *lo_slot;
             let x1 = *hi_slot;
-            let x0_mod1 =
-                x0.wrapping_sub(spec1.prime() & !mp31::tbmask(x0.wrapping_sub(spec1.prime())));
+            let x0_mod1 = mp31::mp_set_u(x0, spec1.prime());
             let y_val = mp31::mp_mmul(
                 mp31::mp_sub(x1, x0_mod1, spec1.prime()),
                 spec1.crt_inv(),
@@ -472,8 +498,8 @@ fn depth1_rns_to_plain(degree: usize, fg_len: usize, big_f: &mut [u32], big_g: &
                 u64::from(x0).wrapping_add(u64::from(spec0.prime()).wrapping_mul(u64::from(y_val)));
             let neg_mask = (half_pp.wrapping_sub(combined) >> 63_u32).wrapping_neg();
             let centered = combined.wrapping_sub(prod_pp & neg_mask);
-            *lo_slot = low_u32(centered) & zint31::LIMB_MASK;
-            *hi_slot = low_u32(centered >> zint31::LIMB_BITS) & zint31::LIMB_MASK;
+            *lo_slot = cast::truncate_u64_to_u32(centered) & zint31::LIMB_MASK;
+            *hi_slot = cast::truncate_u64_to_u32(centered >> zint31::LIMB_BITS) & zint31::LIMB_MASK;
         }
     }
 }
@@ -492,13 +518,14 @@ struct Depth1SubParams<'key> {
     poly_g: &'key [i8],
 }
 
-/// Scales `factor_k` by `2^scale_k` modulo `spec.prime()` and transforms it into NTT domain.
+/// Scales `factor_k` by `2^scale_k` modulo `spec.prime()` into `k_ntt` and transforms into NTT.
 fn depth1_scale_k_to_ntt(
     logn: u32,
     scale_k: u32,
     spec: &SmallPrime,
     gm: &[u32],
-    factor_k: &mut [u32],
+    factor_k: &[u32],
+    k_ntt: &mut [u32],
 ) {
     let prime = spec.prime();
     let p0i = spec.p0i();
@@ -507,30 +534,11 @@ fn depth1_scale_k_to_ntt(
     for _ in 0..(scale_k >> 5_u32) {
         scale_val = mp31::mp_mmul(scale_val, r2, prime, p0i);
     }
-    for slot in factor_k.iter_mut() {
-        *slot = mp31::mp_mmul(scale_val, mp31::mp_set(slot.cast_signed(), prime), prime, p0i);
+    // reason: `k_ntt` and `factor_k` both have length `2^logn`.
+    for (slot, &k_word) in k_ntt.iter_mut().zip(factor_k) {
+        *slot = mp31::mp_mmul(scale_val, mp31::mp_set(k_word.cast_signed(), prime), prime, p0i);
     }
-    mp31::mp_ntt(logn, factor_k, gm, spec);
-}
-
-/// Recovers unscaled signed `factor_k` from NTT domain before processing a second RNS prime.
-fn depth1_restore_k_from_ntt(
-    logn: u32,
-    scale_k: u32,
-    spec: &SmallPrime,
-    igm: &[u32],
-    factor_k: &mut [u32],
-) {
-    let prime = spec.prime();
-    let p0i = spec.p0i();
-    mp31::mp_intt(logn, factor_k, igm, spec);
-    let mut inv_scale = 1_u32.wrapping_shl(scale_k.wrapping_neg() & 0x1F);
-    for _ in 0..(scale_k >> 5_u32) {
-        inv_scale = mp31::mp_mmul(inv_scale, 1, prime, p0i);
-    }
-    for slot in factor_k.iter_mut() {
-        *slot = mp31::mp_norm(mp31::mp_mmul(inv_scale, *slot, prime, p0i), prime).cast_unsigned();
-    }
+    mp31::mp_ntt(logn, k_ntt, gm, spec);
 }
 
 /// Depth-1 specialized Babai subtraction recomputing `N(f)` and `N(g)` dynamically on the fly.
@@ -538,39 +546,37 @@ fn poly_sub_kfg_scaled_depth1(
     params: &Depth1SubParams<'_>,
     big_f: &mut [u32],
     big_g: &mut [u32],
-    factor_k: &mut [u32],
+    factor_k: &[u32],
     work: &mut [u32],
 ) {
     let logn = params.logn_top.wrapping_sub(1);
     let degree = 1_usize.wrapping_shl(logn);
     let Some((gm, rest)) = work.split_at_mut_checked(degree) else { return };
+    let Some((igm, rest)) = rest.split_at_mut_checked(degree) else { return };
+    let Some((k_ntt, rest)) = rest.split_at_mut_checked(degree) else { return };
     let Some((t1, rest)) = rest.split_at_mut_checked(degree) else { return };
     let Some(t2) = rest.get_mut(..degree) else { return };
-    let Some(k_active) = factor_k.get_mut(..degree) else { return };
+    let Some(k_active) = factor_k.get(..degree) else { return };
 
     depth1_plain_to_rns(degree, params.fg_len, big_f, big_g);
 
     for prime_index in 0..params.fg_len {
         let Some(spec) = mp31::PRIMES.get(prime_index) else { return };
         let r3 = mp31::mp_mmul(spec.r2(), spec.r2(), spec.prime(), spec.p0i());
-        mp31::mp_mkgm(logn, spec, gm);
-        depth1_scale_k_to_ntt(logn, params.scale_k, spec, gm, k_active);
+        mp31::mp_mkgmigm(logn, spec, gm, igm);
+        depth1_scale_k_to_ntt(logn, params.scale_k, spec, gm, k_active, k_ntt);
 
         let base = prime_index.wrapping_shl(logn);
         let Some(f_lane) = big_f.get_mut(base..base.wrapping_add(degree)) else { return };
         let Some(g_lane) = big_g.get_mut(base..base.wrapping_add(degree)) else { return };
         mp31::mp_ntt(logn, f_lane, gm, spec);
         mp31::mp_ntt(logn, g_lane, gm, spec);
-        let norm_lane = Depth1NormLane { logn, spec, r3, k_ntt: k_active, gm };
+        let norm_lane = Depth1NormLane { logn, spec, r3, k_ntt, gm };
         depth1_sub_norm_poly(&norm_lane, params.poly_f, f_lane, t1, t2);
         depth1_sub_norm_poly(&norm_lane, params.poly_g, g_lane, t1, t2);
 
-        mp31::mp_mkigm(logn, spec, t1);
-        mp31::mp_intt(logn, f_lane, t1, spec);
-        mp31::mp_intt(logn, g_lane, t1, spec);
-        if prime_index.wrapping_add(1) < params.fg_len {
-            depth1_restore_k_from_ntt(logn, params.scale_k, spec, t1, k_active);
-        }
+        mp31::mp_intt(logn, f_lane, igm, spec);
+        mp31::mp_intt(logn, g_lane, igm, spec);
     }
     depth1_rns_to_plain(degree, params.fg_len, big_f, big_g);
 }
@@ -1118,21 +1124,20 @@ fn babai_subtract_step(
         poly_sub_kfg_scaled_depth1(&depth1_params, big_ft, big_gt, factor_k, t2);
         return;
     }
-    let Some((ft, gt)) = fgt.split_at_mut_checked(slen_adj.wrapping_mul(dims.degree)) else {
-        return;
-    };
     match params.mode {
         SubMode::Ntt => {
             let ntt_params = SubScaledNttParams {
                 logn: dims.logn,
-                big_len: fg_len,
-                small_len: dims.slen,
+                big_len: cast::truncate_usize_to_u32(fg_len),
+                small_len: cast::truncate_usize_to_u32(dims.slen),
                 scale: scale_k,
             };
-            poly_sub_scaled_ntt(&ntt_params, big_ft, ft, factor_k, t2);
-            poly_sub_scaled_ntt(&ntt_params, big_gt, gt, factor_k, t2);
+            poly_sub_kfg_scaled_ntt(ntt_params, big_ft, big_gt, fgt, factor_k, t2);
         }
         SubMode::Direct => {
+            let Some((ft, gt)) = fgt.split_at_checked(slen_adj.wrapping_mul(dims.degree)) else {
+                return;
+            };
             poly_sub_scaled(dims.logn, big_ft, fg_len, ft, dims.slen, factor_k, scale_k);
             poly_sub_scaled(dims.logn, big_gt, fg_len, gt, dims.slen, factor_k, scale_k);
         }
@@ -1474,7 +1479,7 @@ fn depth0_compute_gram(logn: u32, poly_f: &[i8], poly_g: &[i8], work_u32: &mut [
             );
         }
     }
-    mp31::mp_mkigm(logn, spec, t4);
+    mp31::mp_igm_from_gm(logn, prime, t2, t4);
     mp31::mp_intt(logn, t1, t4, spec);
     mp31::mp_intt(logn, t3, t4, spec);
     for index in 0..degree {
@@ -1586,9 +1591,9 @@ fn solve_ntru_depth0(
             return false;
         }
     }
-    mp31::mp_mkigm(logn, spec, t4);
-    mp31::mp_intt(logn, big_fp, t4, spec);
-    mp31::mp_intt(logn, big_gp, t4, spec);
+    mp31::mp_igm_from_gm(logn, prime, t4, t1);
+    mp31::mp_intt(logn, big_fp, t1, spec);
+    mp31::mp_intt(logn, big_gp, t1, spec);
     mp31::poly_mp_norm(big_fp, prime);
     mp31::poly_mp_norm(big_gp, prime);
     true
@@ -1626,11 +1631,11 @@ pub(crate) fn solve(
     let Some((sol_f, sol_g)) = solution.split_at_checked(degree) else { return false };
     // reason: `poly_cap_f` and `sol_f` both have length `degree`.
     for (slot, &word) in poly_cap_f.iter_mut().zip(sol_f) {
-        *slot = low_i8(word);
+        *slot = cast::truncate_u32_to_i8(word);
     }
     // reason: `poly_cap_g` and `sol_g` both have length `degree`.
     for (slot, &word) in poly_cap_g.iter_mut().zip(sol_g) {
-        *slot = low_i8(word);
+        *slot = cast::truncate_u32_to_i8(word);
     }
     true
 }

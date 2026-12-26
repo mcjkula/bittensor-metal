@@ -48,24 +48,6 @@ pub(crate) const fn from_words(words: &[u64; field::WORD_COUNT]) -> [u32; LIMB_C
     ]
 }
 
-/// Carry out of bit 255 before final conditional modulus subtraction.
-enum HighCarry {
-    /// No carry out of bit 255.
-    Zero,
-    /// A carry of `2^256` above the 8-limb sum.
-    One,
-}
-
-impl HighCarry {
-    /// Returns `1` for [`HighCarry::One`] and `0` for [`HighCarry::Zero`].
-    const fn bit(self) -> u8 {
-        match self {
-            Self::Zero => 0,
-            Self::One => 1,
-        }
-    }
-}
-
 impl FieldCodec for [u32; LIMB_COUNT] {
     // reason: barrier keeping 1 out-of-line 32-byte decode copy on Cortex-M33.
     #[inline(never)]
@@ -108,7 +90,7 @@ impl FieldCodec for [u32; LIMB_COUNT] {
     }
 
     fn reduce(&self) -> Self {
-        subtract_modulus(self, HighCarry::Zero)
+        subtract_modulus(self, Choice::from_low_bit(0))
     }
 }
 
@@ -155,8 +137,7 @@ impl FieldArithmetic for [u32; LIMB_COUNT] {
             *slot = total;
             carry = next_carry;
         }
-        let high_carry = if carry { HighCarry::One } else { HighCarry::Zero };
-        subtract_modulus(&sum, high_carry)
+        subtract_modulus(&sum, Choice::from_low_bit(u8::from(carry)))
     }
 
     // reason: barrier keeping 1 out-of-line 32-byte subtraction copy on Cortex-M33.
@@ -249,7 +230,7 @@ impl FieldArithmetic for [u32; LIMB_COUNT] {
 }
 
 /// Returns `(value + carry * 2^256) mod p` for `value + carry * 2^256 < 2p`.
-fn subtract_modulus(value: &[u32; LIMB_COUNT], carry: HighCarry) -> [u32; LIMB_COUNT] {
+fn subtract_modulus(value: &[u32; LIMB_COUNT], carry: Choice) -> [u32; LIMB_COUNT] {
     let mut candidate = Zeroizing::new([0_u32; LIMB_COUNT]);
     let mut borrow = false;
     // reason: all three arrays hold `LIMB_COUNT` limbs.
@@ -258,7 +239,7 @@ fn subtract_modulus(value: &[u32; LIMB_COUNT], carry: HighCarry) -> [u32; LIMB_C
         *slot = diff;
         borrow = next_borrow;
     }
-    let use_candidate = carry.bit() | (u8::from(borrow) ^ 1);
+    let use_candidate = carry.get() | (u8::from(borrow) ^ 1);
     timing::select(*candidate, *value, Choice::from_low_bit(use_candidate))
 }
 
@@ -306,8 +287,7 @@ fn reduce_product(product: &[u32; PRODUCT_COUNT]) -> [u32; LIMB_COUNT] {
         *limb = word;
         carry = next_carry;
     }
-    let high_carry = if carry { HighCarry::One } else { HighCarry::Zero };
-    subtract_modulus(&reduced, high_carry)
+    subtract_modulus(&reduced, Choice::from_low_bit(u8::from(carry)))
 }
 
 #[cfg(test)]

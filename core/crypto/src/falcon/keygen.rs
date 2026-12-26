@@ -1,5 +1,6 @@
 //! Link-isolated Falcon key generation (`fn-dsa-kgen 0.3.0`, single-lane `SHAKE256_PRNG`).
 
+use crate::cast;
 use crate::falcon::fxp::Fxr;
 use crate::falcon::prng::ShakePrng;
 use crate::falcon::{codec, mq, ntru};
@@ -68,13 +69,6 @@ impl<'scratch> KeygenWork<'scratch> {
     }
 }
 
-/// Extracts the low signed byte of an `i32`.
-#[inline]
-const fn low_i8(value: i32) -> i8 {
-    let [byte0, ..] = value.to_le_bytes();
-    byte0.cast_signed()
-}
-
 /// Samples a secret polynomial `f` (or `g`) with odd parity using `GTAB_9` or `GTAB_10`.
 fn sample_fg(logn: u32, rng: &mut ShakePrng, target: &mut [i8]) -> bool {
     let table: &[u16] = if logn == LOGN_512 { &GTAB_9 } else { &GTAB_10 };
@@ -88,7 +82,7 @@ fn sample_fg(logn: u32, rng: &mut ShakePrng, target: &mut [i8]) -> bool {
                 let cmp = u32::from(entry).wrapping_sub(draw) >> 31_u32;
                 coeff = coeff.wrapping_add(cmp.cast_signed());
             }
-            *slot = low_i8(coeff);
+            *slot = cast::truncate_u32_to_i8(coeff.cast_unsigned());
             parity ^= coeff.cast_unsigned();
         }
         if (parity & 1) != 0 {

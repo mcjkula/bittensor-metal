@@ -93,7 +93,7 @@ pub(crate) const F_MONT_R: i32 = 41_978;
 
 /// Final inverse-NTT outer twiddle `ZETAS[1]` fused with [`F_MONT_R`]:
 /// `montgomery_multiply(F_MONT_R, ZETAS[1]) = 256^-1 * zeta^128 * R^2 mod q`.
-pub(crate) const FINAL_INVERSE_ZETA: i32 = montgomery_multiply(F_MONT_R, ZETAS[1]);
+pub(crate) const FINAL_INVERSE_ZETA: i32 = montgomery_multiply_const(F_MONT_R, ZETAS[1]);
 
 /// Rounding offset `2^22` for [`reduce32`].
 const REDUCE32_ROUND: i32 = 1 << 22;
@@ -134,7 +134,7 @@ const _: () = assert!(
 const _: () = assert!((INV_N * 256) % Q_WIDE == 1, "INV_N is 256^-1 mod q");
 
 const _: () = assert!(
-    matches!((widen_i32(F_MONT_R) * 256).checked_rem_euclid(Q_WIDE), Some(R_SQUARED_MOD_Q)),
+    matches!((widen_i32_const(F_MONT_R) * 256).checked_rem_euclid(Q_WIDE), Some(R_SQUARED_MOD_Q)),
     "F_MONT_R times 256 is R^2 modulo q"
 );
 
@@ -178,30 +178,38 @@ pub(crate) static ZETAS: [i32; N] = [
 
 /// Low 32 bits of `value`, preserving two's complement representation.
 const fn truncate_i64_to_i32(value: i64) -> i32 {
-    let [b0, b1, b2, b3, ..] = value.to_le_bytes();
-    i32::from_le_bytes([b0, b1, b2, b3])
+    crate::cast::truncate_u64_to_u32(value.cast_unsigned()).cast_signed()
 }
 
-/// Widens an `i32` to `i64` in `const fn`.
-const fn widen_i32(value: i32) -> i64 {
+/// Widens an `i32` to `i64` in `const` contexts without branches.
+const fn widen_i32_const(value: i32) -> i64 {
     let [b0, b1, b2, b3] = value.to_le_bytes();
-    let fill = if value < 0_i32 { 0xFF } else { 0x00 };
+    let [fill, ..] = (value >> SIGN_SHIFT).to_le_bytes();
     i64::from_le_bytes([b0, b1, b2, b3, fill, fill, fill, fill])
 }
 
+/// Compile-time Montgomery product `left * right * R^-1 mod q` for `const` twiddle initializers.
+const fn montgomery_multiply_const(left: i32, right: i32) -> i32 {
+    let product = widen_i32_const(left).wrapping_mul(widen_i32_const(right));
+    let multiple = truncate_i64_to_i32(product).wrapping_mul(Q_INV);
+    let reduced =
+        product.wrapping_sub(widen_i32_const(multiple).wrapping_mul(Q_WIDE)) >> MONTGOMERY_SHIFT;
+    truncate_i64_to_i32(reduced)
+}
+
 /// Returns `value * R^-1 mod q` in `(-q, q)` for `value` in `(-2^31 * q, 2^31 * q)`.
-pub(crate) const fn montgomery_reduce(value: i64) -> i32 {
+pub(crate) fn montgomery_reduce(value: i64) -> i32 {
     let multiple = truncate_i64_to_i32(value).wrapping_mul(Q_INV);
     // reason: `|value| < 2^31 * q` and `|multiple * q| <= 2^31 * q`, so the difference is an exact
     // multiple of `2^32` whose magnitude stays below `2^32 * q`, fitting in `i64`.
-    let reduced = value.wrapping_sub(widen_i32(multiple).wrapping_mul(Q_WIDE)) >> MONTGOMERY_SHIFT;
+    let reduced = value.wrapping_sub(i64::from(multiple).wrapping_mul(Q_WIDE)) >> MONTGOMERY_SHIFT;
     truncate_i64_to_i32(reduced)
 }
 
 /// Returns `left * right * R^-1 mod q` in `(-q, q)`.
-pub(crate) const fn montgomery_multiply(left: i32, right: i32) -> i32 {
+pub(crate) fn montgomery_multiply(left: i32, right: i32) -> i32 {
     // reason: callers pass operands whose product magnitude stays below `2^31 * q`.
-    montgomery_reduce(widen_i32(left).wrapping_mul(widen_i32(right)))
+    montgomery_reduce(i64::from(left).wrapping_mul(i64::from(right)))
 }
 
 /// Partially reduces `value` modulo `q` into `(-q, q)` for `|value| <= 2^31 - 2^22 - 1`.
@@ -266,13 +274,20 @@ pub(crate) const fn low_bits(value: i32) -> i32 {
     low
 }
 
-/// FIPS 204 Algorithm 39 (`MakeHint`) for ML-DSA-65: returns `1` iff adding `offset` to `base`
-/// changes `HighBits`.
-pub(crate) const fn make_hint(offset: i32, base: i32) -> u8 {
-    let base_high = high_bits(base);
-    // reason: `base` and `offset` are reduced residues whose sum stays well within `reduce32`.
-    let shifted_high = high_bits(base.wrapping_add(offset));
-    let diff = base_high ^ shifted_high;
+/// Returns `0` iff `|centered| < bound` and `u32::MAX` otherwise, for `centered` in
+/// `[-(q - 1)/2, (q - 1)/2]` and positive `bound`.
+pub(crate) const fn centered_exceeds_norm_mask(centered: i32, bound: i32) -> u32 {
+    // reason: callers pass positive norm bounds (`GAMMA1 - BETA`, `GAMMA2`, `GAMMA2 - BETA`).
+    let limit = bound.wrapping_sub(1);
+    let sign = centered >> SIGN_SHIFT;
+    // reason: `centered` is in `[-(q - 1)/2, (q - 1)/2]`, so `abs` fits in `i32`.
+    let magnitude = (centered ^ sign).wrapping_sub(sign);
+    (limit.wrapping_sub(magnitude) >> SIGN_SHIFT).cast_unsigned()
+}
+
+/// Returns `1` iff `HighBits(left) != HighBits(right)`, without branches.
+pub(crate) const fn high_bits_differ(left: i32, right: i32) -> u8 {
+    let diff = high_bits(left) ^ high_bits(right);
     let nonzero = (diff | diff.wrapping_neg()).cast_unsigned() >> SIGN_SHIFT;
     let [bit, ..] = nonzero.to_le_bytes();
     bit

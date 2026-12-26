@@ -1,12 +1,14 @@
 //! FIPS 204 ML-DSA-65 signing (`Sign_internal`) with column-outer streamed `ExpandA`, early
-//! norm-check rejection ordering, and `9,216`-byte peak scratch memory.
+//! norm-check rejection ordering, constant-time hint bitset staging, and `8,192`-byte peak
+//! scratch memory.
 
 use timing::DataIndependentTiming;
-use zeroize::{Zeroize as _, Zeroizing};
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::hash::keccak::Shake256;
 use crate::mldsa::poly::Poly;
-use crate::mldsa::{self, SignError, SignScratch, field, pack, sample};
+use crate::mldsa::sample::{self, PolyWrite};
+use crate::mldsa::{self, SignError, SignScratch, field, pack};
 use crate::wipe::{self, SecretBytes};
 
 /// Bytes of `rho` or `K` inside an encoded secret key.
@@ -15,11 +17,11 @@ const SEED_32_BYTES: usize = 32;
 /// Bytes of the secret masking seed `rho_prime_prime = SHAKE256(K || rnd || mu, 64)`.
 const RHO_PP_BYTES: usize = 64;
 
+/// Byte offset of `tr` inside an encoded secret key (`rho (32) || K (32)`).
+const TR_OFFSET: usize = SEED_32_BYTES + SEED_32_BYTES;
+
 /// Bytes of the packed `s1 || s2` region inside an encoded secret key (`(5 + 6) * 128 = 1,408`).
 const SECRET_ETA_BYTES: usize = (field::RANK_L + field::K) * field::ETA_POLY_BYTES;
-
-/// Byte offset where `s1` begins inside an encoded secret key (`32 + 32 + 64 = 128`).
-const SECRET_VECTORS_OFFSET: usize = SEED_32_BYTES + SEED_32_BYTES + mldsa::TR_BYTES;
 
 /// Bytes of the packed `z` vector inside a signature (`5 * 640 = 3,200`).
 const SIG_Z_BYTES: usize = field::RANK_L * field::Z_POLY_BYTES;
@@ -32,6 +34,32 @@ const DETERMINISTIC_RND: [u8; mldsa::RND_BYTES] = [0; mldsa::RND_BYTES];
 
 /// Words of stack below [`for_mu`]'s frame cleared by [`timing::wipe_stack`] on exit.
 const SIGN_STACK_WORDS: usize = 640;
+
+/// 64-bit bitset words per polynomial row (`256 / 64 = 4`).
+const HINT_WORDS_PER_ROW: usize = field::N / 64;
+
+/// Total 64-bit words in the `K`-row secret hint bitset (`6 * 4 = 24`, 192 bytes).
+const HINT_BITSET_WORDS: usize = field::K * HINT_WORDS_PER_ROW;
+
+/// Maximum hint weight `omega` as signed `i32` for branchless comparison.
+const OMEGA_I32: i32 = crate::cast::truncate_usize_to_u32(field::OMEGA).cast_signed();
+
+/// Secret 192-byte hint bitset (`K = 6` rows of four 64-bit words), wiped via [`wipe::u64s`].
+struct HintBits {
+    /// Four 64-bit words per row (`K * 4 = 24` words).
+    words: [u64; HINT_BITSET_WORDS],
+}
+
+impl HintBits {
+    /// An empty zeroed hint bitset.
+    const ZERO: Self = Self { words: [0_u64; HINT_BITSET_WORDS] };
+}
+
+impl Zeroize for HintBits {
+    fn zeroize(&mut self) {
+        wipe::u64s(&mut self.words);
+    }
+}
 
 /// Borrowed slices of a validated 4,032-byte ML-DSA-65 secret key.
 struct SecretKeyParts<'key> {
@@ -189,8 +217,11 @@ fn reject_loop(
     }
 }
 
-/// Computes `w = A * y` using column-outer `ExpandA` streaming, hashes `c_tilde = H(mu || w1)`,
+/// Computes `w = A * y` using column-outer streamed `ExpandA`, hashes `c_tilde = H(mu || w1)`,
 /// and samples `c_hat = NTT(SampleInBall(c_tilde))`.
+// reason: keeps `Shake256` (344 B), `w1_row` (192 B), and `KeccakReader` (204 B) off
+// `reject_loop`'s stack frame while `try_compute_z` and `try_compute_hints` run on Cortex-M33.
+#[inline(never)]
 fn compute_commitment_and_challenge(
     rho: &[u8; SEED_32_BYTES],
     rho_pp: &[u8; RHO_PP_BYTES],
@@ -200,31 +231,28 @@ fn compute_commitment_and_challenge(
     output_c_tilde: &mut [u8; field::C_TILDE_BYTES],
 ) {
     let parts = scratch.parts_mut();
-    for w_row in parts.commitment.iter_mut() {
-        w_row.clear();
-    }
     for col_index in 0..field::RANK_L {
         let col_u16 = u16::try_from(col_index).unwrap_or(0);
         let col_u8 = u8::try_from(col_index).unwrap_or(0);
         // reason: `kappa + col_u16` fits `u16` because `kappa <= MAX_KAPPA`.
         sample::expand_mask_poly(rho_pp, kappa.wrapping_add(col_u16), parts.work);
         parts.work.ntt();
+        let write_mode = if col_index == 0 { PolyWrite::Assign } else { PolyWrite::AddAssign };
         let mut row_u8: u8 = 0;
         for w_row in parts.commitment.iter_mut() {
-            sample::rej_ntt_poly_unbounded(rho, col_u8, row_u8, parts.aux);
-            w_row.pointwise_mont_add(parts.aux, parts.work);
+            sample::rej_ntt_poly_unbounded_mul(rho, col_u8, row_u8, parts.work, write_mode, w_row);
             row_u8 = row_u8.wrapping_add(1);
         }
     }
-    let mut xof = Shake256::EMPTY;
+    let mut xof = Zeroizing::new(Shake256::EMPTY);
     xof.update(mu);
-    let mut w1_row = [0_u8; field::W1_POLY_BYTES];
+    let mut w1_row = Zeroizing::new(SecretBytes::<{ field::W1_POLY_BYTES }>::ZERO);
     for w_row in parts.commitment.iter_mut() {
         w_row.inverse_ntt();
-        pack::w1_from_high_bits(w_row, &mut w1_row);
-        xof.update(&w1_row);
+        pack::w1_from_high_bits(w_row, w1_row.expose_secret_mut());
+        xof.update(w1_row.expose_secret());
     }
-    let mut reader = xof.reader();
+    let mut reader = Zeroizing::new(xof.reader());
     reader.squeeze(output_c_tilde);
     sample::in_ball_unbounded(output_c_tilde, parts.c_hat);
     parts.c_hat.ntt();
@@ -240,23 +268,25 @@ fn try_compute_z(
     output_z: &mut [[u8; field::Z_POLY_BYTES]],
 ) -> bool {
     let parts = scratch.parts_mut();
-    let mut rejected = false;
+    let mut rejected_mask: u32 = 0;
     let mut col_u16: u16 = 0;
     // reason: both slices hold `L = 5` polynomial chunks.
     for (s1_chunk, z_out) in s1_chunks.iter().zip(output_z) {
         pack::unpack_eta(s1_chunk, parts.work);
         parts.work.ntt();
-        parts.aux.pointwise_mont_assign(parts.c_hat, parts.work);
-        parts.aux.inverse_ntt();
+        parts.work.pointwise_mont_mul_assign(parts.c_hat);
+        parts.work.inverse_ntt();
         // reason: `kappa + col_u16` fits `u16` because `kappa <= MAX_KAPPA`.
-        sample::expand_mask_poly(rho_pp, kappa.wrapping_add(col_u16), parts.work);
-        parts.work.add_assign(parts.aux);
-        parts.work.center_mod();
-        rejected |= parts.work.exceeds_norm(field::GAMMA1 - field::BETA);
-        pack::z_poly(parts.work, z_out);
+        rejected_mask |= sample::expand_mask_add_check_pack(
+            rho_pp,
+            kappa.wrapping_add(col_u16),
+            parts.work,
+            field::GAMMA1 - field::BETA,
+            z_out,
+        );
         col_u16 = col_u16.wrapping_add(1);
     }
-    !rejected
+    timing::is_zero_u32(rejected_mask)
 }
 
 /// Overwrites `scratch`'s commitment vector in place with `w - c * s2` and returns `true` iff
@@ -266,75 +296,123 @@ fn try_compute_w_minus_cs2(
     scratch: &mut SignScratch,
 ) -> bool {
     let parts = scratch.parts_mut();
-    let mut rejected = false;
+    let mut rejected_mask: u32 = 0;
     // reason: `commitment` and `s2_chunks` both hold `K = 6` polynomials.
     for (w_row, s2_chunk) in parts.commitment.iter_mut().zip(s2_chunks) {
         pack::unpack_eta(s2_chunk, parts.work);
         parts.work.ntt();
-        parts.aux.pointwise_mont_assign(parts.c_hat, parts.work);
-        parts.aux.inverse_ntt();
-        w_row.sub_reduce_assign(parts.aux);
-        rejected |= w_row.low_bits_exceeds_norm(field::GAMMA2 - field::BETA);
+        parts.work.pointwise_mont_mul_assign(parts.c_hat);
+        parts.work.inverse_ntt();
+        w_row.sub_reduce_assign(parts.work);
+        rejected_mask |= w_row.low_bits_exceeds_norm_mask(field::GAMMA2 - field::BETA);
     }
-    !rejected
+    timing::is_zero_u32(rejected_mask)
 }
 
-/// Appends nonzero hint positions of one row into `output_positions` and returns the updated count.
+/// Records all 256 hint bits of one row into four 64-bit words without secret-dependent branches,
+/// adding the row's hint count into `hint_count`.
 fn collect_row_hints(
     w_row: &Poly,
     ct0_row: &Poly,
+    row_words: &mut [u64; HINT_WORDS_PER_ROW],
     hint_count: &mut usize,
-    output_positions: &mut [u8; field::OMEGA],
 ) {
-    let mut coeff_byte: u8 = 0;
-    // reason: both polynomials hold `N = 256` coefficients by their type.
-    for (&w_cs2, &ct0) in w_row.coefficients().iter().zip(ct0_row.coefficients()) {
-        if field::make_hint(ct0.wrapping_neg(), w_cs2.wrapping_add(ct0)) != 0 {
-            if let Some(position_slot) = output_positions.get_mut(*hint_count) {
-                *position_slot = coeff_byte;
-            }
-            *hint_count = hint_count.saturating_add(1);
+    let (w_chunks, _) = w_row.coefficients().as_chunks::<64>();
+    let (ct0_chunks, _) = ct0_row.coefficients().as_chunks::<64>();
+    // reason: 256 coefficients split into 4 chunks of 64 matching `row_words`.
+    for ((word_slot, w_chunk), ct0_chunk) in row_words.iter_mut().zip(w_chunks).zip(ct0_chunks) {
+        let mut word: u64 = 0;
+        let mut bit_index: u32 = 0;
+        // reason: both chunks hold 64 coefficients by their type.
+        for (&w_cs2, &ct0) in w_chunk.iter().zip(ct0_chunk) {
+            // reason: `w_cs2` and `ct0` are in `(-q, q)`, so their sum stays within `(-2q, 2q)`.
+            let hint = field::high_bits_differ(w_cs2, w_cs2.wrapping_add(ct0));
+            word |= u64::from(hint).wrapping_shl(bit_index);
+            // reason: `hint` is 0 or 1 across at most `K * N = 1,536` coefficients.
+            *hint_count = hint_count.wrapping_add(usize::from(hint));
+            bit_index = bit_index.wrapping_add(1);
         }
-        coeff_byte = coeff_byte.wrapping_add(1);
+        *word_slot = word;
     }
 }
 
-/// Computes `c * t0`, checks `||c * t0||_inf < gamma2`, computes hints `h` into `output_hints`,
-/// and returns `true` iff both the norm check and hint weight `<= omega` pass.
+/// Appends the set bit indices of `raw_word` (offset by `word_base`) into `positions`.
+fn emit_word_hints(
+    raw_word: u64,
+    word_base: u8,
+    written: &mut usize,
+    positions: &mut [u8; field::OMEGA],
+) {
+    let mut remaining = raw_word;
+    // Bound: each iteration clears the lowest set bit, at most 64 iterations per word.
+    while remaining != 0 {
+        let [bit_byte, ..] = remaining.trailing_zeros().to_le_bytes();
+        if let Some(position_slot) = positions.get_mut(*written) {
+            *position_slot = word_base.wrapping_add(bit_byte);
+        }
+        *written = written.wrapping_add(1);
+        remaining &= remaining.wrapping_sub(1);
+    }
+}
+
+/// Encodes an accepted (now public) `HintBits` bitset into FIPS 204 sparse hint format.
+fn emit_hint_positions(hint_bits: &HintBits, output_hints: &mut [u8; field::HINT_BYTES]) {
+    output_hints.fill(0);
+    let Some((positions, ends)) = output_hints.split_first_chunk_mut::<{ field::OMEGA }>() else {
+        return;
+    };
+    let mut written: usize = 0;
+    let (row_bitsets, _) = hint_bits.words.as_chunks::<HINT_WORDS_PER_ROW>();
+    // reason: `row_bitsets` and `ends` both have length `K = 6`.
+    for (row_words, end_slot) in row_bitsets.iter().zip(ends) {
+        let mut word_base: u8 = 0;
+        for &raw_word in row_words {
+            emit_word_hints(raw_word, word_base, &mut written, positions);
+            word_base = word_base.wrapping_add(64);
+        }
+        *end_slot = u8::try_from(written).unwrap_or(u8::MAX);
+    }
+}
+
+/// Computes `c * t0`, checks `||c * t0||_inf < gamma2` and hint weight `<= omega` without
+/// secret-dependent branches, and encodes sparse hints into `output_hints` only after acceptance.
+// reason: keeps the 192-byte `HintBits` bitset off `reject_loop`'s peak stack during commitment
+// hashing on Cortex-M33.
+#[inline(never)]
 fn try_compute_hints(
     t0_chunks: &[[u8; field::T0_POLY_BYTES]],
     scratch: &mut SignScratch,
     output_hints: &mut [u8; field::HINT_BYTES],
 ) -> bool {
     let parts = scratch.parts_mut();
-    output_hints.fill(0);
-    let Some((positions, ends)) = output_hints.split_first_chunk_mut::<{ field::OMEGA }>() else {
-        return false;
-    };
+    let mut hint_bits = Zeroizing::new(HintBits::ZERO);
     let mut hint_count: usize = 0;
-    let mut rejected = false;
-    // reason: `commitment`, `t0_chunks`, and `ends` all have length `K = 6`.
-    for ((w_row, t0_chunk), end_slot) in parts.commitment.iter().zip(t0_chunks).zip(ends) {
+    let mut rejected_mask: u32 = 0;
+    let (row_bitsets, _) = hint_bits.words.as_chunks_mut::<HINT_WORDS_PER_ROW>();
+    // reason: `commitment`, `t0_chunks`, and `row_bitsets` all have length `K = 6`.
+    for ((w_row, t0_chunk), row_words) in
+        parts.commitment.iter().zip(t0_chunks).zip(row_bitsets.iter_mut())
+    {
         pack::unpack_t0(t0_chunk, parts.work);
         parts.work.ntt();
-        parts.aux.pointwise_mont_assign(parts.c_hat, parts.work);
-        parts.aux.inverse_ntt();
-        rejected |= parts.aux.exceeds_norm(field::GAMMA2);
-        collect_row_hints(w_row, parts.aux, &mut hint_count, positions);
-        *end_slot = u8::try_from(hint_count).unwrap_or(u8::MAX);
+        parts.work.pointwise_mont_mul_assign(parts.c_hat);
+        parts.work.inverse_ntt();
+        rejected_mask |= parts.work.exceeds_norm_mask(field::GAMMA2);
+        collect_row_hints(w_row, parts.work, row_words, &mut hint_count);
     }
-    !rejected && hint_count <= field::OMEGA
+    let count_i32 = crate::cast::truncate_usize_to_u32(hint_count).cast_signed();
+    // reason: `count_i32` is in `[0, 1536]`, so `OMEGA_I32 - count_i32 < 0` iff `hint_count > 55`.
+    rejected_mask |= (OMEGA_I32.wrapping_sub(count_i32) >> 31_u32).cast_unsigned();
+    if !timing::is_zero_u32(rejected_mask) {
+        return false;
+    }
+    emit_hint_positions(&hint_bits, output_hints);
+    true
 }
 
 /// Verifies `s1` and `s2` nibble bounds of an encoded 4,032-byte secret key.
 pub(crate) fn validate_secret_key_bytes(secret_key: &[u8; mldsa::SECRET_KEY_BYTES]) -> bool {
-    let Some((_, after_header)) = secret_key.split_at_checked(SECRET_VECTORS_OFFSET) else {
-        return false;
-    };
-    let Some((eta_region, _)) = after_header.split_at_checked(SECRET_ETA_BYTES) else {
-        return false;
-    };
-    pack::validate_eta_bytes(eta_region)
+    parse_secret_key(secret_key).is_ok()
 }
 
 /// Copies the 64-byte `tr` field (`secret_key[64..128]`) into `output`.
@@ -342,7 +420,7 @@ pub(crate) fn copy_secret_tr(
     secret_key: &[u8; mldsa::SECRET_KEY_BYTES],
     output: &mut [u8; mldsa::TR_BYTES],
 ) {
-    if let Some((_, after_seeds)) = secret_key.split_first_chunk::<RHO_PP_BYTES>()
+    if let Some((_, after_seeds)) = secret_key.split_first_chunk::<TR_OFFSET>()
         && let Some(tr) = after_seeds.first_chunk::<{ mldsa::TR_BYTES }>()
     {
         *output = *tr;

@@ -9,9 +9,10 @@ use zeroize::Zeroize as _;
 use crate::hash::keccak::Shake256;
 use crate::hash::sha2::{self, Sha256};
 use crate::mldsa::poly::Poly;
+use crate::mldsa::sample::{self, PolyWrite};
 use crate::mldsa::{
     self, ContextError, KeyDecodeError, KeygenScratch, SignError, SignScratch, SigningKey,
-    VerifyScratch, VerifyingKey, field, pack, sample,
+    VerifyScratch, VerifyingKey, field, pack,
 };
 
 /// Primitive 512th root of unity `zeta = 1753` modulo `q`.
@@ -84,6 +85,42 @@ fn schoolbook_mul(left: &Poly, right: &Poly) -> Poly {
     output
 }
 
+/// Reduces every coefficient of `poly` into `[0, q)`.
+fn freeze_poly(poly: &mut Poly) {
+    for coeff in poly.coefficients_mut() {
+        *coeff = field::freeze(*coeff);
+    }
+}
+
+/// Packs a 256-coefficient `z` polynomial (`[-GAMMA1 + 1, GAMMA1]`) using [`pack::z_pair`].
+fn pack_z_poly(poly: &Poly, output: &mut [u8; field::Z_POLY_BYTES]) {
+    let (pairs, _) = poly.coefficients().as_chunks::<2>();
+    let (chunks, _) = output.as_chunks_mut::<{ pack::Z_PAIR_BYTES }>();
+    // reason: 128 coefficient pairs pack into 128 five-byte chunks (640 bytes).
+    for (chunk, &[first, second]) in chunks.iter_mut().zip(pairs) {
+        *chunk = pack::z_pair(first, second);
+    }
+}
+
+/// Unpacks 640 bytes into a 256-coefficient `z` polynomial using [`pack::unpack_z_raw_pair`].
+fn unpack_z_poly(input: &[u8; field::Z_POLY_BYTES], output: &mut Poly) {
+    let (pairs, _) = output.coefficients_mut().as_chunks_mut::<2>();
+    let (chunks, _) = input.as_chunks::<{ pack::Z_PAIR_BYTES }>();
+    // reason: 128 five-byte chunks unpack into 128 pairs of coefficients.
+    for (pair, &chunk) in pairs.iter_mut().zip(chunks) {
+        let [v0, v1] = pack::unpack_z_raw_pair(chunk);
+        *pair = [
+            field::GAMMA1.wrapping_sub(v0.cast_signed()),
+            field::GAMMA1.wrapping_sub(v1.cast_signed()),
+        ];
+    }
+}
+
+/// FIPS 204 `MakeHint(offset, base)` via [`field::high_bits_differ`].
+const fn make_hint(offset: i32, base: i32) -> u8 {
+    field::high_bits_differ(base, base.wrapping_add(offset))
+}
+
 #[test]
 fn zetas_match_bit_reversed_powers_of_1753_in_centered_montgomery_form() {
     let half_q = (field::MODULUS - 1_i32) / 2_i32;
@@ -106,6 +143,10 @@ fn zetas_match_bit_reversed_powers_of_1753_in_centered_montgomery_form() {
 
 #[test]
 fn montgomery_reduce_preserves_residue_and_bounds() {
+    assert_eq!(
+        field::FINAL_INVERSE_ZETA,
+        field::montgomery_multiply(field::F_MONT_R, field::ZETAS[1])
+    );
     let mut rng = testing::SplitMix64::new(0x4D4C_4453_4136_3501);
     let bound = (1_i64 << 31_u32) * Q_I64 - 1_i64;
     for _ in 0..8_192_u32 {
@@ -210,7 +251,7 @@ fn make_hint_and_use_hint_recover_high_bits() {
         let base = i32::try_from(rng.draw() % u64::try_from(field::MODULUS).unwrap()).unwrap();
         let span = u64::try_from(2_i32 * field::GAMMA2 + 1_i32).unwrap();
         let offset = i32::try_from(rng.draw() % span).unwrap() - field::GAMMA2;
-        let hint = field::make_hint(offset, base);
+        let hint = make_hint(offset, base);
         assert!(hint <= 1);
         assert_eq!(field::use_hint(hint, base), field::high_bits(base + offset));
     }
@@ -234,21 +275,30 @@ fn ntt_and_inverse_ntt_roundtrip_and_match_schoolbook_multiplication() {
         let mut roundtrip = Poly::ZERO;
         *roundtrip.coefficients_mut() = *left.coefficients();
         roundtrip.ntt();
-        let mut scaled = Poly::ZERO;
-        scaled.pointwise_mont_assign(&roundtrip, &identity_hat);
-        scaled.inverse_ntt();
-        scaled.freeze();
-        assert_eq!(scaled.coefficients(), left.coefficients());
+        roundtrip.pointwise_mont_mul_assign(&identity_hat);
+        roundtrip.inverse_ntt();
+        freeze_poly(&mut roundtrip);
+        assert_eq!(roundtrip.coefficients(), left.coefficients());
 
         // Negacyclic polynomial multiplication against schoolbook.
         let expected = schoolbook_mul(&left, &right);
         left.ntt();
         right.ntt();
-        let mut actual = Poly::ZERO;
-        actual.pointwise_mont_assign(&left, &right);
-        actual.inverse_ntt();
-        actual.freeze();
-        assert_eq!(actual.coefficients(), expected.coefficients());
+        left.pointwise_mont_mul_assign(&right);
+        left.inverse_ntt();
+        freeze_poly(&mut left);
+        assert_eq!(left.coefficients(), expected.coefficients());
+    }
+
+    // Worst-case inverse NTT input magnitude `6q - 1` stays within `(-q, q)` without overflow.
+    let mut extreme = Poly::ZERO;
+    for (index, slot) in extreme.coefficients_mut().iter_mut().enumerate() {
+        let sign = if (index & 1) == 0 { 1_i32 } else { -1_i32 };
+        *slot = sign * (6_i32 * field::MODULUS - 1_i32);
+    }
+    extreme.inverse_ntt();
+    for &coeff in extreme.coefficients() {
+        assert!(-field::MODULUS < coeff && coeff < field::MODULUS);
     }
 }
 
@@ -256,21 +306,27 @@ fn ntt_and_inverse_ntt_roundtrip_and_match_schoolbook_multiplication() {
 fn bit_packing_roundtrips_and_canonical_validation() {
     let mut rng = testing::SplitMix64::new(0x5041_434B_5445_5354);
 
-    // t1 (10-bit unsigned [0, 1023])
+    // t1 (10-bit unsigned [0, 1023]) and t0 (13-bit signed [-4095, 4096]) via fused pack + quad/oct.
     let mut poly = Poly::ZERO;
     for (index, slot) in poly.coefficients_mut().iter_mut().enumerate() {
         *slot = i32::try_from((index * 17 + 3) & 0x3FF).unwrap();
     }
     let mut t1_bytes = [0_u8; field::T1_POLY_BYTES];
     let mut unpacked = Poly::ZERO;
-    pack::t1(&poly, &mut t1_bytes);
+    for (chunk, &quad) in t1_bytes
+        .as_chunks_mut::<{ pack::T1_GROUP_BYTES }>()
+        .0
+        .iter_mut()
+        .zip(poly.coefficients().as_chunks::<{ pack::T1_GROUP_COEFFS }>().0)
+    {
+        *chunk = pack::t1_quad(quad);
+    }
     pack::unpack_t1_shifted(&t1_bytes, &mut unpacked);
     for coeff in unpacked.coefficients_mut() {
         *coeff >>= field::DROPPED_BITS;
     }
     assert_eq!(unpacked.coefficients(), poly.coefficients());
 
-    // t0 (13-bit signed [-4095, 4096])
     for (index, slot) in poly.coefficients_mut().iter_mut().enumerate() {
         *slot = match index {
             0 => -4_095_i32,
@@ -280,16 +336,26 @@ fn bit_packing_roundtrips_and_canonical_validation() {
         };
     }
     let mut t0_bytes = [0_u8; field::T0_POLY_BYTES];
-    pack::t0(&poly, &mut t0_bytes);
+    for (chunk, oct) in t0_bytes
+        .as_chunks_mut::<{ pack::T0_GROUP_BYTES }>()
+        .0
+        .iter_mut()
+        .zip(poly.coefficients().as_chunks::<{ pack::T0_GROUP_COEFFS }>().0)
+    {
+        *chunk = pack::t0_oct(oct);
+    }
     pack::unpack_t0(&t0_bytes, &mut unpacked);
     assert_eq!(unpacked.coefficients(), poly.coefficients());
 
     // eta = 4 (4-bit signed [-4, 4])
-    for (index, slot) in poly.coefficients_mut().iter_mut().enumerate() {
-        *slot = i32::try_from(index % 9).unwrap() - 4_i32;
-    }
     let mut eta_bytes = [0_u8; field::ETA_POLY_BYTES];
-    pack::eta(&poly, &mut eta_bytes);
+    for (index, slot) in eta_bytes.iter_mut().enumerate() {
+        let low = u8::try_from((index * 2) % 9).unwrap();
+        let high = u8::try_from((index * 2 + 1) % 9).unwrap();
+        *slot = low | (high << 4_u32);
+        poly.coefficients_mut()[index * 2] = field::ETA - i32::from(low);
+        poly.coefficients_mut()[index * 2 + 1] = field::ETA - i32::from(high);
+    }
     assert!(pack::validate_eta_bytes(&eta_bytes));
     pack::unpack_eta(&eta_bytes, &mut unpacked);
     assert_eq!(unpacked.coefficients(), poly.coefficients());
@@ -312,9 +378,93 @@ fn bit_packing_roundtrips_and_canonical_validation() {
         };
     }
     let mut z_bytes = [0_u8; field::Z_POLY_BYTES];
-    pack::z_poly(&poly, &mut z_bytes);
-    pack::unpack_z(&z_bytes, &mut unpacked);
+    pack_z_poly(&poly, &mut z_bytes);
+    unpack_z_poly(&z_bytes, &mut unpacked);
     assert_eq!(unpacked.coefficients(), poly.coefficients());
+}
+
+#[test]
+fn power2round_and_pack_t1_t0_roundtrips_coefficients() {
+    let mut rng = testing::SplitMix64::new(0x5032_5041_434B_0001);
+    let mut poly = Poly::ZERO;
+    for slot in poly.coefficients_mut().iter_mut() {
+        *slot = i32::try_from(rng.draw() % u64::try_from(field::MODULUS).unwrap()).unwrap();
+    }
+    let mut t1_bytes = [0_u8; field::T1_POLY_BYTES];
+    let mut t0_bytes = [0_u8; field::T0_POLY_BYTES];
+    pack::power2round_and_pack_t1_t0(&poly, &mut t1_bytes, &mut t0_bytes);
+    let mut t1_unpacked = Poly::ZERO;
+    let mut t0_unpacked = Poly::ZERO;
+    pack::unpack_t1_shifted(&t1_bytes, &mut t1_unpacked);
+    pack::unpack_t0(&t0_bytes, &mut t0_unpacked);
+    for ((&orig, &high_shifted), &low) in
+        poly.coefficients().iter().zip(t1_unpacked.coefficients()).zip(t0_unpacked.coefficients())
+    {
+        assert_eq!(high_shifted + low, orig);
+    }
+}
+
+#[test]
+fn z_checked_boundaries_masking_and_sparse_row_hints_match_spec() {
+    let mut rng = testing::SplitMix64::new(0x5041_434B_5445_5355);
+    let mut poly = Poly::ZERO;
+    let mut unpacked = Poly::ZERO;
+    let mut z_bytes = [0_u8; field::Z_POLY_BYTES];
+
+    // `z_pair` masks `(v0 >> 16)` so an out-of-range rejected `z0` cannot bleed into `z1`.
+    let out_of_range = pack::z_pair(field::MODULUS / 2, 123_456);
+    let clean_second = pack::z_pair(0, 123_456);
+    assert_eq!(out_of_range[2] >> 4_u32, clean_second[2] >> 4_u32);
+    assert_eq!(out_of_range[3..5], clean_second[3..5]);
+
+    // `unpack_z_checked` exact boundaries `|z| < GAMMA1 - BETA`.
+    let max_valid = field::GAMMA1 - field::BETA - 1_i32;
+    poly.clear();
+    poly.coefficients_mut()[0] = max_valid;
+    poly.coefficients_mut()[1] = -max_valid;
+    pack_z_poly(&poly, &mut z_bytes);
+    assert!(pack::unpack_z_checked(&z_bytes, &mut unpacked));
+    assert_eq!(unpacked.coefficients(), poly.coefficients());
+
+    for bad_coeff in [
+        field::GAMMA1 - field::BETA,
+        -(field::GAMMA1 - field::BETA),
+        field::GAMMA1,
+        -field::GAMMA1 + 1_i32,
+    ] {
+        poly.clear();
+        poly.coefficients_mut()[255] = bad_coeff;
+        pack_z_poly(&poly, &mut z_bytes);
+        assert!(!pack::unpack_z_checked(&z_bytes, &mut unpacked), "bad coeff {bad_coeff}");
+    }
+
+    // Sparse `apply_row_hints` matches exhaustive `use_hint` including adjacent even+odd pairs.
+    for slot in poly.coefficients_mut().iter_mut() {
+        *slot = i32::try_from(rng.draw() % u64::try_from(field::MODULUS).unwrap()).unwrap();
+    }
+    let mut hints = [0_u8; field::HINT_BYTES];
+    let row0_positions: [u8; 5] = [0, 1, 2, 127, 255];
+    *hints.first_chunk_mut::<5>().unwrap() = row0_positions;
+    for end_slot in &mut hints[field::OMEGA..] {
+        *end_slot = u8::try_from(row0_positions.len()).unwrap();
+    }
+    let mut w1_actual = [0_u8; field::W1_POLY_BYTES];
+    pack::w1_from_high_bits(&poly, &mut w1_actual);
+    pack::apply_row_hints(&poly, &hints, 0, &mut w1_actual);
+    let mut w1_expected = [0_u8; field::W1_POLY_BYTES];
+    for (byte_index, slot) in w1_expected.iter_mut().enumerate() {
+        let low_pos = u8::try_from(byte_index * 2).unwrap();
+        let high_pos = u8::try_from(byte_index * 2 + 1).unwrap();
+        let low_hint = u8::from(row0_positions.contains(&low_pos));
+        let high_hint = u8::from(row0_positions.contains(&high_pos));
+        let low =
+            u8::try_from(field::use_hint(low_hint, poly.coefficients()[byte_index * 2])).unwrap();
+        let high =
+            u8::try_from(field::use_hint(high_hint, poly.coefficients()[byte_index * 2 + 1]))
+                .unwrap();
+        *slot = low | (high << 4_u32);
+    }
+    assert_eq!(w1_actual, w1_expected);
 }
 
 #[test]
@@ -357,61 +507,128 @@ fn validate_hints_rejects_all_malformed_encodings() {
 
 struct MockPolySource {
     rejected: usize,
-    consumed: usize,
+    byte_offset: usize,
+    blocks_drawn: usize,
+    lanes: [u64; sample::SHAKE128_RATE_LANES],
 }
 
-impl sample::ByteSource for MockPolySource {
-    fn fill(&mut self, output: &mut [u8]) {
-        for slot in output {
-            *slot = if self.consumed < self.rejected * 3 { 0xFF } else { 0x00 };
-            self.consumed += 1;
+impl MockPolySource {
+    const fn new(rejected: usize) -> Self {
+        Self {
+            rejected,
+            byte_offset: 0,
+            blocks_drawn: 0,
+            lanes: [0_u64; sample::SHAKE128_RATE_LANES],
         }
+    }
+}
+
+impl sample::BlockSource for MockPolySource {
+    fn advance(&mut self) {
+        self.blocks_drawn += 1;
+        for lane in &mut self.lanes {
+            let mut bytes = [0_u8; 8];
+            for slot in &mut bytes {
+                *slot = if self.byte_offset < self.rejected * 3 { 0xFF } else { 0x00 };
+                self.byte_offset += 1;
+            }
+            *lane = u64::from_le_bytes(bytes);
+        }
+    }
+
+    fn block(&self) -> &[u64] {
+        &self.lanes
     }
 }
 
 struct MockChallengeSource {
     rejected: usize,
-    consumed: usize,
+    byte_offset: usize,
+    blocks_drawn: usize,
+    lanes: [u64; sample::SHAKE256_RATE_LANES],
 }
 
-impl sample::ByteSource for MockChallengeSource {
-    fn fill(&mut self, output: &mut [u8]) {
-        for slot in output {
-            *slot =
-                if self.consumed >= 8 && self.consumed < 8 + self.rejected { 0xFF } else { 0x00 };
-            self.consumed += 1;
+impl MockChallengeSource {
+    const fn new(rejected: usize) -> Self {
+        Self {
+            rejected,
+            byte_offset: 0,
+            blocks_drawn: 0,
+            lanes: [0_u64; sample::SHAKE256_RATE_LANES],
         }
+    }
+}
+
+impl sample::BlockSource for MockChallengeSource {
+    fn advance(&mut self) {
+        self.blocks_drawn += 1;
+        for lane in &mut self.lanes {
+            let mut bytes = [0_u8; 8];
+            for slot in &mut bytes {
+                *slot = if self.byte_offset >= 8 && self.byte_offset < 8 + self.rejected {
+                    0xFF
+                } else {
+                    0x00
+                };
+                self.byte_offset += 1;
+            }
+            *lane = u64::from_le_bytes(bytes);
+        }
+    }
+
+    fn block(&self) -> &[u64] {
+        &self.lanes
     }
 }
 
 #[test]
 fn rej_ntt_budget_accepts_42_rejections_and_fails_43_without_overread() {
     let mut poly = Poly::ZERO;
-    let mut ok_source = MockPolySource { rejected: 42, consumed: 0 };
-    assert!(sample::rej_ntt_poly_bounded_from_source(&mut ok_source, &mut poly));
-    assert_eq!(ok_source.consumed, sample::REJ_NTT_MAX_BYTES);
+    let mut ok_source = MockPolySource::new(42);
+    let mut slots = poly.coefficients_mut().iter_mut();
+    assert!(sample::rej_ntt_stream(&mut ok_source, sample::REJ_NTT_MAX_DRAWS, |coeff| {
+        if let Some(slot) = slots.next() {
+            *slot = coeff;
+        }
+    }));
+    assert_eq!(ok_source.blocks_drawn, 6);
 
-    let mut fail_source = MockPolySource { rejected: 43, consumed: 0 };
-    assert!(!sample::rej_ntt_poly_bounded_from_source(&mut fail_source, &mut poly));
-    assert_eq!(fail_source.consumed, sample::REJ_NTT_MAX_BYTES);
+    let mut fail_source = MockPolySource::new(43);
+    let mut fail_slots = poly.coefficients_mut().iter_mut();
+    assert!(!sample::rej_ntt_stream(&mut fail_source, sample::REJ_NTT_MAX_DRAWS, |coeff| {
+        if let Some(slot) = fail_slots.next() {
+            *slot = coeff;
+        }
+    }));
+    assert_eq!(fail_source.blocks_drawn, 6);
 }
 
 #[test]
 fn sample_in_ball_budget_accepts_164_rejections_and_fails_165_without_overread() {
     let mut poly = Poly::ZERO;
-    let mut ok_source = MockChallengeSource { rejected: 164, consumed: 0 };
-    assert!(sample::in_ball_bounded_from_source(&mut ok_source, &mut poly));
-    assert_eq!(ok_source.consumed, sample::SAMPLE_IN_BALL_MAX_BYTES);
+    let mut ok_source = MockChallengeSource::new(164);
+    assert!(sample::in_ball_from_source(
+        &mut ok_source,
+        sample::SAMPLE_IN_BALL_MAX_INDEX_BYTES,
+        &mut poly,
+    ));
+    assert_eq!(ok_source.blocks_drawn, 2);
 
-    let mut fail_source = MockChallengeSource { rejected: 165, consumed: 0 };
-    assert!(!sample::in_ball_bounded_from_source(&mut fail_source, &mut poly));
-    assert_eq!(fail_source.consumed, sample::SAMPLE_IN_BALL_MAX_BYTES);
+    let mut fail_source = MockChallengeSource::new(165);
+    assert!(!sample::in_ball_from_source(
+        &mut fail_source,
+        sample::SAMPLE_IN_BALL_MAX_INDEX_BYTES,
+        &mut poly,
+    ));
+    assert_eq!(fail_source.blocks_drawn, 2);
 }
 
 #[test]
 fn bounded_samplers_match_unbounded_on_real_xof_seeds() {
     let mut bounded = Poly::ZERO;
     let mut unbounded = Poly::ZERO;
+    let mut factor = Poly::ZERO;
+    factor.coefficients_mut().fill(1_i32);
     for seed in 0_u8..16 {
         let c_tilde = [seed; field::C_TILDE_BYTES];
         assert!(sample::in_ball_bounded(&c_tilde, &mut bounded));
@@ -419,8 +636,22 @@ fn bounded_samplers_match_unbounded_on_real_xof_seeds() {
         assert_eq!(bounded.coefficients(), unbounded.coefficients());
 
         let rho = [seed; 32];
-        assert!(sample::rej_ntt_poly_bounded(&rho, seed % 5, seed % 6, &mut bounded));
-        sample::rej_ntt_poly_unbounded(&rho, seed % 5, seed % 6, &mut unbounded);
+        bounded.clear();
+        assert!(sample::rej_ntt_poly_bounded_mul_add(
+            &rho,
+            seed % 5,
+            seed % 6,
+            &factor,
+            &mut bounded,
+        ));
+        sample::rej_ntt_poly_unbounded_mul(
+            &rho,
+            seed % 5,
+            seed % 6,
+            &factor,
+            PolyWrite::Assign,
+            &mut unbounded,
+        );
         assert_eq!(bounded.coefficients(), unbounded.coefficients());
     }
 }
@@ -467,6 +698,16 @@ fn keygen_sign_verify_roundtrip_deterministic_hedged_and_mu() {
     let mut verifying_key = VerifyingKey::ZERO;
     let mut signing_key = SigningKey::ZERO;
     SigningKey::generate_into(&seed, &mut keygen_scratch, &mut verifying_key, &mut signing_key);
+    let mut raw_public_key = [0_u8; mldsa::PUBLIC_KEY_BYTES];
+    let mut raw_signing_key = SigningKey::ZERO;
+    SigningKey::generate_into_bytes(
+        &seed,
+        &mut keygen_scratch,
+        &mut raw_public_key,
+        &mut raw_signing_key,
+    );
+    assert_eq!(&raw_public_key, verifying_key.as_bytes());
+    assert_eq!(raw_signing_key.expose_secret(), signing_key.expose_secret());
 
     let mut sign_scratch = SignScratch::EMPTY;
     let mut verify_scratch = VerifyScratch::EMPTY;
@@ -569,7 +810,7 @@ fn negative_verification_rejects_tampered_inputs() {
     let mut bad_z_poly = Poly::ZERO;
     bad_z_poly.coefficients_mut()[0] = field::GAMMA1 - field::BETA;
     let mut bad_z_chunk = [0_u8; field::Z_POLY_BYTES];
-    pack::z_poly(&bad_z_poly, &mut bad_z_chunk);
+    pack_z_poly(&bad_z_poly, &mut bad_z_chunk);
     let slot = bad_z_sig[field::C_TILDE_BYTES..field::C_TILDE_BYTES + field::Z_POLY_BYTES]
         .first_chunk_mut::<{ field::Z_POLY_BYTES }>()
         .unwrap();
@@ -666,9 +907,9 @@ fn redacted_debug_and_zeroization_hold_for_secret_types() {
 
 #[test]
 fn scratch_sizes_match_documented_compact_layouts() {
-    assert_eq!(size_of::<KeygenScratch>(), 7_168);
-    assert_eq!(size_of::<VerifyScratch>(), 8_192);
-    assert_eq!(size_of::<SignScratch>(), 9_216);
+    assert_eq!(size_of::<KeygenScratch>(), 6_144);
+    assert_eq!(size_of::<VerifyScratch>(), 7_168);
+    assert_eq!(size_of::<SignScratch>(), 8_192);
     assert_eq!(size_of::<VerifyingKey>(), mldsa::PUBLIC_KEY_BYTES);
     assert_eq!(size_of::<SigningKey>(), mldsa::SECRET_KEY_BYTES);
 }

@@ -86,6 +86,22 @@ const DOUBLING_TEMPORARIES: usize = 5;
 /// The field temporaries of [`add_affine_distinct`].
 const ADDITION_TEMPORARIES: usize = 7;
 
+/// `-G = (G.x, p - G.y)`, precomputed so signing links do not pull [`comb_table::ODD_G_TABLE`].
+const NEG_GENERATOR: Affine = Affine {
+    x_coordinate: field::from_words(&[
+        0x59F2_815B_16F8_1798,
+        0x029B_FCDB_2DCE_28D9,
+        0x55A0_6295_CE87_0B07,
+        0x79BE_667E_F9DC_BBAC,
+    ]),
+    y_coordinate: field::from_words(&[
+        0x63B8_2F6F_04EF_2777,
+        0x02E8_4BB7_597A_ABE6,
+        0xA25B_0403_F1EE_F757,
+        0xB7C5_2588_D95C_3B9A,
+    ]),
+};
+
 /// A point in affine coordinates: never the point at infinity.
 #[derive(Debug, Clone)]
 pub struct Affine {
@@ -96,6 +112,8 @@ pub struct Affine {
 }
 
 impl Affine {
+    /// Zero placeholder to be overwritten in place before use.
+    const ZERO: Self = Self { x_coordinate: FieldElement::ZERO, y_coordinate: FieldElement::ZERO };
     /// Returns the compressed SEC1 encoding: 2 or 3 by the parity of y, then x big-endian.
     pub fn to_compressed(&self) -> [u8; COMPRESSED_BYTES] {
         let _timing_guard = DataIndependentTiming::enable();
@@ -225,55 +243,16 @@ impl Point {
     pub fn mul_double_scalar_public(left: &Scalar, right: &Scalar, other: &Self) -> Self {
         let g_split = left.split_lambda_public();
         let p_split = if is_infinity(other) { GlvSplit::ZERO } else { right.split_lambda_public() };
-        let mut g1_naf = [0_i8; GLV_WNAF_LEN];
-        let mut g2_naf = [0_i8; GLV_WNAF_LEN];
-        let mut p1_naf = [0_i8; GLV_WNAF_LEN];
-        let mut p2_naf = [0_i8; GLV_WNAF_LEN];
-        let g1_len = wnaf5_128(g_split.first.magnitude, &mut g1_naf);
-        let g2_len = wnaf5_128(g_split.second.magnitude, &mut g2_naf);
-        let p1_len = wnaf5_128(p_split.first.magnitude, &mut p1_naf);
-        let p2_len = wnaf5_128(p_split.second.magnitude, &mut p2_naf);
-        let max_len = g1_len.max(g2_len).max(p1_len).max(p2_len);
-        if max_len == 0 {
+        let g_zero = g_split.first.magnitude == 0 && g_split.second.magnitude == 0;
+        let p_zero = p_split.first.magnitude == 0 && p_split.second.magnitude == 0;
+        if g_zero && p_zero {
             return Self::INFINITY;
         }
-        let mut p_table = [const { Self::INFINITY }; ODD_P_COUNT];
-        if p1_len > 0 || p2_len > 0 {
+        let mut p_table = [const { Affine::ZERO }; ODD_P_COUNT];
+        if !p_zero {
             precompute_odd_multiples_public(other, &mut p_table);
         }
-        let mut sum = Self::INFINITY;
-        for bit in (0..max_len).rev() {
-            double_public(&mut sum);
-            if let Some(&digit) = g1_naf.get(bit)
-                && digit != 0
-            {
-                let signed = if g_split.first.negative { digit.wrapping_neg() } else { digit };
-                let entry = odd_g_affine(signed, Endomorphism::Identity);
-                sum = add_mixed_public(&sum, &entry);
-            }
-            if let Some(&digit) = g2_naf.get(bit)
-                && digit != 0
-            {
-                let signed = if g_split.second.negative { digit.wrapping_neg() } else { digit };
-                let entry = odd_g_affine(signed, Endomorphism::Lambda);
-                sum = add_mixed_public(&sum, &entry);
-            }
-            if let Some(&digit) = p1_naf.get(bit)
-                && digit != 0
-            {
-                let signed = if p_split.first.negative { digit.wrapping_neg() } else { digit };
-                let entry = odd_p_point(&p_table, signed, Endomorphism::Identity);
-                sum = add_public(&sum, &entry);
-            }
-            if let Some(&digit) = p2_naf.get(bit)
-                && digit != 0
-            {
-                let signed = if p_split.second.negative { digit.wrapping_neg() } else { digit };
-                let entry = odd_p_point(&p_table, signed, Endomorphism::Lambda);
-                sum = add_public(&sum, &entry);
-            }
-        }
-        sum
+        eval_glv_wnaf(&g_split, &p_split, &p_table)
     }
 
     /// Returns the affine point, or `None` for the point at infinity.
@@ -388,38 +367,6 @@ fn double_public(point: &mut Point) {
     point.y_coordinate = field::sub(&e_d_minus_x, &eight_yyyy);
 }
 
-/// Returns `left + right` with branches on public coordinates, by the `add-2007-bl` formulas.
-fn add_public(left: &Point, right: &Point) -> Point {
-    if is_infinity(left) {
-        return right.clone();
-    }
-    if is_infinity(right) {
-        return left.clone();
-    }
-    let z1z1 = field::square(&left.z_factor);
-    let z2z2 = field::square(&right.z_factor);
-    let x1_scaled = field::mul(&left.x_coordinate, &z2z2);
-    let x2_scaled = field::mul(&right.x_coordinate, &z1z1);
-    let y1_z2 = field::mul(&left.y_coordinate, &right.z_factor);
-    let y1_scaled = field::mul(&y1_z2, &z2z2);
-    let y2_z1 = field::mul(&right.y_coordinate, &left.z_factor);
-    let y2_scaled = field::mul(&y2_z1, &z1z1);
-    let x_difference = field::sub(&x2_scaled, &x1_scaled);
-    let y_difference = field::sub(&y2_scaled, &y1_scaled);
-    if field::is_zero(&x_difference) {
-        if !field::is_zero(&y_difference) {
-            return Point::INFINITY;
-        }
-        let mut doubled = left.clone();
-        double_public(&mut doubled);
-        return doubled;
-    }
-    let (x_coordinate, y_coordinate) =
-        combine(&x_difference, &y_difference, &x1_scaled, &y1_scaled);
-    let z1z2 = field::mul(&left.z_factor, &right.z_factor);
-    Point { x_coordinate, y_coordinate, z_factor: field::mul(&z1z2, &x_difference) }
-}
-
 /// Returns `left + right` for a Jacobian `left` and an affine `right` on public coordinates.
 fn add_mixed_public(left: &Point, right: &Affine) -> Point {
     if is_infinity(left) {
@@ -469,24 +416,19 @@ fn combine(
     (x_coordinate, field::sub(&slope_term, &y1_hhh))
 }
 
-/// Adds `right` to `left` in place, for points that are not equal unless one is the point at
-/// infinity, which `left_is_infinity` and `right_is_infinity` state; selects without a branch.
-/// With H = X2 Z1^2 - X1 and R = Y2 Z1^3 - Y1: X' = R^2 - H^3 - 2 X1 H^2,
-/// Y' = R (X1 H^2 - X') - Y1 H^3 and Z' = H Z1.
+/// Adds affine `right` to non-infinity Jacobian `left` in place, for points that are distinct
+/// (not equal or opposite).
+///
+/// With `H = X2 Z1^2 - X1` and `R = Y2 Z1^3 - Y1`: `X' = R^2 - H^3 - 2 X1 H^2`,
+/// `Y' = R (X1 H^2 - X') - Y1 H^3` and `Z' = H Z1`.
 // reason: out of line, so that the addition's temporaries are no part of the ladder's frame:
 // ECDSA signing peaks 300 bytes of stack lower on Cortex-M33 with it.
 #[inline(never)]
-fn add_affine_distinct(
-    right: &Affine,
-    left_is_infinity: u8,
-    right_is_infinity: u8,
-    left: &mut Point,
-) {
+fn add_affine_distinct(right: &Affine, left: &mut Point) {
     // Slots are reused in place: Z1^2 becomes the scratch term and X2 Z1^2 becomes X1 H^2
     // once each is spent.
     let mut scratch = Zeroizing::new([FieldElement::ZERO; ADDITION_TEMPORARIES]);
     let [z1z1, x2_scaled, y2_scaled, h_term, r_term, hh, hhh] = &mut *scratch;
-    let mut result = Zeroizing::new(Point::INFINITY);
     *z1z1 = field::square(&left.z_factor);
     *x2_scaled = field::mul(&right.x_coordinate, z1z1);
     *y2_scaled = field::mul(&right.y_coordinate, &left.z_factor);
@@ -498,23 +440,15 @@ fn add_affine_distinct(
     let x1_hh = x2_scaled;
     *x1_hh = field::mul(&left.x_coordinate, hh);
     let term = z1z1;
-    result.x_coordinate = field::add(x1_hh, x1_hh);
+    left.x_coordinate = field::add(x1_hh, x1_hh);
     *term = field::square(r_term);
     *term = field::sub(term, hhh);
-    result.x_coordinate = field::sub(term, &result.x_coordinate);
-    result.y_coordinate = field::sub(x1_hh, &result.x_coordinate);
-    result.y_coordinate = field::mul(r_term, &result.y_coordinate);
+    left.x_coordinate = field::sub(term, &left.x_coordinate);
     *term = field::mul(&left.y_coordinate, hhh);
-    result.y_coordinate = field::sub(&result.y_coordinate, term);
-    result.z_factor = field::mul(h_term, &left.z_factor);
-    let take_right = Choice::from_low_bit(left_is_infinity);
-    field::conditional_assign(&right.x_coordinate, take_right, &mut result.x_coordinate);
-    field::conditional_assign(&right.y_coordinate, take_right, &mut result.y_coordinate);
-    field::conditional_assign(&FieldElement::ONE, take_right, &mut result.z_factor);
-    conditional_assign(left, Choice::from_low_bit(right_is_infinity), &mut result);
-    left.x_coordinate = result.x_coordinate;
-    left.y_coordinate = result.y_coordinate;
-    left.z_factor = result.z_factor;
+    left.y_coordinate = field::sub(x1_hh, &left.x_coordinate);
+    left.y_coordinate = field::mul(r_term, &left.y_coordinate);
+    left.y_coordinate = field::sub(&left.y_coordinate, term);
+    left.z_factor = field::mul(h_term, &left.z_factor);
 }
 
 /// Replaces `target` by `source` when `choice` is 1, without a branch.
@@ -532,6 +466,56 @@ fn normalize(point: &Point) -> Affine {
     let y_scaled = Zeroizing::new(field::mul(&point.y_coordinate, &z_inverse_squared));
     let y_coordinate = field::mul(&y_scaled, &z_inverse);
     Affine { x_coordinate, y_coordinate }
+}
+
+/// Evaluates the 4-stream interleaved wNAF-5 Straus/Shamir loop over the precomputed odd
+/// multiples of `G` and `P`.
+// reason: keeps the four 130-byte wNAF digit arrays (520 bytes) separate from
+// `precompute_odd_multiples_public` and `field::invert` on Cortex-M33.
+#[inline(never)]
+fn eval_glv_wnaf(g_split: &GlvSplit, p_split: &GlvSplit, p_table: &[Affine; ODD_P_COUNT]) -> Point {
+    let mut g1_naf = [0_i8; GLV_WNAF_LEN];
+    let mut g2_naf = [0_i8; GLV_WNAF_LEN];
+    let mut p1_naf = [0_i8; GLV_WNAF_LEN];
+    let mut p2_naf = [0_i8; GLV_WNAF_LEN];
+    let g1_len = wnaf5_128(g_split.first.magnitude, &mut g1_naf);
+    let g2_len = wnaf5_128(g_split.second.magnitude, &mut g2_naf);
+    let p1_len = wnaf5_128(p_split.first.magnitude, &mut p1_naf);
+    let p2_len = wnaf5_128(p_split.second.magnitude, &mut p2_naf);
+    let max_len = g1_len.max(g2_len).max(p1_len).max(p2_len);
+    let mut sum = Point::INFINITY;
+    for bit in (0..max_len).rev() {
+        double_public(&mut sum);
+        if let Some(&digit) = g1_naf.get(bit)
+            && digit != 0
+        {
+            let signed = if g_split.first.negative { digit.wrapping_neg() } else { digit };
+            let entry = odd_g_affine(signed, Endomorphism::Identity);
+            sum = add_mixed_public(&sum, &entry);
+        }
+        if let Some(&digit) = g2_naf.get(bit)
+            && digit != 0
+        {
+            let signed = if g_split.second.negative { digit.wrapping_neg() } else { digit };
+            let entry = odd_g_affine(signed, Endomorphism::Lambda);
+            sum = add_mixed_public(&sum, &entry);
+        }
+        if let Some(&digit) = p1_naf.get(bit)
+            && digit != 0
+        {
+            let signed = if p_split.first.negative { digit.wrapping_neg() } else { digit };
+            let entry = odd_p_affine(p_table, signed, Endomorphism::Identity);
+            sum = add_mixed_public(&sum, &entry);
+        }
+        if let Some(&digit) = p2_naf.get(bit)
+            && digit != 0
+        {
+            let signed = if p_split.second.negative { digit.wrapping_neg() } else { digit };
+            let entry = odd_p_affine(p_table, signed, Endomorphism::Lambda);
+            sum = add_mixed_public(&sum, &entry);
+        }
+    }
+    sum
 }
 
 /// Encodes a 128-bit public scalar into width-5 non-adjacent form (digits in `[-15, 15]`,
@@ -564,17 +548,53 @@ fn wnaf5_128(mut value: u128, digits: &mut [i8; GLV_WNAF_LEN]) -> usize {
     highest
 }
 
-/// Precomputes `P, 3P, 5P, ..., 15P` in `table` for public wNAF-5 multiplication.
-fn precompute_odd_multiples_public(point: &Point, table: &mut [Point; ODD_P_COUNT]) {
+/// Precomputes affine `P, 3P, 5P, ..., 15P` in `table` for public wNAF-5 multiplication using
+/// a single batched field inversion via the global-Z isomorphism `Z_d = 2 Y Z`.
+// reason: keeps the 224-byte `h_factors` and 96-byte `twice` locals off
+// `mul_double_scalar_public`'s stack frame during the wNAF loop on Cortex-M33.
+#[inline(never)]
+fn precompute_odd_multiples_public(point: &Point, table: &mut [Affine; ODD_P_COUNT]) {
     let mut twice = point.clone();
     double_public(&mut twice);
+    let scale = field::add(&point.y_coordinate, &point.y_coordinate);
+    let scale2 = field::square(&scale);
+    let scale3 = field::mul(&scale2, &scale);
+    let mut cur_x = field::mul(&point.x_coordinate, &scale2);
+    let mut cur_y = field::mul(&point.y_coordinate, &scale3);
+    let mut cur_z = FieldElement::ONE;
+
     let [first, rest @ ..] = table;
-    *first = point.clone();
-    let mut prior = first.clone();
-    for slot in rest {
-        prior = add_public(&prior, &twice);
-        *slot = prior.clone();
+    *first = Affine { x_coordinate: cur_x, y_coordinate: cur_y };
+    let mut h_factors = [FieldElement::ZERO; ODD_P_COUNT - 1];
+    // reason: both `rest` and `h_factors` hold `ODD_P_COUNT - 1` entries (3P..=15P).
+    for (slot, h_slot) in rest.iter_mut().zip(&mut h_factors) {
+        let z1z1 = field::square(&cur_z);
+        let x2_scaled = field::mul(&twice.x_coordinate, &z1z1);
+        let y2_z1 = field::mul(&twice.y_coordinate, &cur_z);
+        let y2_scaled = field::mul(&y2_z1, &z1z1);
+        let x_difference = field::sub(&x2_scaled, &cur_x);
+        let y_difference = field::sub(&y2_scaled, &cur_y);
+        (cur_x, cur_y) = combine(&x_difference, &y_difference, &cur_x, &cur_y);
+        cur_z = field::mul(&cur_z, &x_difference);
+        *h_slot = x_difference;
+        *slot = Affine { x_coordinate: cur_x, y_coordinate: cur_y };
     }
+
+    let global_z = field::mul(&twice.z_factor, &cur_z);
+    let mut inv = field::invert(&global_z);
+    let [first_out, rest_out @ ..] = table;
+    // reason: both `rest_out` and `h_factors` hold `ODD_P_COUNT - 1` entries, walked in reverse.
+    for (slot, h_factor) in rest_out.iter_mut().rev().zip(h_factors.iter().rev()) {
+        let inv2 = field::square(&inv);
+        let inv3 = field::mul(&inv2, &inv);
+        slot.x_coordinate = field::mul(&slot.x_coordinate, &inv2);
+        slot.y_coordinate = field::mul(&slot.y_coordinate, &inv3);
+        inv = field::mul(&inv, h_factor);
+    }
+    let inv2 = field::square(&inv);
+    let inv3 = field::mul(&inv2, &inv);
+    first_out.x_coordinate = field::mul(&first_out.x_coordinate, &inv2);
+    first_out.y_coordinate = field::mul(&first_out.y_coordinate, &inv3);
 }
 
 /// Whether a GLV stream evaluates the identity map or the `lambda` endomorphism.
@@ -603,18 +623,19 @@ fn odd_g_affine(signed: i8, map: Endomorphism) -> Affine {
     Affine { x_coordinate, y_coordinate }
 }
 
-/// Loads `signed * P` (or `signed * lambda * P`) from `table`.
-fn odd_p_point(table: &[Point; ODD_P_COUNT], signed: i8, map: Endomorphism) -> Point {
+/// Loads `signed * P` (or `signed * lambda * P`) from affine `table`.
+fn odd_p_affine(table: &[Affine; ODD_P_COUNT], signed: i8, map: Endomorphism) -> Affine {
     let index = usize::from(signed.unsigned_abs() >> 1_u32) & (ODD_P_COUNT - 1);
     let Some(entry) = table.get(index) else { unreachable!("index is masked below ODD_P_COUNT") };
-    let mut point = entry.clone();
+    let mut x_coordinate = entry.x_coordinate;
     if matches!(map, Endomorphism::Lambda) {
-        point.x_coordinate = field::mul(&point.x_coordinate, &GLV_BETA);
+        x_coordinate = field::mul(&x_coordinate, &GLV_BETA);
     }
+    let mut y_coordinate = entry.y_coordinate;
     if signed < 0 {
-        point.y_coordinate = field::negate(&point.y_coordinate);
+        y_coordinate = field::negate(&y_coordinate);
     }
-    point
+    Affine { x_coordinate, y_coordinate }
 }
 
 /// Returns `scalar` times the generator, by a constant-time 32-entry signed 6-tooth comb.
@@ -630,8 +651,8 @@ fn mul_generator(scalar: &Scalar) -> Point {
         (((any_nonzero | any_nonzero.wrapping_neg()) >> TOP_BIT_SHIFT) ^ 1).to_le_bytes();
     let is_zero = Choice::from_low_bit(zero_low);
 
-    let (half, negate_result) = scalar.half_representative();
-    let mut representative = Zeroizing::new(half);
+    let mut representative = Zeroizing::new([0_u64; scalar::LIMB_COUNT]);
+    let negate_result = scalar.half_representative_into(&mut representative);
     let [low_word, ..] = *representative;
     let [low_byte, ..] = low_word.to_le_bytes();
     let is_even = (low_byte & 1) ^ 1;
@@ -658,14 +679,11 @@ fn mul_generator(scalar: &Scalar) -> Point {
         double(&mut output);
         // Every column sum `c_p` is odd and `|2*A_{p+1} +/- c_p| < n`, so `output` and
         // `selected` are never equal or opposite at any of the 42 steps.
-        add_affine_distinct(&selected, 0, 0, &mut output);
+        add_affine_distinct(&selected, &mut output);
     }
-    let [gx0, gx1, gx2, gx3, gy0, gy1, gy2, gy3] = comb_table::ODD_G_TABLE[0];
-    let neg_generator = Affine {
-        x_coordinate: field::from_words(&[gx0, gx1, gx2, gx3]),
-        y_coordinate: field::negate(&field::from_words(&[gy0, gy1, gy2, gy3])),
-    };
-    add_affine_distinct(&neg_generator, 0, is_even ^ 1, &mut output);
+    let mut adjusted = Zeroizing::new(Point::clone(&output));
+    add_affine_distinct(&NEG_GENERATOR, &mut adjusted);
+    conditional_assign(&adjusted, Choice::from_low_bit(is_even), &mut output);
     let negated_y = Zeroizing::new(field::negate(&output.y_coordinate));
     field::conditional_assign(&negated_y, negate_result, &mut output.y_coordinate);
     conditional_assign(&Point::INFINITY, is_zero, &mut output);
@@ -713,8 +731,11 @@ fn select_table(index: u8, negate_entry: u8) -> Affine {
     let mut selected = Zeroizing::new([0_u64; comb_table::ENTRY_WORDS]);
     // reason: the 32 entries take indices 0 to 31.
     for (entry, entry_index) in comb_table::COMB_TABLE.iter().zip(0_u8..COMB_ENTRIES) {
-        let matched = Choice::from_low_bit(equal_digit(index, entry_index));
-        *selected = timing::select(*entry, *selected, matched);
+        let mask = u64::from(timing::opaque(equal_digit(index, entry_index))).wrapping_neg();
+        // reason: both arrays hold `ENTRY_WORDS` words by their types.
+        for (target, source) in selected.iter_mut().zip(entry) {
+            *target ^= mask & (*target ^ *source);
+        }
     }
     let [x0, x1, x2, x3, y0, y1, y2, y3] = *selected;
     let x_coordinate = field::from_words(&[x0, x1, x2, x3]);
@@ -727,8 +748,8 @@ fn select_table(index: u8, negate_entry: u8) -> Affine {
 /// Returns 1 when `left` equals `right`, else 0, without a branch: the top bit of `x | -x` is
 /// zero exactly when x is zero.
 fn equal_digit(left: u8, right: u8) -> u8 {
-    let difference = u64::from(left ^ right);
-    let [low, ..] = (((difference | difference.wrapping_neg()) >> TOP_BIT_SHIFT) ^ 1).to_le_bytes();
+    let difference = u32::from(left ^ right);
+    let [low, ..] = (((difference | difference.wrapping_neg()) >> 31_u32) ^ 1).to_le_bytes();
     low
 }
 
@@ -743,6 +764,14 @@ mod tests {
     use vectors::table::Row;
 
     use super::*;
+
+    /// GLV endomorphism scalar `lambda` (`lambda^3 = 1 mod n`, `lambda * G = (beta * G.x, G.y)`).
+    const GLV_LAMBDA: [u64; scalar::LIMB_COUNT] = [
+        0xDF02_967C_1B23_BD72,
+        0x122E_22EA_2081_6678,
+        0xA526_1C02_8812_645A,
+        0x5363_AD4C_C05C_30E0,
+    ];
 
     /// The x coordinate of the generator G, least significant word first.
     const GENERATOR_X: [u64; 4] = [
@@ -783,9 +812,41 @@ mod tests {
         output
     }
 
-    fn added(left: &Point, right: &Affine, left_is_infinity: u8, right_is_infinity: u8) -> Point {
+    /// Returns `left + right` with branches on public coordinates, by the `add-2007-bl` formulas.
+    fn add_public(left: &Point, right: &Point) -> Point {
+        if is_infinity(left) {
+            return right.clone();
+        }
+        if is_infinity(right) {
+            return left.clone();
+        }
+        let z1z1 = field::square(&left.z_factor);
+        let z2z2 = field::square(&right.z_factor);
+        let x1_scaled = field::mul(&left.x_coordinate, &z2z2);
+        let x2_scaled = field::mul(&right.x_coordinate, &z1z1);
+        let y1_z2 = field::mul(&left.y_coordinate, &right.z_factor);
+        let y1_scaled = field::mul(&y1_z2, &z2z2);
+        let y2_z1 = field::mul(&right.y_coordinate, &left.z_factor);
+        let y2_scaled = field::mul(&y2_z1, &z1z1);
+        let x_difference = field::sub(&x2_scaled, &x1_scaled);
+        let y_difference = field::sub(&y2_scaled, &y1_scaled);
+        if field::is_zero(&x_difference) {
+            if !field::is_zero(&y_difference) {
+                return Point::INFINITY;
+            }
+            let mut doubled = left.clone();
+            double_public(&mut doubled);
+            return doubled;
+        }
+        let (x_coordinate, y_coordinate) =
+            combine(&x_difference, &y_difference, &x1_scaled, &y1_scaled);
+        let z1z2 = field::mul(&left.z_factor, &right.z_factor);
+        Point { x_coordinate, y_coordinate, z_factor: field::mul(&z1z2, &x_difference) }
+    }
+
+    fn added(left: &Point, right: &Affine) -> Point {
         let mut output = left.clone();
-        add_affine_distinct(right, left_is_infinity, right_is_infinity, &mut output);
+        add_affine_distinct(right, &mut output);
         output
     }
 
@@ -992,7 +1053,7 @@ mod tests {
         assert!(field::is_equivalent(&beta_cubed, &FieldElement::ONE));
         let mut lambda_bytes = [0_u8; 32];
         for (chunk, word) in
-            lambda_bytes.as_chunks_mut::<8>().0.iter_mut().zip(scalar::GLV_LAMBDA.iter().rev())
+            lambda_bytes.as_chunks_mut::<8>().0.iter_mut().zip(GLV_LAMBDA.iter().rev())
         {
             *chunk = word.to_be_bytes();
         }
@@ -1049,6 +1110,11 @@ mod tests {
         assert!(Point::mul_double_scalar_public(&zero, &zero, &GENERATOR).to_affine().is_none());
         let combined = Point::mul_double_scalar_public(&one, &one, &GENERATOR);
         assert_eq!(compressed(&combined), compressed(&mul_generator(&one.add(&one))));
+        let scaled_combined = Point::mul_double_scalar_public(&one, &one.add(&one), &scaled);
+        assert_eq!(
+            compressed(&scaled_combined),
+            compressed(&mul_generator(&one.add(&one).add(&one)))
+        );
     }
 
     #[test]
@@ -1067,14 +1133,12 @@ mod tests {
     }
 
     #[test]
-    fn affine_distinct_addition_selects_the_present_operand() {
+    fn affine_distinct_addition_matches_public_addition_and_neg_generator_matches_g() {
         let twice = doubled(&GENERATOR);
         let generator_affine = GENERATOR.to_affine().unwrap();
-        let sum = added(&twice, &generator_affine, 0, 0);
+        let sum = added(&twice, &generator_affine);
         assert_eq!(compressed(&sum), compressed(&add_public(&twice, &GENERATOR)));
-        let right_only = added(&Point::INFINITY, &generator_affine, 1, 0);
-        assert_eq!(compressed(&right_only), compressed(&GENERATOR));
-        let left_only = added(&twice, &generator_affine, 0, 1);
-        assert_eq!(compressed(&left_only), compressed(&twice));
+        assert!(field::is_equivalent(NEG_GENERATOR.x_coordinate(), &GENERATOR.x_coordinate));
+        assert!(field::is_zero(&field::add(NEG_GENERATOR.y_coordinate(), &GENERATOR.y_coordinate)));
     }
 }

@@ -69,3 +69,29 @@ pub(crate) const fn truncate_u64_to_u32(value: u64) -> u32 {
     let low = value as u32;
     low
 }
+
+/// The low signed 32 bits of `value`.
+#[inline]
+pub(crate) const fn truncate_i64_to_i32(value: i64) -> i32 {
+    truncate_u64_to_u32(value.cast_unsigned()).cast_signed()
+}
+
+/// The low 16 bits of `value`.
+#[inline]
+pub(crate) const fn truncate_u32_to_u16(value: u32) -> u16 {
+    let [byte0, byte1, ..] = value.to_le_bytes();
+    u16::from_le_bytes([byte0, byte1])
+}
+
+/// The low 8 bits of `value`.
+#[inline]
+pub(crate) const fn truncate_u32_to_u8(value: u32) -> u8 {
+    let [byte0, ..] = value.to_le_bytes();
+    byte0
+}
+
+/// The low signed 8 bits of `value`.
+#[inline]
+pub(crate) const fn truncate_u32_to_i8(value: u32) -> i8 {
+    truncate_u32_to_u8(value).cast_signed()
+}

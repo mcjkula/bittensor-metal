@@ -1,7 +1,13 @@
-//! 31-bit prime modular arithmetic, RNS primes, and prime-modulus NTT for Falcon keygen.
+//! 31-bit prime modular arithmetic, RNS primes, and fused radix-4 prime-modulus NTT for Falcon
+//! keygen.
+
+use crate::cast;
 
 /// Maximum logarithmic Falcon degree supported by the 2048-th roots in [`PRIMES`].
 const MAX_LOGN: u32 = 10;
+
+/// Number of twiddle roots consumed by one radix-4 NTT butterfly (`root0`, `root1`, `root2`).
+const RADIX4_ROOTS: usize = 3;
 
 /// Bit-reversal of a 10-bit index (`0..1024`), replacing a 2 KB lookup table with `reverse_bits`.
 #[inline]
@@ -15,13 +21,6 @@ pub(crate) fn rev10(index: usize) -> usize {
 #[inline]
 pub(crate) const fn tbmask(word: u32) -> u32 {
     (word.cast_signed() >> 31).cast_unsigned()
-}
-
-/// Extracts the low 32 bits of a `u64`.
-#[inline]
-const fn low_u32(value: u64) -> u32 {
-    let [b0, b1, b2, b3, ..] = value.to_le_bytes();
-    u32::from_le_bytes([b0, b1, b2, b3])
 }
 
 /// Reduces a signed integer in `[-(prime - 1), prime - 1]` into `[0, prime - 1]`.
@@ -81,9 +80,10 @@ pub(crate) const fn mp_half(value: u32, prime: u32) -> u32 {
 #[inline]
 pub(crate) fn mp_mmul(left: u32, right: u32, prime: u32, p0i: u32) -> u32 {
     let prod = u64::from(left).wrapping_mul(u64::from(right));
-    let factor = low_u32(prod).wrapping_mul(p0i);
-    let reduced =
-        low_u32(prod.wrapping_add(u64::from(factor).wrapping_mul(u64::from(prime))) >> 32);
+    let factor = cast::truncate_u64_to_u32(prod).wrapping_mul(p0i);
+    let reduced = cast::truncate_u64_to_u32(
+        prod.wrapping_add(u64::from(factor).wrapping_mul(u64::from(prime))) >> 32,
+    );
     let diff = reduced.wrapping_sub(prime);
     diff.wrapping_add(prime & tbmask(diff))
 }
@@ -159,29 +159,33 @@ pub(crate) const FIRST_PRIME: SmallPrime = SmallPrime {
     crt_inv: 20478,
 };
 
+/// Derives the inverse NTT root table `igm` from the forward table `gm` via
+/// `igm[m + i] = mp_half(prime - gm[2 * m - 1 - i], prime)` and `igm[0] = mp_half(gm[0], prime)`.
+pub(crate) fn mp_igm_from_gm(logn: u32, prime: u32, gm: &[u32], igm: &mut [u32]) {
+    if let (Some(dst0), Some(&src0)) = (igm.first_mut(), gm.first()) {
+        *dst0 = mp_half(src0, prime);
+    }
+    let degree = 1_usize.wrapping_shl(logn);
+    let mut layer_size: usize = 1;
+    // Bound: `layer_size` doubles each pass from `1` up to `degree / 2`.
+    while layer_size < degree {
+        let end = layer_size.wrapping_shl(1);
+        if let (Some(target), Some(source)) =
+            (igm.get_mut(layer_size..end), gm.get(layer_size..end))
+        {
+            // reason: `target` and `source` both have length `layer_size`.
+            for (slot, &fwd) in target.iter_mut().zip(source.iter().rev()) {
+                *slot = mp_half(prime.wrapping_sub(fwd), prime);
+            }
+        }
+        layer_size = end;
+    }
+}
+
 /// Builds both forward (`gm`) and inverse (`igm`) NTT root tables for `logn` (`0..=10`).
 pub(crate) fn mp_mkgmigm(logn: u32, spec: &SmallPrime, gm: &mut [u32], igm: &mut [u32]) {
-    let mut root = spec.root;
-    let mut inv_root = spec.inv_root;
-    for _ in logn..MAX_LOGN {
-        root = mp_mmul(root, root, spec.prime, spec.p0i);
-        inv_root = mp_mmul(inv_root, inv_root, spec.prime, spec.p0i);
-    }
-    let shift = MAX_LOGN.wrapping_sub(logn);
-    let mut fwd = mp_r(spec.prime);
-    let mut inv = mp_hr(spec.prime);
-    let degree = 1_usize.wrapping_shl(logn);
-    for index in 0..degree {
-        let slot_index = rev10(index.wrapping_shl(shift));
-        if let Some(slot) = gm.get_mut(slot_index) {
-            *slot = fwd;
-        }
-        if let Some(slot) = igm.get_mut(slot_index) {
-            *slot = inv;
-        }
-        fwd = mp_mmul(fwd, root, spec.prime, spec.p0i);
-        inv = mp_mmul(inv, inv_root, spec.prime, spec.p0i);
-    }
+    mp_mkgm(logn, spec, gm);
+    mp_igm_from_gm(logn, spec.prime, gm, igm);
 }
 
 /// Builds the forward NTT root table `gm` for `logn` (`0..=10`).
@@ -220,60 +224,264 @@ pub(crate) fn mp_mkigm(logn: u32, spec: &SmallPrime, igm: &mut [u32]) {
     }
 }
 
-/// Applies forward NTT modulo `spec.prime` in place on `poly` (`2^logn` elements).
+/// Applies one radix-2 forward NTT butterfly modulo `spec.prime`.
+#[inline]
+fn forward_radix2_butterfly(s0: &mut u32, s1: &mut u32, root: u32, spec: &SmallPrime) {
+    let first = *s0;
+    let second = mp_mmul(*s1, root, spec.prime, spec.p0i);
+    *s0 = mp_add(first, second, spec.prime);
+    *s1 = mp_sub(first, second, spec.prime);
+}
+
+/// Applies one radix-4 forward NTT butterfly modulo `spec.prime`.
+#[inline]
+fn forward_radix4_butterfly(
+    s0: &mut u32,
+    s1: &mut u32,
+    s2: &mut u32,
+    s3: &mut u32,
+    roots: [u32; RADIX4_ROOTS],
+    spec: &SmallPrime,
+) {
+    let [root0, root1, root2] = roots;
+    let prime = spec.prime;
+    let p0i = spec.p0i;
+    let v0 = *s0;
+    let v1 = *s1;
+    let t2 = mp_mmul(*s2, root0, prime, p0i);
+    let t3 = mp_mmul(*s3, root0, prime, p0i);
+    let b0 = mp_add(v0, t2, prime);
+    let b2 = mp_sub(v0, t2, prime);
+    let b1 = mp_mmul(mp_add(v1, t3, prime), root1, prime, p0i);
+    let b3 = mp_mmul(mp_sub(v1, t3, prime), root2, prime, p0i);
+    *s0 = mp_add(b0, b1, prime);
+    *s1 = mp_sub(b0, b1, prime);
+    *s2 = mp_add(b2, b3, prime);
+    *s3 = mp_sub(b2, b3, prime);
+}
+
+/// Applies one radix-2 forward NTT layer modulo `spec.prime`.
+fn forward_radix2_layer(
+    poly: &mut [u32],
+    gm: &[u32],
+    blocks: usize,
+    half_span: usize,
+    spec: &SmallPrime,
+) {
+    if half_span == 1 {
+        let (pairs, _) = poly.as_chunks_mut::<2>();
+        let Some(roots) = gm.get(blocks..blocks.wrapping_shl(1)) else { return };
+        // reason: `pairs` and `roots` both have length `blocks`.
+        for ([s0, s1], &root) in pairs.iter_mut().zip(roots) {
+            forward_radix2_butterfly(s0, s1, root, spec);
+        }
+        return;
+    }
+    let span = half_span.wrapping_shl(1);
+    for block in 0..blocks {
+        let root = gm.get(block.wrapping_add(blocks)).copied().unwrap_or(0);
+        let base = block.wrapping_mul(span);
+        let Some(slice) = poly.get_mut(base..base.wrapping_add(span)) else { return };
+        let Some((left_half, right_half)) = slice.split_at_mut_checked(half_span) else { return };
+        // reason: both halves have length `half_span`.
+        for (left_slot, right_slot) in left_half.iter_mut().zip(right_half.iter_mut()) {
+            forward_radix2_butterfly(left_slot, right_slot, root, spec);
+        }
+    }
+}
+
+/// Applies two fused radix-2 forward NTT layers (one radix-4 pass) modulo `spec.prime`.
+fn forward_radix4_layer(
+    poly: &mut [u32],
+    gm: &[u32],
+    blocks: usize,
+    quarter_span: usize,
+    spec: &SmallPrime,
+) {
+    let twice_blocks = blocks.wrapping_shl(1);
+    if quarter_span == 1 {
+        let (quads, _) = poly.as_chunks_mut::<4>();
+        let Some(roots0) = gm.get(blocks..twice_blocks) else { return };
+        let Some(roots12_slice) = gm.get(twice_blocks..twice_blocks.wrapping_shl(1)) else {
+            return;
+        };
+        let (roots12, _) = roots12_slice.as_chunks::<2>();
+        // reason: `quads`, `roots0`, and `roots12` all have length `blocks`.
+        for (([s0, s1, s2, s3], &root0), &[root1, root2]) in
+            quads.iter_mut().zip(roots0).zip(roots12)
+        {
+            forward_radix4_butterfly(s0, s1, s2, s3, [root0, root1, root2], spec);
+        }
+        return;
+    }
+    let span = quarter_span.wrapping_shl(2);
+    for block in 0..blocks {
+        let root0 = gm.get(block.wrapping_add(blocks)).copied().unwrap_or(0);
+        let root1 = gm.get(twice_blocks.wrapping_add(block.wrapping_shl(1))).copied().unwrap_or(0);
+        let root2 = gm
+            .get(twice_blocks.wrapping_add(block.wrapping_shl(1)).wrapping_add(1))
+            .copied()
+            .unwrap_or(0);
+        let base = block.wrapping_mul(span);
+        let Some(slice) = poly.get_mut(base..base.wrapping_add(span)) else { return };
+        let Some((q0, rest)) = slice.split_at_mut_checked(quarter_span) else { return };
+        let Some((q1, rest)) = rest.split_at_mut_checked(quarter_span) else { return };
+        let Some((q2, q3)) = rest.split_at_mut_checked(quarter_span) else { return };
+        // reason: all four quarters have length `quarter_span`.
+        for ((s0, s1), (s2, s3)) in q0.iter_mut().zip(q1).zip(q2.iter_mut().zip(q3)) {
+            forward_radix4_butterfly(s0, s1, s2, s3, [root0, root1, root2], spec);
+        }
+    }
+}
+
+/// Applies fused radix-4 forward NTT modulo `spec.prime` in place on `poly` (`2^logn` elements).
 pub(crate) fn mp_ntt(logn: u32, poly: &mut [u32], gm: &[u32], spec: &SmallPrime) {
     if logn == 0 {
         return;
     }
+    let mut layer: u32 = 0;
     let mut span = 1_usize.wrapping_shl(logn);
-    for layer in 0..logn {
+    // Bound: each pass advances `layer` by 2 until at most 1 layer remains.
+    while layer.wrapping_add(2) <= logn {
         let blocks = 1_usize.wrapping_shl(layer);
-        let half_span = span >> 1_u32;
-        for block in 0..blocks {
-            let root = gm.get(block.wrapping_add(blocks)).copied().unwrap_or(0);
-            let base = block.wrapping_mul(span);
-            let Some(slice) = poly.get_mut(base..base.wrapping_add(span)) else { return };
-            let Some((left_half, right_half)) = slice.split_at_mut_checked(half_span) else {
-                return;
-            };
-            // reason: both halves have length `half_span`.
-            for (left_slot, right_slot) in left_half.iter_mut().zip(right_half.iter_mut()) {
-                let first = *left_slot;
-                let second = mp_mmul(*right_slot, root, spec.prime, spec.p0i);
-                *left_slot = mp_add(first, second, spec.prime);
-                *right_slot = mp_sub(first, second, spec.prime);
-            }
-        }
-        span = half_span;
+        let quarter_span = span >> 2_u32;
+        forward_radix4_layer(poly, gm, blocks, quarter_span, spec);
+        span = quarter_span;
+        layer = layer.wrapping_add(2);
+    }
+    if layer < logn {
+        let blocks = 1_usize.wrapping_shl(layer);
+        forward_radix2_layer(poly, gm, blocks, span >> 1_u32, spec);
     }
 }
 
-/// Applies inverse NTT modulo `spec.prime` in place on `poly` (`2^logn` elements).
+/// Applies one radix-2 inverse NTT butterfly modulo `spec.prime`.
+#[inline]
+fn inverse_radix2_butterfly(s0: &mut u32, s1: &mut u32, root: u32, spec: &SmallPrime) {
+    let first = *s0;
+    let second = *s1;
+    *s0 = mp_half(mp_add(first, second, spec.prime), spec.prime);
+    *s1 = mp_mmul(mp_sub(first, second, spec.prime), root, spec.prime, spec.p0i);
+}
+
+/// Applies one radix-4 inverse NTT butterfly modulo `spec.prime`.
+#[inline]
+fn inverse_radix4_butterfly(
+    s0: &mut u32,
+    s1: &mut u32,
+    s2: &mut u32,
+    s3: &mut u32,
+    roots: [u32; RADIX4_ROOTS],
+    spec: &SmallPrime,
+) {
+    let [root0, root1, root2] = roots;
+    let prime = spec.prime;
+    let p0i = spec.p0i;
+    let v0 = *s0;
+    let v1 = *s1;
+    let v2 = *s2;
+    let v3 = *s3;
+    let a0 = mp_half(mp_add(v0, v1, prime), prime);
+    let a1 = mp_mmul(mp_sub(v0, v1, prime), root1, prime, p0i);
+    let a2 = mp_half(mp_add(v2, v3, prime), prime);
+    let a3 = mp_mmul(mp_sub(v2, v3, prime), root2, prime, p0i);
+    *s0 = mp_half(mp_add(a0, a2, prime), prime);
+    *s2 = mp_mmul(mp_sub(a0, a2, prime), root0, prime, p0i);
+    *s1 = mp_half(mp_add(a1, a3, prime), prime);
+    *s3 = mp_mmul(mp_sub(a1, a3, prime), root0, prime, p0i);
+}
+
+/// Applies one radix-2 inverse NTT layer modulo `spec.prime`.
+fn inverse_radix2_layer(
+    poly: &mut [u32],
+    igm: &[u32],
+    blocks: usize,
+    half_span: usize,
+    spec: &SmallPrime,
+) {
+    if half_span == 1 {
+        let (pairs, _) = poly.as_chunks_mut::<2>();
+        let Some(roots) = igm.get(blocks..blocks.wrapping_shl(1)) else { return };
+        // reason: `pairs` and `roots` both have length `blocks`.
+        for ([s0, s1], &root) in pairs.iter_mut().zip(roots) {
+            inverse_radix2_butterfly(s0, s1, root, spec);
+        }
+        return;
+    }
+    let span = half_span.wrapping_shl(1);
+    for block in 0..blocks {
+        let root = igm.get(block.wrapping_add(blocks)).copied().unwrap_or(0);
+        let base = block.wrapping_mul(span);
+        let Some(slice) = poly.get_mut(base..base.wrapping_add(span)) else { return };
+        let Some((left_half, right_half)) = slice.split_at_mut_checked(half_span) else { return };
+        // reason: both halves have length `half_span`.
+        for (left_slot, right_slot) in left_half.iter_mut().zip(right_half.iter_mut()) {
+            inverse_radix2_butterfly(left_slot, right_slot, root, spec);
+        }
+    }
+}
+
+/// Applies two fused radix-2 inverse NTT layers (one radix-4 pass) modulo `spec.prime`.
+fn inverse_radix4_layer(
+    poly: &mut [u32],
+    igm: &[u32],
+    outer_blocks: usize,
+    quarter_span: usize,
+    spec: &SmallPrime,
+) {
+    let inner_blocks = outer_blocks.wrapping_shl(1);
+    if quarter_span == 1 {
+        let (quads, _) = poly.as_chunks_mut::<4>();
+        let Some(roots0) = igm.get(outer_blocks..inner_blocks) else { return };
+        let Some(roots12_slice) = igm.get(inner_blocks..inner_blocks.wrapping_shl(1)) else {
+            return;
+        };
+        let (roots12, _) = roots12_slice.as_chunks::<2>();
+        // reason: `quads`, `roots0`, and `roots12` all have length `outer_blocks`.
+        for (([s0, s1, s2, s3], &root0), &[root1, root2]) in
+            quads.iter_mut().zip(roots0).zip(roots12)
+        {
+            inverse_radix4_butterfly(s0, s1, s2, s3, [root0, root1, root2], spec);
+        }
+        return;
+    }
+    let span = quarter_span.wrapping_shl(2);
+    for block in 0..outer_blocks {
+        let root1 = igm.get(inner_blocks.wrapping_add(block.wrapping_shl(1))).copied().unwrap_or(0);
+        let root2 = igm
+            .get(inner_blocks.wrapping_add(block.wrapping_shl(1)).wrapping_add(1))
+            .copied()
+            .unwrap_or(0);
+        let root0 = igm.get(block.wrapping_add(outer_blocks)).copied().unwrap_or(0);
+        let base = block.wrapping_mul(span);
+        let Some(slice) = poly.get_mut(base..base.wrapping_add(span)) else { return };
+        let Some((q0, rest)) = slice.split_at_mut_checked(quarter_span) else { return };
+        let Some((q1, rest)) = rest.split_at_mut_checked(quarter_span) else { return };
+        let Some((q2, q3)) = rest.split_at_mut_checked(quarter_span) else { return };
+        // reason: all four quarters have length `quarter_span`.
+        for ((s0, s1), (s2, s3)) in q0.iter_mut().zip(q1).zip(q2.iter_mut().zip(q3)) {
+            inverse_radix4_butterfly(s0, s1, s2, s3, [root0, root1, root2], spec);
+        }
+    }
+}
+
+/// Applies fused radix-4 inverse NTT modulo `spec.prime` in place on `poly` (`2^logn` elements).
 pub(crate) fn mp_intt(logn: u32, poly: &mut [u32], igm: &[u32], spec: &SmallPrime) {
     if logn == 0 {
         return;
     }
-    let mut half_span: usize = 1;
-    for layer in 0..logn {
+    let mut layer: u32 = 0;
+    let mut quarter_span: usize = 1;
+    // Bound: each pass advances `layer` by 2 until at most 1 layer remains.
+    while layer.wrapping_add(2) <= logn {
+        let outer_blocks = 1_usize.wrapping_shl(logn.wrapping_sub(2).wrapping_sub(layer));
+        inverse_radix4_layer(poly, igm, outer_blocks, quarter_span, spec);
+        quarter_span = quarter_span.wrapping_shl(2);
+        layer = layer.wrapping_add(2);
+    }
+    if layer < logn {
         let blocks = 1_usize.wrapping_shl(logn.wrapping_sub(1).wrapping_sub(layer));
-        let span = half_span.wrapping_shl(1);
-        for block in 0..blocks {
-            let root = igm.get(block.wrapping_add(blocks)).copied().unwrap_or(0);
-            let base = block.wrapping_mul(span);
-            let Some(slice) = poly.get_mut(base..base.wrapping_add(span)) else { return };
-            let Some((left_half, right_half)) = slice.split_at_mut_checked(half_span) else {
-                return;
-            };
-            // reason: both halves have length `half_span`.
-            for (left_slot, right_slot) in left_half.iter_mut().zip(right_half.iter_mut()) {
-                let first = *left_slot;
-                let second = *right_slot;
-                *left_slot = mp_half(mp_add(first, second, spec.prime), spec.prime);
-                *right_slot =
-                    mp_mmul(mp_sub(first, second, spec.prime), root, spec.prime, spec.p0i);
-            }
-        }
-        half_span = span;
+        inverse_radix2_layer(poly, igm, blocks, quarter_span, spec);
     }
 }
 

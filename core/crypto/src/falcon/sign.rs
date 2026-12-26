@@ -1,9 +1,10 @@
 //! Link-isolated Falcon signing (`sign_dyn`, `HASH_ID_ORIGINAL_FALCON`) with self-check verify.
 
-use zeroize::Zeroize as _;
+use zeroize::Zeroizing;
 
+use crate::cast;
 use crate::falcon::fpr::Fpr;
-use crate::falcon::sampler::{self, Sampler};
+use crate::falcon::sampler::Sampler;
 use crate::falcon::{codec, fft, mq, verify};
 use crate::hash::keccak::{KeccakReader, RATE_256, Shake256};
 
@@ -83,27 +84,6 @@ pub(crate) enum SignFailure {
     InvalidSecretKey,
     /// Post-sign signature verification self-check did not match.
     SelfCheckMismatch,
-}
-
-/// Extracts the low signed 16-bit integer from an `i64`.
-#[inline]
-const fn low_i16_from_i64(value: i64) -> i16 {
-    let [b0, b1, ..] = value.to_le_bytes();
-    i16::from_le_bytes([b0, b1])
-}
-
-/// Extracts the low signed 16-bit integer from an `i32`.
-#[inline]
-const fn low_i16_from_i32(value: i32) -> i16 {
-    let [b0, b1, ..] = value.to_le_bytes();
-    i16::from_le_bytes([b0, b1])
-}
-
-/// Extracts the low signed 32-bit integer from an `i64`.
-#[inline]
-const fn low_i32(value: i64) -> i32 {
-    let [b0, b1, b2, b3, ..] = value.to_le_bytes();
-    i32::from_le_bytes([b0, b1, b2, b3])
 }
 
 /// Decodes a secret key into `polys` (`[f, g, F, G]`, `4 * N` bytes) and optionally encodes the
@@ -190,59 +170,113 @@ fn compute_basis(logn: u32, polys: &[i8], flr: &mut [Fpr]) {
     fft::poly_neg(b11);
 }
 
+/// Transforms `[b00, b01, b10, b11, hm_fft]` in place into `[g00, g01, g11, t0, t1]` in one pass
+/// with zero polynomial copies.
+fn fuse_gram_and_target(logn: u32, flr: &mut [Fpr]) {
+    let degree = 1_usize.wrapping_shl(logn);
+    let half = degree >> 1_u32;
+    let Some((s0, rest)) = flr.split_at_mut_checked(degree) else { return };
+    let Some((s1, rest)) = rest.split_at_mut_checked(degree) else { return };
+    let Some((s2, rest)) = rest.split_at_mut_checked(degree) else { return };
+    let Some((s3, rest)) = rest.split_at_mut_checked(degree) else { return };
+    let Some(s4) = rest.get_mut(..degree) else { return };
+
+    let Some((b00_re, b00_im)) = s0.split_at_mut_checked(half) else { return };
+    let Some((b01_re, b01_im)) = s1.split_at_mut_checked(half) else { return };
+    let Some((b10_re, b10_im)) = s2.split_at_mut_checked(half) else { return };
+    let Some((b11_re, b11_im)) = s3.split_at_mut_checked(half) else { return };
+    let Some((hm_re, hm_im)) = s4.split_at_mut_checked(half) else { return };
+    let neg_inv_q = INV_Q.neg();
+
+    // reason: all ten half-degree slices have length `half`.
+    for (((r00, i00), (r01, i01)), (((r10, i10), (r11, i11)), (rhm, ihm))) in
+        b00_re.iter_mut().zip(b00_im).zip(b01_re.iter_mut().zip(b01_im)).zip(
+            b10_re
+                .iter_mut()
+                .zip(b10_im)
+                .zip(b11_re.iter_mut().zip(b11_im))
+                .zip(hm_re.iter_mut().zip(hm_im)),
+        )
+    {
+        let (b00r, b00i) = (*r00, *i00);
+        let (b01r, b01i) = (*r01, *i01);
+        let (b10r, b10i) = (*r10, *i10);
+        let (b11r, b11i) = (*r11, *i11);
+        let (hmr, hmi) = (*rhm, *ihm);
+
+        *r00 = b00r.square().add(b00i.square()).add(b01r.square().add(b01i.square()));
+        *i00 = Fpr::ZERO;
+
+        let (p0_re, p0_im) = fft::flc_mul(b00r, b00i, b10r, b10i.neg());
+        let (p1_re, p1_im) = fft::flc_mul(b01r, b01i, b11r, b11i.neg());
+        *r01 = p1_re.add(p0_re);
+        *i01 = p1_im.add(p0_im);
+
+        *r10 = b10r.square().add(b10i.square()).add(b11r.square().add(b11i.square()));
+        *i10 = Fpr::ZERO;
+
+        let (t0_re, t0_im) = fft::flc_mul(hmr, hmi, b11r, b11i);
+        *r11 = t0_re.mul(INV_Q);
+        *i11 = t0_im.mul(INV_Q);
+
+        let (t1_re, t1_im) = fft::flc_mul(hmr, hmi, b01r, b01i);
+        *rhm = t1_re.mul(neg_inv_q);
+        *ihm = t1_im.mul(neg_inv_q);
+    }
+}
+
 /// Builds the Gram matrix `[g00, g01, g11, t0, t1]` in `flr[0..5*N]` from `polys` and `hm`.
 fn build_gram_and_target(logn: u32, polys: &[i8], hm: &[u16], flr: &mut [Fpr]) {
     let degree = 1_usize.wrapping_shl(logn);
     compute_basis(logn, polys, flr);
-
-    // Compute Gram matrix in `flr[0..3*N]` while preserving `b11` at `3*N` and `b01` at `4*N`.
-    if let Some((b00, work)) = flr.split_at_mut_checked(degree)
-        && let Some((b01, work)) = work.split_at_mut_checked(degree)
-        && let Some((b10, work)) = work.split_at_mut_checked(degree)
-        && let Some((b11, work)) = work.split_at_mut_checked(degree)
-        && let Some((t0, rest)) = work.split_at_mut_checked(degree)
-        && let Some(t1) = rest.get_mut(..degree)
-    {
-        copy_slice(t0, b01);
-        fft::poly_mulownadj(logn, t0);
-        copy_slice(t1, b00);
-        fft::poly_muladj(logn, t1, b10);
-        fft::poly_mulownadj(logn, b00);
-        fft::poly_add(b00, t0);
-        copy_slice(t0, b01);
-        fft::poly_muladj(logn, b01, b11);
-        fft::poly_add(b01, t1);
-        fft::poly_mulownadj(logn, b10);
-        copy_slice(t1, b11);
-        fft::poly_mulownadj(logn, t1);
-        fft::poly_add(b10, t1);
-    }
-
-    // Build target `(t0, t1) = (hm * b11 / q, -hm * b01 / q)` into `flr[5*N..7*N]`, then move to
-    // `flr[3*N..5*N]`.
-    if let Some(after_gram) = flr.get_mut(degree.wrapping_mul(3)..)
-        && let Some((b11, rest)) = after_gram.split_at_mut_checked(degree)
-        && let Some((b01, rest)) = rest.split_at_mut_checked(degree)
-        && let Some((t0, rest)) = rest.split_at_mut_checked(degree)
-        && let Some(t1) = rest.get_mut(..degree)
-    {
-        // reason: `t0` and `hm` both have length `degree`.
-        for (slot, &coeff) in t0.iter_mut().zip(hm) {
+    if let Some(hm_fft) = flr.get_mut(degree.wrapping_mul(4)..degree.wrapping_mul(5)) {
+        // reason: `hm_fft` and `hm` both have length `degree`.
+        for (slot, &coeff) in hm_fft.iter_mut().zip(hm) {
             *slot = Fpr::from_i32(i32::from(coeff));
         }
-        fft::fft(logn, t0);
-        copy_slice(t1, t0);
-        fft::poly_mul(logn, t1, b01);
-        fft::poly_mulconst(t1, INV_Q.neg());
-        fft::poly_mul(logn, t0, b11);
-        fft::poly_mulconst(t0, INV_Q);
+        fft::fft(logn, hm_fft);
     }
-    sampler::copy_disjoint(
-        flr,
-        degree.wrapping_mul(5),
-        degree.wrapping_mul(3),
-        degree.wrapping_mul(2),
-    );
+    fuse_gram_and_target(logn, flr);
+}
+
+/// Maps `(t0, t1)` in place by basis `B = [[b00, b01], [b10, b11]]` in one fused pass.
+fn fuse_basis_apply(logn: u32, t0: &mut [Fpr], t1: &mut [Fpr], basis: &[Fpr]) {
+    let degree = 1_usize.wrapping_shl(logn);
+    let half = degree >> 1_u32;
+    let Some((b00, rest)) = basis.split_at_checked(degree) else { return };
+    let Some((b01, rest)) = rest.split_at_checked(degree) else { return };
+    let Some((b10, rest)) = rest.split_at_checked(degree) else { return };
+    let Some(b11) = rest.get(..degree) else { return };
+
+    let Some((t0_re, t0_im)) = t0.split_at_mut_checked(half) else { return };
+    let Some((t1_re, t1_im)) = t1.split_at_mut_checked(half) else { return };
+    let Some((b00_re, b00_im)) = b00.split_at_checked(half) else { return };
+    let Some((b01_re, b01_im)) = b01.split_at_checked(half) else { return };
+    let Some((b10_re, b10_im)) = b10.split_at_checked(half) else { return };
+    let Some((b11_re, b11_im)) = b11.split_at_checked(half) else { return };
+
+    // reason: all twelve half-degree slices have length `half`.
+    for (((z0r, z0i), (z1r, z1i)), (((&r00, &i00), (&r01, &i01)), ((&r10, &i10), (&r11, &i11)))) in
+        t0_re.iter_mut().zip(t0_im).zip(t1_re.iter_mut().zip(t1_im)).zip(
+            b00_re
+                .iter()
+                .zip(b00_im)
+                .zip(b01_re.iter().zip(b01_im))
+                .zip(b10_re.iter().zip(b10_im).zip(b11_re.iter().zip(b11_im))),
+        )
+    {
+        let (a_re, a_im) = (*z0r, *z0i);
+        let (b_re, b_im) = (*z1r, *z1i);
+        let (p00_re, p00_im) = fft::flc_mul(a_re, a_im, r00, i00);
+        let (p10_re, p10_im) = fft::flc_mul(b_re, b_im, r10, i10);
+        *z0r = p00_re.add(p10_re);
+        *z0i = p00_im.add(p10_im);
+
+        let (p11_re, p11_im) = fft::flc_mul(b_re, b_im, r11, i11);
+        let (p01_re, p01_im) = fft::flc_mul(a_re, a_im, r01, i01);
+        *z1r = p11_re.add(p01_re);
+        *z1i = p11_im.add(p01_im);
+    }
 }
 
 /// Finishes one signing attempt after `ffsamp_fft`: maps `(t0, t1)` through basis `B`, checks
@@ -256,29 +290,12 @@ fn finish_sign_attempt(
     sig_body: &mut [u8],
 ) -> bool {
     let degree = 1_usize.wrapping_shl(logn);
-    sampler::copy_disjoint(flr, degree.wrapping_mul(4), degree.wrapping_mul(5), degree);
-    sampler::copy_disjoint(flr, degree.wrapping_mul(3), degree.wrapping_mul(4), degree);
-    compute_basis(logn, polys, flr);
+    let Some((_, tail)) = flr.split_at_mut_checked(degree.wrapping_mul(3)) else { return false };
+    let Some((t0, tail)) = tail.split_at_mut_checked(degree) else { return false };
+    let Some((t1, basis)) = tail.split_at_mut_checked(degree) else { return false };
 
-    let Some((b00, work)) = flr.split_at_mut_checked(degree) else { return false };
-    let Some((b01, work)) = work.split_at_mut_checked(degree) else { return false };
-    let Some((b10, work)) = work.split_at_mut_checked(degree) else { return false };
-    let Some((b11, work)) = work.split_at_mut_checked(degree) else { return false };
-    let Some((t0, work)) = work.split_at_mut_checked(degree) else { return false };
-    let Some((t1, work)) = work.split_at_mut_checked(degree) else { return false };
-    let Some((tx, rest)) = work.split_at_mut_checked(degree) else { return false };
-    let Some(ty) = rest.get_mut(..degree) else { return false };
-
-    copy_slice(tx, t0);
-    copy_slice(ty, t1);
-    fft::poly_mul(logn, tx, b00);
-    fft::poly_mul(logn, ty, b10);
-    fft::poly_add(tx, ty);
-    copy_slice(ty, t0);
-    fft::poly_mul(logn, ty, b01);
-    copy_slice(t0, tx);
-    fft::poly_mul(logn, t1, b11);
-    fft::poly_add(t1, ty);
+    compute_basis(logn, polys, basis);
+    fuse_basis_apply(logn, t0, t1, basis);
     fft::ifft(logn, t0);
     fft::ifft(logn, t1);
 
@@ -288,14 +305,16 @@ fn finish_sign_attempt(
     let mut overflow: u32 = 0;
     // reason: `hm` and `t0` both have length `degree`.
     for (&hm_coeff, &t0_coeff) in hm.iter().zip(t0.iter()) {
-        let diff = i32::from(hm_coeff).wrapping_sub(low_i32(t0_coeff.rint()));
-        let centered = i32::from(low_i16_from_i32(diff));
+        let diff = i32::from(hm_coeff).wrapping_sub(cast::truncate_i64_to_i32(t0_coeff.rint()));
+        let centered = i32::from(cast::truncate_u32_to_u16(diff.cast_unsigned()).cast_signed());
         norm_sq = norm_sq.wrapping_add(centered.wrapping_mul(centered).cast_unsigned());
         overflow |= norm_sq;
     }
     // reason: `s2_u16` and `t1` both have length `degree`.
     for (slot, &t1_coeff) in s2_u16.iter_mut().zip(t1.iter()) {
-        let coeff = low_i16_from_i64(t1_coeff.rint().wrapping_neg());
+        let neg_rint = t1_coeff.rint().wrapping_neg();
+        let coeff = cast::truncate_u32_to_u16(cast::truncate_u64_to_u32(neg_rint.cast_unsigned()))
+            .cast_signed();
         let coeff_i32 = i32::from(coeff);
         norm_sq = norm_sq.wrapping_add(coeff_i32.wrapping_mul(coeff_i32).cast_unsigned());
         overflow |= norm_sq;
@@ -308,25 +327,13 @@ fn finish_sign_attempt(
     codec::comp_encode_u16_bits(s2_u16, sig_body)
 }
 
-/// Copies `source` into equal-length `target`.
-#[inline]
-fn copy_slice(target: &mut [Fpr], source: &[Fpr]) {
-    // reason: callers pass equal-degree slices of length `2^logn`.
-    for (slot, &item) in target.iter_mut().zip(source) {
-        *slot = item;
-    }
-}
-
 /// Writes the padded signature header and 40-byte nonce into `signature`.
 fn write_signature_prefix(logn: u32, nonce: &[u8; verify::NONCE_BYTES], signature: &mut [u8]) {
     let logn_byte = u8::try_from(logn).unwrap_or(0);
-    if let Some(head) = signature.first_mut() {
+    if let Some((head, rest)) = signature.split_first_mut() {
         *head = SIGNATURE_HEADER_BASE | logn_byte;
-    }
-    if let Some(nonce_slot) = signature.get_mut(1..1 + verify::NONCE_BYTES) {
-        // reason: both slices have length `verify::NONCE_BYTES`.
-        for (slot, &byte) in nonce_slot.iter_mut().zip(nonce) {
-            *slot = byte;
+        if let Some(nonce_slot) = rest.first_chunk_mut::<{ verify::NONCE_BYTES }>() {
+            *nonce_slot = *nonce;
         }
     }
 }
@@ -354,10 +361,10 @@ pub(crate) fn original_core(
     }
 
     let mut signed = false;
-    let mut sampler_seed = [0_u8; SAMPLER_SEED_BYTES];
+    let mut sampler_seed = Zeroizing::new([0_u8; SAMPLER_SEED_BYTES]);
     for _ in 0..MAX_SIGN_ATTEMPTS {
-        stream.squeeze(&mut sampler_seed);
-        let mut samp = Sampler::new(logn, &sampler_seed);
+        stream.squeeze(&mut *sampler_seed);
+        let mut samp = Sampler::new(logn, &*sampler_seed);
         if let Some(hm_ref) = work.u16s.get(..degree) {
             build_gram_and_target(logn, work.polys, hm_ref, work.flr);
         }
@@ -378,7 +385,7 @@ pub(crate) fn original_core(
             break;
         }
     }
-    sampler_seed.zeroize();
+    drop(sampler_seed);
     if !signed {
         return Err(SignFailure::AttemptLimitExceeded);
     }
@@ -386,9 +393,6 @@ pub(crate) fn original_core(
     // Mandatory post-sign self-check: recompute `h = g / f` in NTT and verify `signature`.
     if !self_check_signature(logn, params.sq_norm_bound, work.polys, message, signature, work.u16s)
     {
-        for slot in signature.iter_mut() {
-            *slot = 0;
-        }
         return Err(SignFailure::SelfCheckMismatch);
     }
     Ok(())
@@ -435,20 +439,17 @@ fn self_check_signature(
     mq::poly_ntt_to_int(logn, s2_work);
 
     let mut sponge = Shake256::EMPTY;
-    sponge.update(nonce);
-    sponge.update(message);
-    let mut reader = sponge.reader();
+    sponge.update_public(nonce);
+    sponge.update_public(message);
+    let mut reader = sponge.reader_public();
+    let mut points = verify::PointReader::new(&mut reader);
     let mut norm1_sum: u32 = 0;
     let mut norm1_sat: u32 = 0;
     for &product in s2_work.iter() {
-        let Some(point_coeff) = verify::draw_point_coeff(&mut reader) else {
-            reader.zeroize();
-            return false;
-        };
+        let Some(point_coeff) = points.next_coeff() else { return false };
         (norm1_sum, norm1_sat) =
             mq::centered_diff_sqnorm_step(point_coeff, product, norm1_sum, norm1_sat);
     }
-    reader.zeroize();
     let norm1 = mq::finalize_sqnorm(norm1_sum, norm1_sat);
-    norm1 < norm2.wrapping_neg() && norm1.wrapping_add(norm2) <= sq_norm_bound
+    norm1.saturating_add(norm2) <= sq_norm_bound
 }

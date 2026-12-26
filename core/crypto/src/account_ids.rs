@@ -6,8 +6,6 @@
 //! `subtensor-hashed::safe` (`safe_multi_account_id`, `safe_derivative_account_id`,
 //! `safe_pure_account_id`).
 
-use scale::compact;
-
 use crate::hash::blake2b::Blake2b;
 use crate::secp256k1::group;
 use crate::ss58::ACCOUNT_ID_BYTES;
@@ -133,12 +131,11 @@ pub fn multi_account_id_into(
         }
     }
     let mut hash = Blake2b::<ACCOUNT_ID_BYTES>::EMPTY;
-    hash.update(UTILITY_PALLET_ID);
-    prefixed::absorb_length(cast::widen_u32_to_usize(count), &mut hash)
-        .ok_or(MultisigError::TooManySignatories)?;
-    hash.update(signatories.as_flattened());
-    hash.update(&threshold.to_le_bytes());
-    hash.finalize(account_id);
+    hash.update_public(UTILITY_PALLET_ID);
+    prefixed::absorb_u32_public(count, &mut hash);
+    hash.update_public(signatories.as_flattened());
+    hash.update_public(&threshold.to_le_bytes());
+    hash.finalize_public(account_id);
     Ok(())
 }
 
@@ -150,11 +147,11 @@ fn signatory_count(count: usize) -> Result<u32, MultisigError> {
 /// The derivative account of `who` at `index`.
 pub fn derivative_account_id(who: &[u8; ACCOUNT_ID_BYTES], index: u16) -> [u8; ACCOUNT_ID_BYTES] {
     let mut hash = Blake2b::<ACCOUNT_ID_BYTES>::EMPTY;
-    hash.update(UTILITY_PALLET_ID);
-    hash.update(who);
-    hash.update(&index.to_le_bytes());
+    hash.update_public(UTILITY_PALLET_ID);
+    hash.update_public(who);
+    hash.update_public(&index.to_le_bytes());
     let mut account_id = [0_u8; ACCOUNT_ID_BYTES];
-    hash.finalize(&mut account_id);
+    hash.finalize_public(&mut account_id);
     account_id
 }
 
@@ -167,14 +164,14 @@ pub fn pure_account_id(
     index: u16,
 ) -> [u8; ACCOUNT_ID_BYTES] {
     let mut hash = Blake2b::<ACCOUNT_ID_BYTES>::EMPTY;
-    hash.update(PROXY_PALLET_ID);
-    hash.update(who);
-    hash.update(&location.block_number.to_le_bytes());
-    hash.update(&location.extrinsic_index.to_le_bytes());
-    hash.update(proxy_type);
-    hash.update(&index.to_le_bytes());
+    hash.update_public(PROXY_PALLET_ID);
+    hash.update_public(who);
+    hash.update_public(&location.block_number.to_le_bytes());
+    hash.update_public(&location.extrinsic_index.to_le_bytes());
+    hash.update_public(proxy_type);
+    hash.update_public(&index.to_le_bytes());
     let mut account_id = [0_u8; ACCOUNT_ID_BYTES];
-    hash.finalize(&mut account_id);
+    hash.finalize_public(&mut account_id);
     account_id
 }
 
@@ -236,15 +233,9 @@ pub fn safe_multi_account_id_into(
             return Err(SafeMultisigError::SignatoriesOutOfOrder);
         }
     }
-    let mut len_prefix = [0_u8; compact::MAX_ENCODED_BYTES];
-    let len_written = compact::encode_into(
-        u128::from(cast::widen_usize_to_u64(signatories.len())),
-        &mut len_prefix,
-    )
-    .map_err(|_error| SafeMultisigError::TooManySignatories)?;
-    let len_bytes = len_prefix.get(..len_written).ok_or(SafeMultisigError::TooManySignatories)?;
+    let count = cast::truncate_usize_to_u32(signatories.len());
     let derived = derive_safe_account(SAFE_MULTISIG_DOMAIN_ENCODED, |state| {
-        state.update_public(len_bytes);
+        prefixed::absorb_u32_public(count, state);
         state.update_public(signatories.as_flattened());
         state.update_public(&threshold.to_le_bytes());
     })

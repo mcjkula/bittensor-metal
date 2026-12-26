@@ -228,9 +228,6 @@ impl Strobe {
                 let (chunks, _) = head.as_chunks::<LANE_BYTES>();
                 self.absorb_lanes(position >> 3_u32, chunks);
                 self.position = self.position.wrapping_add(low_byte_usize(byte_count));
-                if self.position == RATE {
-                    self.run_f();
-                }
                 data = tail;
             } else {
                 let Some((&byte, tail)) = data.split_first() else { return };
@@ -254,9 +251,6 @@ impl Strobe {
                 let (chunks, _) = head.as_chunks::<LANE_BYTES>();
                 self.overwrite_lanes(position >> 3_u32, chunks);
                 self.position = self.position.wrapping_add(low_byte_usize(byte_count));
-                if self.position == RATE {
-                    self.run_f();
-                }
                 data = tail;
             } else {
                 let Some((&byte, tail)) = data.split_first() else { return };
@@ -285,9 +279,6 @@ impl Strobe {
                 let (chunks, _) = head.as_chunks_mut::<LANE_BYTES>();
                 self.squeeze_lanes(position >> 3_u32, chunks);
                 self.position = self.position.wrapping_add(low_byte_usize(byte_count));
-                if self.position == RATE {
-                    self.run_f();
-                }
                 output = tail;
             } else {
                 let Some((slot, tail)) = core::mem::take(&mut output).split_first_mut() else {

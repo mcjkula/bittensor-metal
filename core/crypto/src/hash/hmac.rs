@@ -114,13 +114,34 @@ impl<H: BlockHash> Hmac<H> {
     #[inline(never)]
     pub fn mac(input: &[u8], key: &[u8], output: &mut H::Digest) {
         let _timing_guard = DataIndependentTiming::enable();
+        Self::mac_in_timing(input, key, output);
+    }
+
+    /// [`Hmac::mac`] for a caller that already holds the timing mode.
+    pub(crate) fn mac_in_timing(input: &[u8], key: &[u8], output: &mut H::Digest) {
         let mut keyed = Self::unkeyed();
         keyed.key_in_timing(key);
-        keyed.inner.absorb(input);
+        keyed.update_in_timing(input);
+        keyed.finalize_in_timing(output);
+    }
+
+    /// Keys a state with `key`, lets `feed` run against it and `output`, writes the final tag to
+    /// `output`, and wipes the state through [`Hmac::finalize_in_timing`] without a second wipe.
+    pub(crate) fn mac_with_in_timing<F: FnOnce(&mut Self, &mut H::Digest)>(
+        key: &[u8],
+        feed: F,
+        output: &mut H::Digest,
+    ) {
+        let mut keyed = Self::unkeyed();
+        keyed.key_in_timing(key);
+        feed(&mut keyed, output);
         keyed.finalize_in_timing(output);
     }
 
     /// [`Hmac::with_key`] for a caller that already holds the timing mode.
+    // reason: keeps sequential `Hmac` states disjoint on stack frames such as `rfc6979::Generator::init`,
+    // saving 360 B peak stack on Cortex-M33.
+    #[inline(never)]
     pub(crate) fn with_key_in_timing<R, F: FnOnce(&mut Self) -> R>(key: &[u8], use_state: F) -> R {
         let mut keyed = Zeroizing::new(Self::unkeyed());
         keyed.key_in_timing(key);
@@ -136,12 +157,31 @@ impl<H: BlockHash> Hmac<H> {
         use_copy(&mut copy)
     }
 
+    /// Copies this keyed state, lets `feed` run against the copy and `output`, writes the tag to
+    /// `output`, and wipes the copy through [`Hmac::finalize_in_timing`] without a second wipe.
+    pub(crate) fn mac_copy_in_timing<F: FnOnce(&mut Self, &mut H::Digest)>(
+        &self,
+        feed: F,
+        output: &mut H::Digest,
+    ) {
+        let mut copy = Self::unkeyed();
+        copy.outer.assign(&self.outer);
+        copy.inner.assign(&self.inner);
+        feed(&mut copy, output);
+        copy.finalize_in_timing(output);
+    }
+
     /// Absorbs `input`; nothing of it is kept borrowed.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
     #[inline(never)]
     pub fn update(&mut self, input: &[u8]) {
         let _timing_guard = DataIndependentTiming::enable();
+        self.update_in_timing(input);
+    }
+
+    /// [`Hmac::update`] for a caller that holds the timing mode.
+    pub(crate) fn update_in_timing(&mut self, input: &[u8]) {
         self.inner.absorb(input);
     }
 
@@ -154,9 +194,12 @@ impl<H: BlockHash> Hmac<H> {
         self.finalize_in_timing(output);
     }
 
-    /// The inner and the outer hash.
-    pub(crate) const fn hashes_mut(&mut self) -> (&mut H, &mut H) {
-        (&mut self.inner, &mut self.outer)
+    /// [`Hmac::finalize`] for a caller that holds the timing mode.
+    pub(crate) fn finalize_in_timing(&mut self, output: &mut H::Digest) {
+        let mut inner_digest = Zeroizing::new(H::ZERO_DIGEST);
+        self.inner.finish(&mut inner_digest);
+        self.outer.absorb(inner_digest.as_ref());
+        self.outer.finish(output);
     }
 
     /// Constructs an unkeyed state.
@@ -164,7 +207,7 @@ impl<H: BlockHash> Hmac<H> {
         Self { outer: H::EMPTY, inner: H::EMPTY }
     }
 
-    /// Keys the state with `key` in place.
+    /// Keys an unkeyed state with `key` in place.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
     #[inline(never)]
@@ -173,7 +216,7 @@ impl<H: BlockHash> Hmac<H> {
         self.key_in_timing(key);
     }
 
-    /// Keys the state in place, for a caller that holds the timing mode.
+    /// Keys an unkeyed state in place, for a caller that holds the timing mode.
     fn key_in_timing(&mut self, key: &[u8]) {
         // One wiped block holds the key, then the inner pad, then the outer pad.
         let mut key_block = Zeroizing::new(H::ZERO_BLOCK);
@@ -187,19 +230,9 @@ impl<H: BlockHash> Hmac<H> {
             }
         }
         xor_pad(INNER_PAD, key_block.as_mut());
-        self.inner = H::EMPTY;
         self.inner.absorb(key_block.as_ref());
         xor_pad(INNER_PAD ^ OUTER_PAD, key_block.as_mut());
-        self.outer = H::EMPTY;
         self.outer.absorb(key_block.as_ref());
-    }
-
-    /// [`Hmac::finalize`] for a caller that holds the timing mode.
-    fn finalize_in_timing(&mut self, output: &mut H::Digest) {
-        let mut inner_digest = Zeroizing::new(H::ZERO_DIGEST);
-        self.inner.finish(&mut inner_digest);
-        self.outer.absorb(inner_digest.as_ref());
-        self.outer.finish(output);
     }
 }
 

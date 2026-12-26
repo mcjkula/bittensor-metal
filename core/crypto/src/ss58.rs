@@ -95,7 +95,7 @@ const BASE: u32 = 58;
 const DIGITS_PER_DIVISION: usize = 5;
 
 /// 58^5, the divisor of one round.
-const BASE_POWER: u64 = 656_356_768;
+const BASE_POWER_U32: u32 = 656_356_768;
 
 /// Exact Barrett reciprocal `ceil(2^92 / 58^5)` for division of any `x < 58^5 * 2^32`.
 const BASE_POWER_RECIP: u128 = 0x68B2_C7AD_1A01_6AB5;
@@ -128,7 +128,7 @@ const DECODE_POWERS: [u64; 10] = [
 #[cfg(not(target_pointer_width = "64"))]
 const DECODE_POWERS: [u32; 5] = [58, 3_364, 195_112, 11_316_496, 656_356_768];
 
-const _: () = assert!(BASE_POWER < 1_u64 << LIMB_BITS, "a digit group fits in one limb");
+const _: () = assert!(BASE_POWER_U32 == BASE.pow(5), "BASE_POWER_U32 equals 58^5");
 
 /// Bytes of one limb.
 const LIMB_BYTES: usize = 4;
@@ -236,10 +236,12 @@ pub fn decode(address: &[u8]) -> Result<Decoded, DecodeError> {
 
 /// The checksum of a preimage body: the first two bytes of its salted BLAKE2b-512.
 fn checksum(body: &[u8]) -> [u8; CHECKSUM_BYTES] {
-    let mut digest = [0_u8; CHECKSUM_DIGEST_BYTES];
-    blake2b::hash_parts_public(&[HASH_PREFIX, body], &mut digest);
-    let [first, second, ..] = digest;
-    [first, second]
+    let mut output = [0_u8; CHECKSUM_BYTES];
+    blake2b::Blake2b::<CHECKSUM_DIGEST_BYTES>::hash_parts_prefix_public(
+        &[HASH_PREFIX, body],
+        &mut output,
+    );
+    output
 }
 
 /// Whether SS58 reserves `prefix`.
@@ -294,6 +296,9 @@ const fn low_byte(value: u16) -> u8 {
 }
 
 /// Writes the base58 text of `preimage` to the front of `address` and returns its length.
+// reason: separates `limbs`/`digits` from `checksum`'s 208-byte `Blake2b<64>` state in
+// `ss58::encode` on Cortex-M33 so peak stack stays within budget.
+#[inline(never)]
 fn encode_base58(preimage: &[u8], address: &mut [u8]) -> Result<usize, EncodeError> {
     let mut limbs = [0_u32; MAX_LIMBS];
     let (head, words) = preimage.as_rchunks::<LIMB_BYTES>();
@@ -313,19 +318,20 @@ fn encode_base58(preimage: &[u8], address: &mut [u8]) -> Result<usize, EncodeErr
     }
     let mut digits = [0_u8; MAX_DIGITS];
     let mut digits_len: usize = 0;
-    let mut active = significant_limbs(&limbs);
+    let mut active = shrink_active(&limbs, MAX_LIMBS);
     // Bound: each pass divides the active 32-bit limbs by 58^5 until every limb reaches zero.
     while active != 0 {
-        let mut remainder: u64 = 0;
+        let mut remainder: u32 = 0;
         for limb in limbs.iter_mut().take(active).rev() {
-            let value = (remainder << LIMB_BITS) | u64::from(*limb);
-            let quotient = cast::truncate_u128_to_u64(
+            let old_limb = *limb;
+            let value = (u64::from(remainder) << LIMB_BITS) | u64::from(old_limb);
+            let q32 = cast::truncate_u64_to_u32(cast::truncate_u128_to_u64(
                 u128::from(value).wrapping_mul(BASE_POWER_RECIP) >> BASE_POWER_RECIP_SHIFT,
-            );
-            *limb = cast::truncate_u64_to_u32(quotient);
-            remainder = value.wrapping_sub(quotient.wrapping_mul(BASE_POWER));
+            ));
+            *limb = q32;
+            remainder = old_limb.wrapping_sub(q32.wrapping_mul(BASE_POWER_U32));
         }
-        let mut group = cast::truncate_u64_to_u32(remainder);
+        let mut group = remainder;
         for _ in 0..DIGITS_PER_DIVISION {
             let next_group = cast::truncate_u64_to_u32(
                 u64::from(group).wrapping_mul(BASE_RECIP) >> BASE_RECIP_SHIFT,
@@ -338,7 +344,7 @@ fn encode_base58(preimage: &[u8], address: &mut [u8]) -> Result<usize, EncodeErr
             digits_len = digits_len.saturating_add(1);
             group = next_group;
         }
-        active = significant_limbs(&limbs);
+        active = shrink_active(&limbs, active);
     }
     // Bound: each pass decrements `digits_len` by one until a nonzero digit or length one.
     while digits_len > 1 && digits.get(digits_len.saturating_sub(1)) == Some(&0) {
@@ -358,9 +364,13 @@ fn encode_base58(preimage: &[u8], address: &mut [u8]) -> Result<usize, EncodeErr
     Ok(required)
 }
 
-/// The count of limbs up to the most significant nonzero one.
-fn significant_limbs(limbs: &[u32; MAX_LIMBS]) -> usize {
-    limbs.iter().rposition(|limb| *limb != 0).map(|last| last.saturating_add(1)).unwrap_or(0)
+/// Shrinks `active` monotonically past any leading zero limbs.
+fn shrink_active(limbs: &[u32; MAX_LIMBS], mut active: usize) -> usize {
+    // Bound: each pass decrements `active` by one until a nonzero limb or zero.
+    while active != 0 && limbs.get(active.wrapping_sub(1)) == Some(&0) {
+        active = active.wrapping_sub(1);
+    }
+    active
 }
 
 /// Looks up one base58 ASCII character in `O(1)` via [`DECODE_LUT`].
@@ -434,28 +444,19 @@ fn decode_nonzero_base58(
     if (w4 >> u32::BITS) != 0 {
         return Err(DecodeError::InvalidAddress);
     }
-    let mut raw = [0_u8; MAX_PREIMAGE_BYTES];
     let top4 = cast::truncate_u64_to_u32(w4).to_be_bytes();
-    let (head, rest) = raw.split_at_mut_checked(4).ok_or(DecodeError::InvalidAddress)?;
+    let (head, rest) =
+        preimage.split_at_mut_checked(LIMB_BYTES).ok_or(DecodeError::InvalidAddress)?;
     // reason: `head` and `top4` both have length 4.
     for (slot, byte) in head.iter_mut().zip(top4) {
         *slot = byte;
     }
-    let (word_chunks, _) = rest.as_chunks_mut::<8>();
+    let (word_chunks, _) = rest.as_chunks_mut::<{ size_of::<u64>() }>();
     // reason: 32 bytes hold the four 64-bit big-endian words w3..w0.
     for (slot, word) in word_chunks.iter_mut().zip([w3, w2, w1, w0]) {
         *slot = word.to_be_bytes();
     }
-    let first_nonzero = raw.iter().position(|byte| *byte != 0).unwrap_or(MAX_PREIMAGE_BYTES);
-    let len = MAX_PREIMAGE_BYTES.saturating_sub(first_nonzero);
-    let start = MAX_PREIMAGE_BYTES.saturating_sub(len);
-    if let (Some(target), Some(source)) = (preimage.get_mut(start..), raw.get(first_nonzero..)) {
-        // reason: both slices have length `len`.
-        for (slot, byte) in target.iter_mut().zip(source) {
-            *slot = *byte;
-        }
-    }
-    Ok(start)
+    Ok(preimage.iter().position(|byte| *byte != 0).unwrap_or(MAX_PREIMAGE_BYTES))
 }
 
 /// Decodes a non-empty base58 string with no leading `'1'`s in radix-`58^5` chunks into the back
@@ -487,22 +488,12 @@ fn decode_nonzero_base58(
             return Err(DecodeError::InvalidAddress);
         }
     }
-    let mut raw = [0_u8; MAX_PREIMAGE_BYTES];
-    let (word_chunks, _) = raw.as_chunks_mut::<LIMB_BYTES>();
+    let (word_chunks, _) = preimage.as_chunks_mut::<LIMB_BYTES>();
     // reason: 36 bytes hold all nine 32-bit limbs, most significant first.
     for (slot, word) in word_chunks.iter_mut().zip(words.iter().rev()) {
         *slot = word.to_be_bytes();
     }
-    let first_nonzero = raw.iter().position(|byte| *byte != 0).unwrap_or(MAX_PREIMAGE_BYTES);
-    let len = MAX_PREIMAGE_BYTES.saturating_sub(first_nonzero);
-    let start = MAX_PREIMAGE_BYTES.saturating_sub(len);
-    if let (Some(target), Some(source)) = (preimage.get_mut(start..), raw.get(first_nonzero..)) {
-        // reason: both slices have length `len`.
-        for (slot, byte) in target.iter_mut().zip(source) {
-            *slot = *byte;
-        }
-    }
-    Ok(start)
+    Ok(preimage.iter().position(|byte| *byte != 0).unwrap_or(MAX_PREIMAGE_BYTES))
 }
 
 #[cfg(test)]

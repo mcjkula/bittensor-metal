@@ -40,48 +40,39 @@ pub(crate) fn rounds(
     work: &mut [u64; sha2::CHAINING_WORDS],
 ) {
     let constants = sha2::SHA512_ROUND_CONSTANTS.as_flattened();
-    let mut remaining = constants.iter();
-    // reason: the range stops at the block words, before the 80 constants run out.
-    for (round, constant) in (0..sha2::SCHEDULE_WORDS).zip(remaining.by_ref()) {
-        round_at(round, *constant, words, work);
+    let Some((initial_k, extended_k)) = constants.split_at_checked(sha2::SCHEDULE_WORDS) else {
+        return;
+    };
+    // reason: `initial_k` and `words` both hold `SCHEDULE_WORDS` entries.
+    for ((round, constant), &word) in initial_k.iter().enumerate().zip(words.iter()) {
+        round_at(round, constant.wrapping_add(word), work);
     }
-    // reason: the constants left are those of the rounds from `SCHEDULE_WORDS` to the last.
-    for (round, constant) in (sha2::SCHEDULE_WORDS..constants.len()).zip(remaining) {
-        sha2::sha512_extend(round, words);
-        round_at(round, *constant, words, work);
+    // reason: `extended_k` holds the 64 constants for rounds `SCHEDULE_WORDS..80`.
+    for (round, constant) in (sha2::SCHEDULE_WORDS..).zip(extended_k) {
+        let word = sha2::sha512_extend(round, words);
+        round_at(round, constant.wrapping_add(word), work);
     }
 }
 
-/// Runs `round` over the working variables `work`, with its round `constant` and its message
-/// word in the ring `words`. The variable of each role is updated in place.
-fn round_at(
-    round: usize,
-    constant: u64,
-    words: &[u64; sha2::SCHEDULE_WORDS],
-    work: &mut [u64; sha2::CHAINING_WORDS],
-) {
+/// Runs `round` over the working variables `work`, with `addend` equal to the round constant plus
+/// the message word. The variable of each role is updated in place.
+fn round_at(round: usize, addend: u64, work: &mut [u64; sha2::CHAINING_WORDS]) {
     let [e1, e2, e3] = sha2::SHA512_BIG_SIGMA1;
     let ve = role_value(work, ROLE_E, round);
-    add_to_role(
-        ROLE_H,
-        round,
-        ve.rotate_right(e1) ^ ve.rotate_right(e2) ^ ve.rotate_right(e3),
-        work,
-    );
+    let sum1 = ve.rotate_right(e1) ^ ve.rotate_right(e2) ^ ve.rotate_right(e3);
     let (vf, vg) = (role_value(work, ROLE_F, round), role_value(work, ROLE_G, round));
-    add_to_role(ROLE_H, round, vg ^ (ve & (vf ^ vg)), work);
-    add_to_role(ROLE_H, round, constant.wrapping_add(sha2::ring_word(words, round)), work);
-    add_to_role(ROLE_D, round, role_value(work, ROLE_H, round), work);
+    let choice = vg ^ (ve & (vf ^ vg));
+    let first = role_value(work, ROLE_H, round)
+        .wrapping_add(sum1)
+        .wrapping_add(choice)
+        .wrapping_add(addend);
+    add_to_role(ROLE_D, round, first, work);
     let [a1, a2, a3] = sha2::SHA512_BIG_SIGMA0;
     let va = role_value(work, ROLE_A, round);
-    add_to_role(
-        ROLE_H,
-        round,
-        va.rotate_right(a1) ^ va.rotate_right(a2) ^ va.rotate_right(a3),
-        work,
-    );
+    let sum0 = va.rotate_right(a1) ^ va.rotate_right(a2) ^ va.rotate_right(a3);
     let (vb, vc) = (role_value(work, ROLE_B, round), role_value(work, ROLE_C, round));
-    add_to_role(ROLE_H, round, (va & (vb | vc)) | (vb & vc), work);
+    let majority = (va & (vb | vc)) | (vb & vc);
+    store_role(ROLE_H, round, first.wrapping_add(sum0).wrapping_add(majority), work);
 }
 
 /// Adds `value` to the working variable that plays role `offset` in `round`.
@@ -102,7 +93,6 @@ pub(crate) fn role_value<T: Copy>(
 }
 
 /// Stores `value` in the working variable that plays role `offset` in `round`.
-#[cfg(not(target_pointer_width = "64"))]
 pub(crate) fn store_role<T>(
     offset: usize,
     round: usize,

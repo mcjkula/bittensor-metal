@@ -1,6 +1,6 @@
 //! HKDF of RFC 5869 over HMAC-SHA-256 and HMAC-SHA-512.
 
-use core::fmt;
+use core::{fmt, mem};
 
 use timing::DataIndependentTiming;
 use zeroize::{Zeroize, Zeroizing};
@@ -18,7 +18,7 @@ pub const SHA256_MAX_OUTPUT_BYTES: usize = MAX_BLOCKS * sha2::SHA256_DIGEST_BYTE
 pub const SHA512_MAX_OUTPUT_BYTES: usize = MAX_BLOCKS * sha2::SHA512_DIGEST_BYTES;
 
 /// Words of stack below [`Hkdf::expand`] and [`Hkdf::derive`]'s frame cleared after derivation.
-const EXPAND_STACK_WORDS: usize = 288;
+const EXPAND_STACK_WORDS: usize = 368;
 
 /// HKDF-SHA-256 of RFC 5869.
 pub type HkdfSha256 = Hkdf<Sha256>;
@@ -90,7 +90,7 @@ impl<H: BlockHash> Hkdf<H> {
         let _timing_guard = DataIndependentTiming::enable();
         {
             let mut prk = Zeroizing::new(H::ZERO_DIGEST);
-            mac_in_timing::<H>(salt, ikm, &mut prk);
+            Hmac::<H>::mac_in_timing(ikm, salt, &mut prk);
             expand_in_timing::<H>(&prk, info, output);
         }
         timing::wipe_stack::<EXPAND_STACK_WORDS>();
@@ -129,7 +129,7 @@ impl<H: BlockHash> Hkdf<H> {
     #[inline(never)]
     pub fn extract_into(&mut self, salt: &[u8], ikm: &[u8]) {
         let _timing_guard = DataIndependentTiming::enable();
-        mac_in_timing::<H>(salt, ikm, &mut self.prk);
+        Hmac::<H>::mac_in_timing(ikm, salt, &mut self.prk);
         timing::wipe_stack::<EXPAND_STACK_WORDS>();
     }
 }
@@ -152,32 +152,59 @@ impl<H: BlockHash> fmt::Debug for Hkdf<H> {
     }
 }
 
-/// Computes `HMAC-H(key, input)` into `output` for a caller already holding the timing mode.
-fn mac_in_timing<H: BlockHash>(key: &[u8], input: &[u8], output: &mut H::Digest) {
-    Hmac::<H>::with_key_in_timing(key, |keyed| {
-        let (inner, outer) = keyed.hashes_mut();
-        inner.absorb(input);
-        let mut inner_digest = Zeroizing::new(H::ZERO_DIGEST);
-        inner.finish(&mut inner_digest);
-        outer.absorb(inner_digest.as_ref());
-        outer.finish(output);
-    });
+/// Feeds one RFC 5869 expansion block `T(counter)` into `mac`.
+fn feed_expand_block<H: BlockHash>(
+    mac: &mut Hmac<H>,
+    counter: u8,
+    info: &[u8],
+    previous: &H::Digest,
+) {
+    if counter > 1 {
+        mac.update_in_timing(previous.as_ref());
+    }
+    mac.update_in_timing(info);
+    mac.update_in_timing(&[counter]);
 }
 
-/// Computes one RFC 5869 expansion block `T(counter)` in place into `block`.
-fn expand_block<H: BlockHash>(keyed: &Hmac<H>, counter: u8, info: &[u8], block: &mut H::Digest) {
-    keyed.with_copy(|mac| {
-        let (inner, outer) = mac.hashes_mut();
-        if counter > 1 {
-            inner.absorb(block.as_ref());
+/// Computes one non-final RFC 5869 expansion block `T(counter)` into `block` from a copy of
+/// `keyed`.
+// reason: out of line so the copy of `Hmac<H>` (432 bytes for SHA-512, 224 bytes for SHA-256)
+// stays off the single-block expansion frame, where `keyed` is consumed in place.
+#[inline(never)]
+fn expand_copied_block<H: BlockHash>(
+    keyed: &Hmac<H>,
+    counter: u8,
+    info: &[u8],
+    block: &mut H::Digest,
+) {
+    keyed.mac_copy_in_timing(|mac, digest| feed_expand_block(mac, counter, info, digest), block);
+}
+
+/// Computes all expansion blocks before the final block, returning `(next_counter, final_slice)`.
+fn expand_prefix_blocks<'remaining, H: BlockHash>(
+    keyed: &Hmac<H>,
+    info: &[u8],
+    hash_len: usize,
+    mut remaining: &'remaining mut [u8],
+    block: &mut H::Digest,
+) -> (u8, &'remaining mut [u8]) {
+    let mut counter: u8 = 1;
+    // Bound: `hash_len` is positive, so each pass advances `remaining` by `hash_len` bytes until
+    // at most one block remains.
+    while remaining.len() > hash_len {
+        let Some((chunk, rest)) = mem::take(&mut remaining).split_at_mut_checked(hash_len) else {
+            break;
+        };
+        expand_copied_block(keyed, counter, info, block);
+        // reason: `chunk` holds `hash_len` bytes, matching `block`.
+        for (slot, byte) in chunk.iter_mut().zip(block.as_ref()) {
+            *slot = *byte;
         }
-        inner.absorb(info);
-        inner.absorb(&[counter]);
-        let mut inner_digest = Zeroizing::new(H::ZERO_DIGEST);
-        inner.finish(&mut inner_digest);
-        outer.absorb(inner_digest.as_ref());
-        outer.finish(block);
-    });
+        // reason: callers cap output at 255 blocks, so `counter` stays within `1..=255`.
+        counter = counter.saturating_add(1);
+        remaining = rest;
+    }
+    (counter, remaining)
 }
 
 /// Expands `prk` and `info` into `output` (already checked against `255 * HashLen`) for a caller
@@ -187,25 +214,22 @@ fn expand_in_timing<H: BlockHash>(prk: &H::Digest, info: &[u8], output: &mut [u8
     if output.is_empty() || hash_len == 0 {
         return;
     }
-    Hmac::<H>::with_key_in_timing(prk.as_ref(), |keyed| {
-        let mut block = Zeroizing::new(H::ZERO_DIGEST);
-        let mut counter: u8 = 1;
-        let mut remaining = output;
-        // Bound: `hash_len` is positive, so each pass advances `remaining` by at least one byte
-        // until it is empty.
-        while !remaining.is_empty() {
-            let take = remaining.len().min(hash_len);
-            let Some((chunk, rest)) = remaining.split_at_mut_checked(take) else { break };
-            expand_block(keyed, counter, info, &mut block);
-            // reason: `chunk` holds at most `hash_len` bytes, so `chunk` bounds the copy.
-            for (slot, byte) in chunk.iter_mut().zip(block.as_ref()) {
-                *slot = *byte;
-            }
-            // reason: callers cap output at 255 blocks, so `counter` stays within `1..=255`.
-            counter = counter.saturating_add(1);
-            remaining = rest;
-        }
-    });
+    let mut block = Zeroizing::new(H::ZERO_DIGEST);
+    let mut final_slice = output;
+    Hmac::<H>::mac_with_in_timing(
+        prk.as_ref(),
+        |keyed, digest| {
+            let (counter, tail) =
+                expand_prefix_blocks(keyed, info, hash_len, mem::take(&mut final_slice), digest);
+            final_slice = tail;
+            feed_expand_block(keyed, counter, info, digest);
+        },
+        &mut block,
+    );
+    // reason: `final_slice` holds at most `hash_len` bytes, so it bounds the copy.
+    for (slot, byte) in final_slice.iter_mut().zip(block.as_ref()) {
+        *slot = *byte;
+    }
 }
 
 #[cfg(test)]
