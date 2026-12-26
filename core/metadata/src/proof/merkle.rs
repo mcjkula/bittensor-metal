@@ -4,8 +4,6 @@
 //! `n` leaves is a complete binary tree of `2n - 1` nodes in an array, the leaves last; the parent
 //! of node `i` is node `(i - 1) / 2`.
 
-use core::num::NonZeroU64;
-
 use crypto::hash;
 use scale::compact;
 use scale::output::EncodeError;
@@ -177,49 +175,7 @@ impl<'metadata, 'bytes> LeafCursor<'metadata, 'bytes> {
 
     /// Returns the next leaf.
     pub fn next_leaf(&mut self) -> Result<Option<MerkleLeaf<'bytes>>, GenerateError> {
-        // Bound: each pass emits one variant or advances `type_index` up to `type_count()`.
-        loop {
-            if let Some(found) = self.next_variant()? {
-                return Ok(Some(found));
-            }
-            if self.type_index == self.metadata.type_count() {
-                return Ok(None);
-            }
-            let index = self.type_index;
-            self.type_index = index.checked_add(1).ok_or(GenerateError::Overflow)?;
-            let type_id = TypeId::new(index);
-            let summary = self.metadata.view().summary_of(type_id).map_err(GenerateError::query)?;
-            if summary.accessible == 0 {
-                continue;
-            }
-            let path = self.metadata.path(type_id).map_err(GenerateError::query)?;
-            let dense_id = self.dense_id;
-            self.dense_id = dense_id.checked_add(1).ok_or(GenerateError::Overflow)?;
-            let definition =
-                self.metadata.resolve_definition(type_id).map_err(GenerateError::query)?;
-            let single = match definition {
-                TypeDef::Variant(variants) => {
-                    self.pending = Some(PendingEnum::try_new(type_id, &path, dense_id, &variants)?);
-                    None
-                }
-                TypeDef::Composite(_)
-                | TypeDef::Tuple(_)
-                | TypeDef::Sequence(_)
-                | TypeDef::Array { len: _, ty: _ }
-                | TypeDef::BitSequence(_)
-                | TypeDef::Primitive(_)
-                | TypeDef::Compact(_) => single_leaf(&definition),
-            };
-            if let Some(type_def) = single {
-                return Ok(Some(MerkleLeaf {
-                    type_id,
-                    path,
-                    type_def,
-                    dense_id,
-                    variant_index: None,
-                }));
-            }
-        }
+        Ok(self.next_step(None)?.map(|(_, leaf)| leaf))
     }
 
     /// Returns the next leaf whose type is mentioned by `hits`, advancing `ordinal` past skipped
@@ -229,11 +185,19 @@ impl<'metadata, 'bytes> LeafCursor<'metadata, 'bytes> {
         hits: &HitSet,
         ordinal: &mut usize,
     ) -> Result<Option<(usize, MerkleLeaf<'bytes>)>, GenerateError> {
+        self.next_step(Some((hits, ordinal)))
+    }
+
+    /// Advances the cursor to the next leaf, optionally skipping unmentioned types and tracking
+    /// the global leaf ordinal.
+    fn next_step(
+        &mut self,
+        mut filter: Option<(&HitSet, &mut usize)>,
+    ) -> Result<Option<(usize, MerkleLeaf<'bytes>)>, GenerateError> {
         // Bound: each pass emits one leaf or advances `type_index` up to `type_count()`.
         loop {
             if let Some(found) = self.next_variant()? {
-                let current = *ordinal;
-                *ordinal = current.checked_add(1).ok_or(GenerateError::Overflow)?;
+                let current = advance_ordinal(&mut filter)?;
                 return Ok(Some((current, found)));
             }
             if self.type_index == self.metadata.type_count() {
@@ -248,9 +212,11 @@ impl<'metadata, 'bytes> LeafCursor<'metadata, 'bytes> {
             }
             let dense_id = self.dense_id;
             self.dense_id = dense_id.checked_add(1).ok_or(GenerateError::Overflow)?;
-            if !hits.mentions_type(type_id) {
+            if let Some((hits, ordinal)) = &mut filter
+                && !hits.mentions_type(type_id)
+            {
                 let skipped = skipped_leaf_count(summary.kind, summary.data0)?;
-                *ordinal = ordinal.checked_add(skipped).ok_or(GenerateError::Overflow)?;
+                **ordinal = ordinal.checked_add(skipped).ok_or(GenerateError::Overflow)?;
                 continue;
             }
             let path = self.metadata.path(type_id).map_err(GenerateError::query)?;
@@ -270,8 +236,7 @@ impl<'metadata, 'bytes> LeafCursor<'metadata, 'bytes> {
                 | TypeDef::Compact(_) => single_leaf(&definition),
             };
             if let Some(type_def) = single {
-                let current = *ordinal;
-                *ordinal = current.checked_add(1).ok_or(GenerateError::Overflow)?;
+                let current = advance_ordinal(&mut filter)?;
                 return Ok(Some((
                     current,
                     MerkleLeaf { type_id, path, type_def, dense_id, variant_index: None },
@@ -335,6 +300,14 @@ impl<'metadata, 'bytes> LeafCursor<'metadata, 'bytes> {
     }
 }
 
+/// Returns the current ordinal and increments it when tracking leaf ordinals.
+fn advance_ordinal(filter: &mut Option<(&HitSet, &mut usize)>) -> Result<usize, GenerateError> {
+    let Some((_, ordinal)) = filter else { return Ok(0) };
+    let current = **ordinal;
+    **ordinal = current.checked_add(1).ok_or(GenerateError::Overflow)?;
+    Ok(current)
+}
+
 /// Returns how many Merkle leaves an unmentioned type contributes to the tree.
 fn skipped_leaf_count(kind: TypeKind, data0: u32) -> Result<usize, GenerateError> {
     match kind {
@@ -348,13 +321,21 @@ fn skipped_leaf_count(kind: TypeKind, data0: u32) -> Result<usize, GenerateError
 
 /// Returns the level of tree node `index`; the root is at level zero.
 pub fn tree_level(index: u32) -> u32 {
-    NonZeroU64::MIN.saturating_add(u64::from(index)).ilog2()
+    match index.checked_add(1) {
+        Some(one_based) => one_based.checked_ilog2().unwrap_or(0),
+        None => u32::BITS,
+    }
 }
 
 /// Returns the ancestor of node `from` `levels` levels up, or `None` when there is none.
 pub fn ancestor_index(from: u32, levels: u32) -> Option<u32> {
-    let shifted = u64::from(from).checked_add(1)?.checked_shr(levels)?;
-    u32::try_from(shifted.checked_sub(1)?).ok()
+    match from.checked_add(1) {
+        Some(one_based) => one_based.checked_shr(levels)?.checked_sub(1),
+        None => {
+            let shifted = u64::from(from).checked_add(1)?.checked_shr(levels)?;
+            u32::try_from(shifted.checked_sub(1)?).ok()
+        }
+    }
 }
 
 /// Returns the children of node `index`, or `None` when a child index overflows a `u32`.
@@ -590,11 +571,12 @@ pub(crate) fn hash_parents(tree: &mut [[u8; wire::NODE_BYTES]]) -> Result<(), Ge
     let Some(mut index) = tree.len().checked_sub(PAIR) else { return Ok(()) };
     // Bound: each pass subtracts `PAIR` (2) from `index` until 0.
     while index != 0 {
-        let left = *tree.get(index).ok_or(GenerateError::Malformed)?;
-        let right_index = index.checked_add(1).ok_or(GenerateError::Overflow)?;
-        let right = *tree.get(right_index).ok_or(GenerateError::Malformed)?;
+        let (parents, children) =
+            tree.split_at_mut_checked(index).ok_or(GenerateError::Malformed)?;
+        let pair = children.get(..PAIR).ok_or(GenerateError::Malformed)?;
         let parent = index.checked_sub(1).ok_or(GenerateError::Malformed)? / PAIR;
-        *tree.get_mut(parent).ok_or(GenerateError::Malformed)? = blake3_pair(&left, &right);
+        let output = parents.get_mut(parent).ok_or(GenerateError::Malformed)?;
+        hash::blake3_public(pair.as_flattened(), output);
         index = index.saturating_sub(PAIR);
     }
     Ok(())

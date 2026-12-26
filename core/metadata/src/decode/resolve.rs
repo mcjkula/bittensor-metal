@@ -10,8 +10,8 @@ use crate::registry::bits::BitSequenceDef;
 use crate::registry::field::{Field, Fields};
 use crate::registry::path::Path;
 use crate::registry::sequence::Counted;
-use crate::registry::variant::{self, IndexedVariants, Variant, Variants};
-use crate::registry::wire::ViewError;
+use crate::registry::variant::{self, IndexedVariants, Variant, VariantRecord, Variants};
+use crate::registry::wire::{self, ViewError};
 use crate::registry::{
     self, PortableType, Primitive, StoredTypeIdIter, StoredTypeIds, TypeDef, TypeForm, TypeId,
     TypeIds, TypeKind, portable,
@@ -83,6 +83,45 @@ impl<'tables> TypeTables<'tables> {
         TypeChild::from_wire(wire).to_field(self.bytes)
     }
 
+    /// Returns only the type id of the composite field or tuple item at `index`.
+    pub(crate) fn child_type_at(&self, index: usize) -> Result<TypeId, ViewError> {
+        let Some(&wire) = self.children.get(index) else { return Err(ViewError::Malformed) };
+        Ok(TypeId::new(TypeChild::from_wire(wire).type_id))
+    }
+
+    /// Returns the field type id at `index` in the flat variant-children table.
+    pub(crate) fn variant_child_type_at(&self, index: usize) -> Result<TypeId, ViewError> {
+        let Some(&wire) = self.variant_children.get(index) else {
+            return Err(ViewError::Malformed);
+        };
+        Ok(TypeId::new(u32::from_le_bytes(wire)))
+    }
+
+    /// Returns the total number of fields across all variants of the enum described by `summary`.
+    pub(crate) fn variant_child_count(&self, summary: &TypeSummary) -> Result<u32, ViewError> {
+        let start = cast::widen_u32_to_usize(summary.data1);
+        let end = start
+            .checked_add(cast::widen_u32_to_usize(summary.data0))
+            .ok_or(ViewError::Malformed)?;
+        let records = self.variant_records.get(start..end).ok_or(ViewError::Malformed)?;
+        let mut total: u32 = 0;
+        for &wire in records {
+            let offset = cast::widen_u32_to_usize(VariantRecord::from_wire(wire).byte_offset());
+            let bytes = self.bytes.get(offset..).ok_or(ViewError::Malformed)?;
+            let (_, rest) = wire::bytes(bytes)?;
+            let (count, _) = wire::length(rest)?;
+            total = total.checked_add(count).ok_or(ViewError::Malformed)?;
+        }
+        let child_end = summary
+            .data2
+            .checked_add(cast::widen_u32_to_usize(total))
+            .ok_or(ViewError::Malformed)?;
+        if child_end > self.variant_children.len() {
+            return Err(ViewError::Malformed);
+        }
+        Ok(total)
+    }
+
     /// Returns the type of child `index` of `summary`, as the fixed-size analysis follows it: the
     /// element of an array, or a field or item of a composite or tuple.
     pub(crate) fn fixed_child(
@@ -99,8 +138,8 @@ impl<'tables> TypeTables<'tables> {
         let Some(position) = summary.data1.checked_add(index) else {
             return Err(ViewError::Malformed);
         };
-        let child = self.child_at(cast::widen_u32_to_usize(position))?;
-        Ok(self.summary_type_id(child.ty.get())?.index())
+        let child_ty = self.child_type_at(cast::widen_u32_to_usize(position))?;
+        Ok(self.summary_type_id(child_ty.get())?.index())
     }
 
     /// Returns the definition of `id`, with its variants indexed.
@@ -117,14 +156,17 @@ impl<'tables> TypeTables<'tables> {
         index: usize,
         summary: &TypeSummary,
     ) -> Result<TypeDef<'tables>, QueryError> {
-        let definition = self.definition_bytes(index).map_err(decode::unreadable)?;
         let definition = match summary.kind {
-            TypeKind::Composite => TypeDef::Composite(Fields::from_parts(
-                summary.data0,
-                collection_payload(definition, summary.data0).map_err(decode::unreadable)?,
-                TypeForm::Registry(self.type_count),
-            )),
+            TypeKind::Composite => {
+                let definition = self.definition_bytes(index).map_err(decode::unreadable)?;
+                TypeDef::Composite(Fields::from_parts(
+                    summary.data0,
+                    collection_payload(definition, summary.data0).map_err(decode::unreadable)?,
+                    TypeForm::Registry(self.type_count),
+                ))
+            }
             TypeKind::Variant => {
+                let definition = self.definition_bytes(index).map_err(decode::unreadable)?;
                 let wire = Counted::from_parts(
                     summary.data0,
                     collection_payload(definition, summary.data0).map_err(decode::unreadable)?,
@@ -141,11 +183,14 @@ impl<'tables> TypeTables<'tables> {
                 len: summary.data0,
                 ty: self.summary_type_id(summary.data1).map_err(decode::unreadable)?,
             },
-            TypeKind::Tuple => TypeDef::Tuple(TypeIds::from_parts(
-                summary.data0,
-                collection_payload(definition, summary.data0).map_err(decode::unreadable)?,
-                TypeForm::Registry(self.type_count),
-            )),
+            TypeKind::Tuple => {
+                let definition = self.definition_bytes(index).map_err(decode::unreadable)?;
+                TypeDef::Tuple(TypeIds::from_parts(
+                    summary.data0,
+                    collection_payload(definition, summary.data0).map_err(decode::unreadable)?,
+                    TypeForm::Registry(self.type_count),
+                ))
+            }
             TypeKind::Primitive => TypeDef::Primitive(primitive(summary)?),
             TypeKind::Compact => {
                 TypeDef::Compact(self.summary_type_id(summary.data0).map_err(decode::unreadable)?)
@@ -236,41 +281,13 @@ impl<'tables> TypeTables<'tables> {
         Ok(children)
     }
 
-    /// Returns the fixed encoded size of `id`, or `None` when its size depends on the value.
-    pub(crate) fn fixed_encoded_len(&self, id: TypeId) -> Result<Option<usize>, FixedSizeError> {
-        let summary = self.sized_summary(id)?;
-        if Depth::ROOT.require(summary.fixed_depth).is_err() {
-            return Err(FixedSizeError::NestingTooDeep);
-        }
-        match summary.fixed_state {
-            SizeClass::Fixed | SizeClass::ZeroIndexed => Ok(Some(summary.fixed_len())),
-            SizeClass::Variable => Ok(None),
-            SizeClass::Overflow | SizeClass::Unvisited | SizeClass::Visiting => {
-                Err(FixedSizeError::Malformed)
-            }
-        }
-    }
-
     /// Returns whether `id` encodes in zero bytes within the budget `depth`.
     pub(crate) fn zero_sized_at_depth(
         &self,
         id: TypeId,
         depth: Depth,
     ) -> Result<bool, FixedSizeError> {
-        let summary = self.sized_summary(id)?;
-        match summary.fixed_state {
-            SizeClass::Fixed | SizeClass::ZeroIndexed => {
-                if summary.fixed_len() != 0 {
-                    return Ok(false);
-                }
-                if depth.require(summary.fixed_depth).is_err() {
-                    return Err(FixedSizeError::NestingTooDeep);
-                }
-                Ok(true)
-            }
-            SizeClass::Variable | SizeClass::Overflow => Ok(false),
-            SizeClass::Unvisited | SizeClass::Visiting => Err(FixedSizeError::Malformed),
-        }
+        zero_sized_of(&self.sized_summary(id)?, depth)
     }
 
     /// Returns the summary of `id` for a size lookup.
@@ -345,6 +362,37 @@ impl Iterator for ChildTypes<'_> {
             return Some(TypeId::new(TypeChild::from_wire(wire).type_id));
         }
         self.variant_fields.next()
+    }
+}
+
+/// Returns the fixed encoded size recorded in `summary`, or `None` when variable.
+pub(crate) fn fixed_encoded_len_of(summary: &TypeSummary) -> Result<Option<usize>, FixedSizeError> {
+    if Depth::ROOT.require(summary.fixed_depth).is_err() {
+        return Err(FixedSizeError::NestingTooDeep);
+    }
+    match summary.fixed_state {
+        SizeClass::Fixed | SizeClass::ZeroIndexed => Ok(Some(summary.fixed_len())),
+        SizeClass::Variable => Ok(None),
+        SizeClass::Overflow | SizeClass::Unvisited | SizeClass::Visiting => {
+            Err(FixedSizeError::Malformed)
+        }
+    }
+}
+
+/// Returns whether `summary` encodes in zero bytes within the budget `depth`.
+pub(crate) fn zero_sized_of(summary: &TypeSummary, depth: Depth) -> Result<bool, FixedSizeError> {
+    match summary.fixed_state {
+        SizeClass::Fixed | SizeClass::ZeroIndexed => {
+            if summary.fixed_len() != 0 {
+                return Ok(false);
+            }
+            if depth.require(summary.fixed_depth).is_err() {
+                return Err(FixedSizeError::NestingTooDeep);
+            }
+            Ok(true)
+        }
+        SizeClass::Variable | SizeClass::Overflow => Ok(false),
+        SizeClass::Unvisited | SizeClass::Visiting => Err(FixedSizeError::Malformed),
     }
 }
 

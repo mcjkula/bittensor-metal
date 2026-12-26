@@ -1,5 +1,6 @@
 //! Fields of a composite or of a variant: an optional name, a type and an optional type name.
 
+use crate::decode::table::{self, TypeChild};
 use crate::registry::name::NameScratch;
 use crate::registry::reference::{self, TypeRef};
 use crate::registry::sequence::{Counted, Element};
@@ -63,6 +64,22 @@ pub fn decode_proof(input: &[u8], synthetic_start: u32) -> Result<(Field<'_>, &[
     Ok((Field { name: field.name, ty, type_name: field.type_name }, rest))
 }
 
+/// Decodes a field of an already-verified RFC-0078 proof without re-validating field or type name
+/// UTF-8.
+// reason: keeps proof-field decoding out of `CursorMut::child_at`, saving 32 B peak stack on
+// Cortex-M33.
+#[inline(never)]
+pub(crate) fn decode_proof_unchecked(
+    input: &[u8],
+    synthetic_start: u32,
+) -> Result<(Field<'_>, &[u8]), ViewError> {
+    let (name, rest) = optional_bytes(input)?;
+    let (ty, rest) = reference::decode(rest)?;
+    let (type_name, rest) = optional_bytes(rest)?;
+    let ty = ty.type_id(synthetic_start)?;
+    Ok((Field { name, ty, type_name }, rest))
+}
+
 /// Decodes the name, type and type name of a field, and returns them with the documentation
 /// that follows.
 fn decode_identity(input: &[u8], type_count: u32) -> Result<(Field<'_>, &[u8]), ViewError> {
@@ -82,6 +99,101 @@ fn optional_text(input: &[u8]) -> Result<(Option<&[u8]>, &[u8]), ViewError> {
     Ok((Some(text), rest))
 }
 
+/// Reads an optional length-prefixed string whose UTF-8 was already validated in pass 1.
+fn optional_bytes(input: &[u8]) -> Result<(Option<&[u8]>, &[u8]), ViewError> {
+    let (present, rest) = wire::boolean(input)?;
+    if !present {
+        return Ok((None, rest));
+    }
+    let (text, rest) = wire::bytes(rest)?;
+    Ok((Some(text), rest))
+}
+
+/// An optional string decoded in pass 2 together with its compact-prefix offset in metadata.
+struct OptionalName<'input> {
+    /// Raw string bytes when present.
+    bytes: Option<&'input [u8]>,
+    /// Offset of the compact length prefix in metadata, or [`table::NO_NAME`].
+    prefix_offset: u32,
+}
+
+/// Reads an optional length-prefixed string during pass 2, returning its bytes and the offset of
+/// its compact length prefix in `metadata` (or [`table::NO_NAME`] when absent).
+fn optional_bytes_with_offset<'input>(
+    metadata: &[u8],
+    input: &'input [u8],
+) -> Result<(OptionalName<'input>, &'input [u8]), ViewError> {
+    let (present, after_flag) = wire::boolean(input)?;
+    if !present {
+        return Ok((OptionalName { bytes: None, prefix_offset: table::NO_NAME }, after_flag));
+    }
+    let prefix_offset = wire::offset_in(metadata, after_flag.get(..0).unwrap_or(&[]))?;
+    let Ok(prefix_offset) = u32::try_from(prefix_offset) else {
+        return Err(ViewError::Malformed);
+    };
+    if prefix_offset == table::NO_NAME {
+        return Err(ViewError::Malformed);
+    }
+    let (text, rest) = wire::bytes(after_flag)?;
+    Ok((OptionalName { bytes: Some(text), prefix_offset }, rest))
+}
+
+/// Decodes a field whose UTF-8 was already validated in pass 1.
+pub(crate) fn decode_unchecked(
+    input: &[u8],
+    type_count: u32,
+) -> Result<(Field<'_>, &[u8]), ViewError> {
+    let (name, rest) = optional_bytes(input)?;
+    let (ty, rest) = wire::type_id(rest, type_count)?;
+    let (type_name, rest) = optional_bytes(rest)?;
+    let rest = wire::skip_strings_unchecked(rest)?;
+    Ok((Field { name, ty, type_name }, rest))
+}
+
+/// Decodes a field sequence during pass 2 (UTF-8 already verified in pass 1), checking
+/// all-named/all-unnamed and distinct names, and optionally writing [`TypeChild`] records
+/// directly into `children` in the same pass.
+pub(crate) fn decode_fields_for_fill<'input>(
+    input: &'input [u8],
+    type_count: u32,
+    names: &mut NameScratch<'_, '_>,
+    mut children: Option<(&mut [[u8; table::TYPE_CHILD_BYTES]], &mut usize)>,
+) -> Result<(Fields<'input>, &'input [u8]), ViewError> {
+    let (count, start) = wire::length(input)?;
+    let metadata = names.bytes();
+    names.reset();
+    let mut all_named = None;
+    let mut rest = start;
+    for _ in 0..count {
+        let (name, after_name) = optional_bytes_with_offset(metadata, rest)?;
+        let (ty, after_ty) = wire::type_id(after_name, type_count)?;
+        let (type_name, after_type_name) = optional_bytes_with_offset(metadata, after_ty)?;
+        rest = wire::skip_strings_unchecked(after_type_name)?;
+        let has_name = name.bytes.is_some();
+        if *all_named.get_or_insert(has_name) != has_name {
+            return Err(ViewError::Malformed);
+        }
+        if let Some(field_name) = name.bytes {
+            names.add(field_name)?;
+        }
+        if let Some((records, written)) = children.as_mut() {
+            let Some(slot) = records.get_mut(**written) else { return Err(ViewError::Malformed) };
+            *slot = TypeChild {
+                type_id: ty.get(),
+                name_offset: name.prefix_offset,
+                type_name_offset: type_name.prefix_offset,
+            }
+            .to_wire();
+            **written = written.saturating_add(1);
+        }
+    }
+    names.finish()?;
+    let Some(bytes) = start.get(..wire::consumed(start, rest)) else {
+        return Err(ViewError::Malformed);
+    };
+    Ok((Fields::from_parts(count, bytes, TypeForm::Registry(type_count)), rest))
+}
+
 /// Decodes a field whose documentation is discarded by its declared lengths alone, without
 /// checking that it is UTF-8.
 pub fn decode_cursor(input: &[u8], type_count: u32) -> Result<(Field<'_>, &[u8]), ViewError> {
@@ -98,7 +210,7 @@ pub(crate) fn decode_fields_unchecked(
     let (count, start) = wire::length(input)?;
     let mut rest = start;
     for _ in 0..count {
-        (_, rest) = decode_cursor(rest, type_count)?;
+        (_, rest) = decode_unchecked(rest, type_count)?;
     }
     let Some(bytes) = start.get(..wire::consumed(start, rest)) else {
         return Err(ViewError::Malformed);

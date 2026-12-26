@@ -69,7 +69,10 @@ impl<'bytes> Transaction<'bytes> {
             workspace,
             output,
         )?;
-        walk::validate(&leaf, output.call_ty(), values.call).map_err(ProofError::walk)?;
+        if let Err(failure) = walk::validate(&leaf, output.call_ty(), values.call) {
+            *output = Verified::ZERO;
+            return Err(ProofError::walk(failure));
+        }
         Ok(())
     }
 

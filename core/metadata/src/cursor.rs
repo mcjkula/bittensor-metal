@@ -200,8 +200,6 @@ impl<'bytes, R: Resolver<'bytes> + ?Sized> ValueCursor<'bytes, R> {
         &self.progress
     }
 
-    /// Returns the next node, or `None` once the value is complete.
-    ///
     /// Returns whether the value is complete.
     pub fn done(&self) -> Result<bool, CursorError> {
         match self.trust {
@@ -255,7 +253,7 @@ impl<'bytes, R: Resolver<'bytes> + ?Sized> ValueCursor<'bytes, R> {
     /// bytes only the first is visited. Each element of a primitive would otherwise be one node,
     /// and each zero-sized element the same node again.
     pub fn skip_repeated_children(&mut self, node: &Node<'bytes>) -> Result<(), CursorError> {
-        skip_repeated(&mut self.progress, self.resolver, self.source, node)?;
+        skip_repeated_with_trust(&mut self.progress, self.resolver, self.source, node, self.trust)?;
         self.trust = Trust::Trusted;
         Ok(())
     }
@@ -452,63 +450,16 @@ fn next_nodes_dyn<'bytes, T>(
         validate_state_dyn(progress, resolver, source, Check::Children)?;
     }
     if progress.frame_count() == 0 {
-        next_nodes_from_root_dyn(progress, resolver, source, write, output)
+        next_nodes_from_root(
+            progress,
+            source,
+            write,
+            |state| decode_step_dyn(state, resolver, source, None),
+            output,
+        )
     } else {
         next_nodes_mid_walk_dyn(progress, resolver, source, write, output)
     }
-}
-
-/// Runs a batch in place starting with zero open frames (zero prefix backup bytes).
-#[cfg(target_pointer_width = "32")]
-fn next_nodes_from_root_dyn<'bytes, T>(
-    progress: &mut Progress,
-    resolver: &dyn Resolver<'bytes>,
-    source: &'bytes [u8],
-    write: fn(Node<'bytes>, &mut T),
-    output: &mut [T],
-) -> Result<Batch, CursorError> {
-    let saved_mark = progress.mark();
-    let mut high_water: u8 = 0;
-    let mut written: usize = 0;
-    let mut complete = false;
-    for slot in output.iter_mut() {
-        progress.allow_skip(0);
-        let next = match decode_step_dyn(progress, resolver, source, None) {
-            Ok(next) => next,
-            Err(failure) => {
-                high_water = high_water.max(progress.frame_count());
-                if high_water != 0 {
-                    progress.clear(0, high_water);
-                }
-                progress.rewind(saved_mark);
-                return Err(failure);
-            }
-        };
-        high_water = high_water.max(progress.frame_count());
-        let Some(node) = next else {
-            complete = true;
-            break;
-        };
-        write(node, slot);
-        written = written.saturating_add(1);
-    }
-    if !complete {
-        match done_validated(progress, source) {
-            Ok(done) => complete = done,
-            Err(failure) => {
-                if high_water != 0 {
-                    progress.clear(0, high_water);
-                }
-                progress.rewind(saved_mark);
-                return Err(failure);
-            }
-        }
-    }
-    let opened = progress.frame_count();
-    if opened < high_water {
-        progress.clear(opened, high_water);
-    }
-    Ok(Batch { written, done: complete })
 }
 
 /// Runs a batch in place when frames are already open, backing up only the active prefix.
@@ -522,49 +473,13 @@ fn next_nodes_mid_walk_dyn<'bytes, T>(
     write: fn(Node<'bytes>, &mut T),
     output: &mut [T],
 ) -> Result<Batch, CursorError> {
-    let saved_mark = progress.mark();
-    let mut saved_frames = [Frame::EMPTY; progress::FRAMES];
-    let mut saved_kinds = [0_u8; progress::KIND_BYTES];
-    progress.save_prefix(
-        usize::from(saved_mark.frame_count()),
-        &mut saved_frames,
-        &mut saved_kinds,
-    );
-    let mut high_water = saved_mark.frame_count();
-    let mut written: usize = 0;
-    let mut complete = false;
-    for slot in output.iter_mut() {
-        progress.allow_skip(0);
-        let next = match decode_step_dyn(progress, resolver, source, None) {
-            Ok(next) => next,
-            Err(failure) => {
-                high_water = high_water.max(progress.frame_count());
-                progress.restore_prefix(saved_mark, high_water, &saved_frames, &saved_kinds);
-                return Err(failure);
-            }
-        };
-        high_water = high_water.max(progress.frame_count());
-        let Some(node) = next else {
-            complete = true;
-            break;
-        };
-        write(node, slot);
-        written = written.saturating_add(1);
-    }
-    if !complete {
-        match done_validated(progress, source) {
-            Ok(done) => complete = done,
-            Err(failure) => {
-                progress.restore_prefix(saved_mark, high_water, &saved_frames, &saved_kinds);
-                return Err(failure);
-            }
-        }
-    }
-    let opened = progress.frame_count();
-    if opened < high_water {
-        progress.clear(opened, high_water);
-    }
-    Ok(Batch { written, done: complete })
+    next_nodes_mid_walk(
+        progress,
+        source,
+        write,
+        |state| decode_step_dyn(state, resolver, source, None),
+        output,
+    )
 }
 
 /// Stages a batch of nodes in place without copying the full 556-byte [`Progress`] struct.
@@ -580,17 +495,33 @@ fn next_nodes_in_place<'bytes, R: Resolver<'bytes> + ?Sized, T>(
         CursorRef { resolver, source, progress }.validate_state(Check::Children)?;
     }
     if progress.frame_count() == 0 {
-        return next_nodes_from_root_in_place(progress, resolver, source, write, output);
+        return next_nodes_from_root(
+            progress,
+            source,
+            write,
+            |state| CursorMut { resolver, source, progress: state }.decode(None),
+            output,
+        );
     }
-    next_nodes_mid_walk_in_place(progress, resolver, source, write, output)
+    next_nodes_mid_walk(
+        progress,
+        source,
+        write,
+        |state| CursorMut { resolver, source, progress: state }.decode(None),
+        output,
+    )
 }
 
 /// Runs an in-place batch starting with zero open frames (zero prefix backup bytes).
-fn next_nodes_from_root_in_place<'bytes, R: Resolver<'bytes> + ?Sized, T>(
+fn next_nodes_from_root<
+    'bytes,
+    T,
+    F: FnMut(&mut Progress) -> Result<Option<Node<'bytes>>, CursorError>,
+>(
     progress: &mut Progress,
-    resolver: &'bytes R,
     source: &'bytes [u8],
     write: fn(Node<'bytes>, &mut T),
+    mut step: F,
     output: &mut [T],
 ) -> Result<Batch, CursorError> {
     let saved_mark = progress.mark();
@@ -599,7 +530,7 @@ fn next_nodes_from_root_in_place<'bytes, R: Resolver<'bytes> + ?Sized, T>(
     let mut complete = false;
     for slot in output.iter_mut() {
         progress.allow_skip(0);
-        let next = match (CursorMut { resolver, source, progress }).decode(None) {
+        let next = match step(progress) {
             Ok(next) => next,
             Err(failure) => {
                 high_water = high_water.max(progress.frame_count());
@@ -638,11 +569,15 @@ fn next_nodes_from_root_in_place<'bytes, R: Resolver<'bytes> + ?Sized, T>(
 }
 
 /// Runs an in-place batch when frames are already open, backing up only the active prefix.
-fn next_nodes_mid_walk_in_place<'bytes, R: Resolver<'bytes> + ?Sized, T>(
+fn next_nodes_mid_walk<
+    'bytes,
+    T,
+    F: FnMut(&mut Progress) -> Result<Option<Node<'bytes>>, CursorError>,
+>(
     progress: &mut Progress,
-    resolver: &'bytes R,
     source: &'bytes [u8],
     write: fn(Node<'bytes>, &mut T),
+    mut step: F,
     output: &mut [T],
 ) -> Result<Batch, CursorError> {
     let saved_mark = progress.mark();
@@ -658,7 +593,7 @@ fn next_nodes_mid_walk_in_place<'bytes, R: Resolver<'bytes> + ?Sized, T>(
     let mut complete = false;
     for slot in output.iter_mut() {
         progress.allow_skip(0);
-        let next = match (CursorMut { resolver, source, progress }).decode(None) {
+        let next = match step(progress) {
             Ok(next) => next,
             Err(failure) => {
                 high_water = high_water.max(progress.frame_count());
@@ -758,28 +693,42 @@ fn skip_active_dyn<'bytes>(
 }
 
 /// Shortens the walk below `node` in place for repeated primitive or zero-sized elements.
-#[cfg(target_pointer_width = "32")]
 pub(crate) fn skip_repeated<'bytes, R: Resolver<'bytes> + ?Sized>(
     progress: &mut Progress,
     resolver: &'bytes R,
     source: &'bytes [u8],
     node: &Node<'bytes>,
 ) -> Result<(), CursorError> {
-    if let Some(dynamic) = resolver.as_dyn() {
-        return skip_repeated_children_dyn(progress, dynamic, source, node);
-    }
-    CursorMut { resolver, source, progress }.skip_repeated_children(node)
+    skip_repeated_with_trust(progress, resolver, source, node, Trust::Unverified)
 }
 
-/// Shortens the walk below `node` in place for repeated primitive or zero-sized elements.
-#[cfg(not(target_pointer_width = "32"))]
-pub(crate) fn skip_repeated<'bytes, R: Resolver<'bytes> + ?Sized>(
+/// Shortens the walk below `node` in place, skipping state validation when `trust` is
+/// [`Trust::Trusted`].
+#[cfg(target_pointer_width = "32")]
+fn skip_repeated_with_trust<'bytes, R: Resolver<'bytes> + ?Sized>(
     progress: &mut Progress,
     resolver: &'bytes R,
     source: &'bytes [u8],
     node: &Node<'bytes>,
+    trust: Trust,
 ) -> Result<(), CursorError> {
-    CursorMut { resolver, source, progress }.skip_repeated_children(node)
+    if let Some(dynamic) = resolver.as_dyn() {
+        return skip_repeated_children_dyn(progress, dynamic, source, node, trust);
+    }
+    CursorMut { resolver, source, progress }.skip_repeated_children(node, trust)
+}
+
+/// Shortens the walk below `node` in place, skipping state validation when `trust` is
+/// [`Trust::Trusted`].
+#[cfg(not(target_pointer_width = "32"))]
+fn skip_repeated_with_trust<'bytes, R: Resolver<'bytes> + ?Sized>(
+    progress: &mut Progress,
+    resolver: &'bytes R,
+    source: &'bytes [u8],
+    node: &Node<'bytes>,
+    trust: Trust,
+) -> Result<(), CursorError> {
+    CursorMut { resolver, source, progress }.skip_repeated_children(node, trust)
 }
 
 /// Shared non-generic repeated-children skip over any [`Resolver`].
@@ -791,8 +740,12 @@ fn skip_repeated_children_dyn<'bytes>(
     resolver: &dyn Resolver<'bytes>,
     source: &'bytes [u8],
     node: &Node<'bytes>,
+    trust: Trust,
 ) -> Result<(), CursorError> {
-    CursorMut { resolver, source, progress }.skip_repeated_children(node)
+    if trust == Trust::Unverified {
+        validate_state_dyn(progress, resolver, source, Check::Children)?;
+    }
+    CursorMut { resolver, source, progress }.skip_repeated_children(node, Trust::Trusted)
 }
 
 /// Returns whether the value is complete.
@@ -1031,13 +984,19 @@ impl<'resolver, 'bytes, R: Resolver<'bytes> + ?Sized> CursorMut<'resolver, 'byte
     }
 
     /// Shortens the walk below `node` for repeated primitive or zero-sized elements.
-    fn skip_repeated_children(&mut self, node: &Node<'bytes>) -> Result<(), CursorError> {
+    fn skip_repeated_children(
+        &mut self,
+        node: &Node<'bytes>,
+        trust: Trust,
+    ) -> Result<(), CursorError> {
+        if trust == Trust::Unverified {
+            self.as_ref().validate_state(Check::Children)?;
+        }
         if node.child_count < MIN_REPEATED_CHILDREN
             || !matches!(node.value, Shape::Sequence | Shape::Array)
         {
             return Ok(());
         }
-        self.as_ref().validate_state(Check::Children)?;
         if self.progress.can_skip() == 0 {
             return Ok(());
         }
@@ -1048,7 +1007,10 @@ impl<'resolver, 'bytes, R: Resolver<'bytes> + ?Sized> CursorMut<'resolver, 'byte
             return Err(CursorError::InvalidCursor);
         }
         let child = TypeId::new(frame.child_offset);
-        if let TypeDef::Primitive(_) = self.resolver.type_def(child).map_err(failure::looked_up)? {
+        if matches!(
+            self.resolver.cursor_definition(child).map_err(failure::looked_up)?,
+            CursorDefinition::Primitive(_) | CursorDefinition::Standard(TypeDef::Primitive(_))
+        ) {
             let _: bool = self.skip_validated()?;
             return Ok(());
         }
@@ -1065,6 +1027,27 @@ impl<'resolver, 'bytes, R: Resolver<'bytes> + ?Sized> CursorMut<'resolver, 'byte
         let kind = self.progress.kind(usize::from(top))?;
         let child_depth = descended(frame_depth(top)?)?;
         let mut position = self.progress.position();
+        if kind == ChildKind::Repeated && frame.remaining != 0 {
+            let child = TypeId::new(frame.child_offset);
+            if let CursorDefinition::Primitive(primitive)
+            | CursorDefinition::Standard(TypeDef::Primitive(primitive)) =
+                self.resolver.cursor_definition(child).map_err(failure::looked_up)?
+            {
+                let rest = self.source.get(position..).ok_or(CursorError::InvalidCursor)?;
+                if let Some(after) = walk::skip_fixed_primitives(
+                    primitive,
+                    cast::widen_u32_to_usize(frame.remaining),
+                    rest,
+                )
+                .map_err(failure::walked)?
+                {
+                    let next = wire::consumed(self.source, after);
+                    let bounded =
+                        u32::try_from(next).map_err(|_overflow| CursorError::Malformed)?;
+                    return Ok(cast::widen_u32_to_usize(bounded));
+                }
+            }
+        }
         // Bound: each pass consumes one child from `frame` until `frame.remaining` reaches 0.
         while frame.remaining != 0 {
             let child = self.child_at(&mut frame, kind)?;
@@ -1275,8 +1258,8 @@ impl<'resolver, 'bytes, R: Resolver<'bytes> + ?Sized> CursorMut<'resolver, 'byte
             ChildKind::ProofFields => {
                 let bytes =
                     frame.bytes(self.resolver.cursor_base()).ok_or(CursorError::Malformed)?;
-                let (found, rest) =
-                    field::decode_proof(bytes, self.synthetic_start()?).map_err(failure::viewed)?;
+                let (found, rest) = field::decode_proof_unchecked(bytes, self.synthetic_start()?)
+                    .map_err(failure::viewed)?;
                 frame.advance(rest.len())?;
                 found
             }
@@ -1528,12 +1511,30 @@ mod tests {
         assert_eq!(stepped.skip_repeated_children(&array_node), Ok(()));
         assert_eq!(stepped.progress(), &before);
 
-        // Forged cursor state must fail validation before mutating `frame.remaining`.
-        let mut forged = cursor;
-        forged.progress.store_kind(0, 99);
-        let forged_before = *forged.progress();
+        // Forged cursor state (3-bit kind 7 is unassigned) must fail validation before mutating
+        // `frame.remaining`.
+        let mut forged_progress = *cursor.progress();
+        forged_progress.store_kind(0, 7);
+        let mut forged = ValueCursor::resume(&table, &[], &forged_progress);
         assert_eq!(forged.skip_repeated_children(&array_node), Err(CursorError::InvalidCursor));
-        assert_eq!(forged.progress(), &forged_before);
+        assert_eq!(forged.progress(), &forged_progress);
+
+        // Forged cursor state with a non-repeated node must still fail validation and must not
+        // promote the cursor to Trusted for subsequent `done()` / `next_node()` calls.
+        let leaf_node = Node {
+            type_id: TypeId::new(1),
+            depth: 0,
+            field_name: None,
+            type_name: None,
+            variant_name: None,
+            child_count: 0,
+            encoded: &[],
+            value: Shape::Primitive(Scalar::U8(0)),
+        };
+        assert_eq!(forged.skip_repeated_children(&leaf_node), Err(CursorError::InvalidCursor));
+        assert_eq!(forged.done(), Err(CursorError::InvalidCursor));
+        assert_eq!(forged.next_node(), Err(CursorError::InvalidCursor));
+        assert_eq!(forged.progress(), &forged_progress);
     }
 
     #[test]

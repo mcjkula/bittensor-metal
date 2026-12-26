@@ -10,6 +10,12 @@ use crate::trie::nibble::{self, Nibbles};
 /// Bytes of a node or value hash.
 pub const HASH_BYTES: usize = 32;
 
+/// State root of the empty `LayoutV1` trie: `blake2_256(&[0x00])`.
+pub const EMPTY_TRIE_ROOT: [u8; HASH_BYTES] = [
+    0x03, 0x17, 0x0A, 0x2E, 0x75, 0x97, 0xB7, 0xB7, 0xE3, 0xD8, 0x4C, 0x05, 0x39, 0x1D, 0x13, 0x9A,
+    0x62, 0xB1, 0x57, 0xE7, 0x87, 0x86, 0xD8, 0xC0, 0x82, 0xF2, 0x9D, 0xCF, 0x4C, 0x11, 0x13, 0x14,
+];
+
 /// Largest inline value; a longer value is stored by hash.
 const MAX_INLINE_VALUE_BYTES: usize = 32;
 
@@ -154,6 +160,9 @@ impl<'bytes> Children<'bytes> {
 }
 
 /// Decodes a node. Partial keys, inline values and hashes borrow `encoded`.
+// reason: saves 16 bytes of peak stack on `bittensor_metal_metadata_storage_proof_verify` by
+// keeping node-decoding locals off `proof_nodes_dyn`'s frame during `lookup_from` on Cortex-M33.
+#[inline(never)]
 pub fn decode(encoded: &[u8]) -> Result<Node<'_>, TrieError> {
     let (header, rest) = decode_header(encoded)?;
     let (node, rest) = match header {
@@ -174,8 +183,13 @@ pub fn decode(encoded: &[u8]) -> Result<Node<'_>, TrieError> {
 /// Returns the hash that references `encoded`.
 pub fn hash(encoded: &[u8]) -> [u8; HASH_BYTES] {
     let mut output = [0_u8; HASH_BYTES];
-    hash::blake2_256_public(encoded, &mut output);
+    hash_into(encoded, &mut output);
     output
+}
+
+/// Writes the hash that references `encoded` into `output`.
+pub(crate) fn hash_into(encoded: &[u8], output: &mut [u8; HASH_BYTES]) {
+    hash::blake2_256_public(encoded, output);
 }
 
 /// Returns whether `bitmap` marks a child at `index`.
@@ -203,11 +217,9 @@ fn decode_branch(
         }
     };
     let mut unread = encoded;
-    for index in 0..CHILDREN {
-        if marked(bitmap, index) {
-            let (_, after) = decode_node_handle(unread)?;
-            unread = after;
-        }
+    for _ in 0..bitmap.count_ones() {
+        let (_, after) = decode_node_handle(unread)?;
+        unread = after;
     }
     let children_len = wire::consumed(encoded, unread);
     let (children, after_children) = take(encoded, children_len)?;
@@ -254,17 +266,16 @@ fn decode_size(input: &[u8], first: u8, prefix_bits: u8) -> Result<(usize, &[u8]
     if in_header < maximum {
         return Ok((usize::from(in_header), input));
     }
-    let mut result = usize::from(in_header).checked_sub(1).ok_or(TrieError::Malformed)?;
+    let mut result = usize::from(maximum);
     let mut rest = input;
     // Bound: consumes 1 byte from `rest` per pass until a byte < 255 or end of `rest`.
     loop {
         let (&next, after) = rest.split_first().ok_or(TrieError::Malformed)?;
         rest = after;
+        result = result.checked_add(usize::from(next)).ok_or(TrieError::Overflow)?;
         if next < u8::MAX {
-            let step = usize::from(next).checked_add(1).ok_or(TrieError::Overflow)?;
-            return Ok((result.checked_add(step).ok_or(TrieError::Overflow)?, rest));
+            return Ok((result, rest));
         }
-        result = result.checked_add(usize::from(u8::MAX)).ok_or(TrieError::Overflow)?;
     }
 }
 
@@ -295,7 +306,7 @@ fn decode_value(input: &[u8], storage: Storage) -> Result<(ValuePlan<'_>, &[u8])
 /// Decodes a child reference: a hash when it is hash-sized, otherwise the child itself.
 fn decode_node_handle(input: &[u8]) -> Result<(NodeHandle<'_>, &[u8]), TrieError> {
     let (length, rest) = compact_length(input)?;
-    if length > HASH_BYTES {
+    if length == 0 || length > HASH_BYTES {
         return Err(TrieError::Malformed);
     }
     if length == HASH_BYTES {
@@ -447,5 +458,13 @@ mod tests {
                 assert_eq!(decode(&encoded), Err(TrieError::Malformed));
             }
         }
+    }
+
+    #[test]
+    fn empty_trie_root_matches_blake2_256_of_empty_node_and_zero_handle_is_rejected() {
+        assert_eq!(EMPTY_TRIE_ROOT, hash(&[0x00]));
+        assert_eq!(decode_node_handle(&[0x00]), Err(TrieError::Malformed));
+        // Branch with 1 marked child whose handle has compact length 0.
+        assert_eq!(decode(&[0x80, 0x01, 0x00, 0x00]), Err(TrieError::Malformed));
     }
 }

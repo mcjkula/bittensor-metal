@@ -2,15 +2,16 @@
 //! and the commitments to the proof's digest and runtime version they must make.
 
 use crate::cast;
-use crate::cursor::{CursorError, ValueCursor};
-use crate::depth::{self, Depth};
+use crate::cursor::ValueCursor;
+use crate::decode::FixedSizeError;
+use crate::depth::Depth;
 use crate::proof::verified::Verified;
 use crate::proof::verify::{self, LeafView, Measurement, VerifiedView};
 use crate::proof::wire::{self, SignedExtensions};
 use crate::proof::{self, ProofError};
 use crate::registry::path::Path;
 use crate::registry::{self, TypeDef, TypeId};
-use crate::value::walk;
+use crate::value::{Resolver as _, walk};
 
 /// Identifier of the extension that commits to the metadata digest.
 const CHECK_METADATA_HASH: &[u8] = b"CheckMetadataHash";
@@ -69,17 +70,13 @@ impl ExtensionBounds {
     /// Reads bounds without staging a temporary word array on the stack.
     #[inline]
     fn from_wire(wire: &[u8; EXTENSION_BOUNDS_BYTES]) -> Self {
-        let Some((first, rest)) = wire.split_first_chunk::<WORD_BYTES>() else {
+        let (&[first, second, third], _) = wire.as_chunks::<WORD_BYTES>() else {
             return Self::START;
         };
-        let Some((second, rest)) = rest.split_first_chunk::<WORD_BYTES>() else {
-            return Self::START;
-        };
-        let Some((third, _)) = rest.split_first_chunk::<WORD_BYTES>() else { return Self::START };
         Self {
-            explicit_end: usize::from_le_bytes(*first),
-            implicit_end: usize::from_le_bytes(*second),
-            metadata_offset: usize::from_le_bytes(*third),
+            explicit_end: usize::from_le_bytes(first),
+            implicit_end: usize::from_le_bytes(second),
+            metadata_offset: usize::from_le_bytes(third),
         }
     }
 
@@ -183,7 +180,7 @@ impl<'bytes> Parts<'bytes> {
             .ok_or(ProofError::ScratchTooSmall)?;
         let leaf = verify::into(proof, measurement, scratch, output)?;
         let (bounds, _) = storage.as_chunks_mut::<EXTENSION_BOUNDS_BYTES>();
-        decode_extensions(
+        if let Err(failure) = decode_extensions(
             &leaf,
             &measurement.proof.extrinsic.signed_extensions(),
             output.digest(),
@@ -191,7 +188,10 @@ impl<'bytes> Parts<'bytes> {
             extension,
             implicit,
             bounds,
-        )?;
+        ) {
+            *output = Verified::ZERO;
+            return Err(failure);
+        }
         Ok(leaf)
     }
 
@@ -617,38 +617,63 @@ fn check_metadata_hash<'digest>(
             if enabled {
                 return Err(ProofError::MetadataHashMismatch);
             }
-            let TypeDef::Variant(variants) =
-                view.resolve_type_def(field.ty).map_err(proof::incomplete)?
-            else {
-                return Err(ProofError::MetadataHashMismatch);
-            };
-            let Some((&index, payload)) = field_bytes.split_first() else {
-                return Err(ProofError::MetadataHashMismatch);
-            };
-            let Some(variant) = variants.by_index(index).map_err(proof::malformed)? else {
-                return Err(ProofError::MetadataHashMismatch);
-            };
-            if variant.name != ENABLED {
-                return Err(ProofError::MetadataHashMismatch);
-            }
-            if !variant.fields.is_empty() {
-                let inner_depth =
-                    child_depth.descend().map_err(|_deep| ProofError::NestingTooDeep)?;
-                reject_nested_mode_in_fields(view, &variant.fields, payload, inner_depth)?;
-            }
+            verify_enabled_mode(view, field.ty, field_bytes, child_depth)?;
             enabled = true;
-        } else if !matches!(
-            view.resolve_type_def(field.ty).map_err(proof::incomplete)?,
-            TypeDef::Primitive(_) | TypeDef::Compact(_) | TypeDef::BitSequence(_)
-        ) {
-            reject_nested_mode(view, field.ty, field_bytes, child_depth)?;
         } else {
-            // reason: primitive, compact and bit-sequence fields have no named children.
+            if !field_bytes.is_empty() {
+                return Err(ProofError::MetadataHashMismatch);
+            }
+            reject_zero_mode(view, field.ty, child_depth)?;
         }
     }
     if !enabled || !rest.is_empty() {
         return Err(ProofError::MetadataHashMismatch);
     }
+    verify_digest_commitment(view, expected_digest, implicit)
+}
+
+/// Verifies that the `mode` field decodes the `Enabled` variant with an empty payload and no
+/// nested `mode` field.
+fn verify_enabled_mode(
+    view: &LeafView<'_>,
+    ty: TypeId,
+    field_bytes: &[u8],
+    child_depth: Depth,
+) -> Result<(), ProofError> {
+    let TypeDef::Variant(variants) = view.resolve_type_def(ty).map_err(proof::incomplete)? else {
+        return Err(ProofError::MetadataHashMismatch);
+    };
+    let Some((&index, payload)) = field_bytes.split_first() else {
+        return Err(ProofError::MetadataHashMismatch);
+    };
+    if !payload.is_empty() {
+        return Err(ProofError::MetadataHashMismatch);
+    }
+    let Some(variant) = variants.by_index(index).map_err(proof::malformed)? else {
+        return Err(ProofError::MetadataHashMismatch);
+    };
+    if variant.name != ENABLED {
+        return Err(ProofError::MetadataHashMismatch);
+    }
+    if !variant.fields.is_empty() {
+        let inner_depth = child_depth.descend().map_err(|_deep| ProofError::NestingTooDeep)?;
+        for variant_field in variant.fields.iter() {
+            let variant_field = variant_field.map_err(proof::malformed)?;
+            if variant_field.name == Some(MODE) {
+                return Err(ProofError::MetadataHashMismatch);
+            }
+            reject_zero_mode(view, variant_field.ty, inner_depth)?;
+        }
+    }
+    Ok(())
+}
+
+/// Verifies that `implicit` is `Some(expected_digest)`.
+fn verify_digest_commitment<'digest>(
+    view: &LeafView<'_>,
+    expected_digest: &'digest [u8; wire::NODE_BYTES],
+    implicit: &Typed<'_>,
+) -> Result<&'digest [u8; wire::NODE_BYTES], ProofError> {
     let commitment = implicit.value.split_first();
     let committed = matches!(commitment, Some((1, digest)) if digest == expected_digest);
     if implicit.value.len() != DIGEST_COMMITMENT_BYTES || !committed {
@@ -668,69 +693,25 @@ fn check_metadata_hash<'digest>(
     Ok(expected_digest)
 }
 
-/// Walks `fields` over `rest` at `depth` and rejects any field named `mode` (directly or nested).
-// reason: cold path keeping the 556-byte `ValueCursor` stack frame out of the common 1-field path.
-#[inline(never)]
-fn reject_nested_mode_in_fields(
-    view: &LeafView<'_>,
-    fields: &registry::field::Fields<'_>,
-    mut rest: &[u8],
-    depth: Depth,
-) -> Result<(), ProofError> {
-    for field in fields.iter() {
-        let field = field.map_err(proof::malformed)?;
-        if field.name == Some(MODE) {
-            return Err(ProofError::MetadataHashMismatch);
-        }
-        let (_, next_rest) =
-            walk::contains_at_depth(view, field.ty, rest, None, depth).map_err(ProofError::walk)?;
-        let consumed = rest.len().saturating_sub(next_rest.len());
-        let field_bytes = rest.get(..consumed).ok_or(ProofError::Malformed)?;
-        rest = next_rest;
-        reject_nested_mode(view, field.ty, field_bytes, depth)?;
+/// Rejects a zero-sized field type if it exceeds `depth`, is not zero-sized, or contains a
+/// nested `mode` field.
+fn reject_zero_mode(view: &LeafView<'_>, ty: TypeId, depth: Depth) -> Result<(), ProofError> {
+    let zero = view.zero_sized(ty, depth).map_err(fixed_size_error)?;
+    if !zero {
+        return Err(ProofError::MetadataHashMismatch);
     }
-    if !rest.is_empty() {
-        return Err(ProofError::Malformed);
+    if view.zero_has_mode(ty).map_err(proof::incomplete)? {
+        return Err(ProofError::MetadataHashMismatch);
     }
     Ok(())
 }
 
-/// Walks `bytes` of type `ty` at `start_depth` iteratively and rejects any nested field named
-/// `mode`.
-// reason: cold path keeping the 556-byte `ValueCursor` stack frame out of the common 1-field path.
-#[inline(never)]
-fn reject_nested_mode(
-    view: &LeafView<'_>,
-    ty: TypeId,
-    bytes: &[u8],
-    start_depth: Depth,
-) -> Result<(), ProofError> {
-    let mut cursor = ValueCursor::new(view, ty, bytes);
-    // Bound: each pass advances `cursor` by one node until `bytes` is consumed.
-    while let Some(node) = cursor.next_node().map_err(cursor_error)? {
-        let level =
-            start_depth.level().checked_add(node.depth).ok_or(ProofError::NestingTooDeep)?;
-        if level > depth::MAX_TYPE_NESTING
-            || (node.child_count != 0 && level == depth::MAX_TYPE_NESTING)
-        {
-            return Err(ProofError::NestingTooDeep);
-        }
-        if node.field_name == Some(MODE) {
-            return Err(ProofError::MetadataHashMismatch);
-        }
-        cursor.skip_repeated_children(&node).map_err(cursor_error)?;
-    }
-    Ok(())
-}
-
-/// Maps a cursor failure during the `mode` check to a proof error.
-const fn cursor_error(failure: CursorError) -> ProofError {
+/// Maps a zero-size check failure during `CheckMetadataHash` validation to a proof error.
+const fn fixed_size_error(failure: FixedSizeError) -> ProofError {
     match failure {
-        CursorError::Malformed | CursorError::InvalidField | CursorError::InvalidCursor => {
-            ProofError::Malformed
-        }
-        CursorError::UnknownType => ProofError::IncompleteProof,
-        CursorError::NestingTooDeep => ProofError::NestingTooDeep,
+        FixedSizeError::Malformed => ProofError::ProofMalformed,
+        FixedSizeError::UnknownType => ProofError::IncompleteProof,
+        FixedSizeError::NestingTooDeep => ProofError::NestingTooDeep,
     }
 }
 
@@ -817,61 +798,74 @@ mod tests {
         );
     }
 
-    /// Builds a 128-leaf synthetic proof exercising depth-64 nesting and repeated primitives.
-    fn build_nested_mode_proof() -> Vec<u8> {
+    /// Builds a 128-leaf synthetic proof containing:
+    /// - leaves 0..=61: 62-level doubling Tuple DAG rooted at empty composite (leaf 0),
+    /// - leaf 62: composite `{ mode: Void }`,
+    /// - leaves 63..=123: 61-level doubling Tuple DAG rooted at leaf 62 (`zero_has_mode = true`),
+    /// - leaf 124: `Mode` enum variant 1 `Enabled` (unit),
+    /// - leaf 125: `Option` enum variant 1 `Some` (`[u8; 32]` unused here; `u8` for test),
+    /// - leaf 126: `CheckMetadataHash` `{ extra: leaf 61, mode: leaf 124 }` (clean 62-level DAG),
+    /// - leaf 127: `CheckMetadataHash` `{ extra: leaf 123, mode: leaf 124 }` (62-level DAG with `mode`).
+    fn build_doubling_dag_mode_proof() -> Vec<u8> {
         let mut proof = Vec::new();
         push_compact(LEAF_COUNT, &mut proof);
 
-        // Leaf 0: empty composite; leaves 1..=64: 64 nested unnamed single-field composites.
+        // Leaf 0: empty composite (zero_depth = 1, has_mode = false).
         proof.extend_from_slice(&[0, 0, 0, 0]);
-        for id in 1..=usize::from(depth::MAX_TYPE_NESTING) {
-            proof.extend_from_slice(&[0, 0, 4, 0, 22]);
+        // Leaves 1..=61: doubling Tuple(id - 1, id - 1) -> leaf 61 has zero_depth = 62.
+        for id in 1..=61_usize {
+            proof.extend_from_slice(&[0, 4, 8, 22]);
             push_compact(id - 1, &mut proof);
-            proof.push(0);
+            proof.push(22);
+            push_compact(id - 1, &mut proof);
             push_compact(id, &mut proof);
         }
-        // Leaf 65: composite { mode: leaf 0 }; leaf 66: `[u8; 4]`.
+        // Leaf 62: composite { mode: Void } (zero_depth = 2, has_mode = true).
         proof.extend_from_slice(&[0, 0, 4, 1, 16]);
         proof.extend_from_slice(b"mode");
-        proof.extend_from_slice(&[22, 0, 0]);
-        push_compact(65, &mut proof);
-        proof.extend_from_slice(&[0, 3]);
-        proof.extend_from_slice(&4_u32.to_le_bytes());
-        proof.push(3);
-        push_compact(66, &mut proof);
-        // Leaf 67: { data: leaf 66, mode: leaf 0 }; leaf 68: { data: leaf 66, tag: u8 }.
-        proof.extend_from_slice(&[0, 0, 8, 1, 16]);
-        proof.extend_from_slice(b"data");
-        proof.push(22);
-        push_compact(66, &mut proof);
-        proof.extend_from_slice(&[0, 1, 16]);
-        proof.extend_from_slice(b"mode");
-        proof.extend_from_slice(&[22, 0, 0]);
-        push_compact(67, &mut proof);
-        proof.extend_from_slice(&[0, 0, 8, 1, 16]);
-        proof.extend_from_slice(b"data");
-        proof.push(22);
-        push_compact(66, &mut proof);
-        proof.extend_from_slice(&[0, 1, 12]);
-        proof.extend_from_slice(b"tag");
-        proof.extend_from_slice(&[3, 0]);
-        push_compact(68, &mut proof);
-        // Leaf 69: `Sequence<u8>`; leaf 70: { data: leaf 69, mode: leaf 0 }.
-        proof.extend_from_slice(&[0, 2, 3]);
-        push_compact(69, &mut proof);
-        proof.extend_from_slice(&[0, 0, 8, 1, 16]);
-        proof.extend_from_slice(b"data");
-        proof.push(22);
-        push_compact(69, &mut proof);
-        proof.extend_from_slice(&[0, 1, 16]);
-        proof.extend_from_slice(b"mode");
-        proof.extend_from_slice(&[22, 0, 0]);
-        push_compact(70, &mut proof);
-        // Padding leaves, leaf tree indexes 127..255, 0 sibling nodes, ExtrinsicMetadata & DigestFields.
-        for id in 71..LEAF_COUNT {
-            proof.extend_from_slice(&[0, 0, 0]);
+        proof.extend_from_slice(&[21, 0]);
+        push_compact(62, &mut proof);
+        // Leaves 63..=123: doubling Tuple(id - 1, id - 1) -> leaf 123 has zero_depth = 63, has_mode = true.
+        for id in 63..=123_usize {
+            proof.extend_from_slice(&[0, 4, 8, 22]);
+            push_compact(id - 1, &mut proof);
+            proof.push(22);
+            push_compact(id - 1, &mut proof);
             push_compact(id, &mut proof);
         }
+        // Leaf 124: Enum variant 1 "Enabled" with 0 fields.
+        proof.extend_from_slice(&[0, 1, 28]);
+        proof.extend_from_slice(b"Enabled");
+        proof.extend_from_slice(&[0, 4]);
+        push_compact(124, &mut proof);
+        // Leaf 125: Enum variant 1 "Some" with 0 fields (implicit value checked by bytes + variant name).
+        proof.extend_from_slice(&[0, 1, 16]);
+        proof.extend_from_slice(b"Some");
+        proof.extend_from_slice(&[0, 4]);
+        push_compact(125, &mut proof);
+        // Leaf 126: Composite { extra: leaf 61, mode: leaf 124 }.
+        proof.extend_from_slice(&[0, 0, 8, 1, 20]);
+        proof.extend_from_slice(b"extra");
+        proof.push(22);
+        push_compact(61, &mut proof);
+        proof.extend_from_slice(&[0, 1, 16]);
+        proof.extend_from_slice(b"mode");
+        proof.push(22);
+        push_compact(124, &mut proof);
+        proof.push(0);
+        push_compact(126, &mut proof);
+        // Leaf 127: Composite { extra: leaf 123, mode: leaf 124 }.
+        proof.extend_from_slice(&[0, 0, 8, 1, 20]);
+        proof.extend_from_slice(b"extra");
+        proof.push(22);
+        push_compact(123, &mut proof);
+        proof.extend_from_slice(&[0, 1, 16]);
+        proof.extend_from_slice(b"mode");
+        proof.push(22);
+        push_compact(124, &mut proof);
+        proof.push(0);
+        push_compact(127, &mut proof);
+
         push_compact(LEAF_COUNT, &mut proof);
         for index in (LEAF_COUNT - 1)..(2 * LEAF_COUNT - 1) {
             proof.extend_from_slice(&u32::try_from(index).unwrap().to_le_bytes());
@@ -889,38 +883,41 @@ mod tests {
     }
 
     #[test]
-    fn reject_nested_mode_handles_depth_64_and_repeated_primitives() {
-        let proof = build_nested_mode_proof();
+    fn check_metadata_hash_handles_62_level_doubling_tuple_dag_in_linear_time() {
+        let proof = build_doubling_dag_mode_proof();
         let measurement = verify::measure(&proof).unwrap();
         let mut scratch = alloc::vec![0_u8; measurement.scratch_size];
         let view = verify::verified_view(&measurement, &mut scratch).unwrap();
         let leaf = view.leaf_view();
 
-        // Depth 64 from Depth::ROOT succeeds iteratively without recursion.
-        assert_eq!(reject_nested_mode(&leaf, TypeId::new(64), &[], Depth::ROOT), Ok(()));
-        // Starting at depth 1 pushes leaf 0 to depth 65 -> NestingTooDeep.
+        let digest = *view.digest();
+        let mut implicit_bytes = [0_u8; DIGEST_COMMITMENT_BYTES];
+        implicit_bytes[0] = 1;
+        *implicit_bytes[1..].first_chunk_mut::<32>().unwrap() = digest;
+        let implicit = Typed { ty: TypeId::new(125), value: &implicit_bytes };
+
+        // Clean 62-level doubling Tuple DAG completes in O(1) without exponential traversal.
+        assert_eq!(leaf.zero_has_mode(TypeId::new(61)), Ok(false));
+        let clean = Typed { ty: TypeId::new(126), value: &[1] };
+        assert_eq!(check_metadata_hash(&leaf, &digest, &clean, &implicit), Ok(&digest));
+
+        // 62-level doubling Tuple DAG hiding a `mode` field at the bottom is rejected in O(1).
+        assert_eq!(leaf.zero_has_mode(TypeId::new(123)), Ok(true));
+        let poisoned = Typed { ty: TypeId::new(127), value: &[1] };
         assert_eq!(
-            reject_nested_mode(&leaf, TypeId::new(64), &[], Depth::ROOT.descend().unwrap()),
+            check_metadata_hash(&leaf, &digest, &poisoned, &implicit),
+            Err(ProofError::MetadataHashMismatch)
+        );
+
+        // Depth-65 check still returns NestingTooDeep when starting too deep.
+        assert_eq!(
+            reject_zero_mode(&leaf, TypeId::new(61), Depth::try_from_level(4).unwrap()),
             Err(ProofError::NestingTooDeep)
         );
-        // Nested `mode` field is rejected.
+
+        // Non-empty `Enabled` payload is rejected immediately.
         assert_eq!(
-            reject_nested_mode(&leaf, TypeId::new(65), &[], Depth::ROOT),
-            Err(ProofError::MetadataHashMismatch)
-        );
-        // Repeated primitive array `[u8; 4]` advances past all 4 bytes and reaches sibling `mode`.
-        assert_eq!(
-            reject_nested_mode(&leaf, TypeId::new(67), &[1, 2, 3, 4], Depth::ROOT),
-            Err(ProofError::MetadataHashMismatch)
-        );
-        // Repeated primitive array `[u8; 4]` followed by `tag: u8` consumes all 5 bytes cleanly.
-        assert_eq!(
-            reject_nested_mode(&leaf, TypeId::new(68), &[1, 2, 3, 4, 5], Depth::ROOT),
-            Ok(())
-        );
-        // Repeated primitive sequence `Sequence<u8>` advances past prefix+bytes and reaches `mode`.
-        assert_eq!(
-            reject_nested_mode(&leaf, TypeId::new(70), &[12, 9, 8, 7], Depth::ROOT),
+            verify_enabled_mode(&leaf, TypeId::new(124), &[1, 0], Depth::ROOT.descend().unwrap()),
             Err(ProofError::MetadataHashMismatch)
         );
     }

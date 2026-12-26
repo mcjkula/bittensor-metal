@@ -12,19 +12,31 @@ use crate::proof::record::{self, LeafRecord, ProofVariants};
 use crate::proof::verified::{ProofSpan, Verified};
 use crate::proof::wire::{
     self, DigestFields, ExtrinsicMetadata, LookupEntry, Proof, ProofFields, ProofTypeDef,
-    SignedExtensions,
+    SignedExtensions, ZeroLeaf,
 };
 use crate::proof::{self, ProofError, root, synthetic};
 use crate::registry::field::Fields;
 use crate::registry::path::Path;
 use crate::registry::reference::{self, TypeRef};
 use crate::registry::variant::Variants;
-use crate::registry::{PortableType, Primitive, TypeDef, TypeForm, TypeId, TypeIds, name};
+use crate::registry::{self, PortableType, Primitive, TypeDef, TypeForm, TypeId, TypeIds, name};
 use crate::value::Resolver;
 
-/// Bytes the records may need to reach a four-byte boundary; the C API's scratch sizes count
-/// them.
-const ALIGNMENT_SLACK: usize = 3;
+/// Temporary sentinel stored in the zero-depth byte while [`initialize_zero_depths`] runs to mark
+/// leaves proven not to encode in zero bytes; cleared back to zero before returning.
+const NON_ZERO_SENTINEL: u8 = record::ZERO_DEPTH_MASK;
+
+/// Field name propagated through [`record::ZERO_HAS_MODE`] during zero-depth analysis.
+const MODE_FIELD: &[u8] = b"mode";
+
+/// Words of the 256-bit hash filter used when checking extension identifier uniqueness.
+const EXTENSION_FILTER_WORDS: usize = 4;
+
+/// Bit shift selecting the word of the 256-bit extension hash filter from an 8-bit tag.
+const EXTENSION_FILTER_WORD_SHIFT: u8 = 6;
+
+/// Bit mask selecting the bit position within a 64-bit word of the extension hash filter.
+const EXTENSION_FILTER_BIT_MASK: u8 = 63;
 
 /// A decoded proof and the scratch its verification needs.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -117,6 +129,11 @@ impl<'bytes> LeafView<'bytes> {
 
     /// Returns the type id `reference` names.
     pub fn type_id(&self, reference: TypeRef) -> Result<TypeId, QueryError> {
+        if let TypeRef::PerId(id) = reference
+            && id >= self.synthetic_start
+        {
+            return Err(QueryError::UnknownType);
+        }
         reference.type_id(self.synthetic_start).map_err(synthetic::query_malformed)
     }
 
@@ -127,11 +144,14 @@ impl<'bytes> LeafView<'bytes> {
             return synthetic::portable(id, self.synthetic_start);
         }
         let start = self.lower_bound(id.get());
-        let record = self.record(start).ok_or(QueryError::UnknownType)??;
-        let entry =
-            wire::entry_at(self.leaves, record.offset).map_err(synthetic::query_malformed)?;
-        if entry.type_id != id.get() {
+        let record = self.record(start).ok_or(QueryError::UnknownType)?;
+        if record.type_id != id.get() {
             return Err(QueryError::UnknownType);
+        }
+        let entry = wire::entry_at(self.leaves, record.offset_usize())
+            .map_err(synthetic::query_malformed)?;
+        if entry.type_id != id.get() {
+            return Err(QueryError::Malformed);
         }
         self.nominal_portable(start, &entry)
     }
@@ -142,13 +162,13 @@ impl<'bytes> LeafView<'bytes> {
             return Ok(synthetic::portable(id, self.synthetic_start)?.path);
         }
         let start = self.lower_bound(id.get());
-        let record = self.record(start).ok_or(QueryError::UnknownType)??;
+        let record = self.record(start).ok_or(QueryError::UnknownType)?;
         if record.type_id != id.get() {
             return Err(QueryError::UnknownType);
         }
         let input = self
             .leaves
-            .get(record.offset..)
+            .get(record.offset_usize()..)
             .filter(|rest| !rest.is_empty())
             .ok_or(QueryError::Malformed)?;
         let (path, _) = Path::decode(input, ()).map_err(synthetic::query_malformed)?;
@@ -162,22 +182,39 @@ impl<'bytes> LeafView<'bytes> {
 
     /// Returns the levels a zero-sized value of `id` nests, or zero when `id` is not zero-sized.
     pub fn zero_depth(&self, id: TypeId) -> Result<u8, QueryError> {
-        zero_depth_in(self.records, self.synthetic_start, id)
+        Ok(zero_depth_flags_in(self.records, self.synthetic_start, id)? & record::ZERO_DEPTH_MASK)
+    }
+
+    /// Returns whether a zero-sized value of `id` contains a field named `mode`, directly or
+    /// transitively.
+    pub(crate) fn zero_has_mode(&self, id: TypeId) -> Result<bool, QueryError> {
+        Ok(zero_depth_flags_in(self.records, self.synthetic_start, id)? & record::ZERO_HAS_MODE
+            != 0)
     }
 
     /// Returns the definition of type `id` without re-validating the path's UTF-8 segments.
     pub fn resolve_type_def(&self, id: TypeId) -> Result<TypeDef<'bytes>, QueryError> {
         if id.get() >= self.synthetic_start {
-            return Ok(synthetic::portable(id, self.synthetic_start)?.type_def);
+            return synthetic::type_def(id, self.synthetic_start);
         }
         let start = self.lower_bound(id.get());
-        let record = self.record(start).ok_or(QueryError::UnknownType)??;
-        let (entry_id, def) =
-            wire::type_def_at(self.leaves, record.offset).map_err(synthetic::query_malformed)?;
-        if entry_id != id.get() {
+        let record = self.record(start).ok_or(QueryError::UnknownType)?;
+        if record.type_id != id.get() {
             return Err(QueryError::UnknownType);
         }
-        self.nominal_type_def(start, entry_id, &def)
+        if let Some(def) = wire::resolve_leaf_type_def(
+            self.leaves,
+            record.offset_usize(),
+            id.get(),
+            self.synthetic_start,
+        )? {
+            return Ok(def);
+        }
+        let end = self.upper_bound(start, id.get());
+        let group = self.records.get(start..end).ok_or(QueryError::Malformed)?;
+        let variants = ProofVariants::try_new(self.leaves, group, self.synthetic_start)
+            .map_err(synthetic::query_malformed)?;
+        Ok(TypeDef::Variant(Variants::Proof(variants)))
     }
 
     /// Returns the position of the first record of type `id` or above.
@@ -185,15 +222,15 @@ impl<'bytes> LeafView<'bytes> {
         self.records.partition_point(|wire| record_type_id(*wire) < id)
     }
 
-    /// Returns the position after the last record of type `id`.
-    fn upper_bound(&self, id: u32) -> usize {
-        self.records.partition_point(|wire| record_type_id(*wire) <= id)
+    /// Returns the position after the last record of type `id`, starting at `first`.
+    fn upper_bound(&self, first: usize, id: u32) -> usize {
+        let Some(rest) = self.records.get(first..) else { return self.records.len() };
+        first.saturating_add(rest.partition_point(|wire| record_type_id(*wire) <= id))
     }
 
     /// Returns the record at `position`, if any.
-    fn record(&self, position: usize) -> Option<Result<LeafRecord, QueryError>> {
-        let wire = self.records.get(position)?;
-        Some(LeafRecord::decode(*wire).map_err(synthetic::query_malformed))
+    fn record(&self, position: usize) -> Option<LeafRecord> {
+        self.records.get(position).map(|&wire| LeafRecord::from_wire(wire))
     }
 
     /// Returns the portable type of the leaf at record index `first`.
@@ -220,7 +257,7 @@ impl<'bytes> LeafView<'bytes> {
                 TypeDef::Composite(Fields::from_parts(fields.len(), fields.bytes(), form))
             }
             ProofTypeDef::Enumeration(_) => {
-                let end = self.upper_bound(type_id);
+                let end = self.upper_bound(first, type_id);
                 let group = self.records.get(first..end).ok_or(QueryError::Malformed)?;
                 let variants = ProofVariants::try_new(self.leaves, group, start);
                 TypeDef::Variant(Variants::Proof(variants.map_err(synthetic::query_malformed)?))
@@ -303,7 +340,18 @@ impl ViewFacts {
     }
 }
 
-/// The children of one leaf whose zero depths are being collected.
+/// Outcome of evaluating one leaf during [`initialize_zero_depths`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ZeroOutcome {
+    /// Definitively zero-sized with packed depth and `ZERO_HAS_MODE` flag.
+    Zero(u8),
+    /// Definitively not zero-sized (never needs revisiting in later passes).
+    NonZero,
+    /// Depends on a child not yet resolved (or belongs to a cycle).
+    Pending,
+}
+
+/// The children of one leaf whose zero depths and `mode`-field presence are being collected.
 struct ZeroScan<'records> {
     /// The records.
     records: &'records [[u8; record::RECORD_BYTES]],
@@ -311,16 +359,40 @@ struct ZeroScan<'records> {
     synthetic_start: u32,
     /// Deepest zero depth among the children seen.
     deepest: u8,
+    /// Whether any zero-sized child or field is named `mode`.
+    has_mode: bool,
+    /// Whether any child is not yet resolved.
+    pending: bool,
 }
 
 impl ZeroScan<'_> {
-    /// Records a child and returns whether it is known to be zero-sized.
+    /// Records a child, returning `false` when it is definitively not zero-sized.
     fn child(&mut self, ty: TypeRef) -> Result<bool, ProofError> {
         let id = ty.type_id(self.synthetic_start).map_err(proof::malformed)?;
-        let depth = zero_depth_in(self.records, self.synthetic_start, id);
-        let depth = depth.map_err(proof::incomplete)?;
+        if let Some(offset) = id.get().checked_sub(self.synthetic_start) {
+            return match offset {
+                reference::VOID_OFFSET..=reference::MSB0_OFFSET => {
+                    self.deepest = self.deepest.max(1);
+                    Ok(true)
+                }
+                0..reference::VOID_OFFSET => Ok(false),
+                _ => Err(ProofError::IncompleteProof),
+            };
+        }
+        let raw = leaf_zero_flags(self.records, id.get()).map_err(proof::incomplete)?;
+        let depth = raw & record::ZERO_DEPTH_MASK;
+        if depth == 0 {
+            self.pending = true;
+            return Ok(true);
+        }
+        if depth == NON_ZERO_SENTINEL || depth == depth::MAX_TYPE_NESTING.saturating_add(1) {
+            return Ok(false);
+        }
         self.deepest = self.deepest.max(depth);
-        Ok(depth != 0 && depth != depth::MAX_TYPE_NESTING.saturating_add(1))
+        if raw & record::ZERO_HAS_MODE != 0 {
+            self.has_mode = true;
+        }
+        Ok(true)
     }
 }
 
@@ -371,32 +443,19 @@ impl<'bytes> VerifiedView<'bytes> {
 
     /// Returns the view as integers over `proof`, the bytes it was verified from.
     pub fn verified(&self, proof: &[u8]) -> Result<Verified, ProofError> {
-        let Ok(leaf_count) = u32::try_from(self.records.len()) else {
-            return Err(ProofError::ProofMalformed);
+        let mut verified = Verified::ZERO;
+        verified.digest = self.digest;
+        verified.call_ty = self.call_ty;
+        verified.synthetic_start = self.synthetic_start;
+        let source = VerifiedSource {
+            leaves: self.leaves,
+            extrinsic_encoded: self.extrinsic_encoded,
+            extrinsic: self.extrinsic,
+            info: self.info,
+            leaf_count: self.records.len(),
         };
-        let address_ty =
-            self.extrinsic.address_ty.type_id(self.synthetic_start).map_err(proof::malformed)?;
-        let signature_ty =
-            self.extrinsic.signature_ty.type_id(self.synthetic_start).map_err(proof::malformed)?;
-        Ok(Verified {
-            leaves: ByteSliceRef::locate(proof, self.leaves).map_err(proof::incomplete)?,
-            extrinsic: ByteSliceRef::locate(proof, self.extrinsic_encoded)
-                .map_err(proof::incomplete)?,
-            spec_name: ProofSpan::locate(proof, self.info.spec_name)?,
-            token_symbol: ProofSpan::locate(proof, self.info.token_symbol)?,
-            signed_extensions: ProofSpan::locate(proof, self.extrinsic.extensions)?,
-            leaf_count,
-            extension_count: self.extrinsic.extension_count,
-            spec_version: self.info.spec_version,
-            address_ty,
-            call_ty: self.call_ty,
-            signature_ty,
-            synthetic_start: self.synthetic_start,
-            base58_prefix: self.info.base58_prefix,
-            decimals: self.info.decimals,
-            extrinsic_version: self.extrinsic.version,
-            digest: self.digest,
-        })
+        populate_verified(proof, &source, &mut verified)?;
+        Ok(verified)
     }
 
     /// Returns the compact leaf resolver of this view.
@@ -497,9 +556,13 @@ pub fn measure_into<'bytes>(
     let leaf_count = wire::decode_into(proof_bytes, &mut output.proof).map_err(proof::malformed)?;
     let count = cast::widen_u32_to_usize(leaf_count);
     if count == 0 || count != output.proof.leaf_indices.len() {
+        *output = Measurement::EMPTY;
         return Err(ProofError::ProofGeometryMismatch);
     }
-    let scratch_size = scratch_size_for(count)?;
+    let Ok(scratch_size) = scratch_size_for(count) else {
+        *output = Measurement::EMPTY;
+        return Err(ProofError::ProofMalformed);
+    };
     output.scratch_size = scratch_size;
     Ok(scratch_size)
 }
@@ -513,8 +576,7 @@ pub fn measure(proof_bytes: &[u8]) -> Result<Measurement<'_>, ProofError> {
 
 /// Returns the scratch bytes the records of `leaf_count` leaves need.
 pub fn scratch_size_for(leaf_count: usize) -> Result<usize, ProofError> {
-    let records = leaf_count.checked_mul(record::RECORD_BYTES).ok_or(ProofError::ProofMalformed)?;
-    records.checked_add(ALIGNMENT_SLACK).ok_or(ProofError::ProofMalformed)
+    leaf_count.checked_mul(record::RECORD_BYTES).ok_or(ProofError::ProofMalformed)
 }
 
 /// Verifies a measured proof with `scratch` for its records.
@@ -532,6 +594,56 @@ pub fn verified_view<'bytes>(
     Ok(facts.view(&measurement.proof, records))
 }
 
+/// Inputs used to populate [`Verified`] span and scalar fields from a verified proof.
+struct VerifiedSource<'bytes> {
+    /// The encoded leaves slice inside the proof.
+    leaves: &'bytes [u8],
+    /// The encoded extrinsic metadata slice inside the proof.
+    extrinsic_encoded: &'bytes [u8],
+    /// The decoded extrinsic metadata.
+    extrinsic: ExtrinsicMetadata<'bytes>,
+    /// The chain facts.
+    info: DigestFields<'bytes>,
+    /// Number of verified leaves.
+    leaf_count: usize,
+}
+
+/// Populates every field of `output` other than `digest`, `call_ty`, and `synthetic_start`.
+fn populate_verified(
+    proof_bytes: &[u8],
+    source: &VerifiedSource<'_>,
+    output: &mut Verified,
+) -> Result<(), ProofError> {
+    let Ok(leaf_count) = u32::try_from(source.leaf_count) else {
+        return Err(ProofError::ProofMalformed);
+    };
+    let synthetic_start = output.synthetic_start;
+    let address_ty =
+        source.extrinsic.address_ty.type_id(synthetic_start).map_err(proof::malformed)?;
+    let signature_ty =
+        source.extrinsic.signature_ty.type_id(synthetic_start).map_err(proof::malformed)?;
+    let leaves = ByteSliceRef::locate(proof_bytes, source.leaves).map_err(proof::incomplete)?;
+    let extrinsic =
+        ByteSliceRef::locate(proof_bytes, source.extrinsic_encoded).map_err(proof::incomplete)?;
+    let spec_name = ProofSpan::locate(proof_bytes, source.info.spec_name)?;
+    let token_symbol = ProofSpan::locate(proof_bytes, source.info.token_symbol)?;
+    let signed_extensions = ProofSpan::locate(proof_bytes, source.extrinsic.extensions)?;
+    output.leaves = leaves;
+    output.extrinsic = extrinsic;
+    output.spec_name = spec_name;
+    output.token_symbol = token_symbol;
+    output.signed_extensions = signed_extensions;
+    output.leaf_count = leaf_count;
+    output.extension_count = source.extrinsic.extension_count;
+    output.spec_version = source.info.spec_version;
+    output.address_ty = address_ty;
+    output.signature_ty = signature_ty;
+    output.base58_prefix = source.info.base58_prefix;
+    output.decimals = source.info.decimals;
+    output.extrinsic_version = source.extrinsic.version;
+    Ok(())
+}
+
 /// Verifies a measured proof with `scratch` for its records, writes its [`Verified`] record
 /// field-by-field into `output` without staging a [`VerifiedView`] or [`Verified`] return value, and
 /// returns its compact [`LeafView`].
@@ -543,30 +655,19 @@ pub fn into<'bytes>(
 ) -> Result<LeafView<'bytes>, ProofError> {
     let records = records_into(measurement, scratch, output)?;
     let proof = &measurement.proof;
-    let Ok(leaf_count) = u32::try_from(records.len()) else {
-        return Err(ProofError::ProofMalformed);
-    };
-    let synthetic_start = output.synthetic_start;
-    let address_ty =
-        proof.extrinsic.address_ty.type_id(synthetic_start).map_err(proof::malformed)?;
-    let signature_ty =
-        proof.extrinsic.signature_ty.type_id(synthetic_start).map_err(proof::malformed)?;
     let leaves = proof.leaves.bytes();
-    output.leaves = ByteSliceRef::locate(proof_bytes, leaves).map_err(proof::incomplete)?;
-    output.extrinsic =
-        ByteSliceRef::locate(proof_bytes, proof.extrinsic_encoded).map_err(proof::incomplete)?;
-    output.spec_name = ProofSpan::locate(proof_bytes, proof.info.spec_name)?;
-    output.token_symbol = ProofSpan::locate(proof_bytes, proof.info.token_symbol)?;
-    output.signed_extensions = ProofSpan::locate(proof_bytes, proof.extrinsic.extensions)?;
-    output.leaf_count = leaf_count;
-    output.extension_count = proof.extrinsic.extension_count;
-    output.spec_version = proof.info.spec_version;
-    output.address_ty = address_ty;
-    output.signature_ty = signature_ty;
-    output.base58_prefix = proof.info.base58_prefix;
-    output.decimals = proof.info.decimals;
-    output.extrinsic_version = proof.extrinsic.version;
-    Ok(LeafView { leaves, records, synthetic_start })
+    let source = VerifiedSource {
+        leaves,
+        extrinsic_encoded: proof.extrinsic_encoded,
+        extrinsic: proof.extrinsic,
+        info: proof.info,
+        leaf_count: records.len(),
+    };
+    if let Err(failure) = populate_verified(proof_bytes, &source, output) {
+        *output = Verified::ZERO;
+        return Err(failure);
+    }
+    Ok(LeafView { leaves, records, synthetic_start: output.synthetic_start })
 }
 
 /// Computes the proof's metadata digest directly into `output` without keeping hash buffers live
@@ -575,10 +676,11 @@ pub fn into<'bytes>(
 #[inline(never)]
 fn compute_proof_digest(
     proof: &Proof<'_>,
+    records: &[[u8; record::RECORD_BYTES]],
     output: &mut [u8; wire::NODE_BYTES],
 ) -> Result<usize, ProofError> {
     let mut roots = DigestInput {
-        type_information_tree_root: root::lookup(proof)?,
+        type_information_tree_root: root::lookup(proof, records)?,
         extrinsic_metadata_hash: [0_u8; wire::NODE_BYTES],
     };
     hash::blake3_public(proof.extrinsic_encoded, &mut roots.extrinsic_metadata_hash);
@@ -589,9 +691,24 @@ fn compute_proof_digest(
 
 /// Verifies a measured proof into `scratch`, writing its digest, call type and synthetic start
 /// directly into `output`, and returns its leaf records.
-// reason: avoids returning a 56-byte `(ViewFacts, &[[u8; 12]])` across the call boundary.
+// reason: avoids returning a 56-byte `(ViewFacts, &[[u8; 9]])` across the call boundary.
 #[inline(never)]
 fn records_into<'bytes>(
+    measurement: &Measurement<'bytes>,
+    scratch: &'bytes mut [u8],
+    output: &mut Verified,
+) -> Result<&'bytes [[u8; record::RECORD_BYTES]], ProofError> {
+    match records_into_inner(measurement, scratch, output) {
+        Ok(records) => Ok(records),
+        Err(failure) => {
+            *output = Verified::ZERO;
+            Err(failure)
+        }
+    }
+}
+
+/// Executes proof verification phases into `scratch` and `output`.
+fn records_into_inner<'bytes>(
     measurement: &Measurement<'bytes>,
     scratch: &'bytes mut [u8],
     output: &mut Verified,
@@ -600,10 +717,14 @@ fn records_into<'bytes>(
     if scratch.len() < measurement.scratch_size {
         return Err(ProofError::ScratchTooSmall);
     }
-    let _: usize = compute_proof_digest(proof, &mut output.digest)?;
-    let records = leaf_records(proof, scratch)?;
+    let leaf_count = cast::widen_u32_to_usize(proof.leaves.len());
+    if leaf_count == 0 || leaf_count != proof.leaf_indices.len() {
+        return Err(ProofError::ProofGeometryMismatch);
+    }
+    let (records, max_leaf_id) = leaf_records(proof, scratch)?;
+    let _: usize = compute_proof_digest(proof, records, &mut output.digest)?;
     canonical_order(proof, records)?;
-    let synthetic_start = synthetic::base(proof)?;
+    let synthetic_start = synthetic::base_from_extrinsic(proof, max_leaf_id)?;
     let call_ty = proof.extrinsic.call_ty.type_id(synthetic_start).map_err(proof::malformed)?;
     let leaves = proof.leaves.bytes();
     output.call_ty = call_ty;
@@ -623,41 +744,38 @@ pub fn proof_bytes<'bytes>(
     verified_view(&measure(proof_bytes)?, scratch)
 }
 
-/// Writes one record per leaf, in proof order, into `scratch`.
+/// Writes one record per leaf, in proof order, into `scratch`, returning the records and the
+/// maximum type id seen across all leaves and their type references.
 // reason: separates leaf-record decoding locals from 2 later phases in `records_into`.
 #[inline(never)]
 fn leaf_records<'bytes>(
     proof: &Proof<'bytes>,
     scratch: &'bytes mut [u8],
-) -> Result<&'bytes mut [[u8; record::RECORD_BYTES]], ProofError> {
+) -> Result<(&'bytes mut [[u8; record::RECORD_BYTES]], Option<u32>), ProofError> {
     let count = cast::widen_u32_to_usize(proof.leaves.len());
     let bytes = count.checked_mul(record::RECORD_BYTES).ok_or(ProofError::ProofMalformed)?;
     let scratch = scratch.get_mut(..bytes).ok_or(ProofError::ScratchTooSmall)?;
     let (records, _) = scratch.as_chunks_mut::<{ record::RECORD_BYTES }>();
     let mut entries = proof.leaves.iter();
     let mut offset: usize = 0;
+    let mut maximum = None;
     for slot in records.iter_mut() {
         let entry = entries.next().ok_or(ProofError::ProofMalformed)?.map_err(proof::malformed)?;
-        *slot = LeafRecord { type_id: entry.type_id, offset, zero_depth: 0 }.to_wire();
+        synthetic::include(&mut maximum, entry.type_id);
+        synthetic::type_def_maximum(&entry.type_def, &mut maximum)?;
+        let Ok(offset_u32) = u32::try_from(offset) else { return Err(ProofError::ProofMalformed) };
+        *slot = LeafRecord { type_id: entry.type_id, offset: offset_u32, zero_depth_flags: 0 }
+            .to_wire();
         offset = offset.checked_add(entry.encoded.len()).ok_or(ProofError::ProofMalformed)?;
     }
     if entries.next().is_some() || offset != proof.leaves.bytes().len() {
         return Err(ProofError::ProofMalformed);
     }
-    Ok(records)
+    Ok((records, maximum))
 }
 
-/// Puts the records in RFC-0078 order and checks it: ascending by type id, then by variant
-/// index, with no variant name repeated within an enum.
-///
-/// Leaves arrive in tree order, the deepest level first and then the level above; rotating at
-/// the first drop in level gives RFC-0078 order.
-// reason: separates tree-order rotation locals from 3 sibling phases in `records_into`.
-#[inline(never)]
-fn canonical_order(
-    proof: &Proof<'_>,
-    records: &mut [[u8; record::RECORD_BYTES]],
-) -> Result<(), ProofError> {
+/// Rotates `records` from tree order to RFC-0078 order at the first drop in tree level.
+fn rotate_to_canonical(proof: &Proof<'_>, records: &mut [[u8; record::RECORD_BYTES]]) {
     for position in 1..records.len() {
         let level = proof.leaf_index(position).map(merkle::tree_level);
         let previous = proof.leaf_index(position.saturating_sub(1)).map(merkle::tree_level);
@@ -671,21 +789,57 @@ fn canonical_order(
             break;
         }
     }
+}
+
+/// Puts the records in RFC-0078 order and checks it: ascending by type id, then by variant
+/// index, with no variant name repeated within an enum.
+///
+/// Leaves arrive in tree order, the deepest level first and then the level above; rotating at
+/// the first drop in level gives RFC-0078 order.
+// reason: separates tree-order rotation locals from 3 sibling phases in `records_into`.
+#[inline(never)]
+fn canonical_order(
+    proof: &Proof<'_>,
+    records: &mut [[u8; record::RECORD_BYTES]],
+) -> Result<(), ProofError> {
+    rotate_to_canonical(proof, records);
     let leaves = proof.leaves.bytes();
-    let mut previous: Option<LookupEntry<'_>> = None;
+    let mut previous: Option<(u32, Option<u8>)> = None;
     for position in 0..records.len() {
-        let wire = records.get(position).ok_or(ProofError::ProofMalformed)?;
-        let entry = entry_of(leaves, *wire)?;
-        let name = variant_name(&entry);
-        let tag = cast::truncate_u32_to_u8(name::hash(name));
-        if let Some(slot) = records.get_mut(position) {
-            record::store_zero_depth(tag, slot);
+        let &wire = records.get(position).ok_or(ProofError::ProofMalformed)?;
+        let offset = LeafRecord::from_wire(wire).offset_usize();
+        let (type_id, type_def) = wire::type_def_at(leaves, offset).map_err(proof::malformed)?;
+        let variant = match type_def {
+            ProofTypeDef::Enumeration(enumeration) => {
+                let Ok(index) = u8::try_from(enumeration.index) else {
+                    return Err(ProofError::ProofMalformed);
+                };
+                Some((index, enumeration.name))
+            }
+            ProofTypeDef::Composite(_)
+            | ProofTypeDef::Sequence(_)
+            | ProofTypeDef::Array { len: _, ty: _ }
+            | ProofTypeDef::Tuple(_)
+            | ProofTypeDef::BitSequence { num_bytes: _, order: _ } => None,
+        };
+        if let Some((prior_id, prior_variant)) = previous {
+            let _: u32 = check_leaf_order(
+                prior_id,
+                prior_variant,
+                type_id,
+                variant.map(|(index, _)| index),
+            )?;
         }
-        let _: &[u8] = check_distinct_name(leaves, records, position, tag, name)?;
-        previous = Some(match previous {
-            Some(prior) => in_order(&prior, entry)?,
-            None => entry,
-        });
+        if let Some((index, name)) = variant {
+            let tag = cast::truncate_u32_to_u8(name::hash(name));
+            if let Some(slot) = records.get_mut(position) {
+                record::store_zero_depth(tag, slot);
+            }
+            let _: &[u8] = check_distinct_name(leaves, records, position, tag, name)?;
+            previous = Some((type_id, Some(index)));
+        } else {
+            previous = Some((type_id, None));
+        }
     }
     for slot in records.iter_mut() {
         record::store_zero_depth(0, slot);
@@ -693,22 +847,30 @@ fn canonical_order(
     Ok(())
 }
 
-/// Returns `entry` once it does not precede `prior` in RFC-0078 order.
-const fn in_order<'bytes>(
-    prior: &LookupEntry<'_>,
-    entry: LookupEntry<'bytes>,
-) -> Result<LookupEntry<'bytes>, ProofError> {
-    if entry.type_id < prior.type_id {
+/// Checks that `(type_id, variant)` strictly follows `(prior_id, prior_variant)` in canonical
+/// proof leaf order, returning `type_id`.
+const fn check_leaf_order(
+    prior_id: u32,
+    prior_variant: Option<u8>,
+    type_id: u32,
+    variant: Option<u8>,
+) -> Result<u32, ProofError> {
+    if type_id < prior_id {
         return Err(ProofError::ProofMalformed);
     }
-    if let (ProofTypeDef::Enumeration(before), ProofTypeDef::Enumeration(after)) =
-        (prior.type_def, entry.type_def)
-        && entry.type_id == prior.type_id
-        && after.index < before.index
-    {
+    if type_id != prior_id {
+        return Ok(type_id);
+    }
+    let (Some(before), Some(after)) = (prior_variant, variant) else {
+        return Err(ProofError::DuplicateLeaf);
+    };
+    if after < before {
         return Err(ProofError::ProofMalformed);
     }
-    Ok(entry)
+    if after == before {
+        return Err(ProofError::DuplicateLeaf);
+    }
+    Ok(type_id)
 }
 
 /// Returns `name` once no earlier record of the same type as the one at `position` names the variant
@@ -720,40 +882,22 @@ fn check_distinct_name<'name>(
     tag: u8,
     name: &'name [u8],
 ) -> Result<&'name [u8], ProofError> {
-    let wire = records.get(position).ok_or(ProofError::ProofMalformed)?;
-    let type_id = record_type_id(*wire);
+    let &wire = records.get(position).ok_or(ProofError::ProofMalformed)?;
+    let type_id = record_type_id(wire);
     let earlier_records = records.get(..position).ok_or(ProofError::ProofMalformed)?;
-    for earlier in earlier_records.iter().rev() {
-        if record_type_id(*earlier) != type_id {
+    for &earlier in earlier_records.iter().rev() {
+        if record_type_id(earlier) != type_id {
             break;
         }
-        let record = LeafRecord::decode(*earlier).map_err(proof::malformed)?;
-        if record.zero_depth == tag && variant_name(&entry_of(leaves, *earlier)?) == name {
+        let record = LeafRecord::from_wire(earlier);
+        if record.zero_depth_flags == tag
+            && wire::variant_name_at(leaves, record.offset_usize()).map_err(proof::malformed)?
+                == name
+        {
             return Err(ProofError::DuplicateLeaf);
         }
     }
     Ok(name)
-}
-
-/// Returns the leaf a record locates.
-fn entry_of(
-    leaves: &[u8],
-    wire: [u8; record::RECORD_BYTES],
-) -> Result<LookupEntry<'_>, ProofError> {
-    let record = LeafRecord::decode(wire).map_err(proof::malformed)?;
-    wire::entry_at(leaves, record.offset).map_err(proof::malformed)
-}
-
-/// Returns the variant name of an enumeration leaf, or nothing for another leaf.
-const fn variant_name<'bytes>(entry: &LookupEntry<'bytes>) -> &'bytes [u8] {
-    match entry.type_def {
-        ProofTypeDef::Enumeration(enumeration) => enumeration.name,
-        ProofTypeDef::Composite(_)
-        | ProofTypeDef::Sequence(_)
-        | ProofTypeDef::Array { len: _, ty: _ }
-        | ProofTypeDef::Tuple(_)
-        | ProofTypeDef::BitSequence { num_bytes: _, order: _ } => &[],
-    }
 }
 
 /// Returns the table once each group of records of one type is one leaf, or variants of one enum
@@ -761,9 +905,9 @@ const fn variant_name<'bytes>(entry: &LookupEntry<'bytes>) -> &'bytes [u8] {
 fn validate_types<'bytes>(view: &LeafView<'bytes>) -> Result<LeafView<'bytes>, ProofError> {
     let mut group_start: usize = 0;
     // Bound: each pass advances `group_start` by at least 1 until `view.records.len()`.
-    while let Some(wire) = view.records.get(group_start) {
-        let type_id = record_type_id(*wire);
-        let group_end = view.upper_bound(type_id).max(group_start.saturating_add(1));
+    while let Some(&wire) = view.records.get(group_start) {
+        let type_id = record_type_id(wire);
+        let group_end = view.upper_bound(group_start, type_id).max(group_start.saturating_add(1));
         let group = view.records.get(group_start..group_end).ok_or(ProofError::ProofMalformed)?;
         group_start = validate_group(view, group)?.len().saturating_add(group_start);
     }
@@ -778,9 +922,10 @@ fn validate_group<'group>(
     group: &'group [[u8; record::RECORD_BYTES]],
 ) -> Result<&'group [[u8; record::RECORD_BYTES]], ProofError> {
     let mut wires = group.iter();
-    let first_wire = wires.next().ok_or(ProofError::ProofMalformed)?;
-    let first = entry_of(view.leaves, *first_wire)?;
-    let mut previous_index = match first.type_def {
+    let &first_wire = wires.next().ok_or(ProofError::ProofMalformed)?;
+    let first_offset = LeafRecord::from_wire(first_wire).offset_usize();
+    let (_, first_def) = wire::type_def_at(view.leaves, first_offset).map_err(proof::malformed)?;
+    let mut previous_index = match first_def {
         ProofTypeDef::Enumeration(enumeration) => Some(enumeration.index),
         ProofTypeDef::Composite(_)
         | ProofTypeDef::Sequence(_)
@@ -791,19 +936,23 @@ fn validate_group<'group>(
     if group.len() > 1 && previous_index.is_none() {
         return Err(ProofError::DuplicateLeaf);
     }
-    let _: ProofTypeDef<'_> = validate_type_def(view, &first.type_def)?;
-    for wire in wires {
-        let entry = entry_of(view.leaves, *wire)?;
-        let ProofTypeDef::Enumeration(enumeration) = entry.type_def else {
+    let _: ProofTypeDef<'_> = validate_type_def(view, &first_def)?;
+    if group.len() <= 1 {
+        return Ok(group);
+    }
+    let first_path = wire::path_bytes_at(view.leaves, first_offset).map_err(proof::malformed)?;
+    for &wire in wires {
+        let offset = LeafRecord::from_wire(wire).offset_usize();
+        let (_, type_def) = wire::type_def_at(view.leaves, offset).map_err(proof::malformed)?;
+        let ProofTypeDef::Enumeration(enumeration) = type_def else {
             return Err(ProofError::DuplicateLeaf);
         };
-        let same_path =
-            entry.path.len() == first.path.len() && entry.path.bytes() == first.path.bytes();
-        if !same_path || previous_index == Some(enumeration.index) {
+        let path = wire::path_bytes_at(view.leaves, offset).map_err(proof::malformed)?;
+        if path != first_path || previous_index == Some(enumeration.index) {
             return Err(ProofError::DuplicateLeaf);
         }
         previous_index = Some(enumeration.index);
-        let _: ProofTypeDef<'_> = validate_type_def(view, &entry.type_def)?;
+        let _: ProofTypeDef<'_> = validate_type_def(view, &type_def)?;
     }
     Ok(group)
 }
@@ -812,21 +961,52 @@ fn validate_group<'group>(
 fn validate_extension_identifiers<'bytes>(
     extensions: &SignedExtensions<'bytes>,
 ) -> Result<SignedExtensions<'bytes>, ProofError> {
-    let mut items = extensions.iter();
-    // Bound: consumes one extension from `items` per pass until `items` ends.
-    loop {
-        let unread = items.bytes().len();
-        let Some(extension) = items.next() else { return Ok(*extensions) };
-        let identifier = extension.map_err(proof::malformed)?.identifier;
-        let mut earlier = extensions.iter();
-        // Bound: consumes one earlier extension per pass while unread bytes exceed `unread`.
-        while earlier.bytes().len() > unread {
-            let Some(item) = earlier.next() else { return Err(ProofError::ProofMalformed) };
-            if item.map_err(proof::malformed)?.identifier == identifier {
-                return Err(ProofError::DuplicateExtensionIdentifier);
-            }
+    let all = extensions.bytes();
+    let mut seen = [0_u64; EXTENSION_FILTER_WORDS];
+    let mut rest = all;
+    for _ in 0..extensions.len() {
+        let before = rest.len();
+        let (identifier, next_rest) = next_extension_identifier_unchecked(rest)?;
+        rest = next_rest;
+        let tag = cast::truncate_u32_to_u8(name::hash(identifier));
+        let word = usize::from(tag >> EXTENSION_FILTER_WORD_SHIFT);
+        let mask = 1_u64.wrapping_shl(u32::from(tag & EXTENSION_FILTER_BIT_MASK));
+        let slot = seen.get_mut(word).ok_or(ProofError::ProofMalformed)?;
+        if *slot & mask != 0 {
+            let _: &[u8] = check_prior_extension_identifiers(all, before, identifier)?;
+        } else {
+            *slot |= mask;
         }
     }
+    Ok(*extensions)
+}
+
+/// Rejects `identifier` if it already appeared in the extension prefix before `before` unread
+/// bytes, returning `identifier`.
+fn check_prior_extension_identifiers<'identifier>(
+    all: &[u8],
+    before: usize,
+    identifier: &'identifier [u8],
+) -> Result<&'identifier [u8], ProofError> {
+    let mut earlier = all;
+    // Bound: consumes one earlier extension per pass while unread bytes exceed `before`.
+    while earlier.len() > before {
+        let (prior_id, after) = next_extension_identifier_unchecked(earlier)?;
+        earlier = after;
+        if prior_id == identifier {
+            return Err(ProofError::DuplicateExtensionIdentifier);
+        }
+    }
+    Ok(identifier)
+}
+
+/// Decodes one extension's raw identifier and skips its two type references without re-validating
+/// UTF-8.
+fn next_extension_identifier_unchecked(input: &[u8]) -> Result<(&[u8], &[u8]), ProofError> {
+    let (identifier, rest) = registry::wire::bytes(input).map_err(proof::malformed)?;
+    let (_, rest) = reference::decode(rest).map_err(proof::malformed)?;
+    let (_, rest) = reference::decode(rest).map_err(proof::malformed)?;
+    Ok((identifier, rest))
 }
 
 /// Returns a leaf definition once an enum index fits a byte, a bit store is 1, 2, 4 or 8 bytes,
@@ -886,7 +1066,8 @@ fn validate_type_ref(view: &LeafView<'_>, ty: TypeRef) -> Result<TypeId, ProofEr
 }
 
 /// Gives every composite, tuple and array whose values encode in zero bytes the levels such a
-/// value nests, one level of the type graph per pass.
+/// value nests (plus [`record::ZERO_HAS_MODE`] when any contained zero-sized field is named
+/// `mode`), one level of the type graph per pass.
 fn initialize_zero_depths(
     leaves: &[u8],
     synthetic_start: u32,
@@ -895,70 +1076,92 @@ fn initialize_zero_depths(
     for _ in 0..=depth::MAX_TYPE_NESTING {
         let mut changed = false;
         for position in 0..records.len() {
-            let wire = records.get(position).ok_or(ProofError::ProofMalformed)?;
-            let record = LeafRecord::decode(*wire).map_err(proof::malformed)?;
-            if record.zero_depth != 0 {
+            let &wire = records.get(position).ok_or(ProofError::ProofMalformed)?;
+            if record::zero_depth_flags(wire) != 0 {
                 continue;
             }
-            let entry = wire::entry_at(leaves, record.offset).map_err(proof::malformed)?;
-            let Some(depth) = zero_depth_of_leaf(records, synthetic_start, &entry)? else {
-                continue;
-            };
-            let slot = records.get_mut(position).ok_or(ProofError::ProofMalformed)?;
-            record::store_zero_depth(depth, slot);
-            changed = true;
+            let offset = LeafRecord::from_wire(wire).offset_usize();
+            match zero_depth_of_leaf(leaves, records, synthetic_start, offset)? {
+                ZeroOutcome::Zero(flags) => {
+                    let slot = records.get_mut(position).ok_or(ProofError::ProofMalformed)?;
+                    record::store_zero_depth(flags, slot);
+                    changed = true;
+                }
+                ZeroOutcome::NonZero => {
+                    let slot = records.get_mut(position).ok_or(ProofError::ProofMalformed)?;
+                    record::store_zero_depth(NON_ZERO_SENTINEL, slot);
+                }
+                ZeroOutcome::Pending => {}
+            }
         }
         if !changed {
             break;
         }
     }
+    for slot in records.iter_mut() {
+        if record::zero_depth_flags(*slot) == NON_ZERO_SENTINEL {
+            record::store_zero_depth(0, slot);
+        }
+    }
     Ok(())
 }
 
-/// Returns the zero depth of a composite, tuple or array leaf whose children are known to be
-/// zero-sized, or `None` when it is not known yet or not zero-sized.
+/// Evaluates whether the leaf at `offset` is zero-sized, definitively non-zero, or pending.
 fn zero_depth_of_leaf(
+    leaves: &[u8],
     records: &[[u8; record::RECORD_BYTES]],
     synthetic_start: u32,
-    entry: &LookupEntry<'_>,
-) -> Result<Option<u8>, ProofError> {
-    let mut scan = ZeroScan { records, synthetic_start, deepest: 0 };
-    let complete = match entry.type_def {
-        ProofTypeDef::Tuple(items) => {
-            let mut complete = true;
-            for item in &items {
-                if !scan.child(item.map_err(proof::malformed)?)? {
-                    complete = false;
-                    break;
+    offset: usize,
+) -> Result<ZeroOutcome, ProofError> {
+    let mut scan =
+        ZeroScan { records, synthetic_start, deepest: 0, has_mode: false, pending: false };
+    match wire::zero_leaf_at(leaves, offset).map_err(proof::malformed)? {
+        ZeroLeaf::NonZero => return Ok(ZeroOutcome::NonZero),
+        ZeroLeaf::Array { len: 0, ty: _ } => return Ok(ZeroOutcome::Zero(1)),
+        ZeroLeaf::Array { len: _, ty } => {
+            if !scan.child(ty)? {
+                return Ok(ZeroOutcome::NonZero);
+            }
+        }
+        ZeroLeaf::Tuple { count, items } => {
+            let mut rest = items;
+            for _ in 0..count {
+                let (ty, after) = reference::decode(rest).map_err(proof::malformed)?;
+                rest = after;
+                if !scan.child(ty)? {
+                    return Ok(ZeroOutcome::NonZero);
                 }
             }
-            complete
         }
-        ProofTypeDef::Composite(fields) => {
-            let mut complete = true;
-            for field in &fields {
-                if !scan.child(field.map_err(proof::malformed)?.ty)? {
-                    complete = false;
-                    break;
+        ZeroLeaf::Composite { count, fields } => {
+            let mut rest = fields;
+            for _ in 0..count {
+                let (field, after) =
+                    wire::next_field_name_type_unchecked(rest).map_err(proof::malformed)?;
+                rest = after;
+                if field.name == Some(MODE_FIELD) {
+                    scan.has_mode = true;
+                }
+                if !scan.child(field.ty)? {
+                    return Ok(ZeroOutcome::NonZero);
                 }
             }
-            complete
         }
-        ProofTypeDef::Array { len: 0, ty: _ } => true,
-        ProofTypeDef::Array { len: _, ty } => scan.child(ty)?,
-        ProofTypeDef::Enumeration(_)
-        | ProofTypeDef::Sequence(_)
-        | ProofTypeDef::BitSequence { num_bytes: _, order: _ } => return Ok(None),
-    };
-    if !complete {
-        return Ok(None);
     }
-    Ok(Some(scan.deepest.checked_add(1).ok_or(ProofError::ProofMalformed)?))
+    if scan.pending {
+        return Ok(ZeroOutcome::Pending);
+    }
+    let depth = scan.deepest.checked_add(1).ok_or(ProofError::ProofMalformed)?;
+    if depth > depth::MAX_TYPE_NESTING.saturating_add(1) {
+        return Ok(ZeroOutcome::NonZero);
+    }
+    let flags = if scan.has_mode { depth | record::ZERO_HAS_MODE } else { depth };
+    Ok(ZeroOutcome::Zero(flags))
 }
 
-/// Returns the zero depth of `id` among `records` and the synthetic types from
+/// Returns the packed zero-depth flags byte of `id` among `records` and the synthetic types from
 /// `synthetic_start`.
-fn zero_depth_in(
+fn zero_depth_flags_in(
     records: &[[u8; record::RECORD_BYTES]],
     synthetic_start: u32,
     id: TypeId,
@@ -970,13 +1173,18 @@ fn zero_depth_in(
             _ => Err(QueryError::UnknownType),
         };
     }
-    let position = records.partition_point(|wire| record_type_id(*wire) < id.get());
-    let wire = records.get(position).ok_or(QueryError::UnknownType)?;
-    let Ok(record) = LeafRecord::decode(*wire) else { return Err(QueryError::Malformed) };
-    if record.type_id != id.get() {
+    leaf_zero_flags(records, id.get())
+}
+
+/// Returns the raw zero-depth flags byte of leaf type `id` in `records`.
+fn leaf_zero_flags(records: &[[u8; record::RECORD_BYTES]], id: u32) -> Result<u8, QueryError> {
+    let position = records.partition_point(|wire| record_type_id(*wire) < id);
+    let &wire = records.get(position).ok_or(QueryError::UnknownType)?;
+    let record = LeafRecord::from_wire(wire);
+    if record.type_id != id {
         return Err(QueryError::UnknownType);
     }
-    Ok(record.zero_depth)
+    Ok(record.zero_depth_flags)
 }
 
 /// Returns the type id of a record.
@@ -1030,7 +1238,12 @@ mod tests {
         // reason: the seven records hold the seven leaves.
         for (slot, entry) in records.iter_mut().zip(&leaves) {
             let entry = entry.unwrap();
-            *slot = LeafRecord { type_id: entry.type_id, offset, zero_depth: 0 }.to_wire();
+            *slot = LeafRecord {
+                type_id: entry.type_id,
+                offset: u32::try_from(offset).unwrap(),
+                zero_depth_flags: 0,
+            }
+            .to_wire();
             offset += entry.encoded.len();
         }
         let table = LeafView { leaves: &ZERO_FACTS, records: &records, synthetic_start: 7 };
@@ -1039,8 +1252,10 @@ mod tests {
             assert_eq!(validate_type_def(&table, &definition), Ok(definition));
         }
         assert_eq!(initialize_zero_depths(&ZERO_FACTS, 7, &mut records), Ok(()));
-        let depths: Vec<u8> =
-            records.iter().map(|wire| LeafRecord::decode(*wire).unwrap().zero_depth).collect();
+        let depths: Vec<u8> = records
+            .iter()
+            .map(|wire| record::zero_depth_flags(*wire) & record::ZERO_DEPTH_MASK)
+            .collect();
         assert_eq!(depths, [0, 1, 2, 0, 0, 1, 1]);
         let info = DigestFields {
             spec_version: 0,
@@ -1168,7 +1383,10 @@ mod tests {
             ),
         ] {
             let proof = with_extrinsic(&original, &extrinsic);
-            assert_eq!(synthetic::base(&proof), Err(ProofError::ProofMalformed));
+            assert_eq!(
+                synthetic::base_from_extrinsic(&proof, None),
+                Err(ProofError::ProofMalformed)
+            );
         }
         let explicit_overflow =
             [20, b'C', b'h', b'e', b'c', b'k', 22, 3, 0xFF, 0xFF, 0xFF, 0xFF, 3];
@@ -1180,7 +1398,10 @@ mod tests {
             let types = [base.address_ty, base.signature_ty];
             let extrinsic = extrinsic_with(&base, types, 1, extensions);
             let proof = with_extrinsic(&original, &extrinsic);
-            assert_eq!(synthetic::base(&proof), Err(ProofError::ProofMalformed));
+            assert_eq!(
+                synthetic::base_from_extrinsic(&proof, None),
+                Err(ProofError::ProofMalformed)
+            );
         }
         let twice =
             [20, b'C', b'h', b'e', b'c', b'k', 3, 4, 20, b'C', b'h', b'e', b'c', b'k', 3, 4];
@@ -1223,5 +1444,43 @@ mod tests {
         forged.spec_name = ProofSpan { offset: u32::MAX, len: 1 };
         assert_eq!(forged.spec_name(&bytes), Err(ProofError::ProofMalformed));
         assert_eq!(VerifiedView::info_of(&bytes, &forged), Err(ProofError::ProofMalformed));
+    }
+
+    #[test]
+    fn leaf_view_and_proof_value_reject_forged_synthetic_root_per_id() {
+        let bytes = external_proof();
+        let measurement = measure(&bytes).unwrap();
+        let mut scratch = alloc::vec![0_u8; measurement.scratch_size];
+        let view = verified_view(&measurement, &mut scratch).unwrap();
+        let synthetic_start = view.leaf_view().synthetic_base();
+        assert_eq!(view.type_id(TypeRef::PerId(synthetic_start)), Err(QueryError::UnknownType));
+        assert_eq!(
+            view.type_id(TypeRef::PerId(synthetic_start.saturating_add(3))),
+            Err(QueryError::UnknownType)
+        );
+        let mut envelope = Vec::from([1_u8, 22]);
+        let mut compact_buf = [0_u8; scale::compact::MAX_ENCODED_BYTES];
+        let written =
+            scale::compact::encode_into(u128::from(synthetic_start), &mut compact_buf).unwrap();
+        envelope.extend_from_slice(&compact_buf[..written]);
+        envelope.extend_from_slice(&bytes);
+        let mut scratch2 = alloc::vec![0_u8; measurement.scratch_size];
+        assert_eq!(
+            proof::value::ProofValueCursor::open(&envelope, &[0], &mut scratch2),
+            Err(ProofError::IncompleteProof)
+        );
+        let mut verified = Verified::ZERO;
+        assert_eq!(
+            proof::value::verify_measured_into(
+                &bytes,
+                synthetic_start,
+                &measurement,
+                &[0],
+                &mut scratch2,
+                &mut verified,
+            ),
+            Err(ProofError::IncompleteProof)
+        );
+        assert_eq!(verified, Verified::ZERO);
     }
 }

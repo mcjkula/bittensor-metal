@@ -104,7 +104,8 @@ impl<'bytes> Variants<'bytes> {
     pub fn by_index(&self, index: u8) -> Result<Option<Variant<'bytes>>, ViewError> {
         match self {
             Self::Indexed(indexed) => indexed.by_index(index),
-            Self::Wire(_) | Self::Proof(_) => self.find_by_index_linear(index),
+            Self::Proof(proof) => proof.by_index(index),
+            Self::Wire(_) => self.find_by_index_linear(index),
         }
     }
 
@@ -124,9 +125,8 @@ impl<'bytes> Variants<'bytes> {
     pub fn name_by_index(&self, index: u8) -> Result<Option<&'bytes [u8]>, ViewError> {
         match self {
             Self::Indexed(indexed) => indexed.name_by_index(index),
-            Self::Wire(_) | Self::Proof(_) => {
-                Ok(self.find_by_index_linear(index)?.map(|variant| variant.name))
-            }
+            Self::Proof(proof) => Ok(proof.by_index(index)?.map(|variant| variant.name)),
+            Self::Wire(_) => Ok(self.find_by_index_linear(index)?.map(|variant| variant.name)),
         }
     }
 
@@ -219,7 +219,7 @@ impl<'bytes> IndexedVariants<'bytes> {
             if candidate != name {
                 continue;
             }
-            let (variant, _) = decode_after_name(rest, self.wire.context(), None, candidate)?;
+            let (variant, _) = decode_after_name_unchecked(rest, self.wire.context(), candidate)?;
             if variant.index != record.index() {
                 return Err(ViewError::Malformed);
             }
@@ -278,7 +278,7 @@ impl<'bytes> IndexedVariants<'bytes> {
         let Some(position) = self.position_of(index) else { return Ok(None) };
         let Some(&wire) = self.records.get(position) else { return Err(ViewError::Malformed) };
         let (name, rest) = wire::text(self.variant_bytes(VariantRecord::from_wire(wire))?)?;
-        let (variant, _) = decode_after_name(rest, self.wire.context(), None, name)?;
+        let (variant, _) = decode_after_name_unchecked(rest, self.wire.context(), name)?;
         if variant.index != index {
             return Err(ViewError::Malformed);
         }
@@ -459,6 +459,76 @@ fn decode_after_name<'bytes>(
     let (fields, rest) = field::decode_fields(input, type_count, names)?;
     let (index, rest) = wire::byte(rest)?;
     Ok((Variant { index, name, fields }, wire::skip_strings(rest)?))
+}
+
+/// Decodes the rest of an indexed variant whose UTF-8 documentation was already validated when
+/// metadata opened, preserving the trailing-documentation bounds check.
+fn decode_after_name_unchecked<'bytes>(
+    input: &'bytes [u8],
+    type_count: u32,
+    name: &'bytes [u8],
+) -> Result<(Variant<'bytes>, &'bytes [u8]), ViewError> {
+    let (fields, rest) = field::decode_fields_unchecked(input, type_count)?;
+    let (index, rest) = wire::byte(rest)?;
+    Ok((Variant { index, name, fields }, wire::skip_strings_unchecked(rest)?))
+}
+
+/// Skips a variant sequence whose UTF-8 was already validated in pass 1.
+pub(crate) fn decode_variants_unchecked(
+    input: &[u8],
+    type_count: u32,
+) -> Result<(Counted<'_, Variant<'_>>, &[u8]), ViewError> {
+    let (count, start) = wire::length(input)?;
+    let mut rest = start;
+    for _ in 0..count {
+        let (_, after_name) = wire::bytes(rest)?;
+        let (field_count, mut after_fields) = wire::length(after_name)?;
+        for _ in 0..field_count {
+            (_, after_fields) = field::decode_unchecked(after_fields, type_count)?;
+        }
+        let (_, after_index) = wire::byte(after_fields)?;
+        rest = wire::skip_strings_unchecked(after_index)?;
+    }
+    let Some(bytes) = start.get(..wire::consumed(start, rest)) else {
+        return Err(ViewError::Malformed);
+    };
+    Ok((Counted::from_parts(count, bytes, type_count), rest))
+}
+
+/// Decodes and indexes a variant sequence during pass 2 without re-validating UTF-8 already
+/// verified in pass 1.
+pub(crate) fn decode_variants_for_fill<'input>(
+    input: &'input [u8],
+    type_count: u32,
+    indexing: VariantIndexing<'_, '_, '_>,
+) -> Result<(u32, &'input [u8]), ViewError> {
+    let (count, start) = wire::length(input)?;
+    let VariantIndexing { names, records } = indexing;
+    let count_usize = cast::widen_u32_to_usize(count);
+    if count_usize > names.capacity() || count_usize > records.len() {
+        return Err(ViewError::Malformed);
+    }
+    let bytes = names.bytes();
+    let (mut variant_names, mut field_names) = names.split(count_usize)?;
+    let Some(records) = records.get_mut(..count_usize) else { return Err(ViewError::Malformed) };
+    let mut indexes = [0_u32; INDEX_WORDS];
+    let mut rest = start;
+    for record in records.iter_mut() {
+        let position = wire::offset_in(bytes, rest.get(..0).unwrap_or(&[]))?;
+        let (name, after_name) = wire::bytes(rest)?;
+        let (_, after_fields) =
+            field::decode_fields_for_fill(after_name, type_count, &mut field_names, None)?;
+        let (index, after_index) = wire::byte(after_fields)?;
+        rest = wire::skip_strings_unchecked(after_index)?;
+        mark_index(index, &mut indexes)?;
+        let hash = name::hash(name);
+        variant_names.add_hashed(name, hash)?;
+        let Ok(position) = u32::try_from(position) else { return Err(ViewError::Malformed) };
+        *record = VariantRecord::new(position, index, hash).to_wire();
+    }
+    variant_names.finish()?;
+    order_by_index(&indexes, records);
+    Ok((count, rest))
 }
 
 /// Decodes a variant sequence. With indexing, it also requires distinct variant names, indexes and

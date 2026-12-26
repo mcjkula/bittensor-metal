@@ -106,11 +106,7 @@ impl<'nodes, 'bytes, N: ProofNodes<'bytes> + ?Sized> ProofIndex<'nodes, 'bytes, 
     pub fn try_new(nodes: &'nodes N, workspace: &'nodes mut [u8]) -> Result<Self, IndexError> {
         let count = nodes.count();
         let required = index_workspace_len(count).ok_or(IndexError::Overflow)?;
-        if workspace.len() < required {
-            return Err(IndexError::InsufficientWorkspace);
-        }
-        let hash_bytes = count.checked_mul(node::HASH_BYTES).ok_or(IndexError::Overflow)?;
-        let Some(workspace) = workspace.get_mut(..hash_bytes) else {
+        let Some(workspace) = workspace.get_mut(..required) else {
             return Err(IndexError::InsufficientWorkspace);
         };
         let (hashes, _) = workspace.as_chunks_mut::<{ node::HASH_BYTES }>();
@@ -118,7 +114,7 @@ impl<'nodes, 'bytes, N: ProofNodes<'bytes> + ?Sized> ProofIndex<'nodes, 'bytes, 
             let Ok(encoded) = nodes.node(index) else {
                 return Err(IndexError::InvalidProofNodeLengths);
             };
-            *hash = node::hash(encoded);
+            node::hash_into(encoded, hash);
         }
         Ok(Self { nodes, hashes, bytes: PhantomData })
     }
@@ -136,22 +132,17 @@ impl<'bytes, N: ProofNodes<'bytes> + ?Sized> Lookup<'bytes> for ProofIndex<'_, '
         hint: &mut usize,
     ) -> Result<&'bytes [u8], TrieError> {
         let count = self.hashes.len();
-        if count == 0 {
-            return Err(TrieError::ProofNodeMissing);
-        }
         let start = if *hint < count { *hint } else { 0 };
-        for step in 0..count {
-            let index = match start.checked_add(step) {
-                Some(sum) if sum < count => sum,
-                _ => step.saturating_sub(count.saturating_sub(start)),
-            };
-            if self.hashes.get(index) == Some(expected) {
-                let next = index.saturating_add(1);
-                *hint = if next < count { next } else { 0 };
-                return self.nodes.node(index);
-            }
-        }
-        Err(TrieError::ProofNodeMissing)
+        let (head, tail) =
+            self.hashes.split_at_checked(start).ok_or(TrieError::ProofNodeMissing)?;
+        let found = match tail.iter().position(|hash| hash == expected) {
+            Some(offset) => Some(start.saturating_add(offset)),
+            None => head.iter().position(|hash| hash == expected),
+        };
+        let Some(index) = found else { return Err(TrieError::ProofNodeMissing) };
+        let next = index.saturating_add(1);
+        *hint = if next < count { next } else { 0 };
+        self.nodes.node(index)
     }
 }
 
@@ -176,11 +167,7 @@ pub fn scan_from<'bytes, N: ProofNodes<'bytes> + ?Sized>(
         return Err(TrieError::ProofNodeMissing);
     }
     let start = if *hint < count { *hint } else { 0 };
-    for step in 0..count {
-        let index = match start.checked_add(step) {
-            Some(sum) if sum < count => sum,
-            _ => step.saturating_sub(count.saturating_sub(start)),
-        };
+    for index in (start..count).chain(0..start) {
         let encoded = nodes.node(index)?;
         if node::hash(encoded) == *expected {
             let next = index.saturating_add(1);

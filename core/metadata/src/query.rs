@@ -225,7 +225,7 @@ pub fn key_fields<'bytes, R: Resolver<'bytes> + ?Sized>(
     if count == 1 {
         return Ok(KeyTypes::Single(key_ty));
     }
-    let parts = match resolver.portable_type(key_ty)?.type_def {
+    let parts = match resolver.type_def(key_ty)? {
         TypeDef::Tuple(items) if usize::try_from(items.len()) == Ok(count) => {
             KeyTypes::Items(items)
         }

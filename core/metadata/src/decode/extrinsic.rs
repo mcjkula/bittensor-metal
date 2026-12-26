@@ -190,8 +190,14 @@ impl TransactionExtensionCursor {
     /// [`Self::next`] then reads; past its last extension, the cursor reads none.
     #[must_use]
     pub const fn at(self, index: u32) -> Self {
-        let active_remaining = if index < self.active_remaining { 1 } else { 0 };
-        Self { active_offset: self.active_offset.saturating_add(index), active_remaining }
+        if index < self.active_remaining {
+            Self { active_offset: self.active_offset.saturating_add(index), active_remaining: 1 }
+        } else {
+            Self {
+                active_offset: self.active_offset.saturating_add(self.active_remaining),
+                active_remaining: 0,
+            }
+        }
     }
 }
 
@@ -439,6 +445,12 @@ mod tests {
             let before = cursor;
             assert_eq!(cursor.next(&metadata), Err(ViewError::Malformed));
             assert_eq!(cursor, before);
+        }
+        for out_of_range in [length, length.saturating_add(5), u32::MAX] {
+            let mut past_end = initial.at(out_of_range);
+            assert_eq!(past_end.active_offset, length);
+            assert_eq!(past_end.active_remaining, 0);
+            assert_eq!(past_end.next(&metadata), Ok(None));
         }
     }
 

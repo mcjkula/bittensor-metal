@@ -27,12 +27,11 @@ impl<'bytes> RuntimeApi<'bytes> {
         let (count, mut rest) = wire::length(input).map_err(decode::malformed)?;
         for _ in 0..count {
             let (name, after_name) = wire::text(rest).map_err(decode::malformed)?;
-            let (methods, after_methods) = skip_methods(after_name, scope)?;
-            let after_api = skip_api_tail(after_methods, scope)?;
             if name == api_name {
-                return find_method_output_type(&methods, scope, method_name);
+                return find_method_output_type(after_name, scope, method_name);
             }
-            rest = after_api;
+            let (_, after_methods) = skip_methods(after_name, scope)?;
+            rest = skip_api_tail(after_methods, scope)?;
         }
         Ok(None)
     }
@@ -85,15 +84,15 @@ impl<'bytes> RuntimeApi<'bytes> {
     }
 }
 
-/// Finds `method_name` among `methods` and returns its result type without staging
+/// Finds `method_name` in the counted runtime API methods at `input` in one pass without staging
 /// [`RuntimeApiMethod`].
-fn find_method_output_type<'bytes>(
-    methods: &Counted<'bytes, RuntimeApiMethod<'bytes>>,
+fn find_method_output_type(
+    input: &[u8],
     scope: Scope,
     method_name: &[u8],
 ) -> Result<Option<TypeId>, DecodeError> {
-    let mut rest = methods.bytes();
-    for _ in 0..methods.len() {
+    let (count, mut rest) = wire::length(input).map_err(decode::malformed)?;
+    for _ in 0..count {
         let (name, after_name) = wire::text(rest).map_err(decode::malformed)?;
         let (_, after_params) = skip_params(after_name, scope.type_count)?;
         let (output_ty, after_output) =
@@ -145,13 +144,26 @@ fn skip_params(
 }
 
 /// Validates and skips the docs, version and deprecation tail of a runtime API.
-fn skip_api_tail(input: &[u8], scope: Scope) -> Result<&[u8], DecodeError> {
+pub(crate) fn skip_api_tail(input: &[u8], scope: Scope) -> Result<&[u8], DecodeError> {
     let rest = wire::skip_strings(input).map_err(decode::malformed)?;
     match scope.version {
         Version::V15 => Ok(rest),
         Version::V16 => {
             let (_, rest) = wire::compact_u32(rest).map_err(decode::malformed)?;
             pallet::skip_item_deprecation(rest, Version::V16)
+        }
+    }
+}
+
+/// Skips the docs, version and deprecation tail of a runtime API during pass 2 without
+/// re-validating UTF-8 already checked in pass 1.
+pub(crate) fn skip_api_tail_unchecked(input: &[u8], scope: Scope) -> Result<&[u8], DecodeError> {
+    let rest = wire::skip_strings_unchecked(input).map_err(decode::malformed)?;
+    match scope.version {
+        Version::V15 => Ok(rest),
+        Version::V16 => {
+            let (_, rest) = wire::compact_u32(rest).map_err(decode::malformed)?;
+            pallet::skip_item_deprecation_unchecked(rest, Version::V16)
         }
     }
 }

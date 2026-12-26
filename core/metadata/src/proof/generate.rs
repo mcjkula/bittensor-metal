@@ -201,20 +201,13 @@ impl<'metadata, 'bytes> Generator<'metadata, 'bytes> {
         info: &DigestFields<'bytes>,
     ) -> Result<Self, GenerateError> {
         let header = metadata.extrinsic().map_err(GenerateError::query)?.header;
-        walk::validate(metadata, header.call_ty, parts.call).map_err(GenerateError::walk)?;
-        let (extension, implicit) = validate_extensions(metadata, parts.extension, parts.implicit)?;
-        if let Some(second) = additional {
-            let _: (&[u8], &[u8]) =
-                validate_extensions(metadata, second.extension, second.implicit)?;
-        }
         let types = ExtrinsicTypes {
             call: header.call_ty,
             address: header.address_ty,
             signature: header.signature_ty,
         };
-        let parts = TransactionParts { call: parts.call, extension, implicit };
-        let input = ProofInput::Transaction { types, parts };
-        Self::measured(metadata, input, additional, info, 0)
+        let input = ProofInput::Transaction { types, parts: *parts };
+        Self::measured(metadata, input, additional, info)
     }
 
     /// Checks that `encoded` is one value of `root`, and measures the envelope of its proof.
@@ -224,15 +217,11 @@ impl<'metadata, 'bytes> Generator<'metadata, 'bytes> {
         encoded: &'bytes [u8],
         info: &DigestFields<'bytes>,
     ) -> Result<Self, GenerateError> {
-        if metadata.resolve(root).map_err(GenerateError::query)?.path.is_empty() {
+        if metadata.path(root).map_err(GenerateError::query)?.is_empty() {
             return Err(GenerateError::InvalidField);
         }
-        walk::validate(metadata, root, encoded).map_err(GenerateError::walk)?;
-        let per_id = per_id_of(metadata, root)?;
-        let prefix_len = compact::byte_len(u128::from(per_id)).checked_add(ENVELOPE_TAG_BYTES);
-        let prefix_len = prefix_len.ok_or(GenerateError::Overflow)?;
-        let input = ProofInput::Value { root, per_id, encoded };
-        Self::measured(metadata, input, None, info, prefix_len)
+        let input = ProofInput::Value { root, per_id: 0, encoded };
+        Self::measured(metadata, input, None, info)
     }
 
     /// Returns the scratch bytes [`Self::write`] needs.
@@ -275,14 +264,7 @@ impl<'metadata, 'bytes> Generator<'metadata, 'bytes> {
         input: ProofInput<'bytes>,
         additional: Option<&CallInput<'bytes>>,
         info: &DigestFields<'bytes>,
-        prefix_len: usize,
     ) -> Result<Self, GenerateError> {
-        if str::from_utf8(info.spec_name).is_err() {
-            return Err(GenerateError::InvalidSpecName);
-        }
-        if str::from_utf8(info.token_symbol).is_err() {
-            return Err(GenerateError::InvalidTokenSymbol);
-        }
         let empty = ProofMeasurement {
             tree: TreeMeasurement { leaf_count: 0, temporary: 0, scratch: 0 },
             included_leaf_count: 0,
@@ -296,12 +278,62 @@ impl<'metadata, 'bytes> Generator<'metadata, 'bytes> {
         };
         let additional = additional.copied();
         let mut generator =
-            Self { metadata, input, additional, info: *info, measurement: empty, prefix_len };
+            Self { metadata, input, additional, info: *info, measurement: empty, prefix_len: 0 };
         generator.measure_sections()?;
         Ok(generator)
     }
 
-    /// Collects all reached proof types and enum variants in one walk of the proof inputs.
+    /// Validates inputs, chain facts, and envelope prefix, collecting all reached proof types and
+    /// enum variants into `hits` in a single pass.
+    // reason: keeps `walk::collect_at_depth` and `collect_types` stack frames separate from
+    // `LeafCursor` and `ProofNodeTraversal`, saving 4 KB peak stack on Cortex-M33.
+    #[inline(never)]
+    fn validate_and_collect_hits(&mut self, hits: &mut HitSet) -> Result<(), GenerateError> {
+        match &mut self.input {
+            ProofInput::Transaction { types, parts } => {
+                let rest = walk::collect_at_depth(
+                    self.metadata,
+                    types.call,
+                    parts.call,
+                    hits,
+                    Depth::ROOT,
+                )
+                .map_err(GenerateError::walk)?;
+                if !rest.is_empty() {
+                    return Err(GenerateError::Malformed);
+                }
+                collect_extensions(self.metadata, parts.extension, parts.implicit, hits)?;
+                if let Some(second) = &self.additional {
+                    collect_extensions(self.metadata, second.extension, second.implicit, hits)?;
+                }
+                graph::collect_types(self.metadata, types.address, hits)?;
+                graph::collect_types(self.metadata, types.signature, hits)?;
+                if let Some(second) = &self.additional {
+                    collect_additional_call(self.metadata, types.call, second.call, hits)?;
+                }
+            }
+            ProofInput::Value { root, per_id, encoded } => {
+                let rest = walk::collect_at_depth(self.metadata, *root, encoded, hits, Depth::ROOT)
+                    .map_err(GenerateError::walk)?;
+                if !rest.is_empty() {
+                    return Err(GenerateError::Malformed);
+                }
+                let dense = self
+                    .metadata
+                    .extrinsic_type_dense(*root)
+                    .map_err(GenerateError::query)?
+                    .ok_or(GenerateError::MissingLeaf)?;
+                let prefix_len = compact::byte_len(u128::from(dense))
+                    .checked_add(ENVELOPE_TAG_BYTES)
+                    .ok_or(GenerateError::Overflow)?;
+                *per_id = dense;
+                self.prefix_len = prefix_len;
+            }
+        }
+        Ok(())
+    }
+
+    /// Collects all reached proof types and enum variants in one walk of the validated inputs.
     // reason: keeps `walk::collect_at_depth` and `collect_types` stack frames separate from
     // `LeafCursor` and `ProofNodeTraversal`, saving 4 KB peak stack on Cortex-M33.
     #[inline(never)]
@@ -350,13 +382,29 @@ impl<'metadata, 'bytes> Generator<'metadata, 'bytes> {
         self.contains(item)
     }
 
-    /// Measures the tree and proof sections in one pass over the metadata's leaves.
-    // reason: releases the 1,032-byte `HitSet` and 512-byte ordinal table stack frame before `write`.
-    #[inline(never)]
+    /// Validates chain facts before allocating the hit-set, collects reached types, and measures
+    /// the tree and proof sections.
     fn measure_sections(&mut self) -> Result<(), GenerateError> {
+        let _: u8 = validate_digest_info(&self.info)?;
+        self.measure_sections_checked()
+    }
+
+    /// Collects reached types in `HitSet` and measures the tree and proof sections.
+    // reason: releases the 1,032-byte `HitSet` stack frame before `write`, and keeps it
+    // unallocated when `validate_digest_info` rejects invalid chain facts.
+    #[inline(never)]
+    fn measure_sections_checked(&mut self) -> Result<(), GenerateError> {
         let mut hits = HitSet::EMPTY;
-        self.collect_hits(&mut hits)?;
+        self.validate_and_collect_hits(&mut hits)?;
         let active_hits = if hits.overflowed() { None } else { Some(&hits) };
+        self.measure_leaves(active_hits)
+    }
+
+    /// Walks the metadata's leaves once to measure the tree and proof sections.
+    // reason: keeps the 512-byte `ordinals` table and `LeafCursor` off `measure_sections_checked`'s
+    // stack frame while `validate_and_collect_hits` and `walk::core` run on Cortex-M33.
+    #[inline(never)]
+    fn measure_leaves(&mut self, active_hits: Option<&HitSet>) -> Result<(), GenerateError> {
         let mut leaf_count: usize = 0;
         let mut temporary: usize = 0;
         let mut included_leaf_count: usize = 0;
@@ -589,6 +637,9 @@ impl<'generator, 'hits, 'metadata, 'bytes> ProofLeaves<'generator, 'hits, 'metad
             while let Some((ordinal, item)) =
                 self.leaves.next_mentioned_leaf(hits, &mut self.leaf_ordinal)?
             {
+                if self.prefix && ordinal >= rotation_ordinal {
+                    return Ok(None);
+                }
                 let in_pass = (ordinal < rotation_ordinal) == self.prefix;
                 if in_pass && hits.contains(item.type_id, item.variant_index) {
                     return Ok(Some(ProofLeaf { ordinal, item }));
@@ -600,6 +651,9 @@ impl<'generator, 'hits, 'metadata, 'bytes> ProofLeaves<'generator, 'hits, 'metad
         while let Some(item) = self.leaves.next_leaf()? {
             let ordinal = self.leaf_ordinal;
             self.leaf_ordinal = add(ordinal, 1)?;
+            if self.prefix && ordinal >= rotation_ordinal {
+                return Ok(None);
+            }
             let in_pass = (ordinal < rotation_ordinal) == self.prefix;
             if in_pass && self.generator.contains(&item)? {
                 return Ok(Some(ProofLeaf { ordinal, item }));
@@ -775,39 +829,16 @@ fn second_call_includes(
     extension_includes(metadata, second.extension, second.implicit, target)
 }
 
-/// Returns the rank of `root` among the types an extrinsic reaches.
-fn per_id_of(metadata: &Metadata<'_>, root: TypeId) -> Result<u32, GenerateError> {
-    let mut leaves = LeafCursor::new(metadata);
-    // Bound: visits each metadata leaf at most once until `root` is found.
-    while let Some(item) = leaves.next_leaf()? {
-        if item.type_id == root {
-            return Ok(item.dense_id);
-        }
+/// Validates that the chain facts' runtime name and token symbol are valid UTF-8, returning the
+/// token decimals.
+fn validate_digest_info(info: &DigestFields<'_>) -> Result<u8, GenerateError> {
+    if str::from_utf8(info.spec_name).is_err() {
+        return Err(GenerateError::InvalidSpecName);
     }
-    Err(GenerateError::MissingLeaf)
-}
-
-/// Returns the extension and implicit values once they are exactly the metadata's extensions.
-fn validate_extensions<'bytes>(
-    metadata: &Metadata<'_>,
-    extension: &'bytes [u8],
-    implicit: &'bytes [u8],
-) -> Result<(&'bytes [u8], &'bytes [u8]), GenerateError> {
-    let mut explicit_rest = extension;
-    let mut implicit_rest = implicit;
-    let mut extensions =
-        metadata.transaction_extension_cursor().map_err(GenerateError::extensions)?;
-    // Bound: visits each transaction extension in the metadata once.
-    while let Some(entry) = extensions.next(metadata).map_err(GenerateError::view)? {
-        (_, explicit_rest) =
-            walk::decode(metadata, entry.ty, explicit_rest).map_err(GenerateError::walk)?;
-        (_, implicit_rest) =
-            walk::decode(metadata, entry.implicit, implicit_rest).map_err(GenerateError::walk)?;
+    if str::from_utf8(info.token_symbol).is_err() {
+        return Err(GenerateError::InvalidTokenSymbol);
     }
-    if !explicit_rest.is_empty() || !implicit_rest.is_empty() {
-        return Err(GenerateError::Malformed);
-    }
-    Ok((extension, implicit))
+    Ok(info.decimals)
 }
 
 /// Returns whether an extension or implicit value holds `target`.

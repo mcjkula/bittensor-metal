@@ -5,12 +5,12 @@
 //! from the metadata alone.
 
 use crate::cast;
-use crate::decode::api::{self, CustomValueMetadata, RuntimeApi};
+use crate::decode::api::{self, CustomValueMetadata, RuntimeApiMethod};
 use crate::decode::header::{self, HeaderError, Version};
-use crate::decode::pallet::{Pallet, ViewFunction};
+use crate::decode::pallet::{self, Constant, StorageEntry, ViewFunction};
 use crate::decode::{self, DecodeError, Scope, extrinsic, table};
 use crate::registry::sequence::{Counted, Element as _};
-use crate::registry::{TypeDef, TypeId, portable, variant, wire};
+use crate::registry::{TypeDef, TypeId, field, portable, variant, wire};
 
 /// Bytes of the zero-row counters on the stack when the caller's work buffer is shorter.
 const LOCAL_COUNTERS: usize = 256;
@@ -246,6 +246,42 @@ impl<'work> ZeroBatch<'work> {
         Ok(())
     }
 
+    /// Records `id` during a secondary zero-row pass without re-validating field UTF-8 already
+    /// verified in pass 1.
+    fn record_unchecked(&mut self, id: usize, type_def: &TypeDef<'_>) -> Result<(), DecodeError> {
+        self.record_own(id, type_def);
+        match *type_def {
+            TypeDef::Composite(fields) => {
+                let crate::registry::TypeForm::Registry(type_count) = fields.context() else {
+                    return Err(DecodeError::Malformed);
+                };
+                let mut rest = fields.bytes();
+                for _ in 0..fields.len() {
+                    let (field, after) =
+                        field::decode_unchecked(rest, type_count).map_err(decode::malformed)?;
+                    self.add(field.ty);
+                    rest = after;
+                }
+            }
+            TypeDef::Tuple(items) => {
+                for item in &items {
+                    self.add(item.map_err(decode::malformed)?);
+                }
+            }
+            TypeDef::Array { len, ty } => {
+                if len != 0 {
+                    self.add(ty);
+                }
+            }
+            TypeDef::Variant(_)
+            | TypeDef::Sequence(_)
+            | TypeDef::Primitive(_)
+            | TypeDef::Compact(_)
+            | TypeDef::BitSequence(_) => {}
+        }
+        Ok(())
+    }
+
     /// Returns the number of types of the batch with two or more parents.
     fn joins(&self) -> usize {
         let mut joins: usize = 0;
@@ -341,7 +377,8 @@ fn count_after_header(
     Ok(counts)
 }
 
-/// Counts the pallets, extensions, runtime APIs and custom values after the registry.
+/// Counts the pallets, extensions, runtime APIs and custom values after the registry in one
+/// strict UTF-8-validating pass.
 fn count_after_registry(
     input: &[u8],
     scope: Scope,
@@ -349,15 +386,7 @@ fn count_after_registry(
 ) -> Result<(), DecodeError> {
     let mut rest = input;
     for _ in 0..counts.pallets {
-        let (pallet, after) = Pallet::decode(rest, scope)?;
-        rest = after;
-        if let Some(storage) = pallet.storage {
-            let entries = cast::widen_u32_to_usize(storage.entries.len());
-            counts.storage = add(counts.storage, entries)?;
-            counts.names = counts.names.max(entries);
-        }
-        counts.names = counts.names.max(cast::widen_u32_to_usize(pallet.constants.len()));
-        counts.names = counts.names.max(view_function_maximum_names(&pallet.view_functions)?);
+        rest = count_pallet(rest, scope, counts)?;
     }
     let (extrinsic, rest) = extrinsic::decode(rest, scope.type_count, scope.version)?;
     counts.extensions = cast::widen_u32_to_usize(extrinsic.extensions.len());
@@ -366,12 +395,77 @@ fn count_after_registry(
         Version::V15 => wire::type_id(rest, scope.type_count).map_err(decode::malformed)?.1,
         Version::V16 => rest,
     };
-    let (runtime_apis, rest) = Counted::<RuntimeApi<'_>>::decode(rest, scope)?;
-    counts.names = counts.names.max(runtime_api_maximum_names(&runtime_apis)?);
+    let rest = count_runtime_apis(rest, scope, counts)?;
     let (_, rest) = api::decode_outer_enums(rest, scope.type_count)?;
     let (custom, _) = Counted::<CustomValueMetadata<'_>>::decode(rest, scope.type_count)?;
     counts.names = counts.names.max(cast::widen_u32_to_usize(custom.len()));
     Ok(())
+}
+
+/// Validates and counts one pallet in a single pass.
+fn count_pallet<'input>(
+    input: &'input [u8],
+    scope: Scope,
+    counts: &mut WorkspaceCounts,
+) -> Result<&'input [u8], DecodeError> {
+    let (_, rest) = wire::text(input).map_err(decode::malformed)?;
+    let (has_storage, rest) = wire::boolean(rest).map_err(decode::malformed)?;
+    let rest = if has_storage {
+        let (_, after_prefix) = wire::text(rest).map_err(decode::malformed)?;
+        let (entries, after_entries) = Counted::<StorageEntry<'_>>::decode(after_prefix, scope)?;
+        let entry_count = cast::widen_u32_to_usize(entries.len());
+        counts.storage = add(counts.storage, entry_count)?;
+        counts.names = counts.names.max(entry_count);
+        after_entries
+    } else {
+        rest
+    };
+    let (_, rest) = pallet::decode_optional_enum_type(rest, scope)?;
+    let (_, rest) = pallet::decode_optional_enum_type(rest, scope)?;
+    let (constants, rest) = Counted::<Constant<'_>>::decode(rest, scope)?;
+    counts.names = counts.names.max(cast::widen_u32_to_usize(constants.len()));
+    let (_, rest) = pallet::decode_optional_enum_type(rest, scope)?;
+    let rest = match scope.version {
+        Version::V15 => rest,
+        Version::V16 => {
+            let after_types = pallet::skip_associated_types(rest, scope.type_count)?;
+            let (view_count, mut after_views) =
+                wire::length(after_types).map_err(decode::malformed)?;
+            counts.names = counts.names.max(cast::widen_u32_to_usize(view_count));
+            for _ in 0..view_count {
+                let (view, next) = ViewFunction::decode(after_views, scope.type_count)?;
+                counts.names = counts.names.max(cast::widen_u32_to_usize(view.params.len()));
+                after_views = next;
+            }
+            after_views
+        }
+    };
+    let (_, rest) = wire::byte(rest).map_err(decode::malformed)?;
+    let rest = wire::skip_strings(rest).map_err(decode::malformed)?;
+    pallet::skip_item_deprecation(rest, scope.version)
+}
+
+/// Validates and counts runtime APIs, their methods and method parameters in a single pass.
+fn count_runtime_apis<'input>(
+    input: &'input [u8],
+    scope: Scope,
+    counts: &mut WorkspaceCounts,
+) -> Result<&'input [u8], DecodeError> {
+    let (api_count, mut rest) = wire::length(input).map_err(decode::malformed)?;
+    counts.names = counts.names.max(cast::widen_u32_to_usize(api_count));
+    for _ in 0..api_count {
+        let (_, after_name) = wire::text(rest).map_err(decode::malformed)?;
+        let (method_count, mut after_methods) =
+            wire::length(after_name).map_err(decode::malformed)?;
+        counts.names = counts.names.max(cast::widen_u32_to_usize(method_count));
+        for _ in 0..method_count {
+            let (method, next) = RuntimeApiMethod::decode(after_methods, scope)?;
+            counts.names = counts.names.max(cast::widen_u32_to_usize(method.params.len()));
+            after_methods = next;
+        }
+        rest = api::skip_api_tail(after_methods, scope)?;
+    }
+    Ok(rest)
 }
 
 /// Adds the children of a composite or tuple, and the variants of an enum, to `counts`.
@@ -395,36 +489,6 @@ fn count_children(counts: &mut WorkspaceCounts, type_def: &TypeDef<'_>) -> Resul
         | TypeDef::BitSequence(_) => {}
     }
     Ok(())
-}
-
-/// Returns the most names one pallet's view functions check: the functions or the parameters of
-/// one function.
-fn view_function_maximum_names<'bytes>(
-    views: &Counted<'bytes, ViewFunction<'bytes>>,
-) -> Result<usize, DecodeError> {
-    let mut maximum = cast::widen_u32_to_usize(views.len());
-    for view in views {
-        let view = view.map_err(decode::malformed)?;
-        maximum = maximum.max(cast::widen_u32_to_usize(view.params.len()));
-    }
-    Ok(maximum)
-}
-
-/// Returns the most names one runtime API scope checks: the APIs, the methods of one API, or the
-/// parameters of one method.
-fn runtime_api_maximum_names<'bytes>(
-    apis: &Counted<'bytes, RuntimeApi<'bytes>>,
-) -> Result<usize, DecodeError> {
-    let mut maximum = cast::widen_u32_to_usize(apis.len());
-    for runtime_api in apis {
-        let runtime_api = runtime_api.map_err(decode::malformed)?;
-        maximum = maximum.max(cast::widen_u32_to_usize(runtime_api.methods.len()));
-        for method in &runtime_api.methods {
-            let method = method.map_err(decode::malformed)?;
-            maximum = maximum.max(cast::widen_u32_to_usize(method.params.len()));
-        }
-    }
-    Ok(maximum)
 }
 
 /// Returns the counters: `work` cut to one state per type when it holds at least 256 bytes, else
@@ -469,10 +533,11 @@ fn count_zero_rows(
         let mut batch = ZeroBatch::new(&mut *counters, start, types);
         let (_, mut rest) = wire::length(input).map_err(decode::malformed)?;
         for _ in 0..type_count {
-            let (parent, after) =
-                portable::decode_portable_type(rest, type_count).map_err(decode::definition)?;
+            let (type_id, type_def, after) =
+                portable::decode_portable_type_unchecked(rest, type_count)
+                    .map_err(decode::definition)?;
             rest = after;
-            batch.record(parent.type_id.index(), &parent.type_def)?;
+            batch.record_unchecked(type_id.index(), &type_def)?;
         }
         joins = add(joins, batch.joins())?;
         if joins.checked_mul(row_bytes).is_none_or(|total| total > MAX_WORKSPACE_BYTES) {

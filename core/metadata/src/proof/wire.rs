@@ -2,12 +2,15 @@
 //! extrinsic metadata and the chain facts the digest commits to.
 
 use crate::cast;
+use crate::decode::QueryError;
+use crate::proof::synthetic;
 use crate::registry::bits::BitOrder;
-use crate::registry::field::{self, ProofField};
+use crate::registry::field::{self, Fields, ProofField};
 use crate::registry::path::Path;
 use crate::registry::reference::{self, TypeRef};
 use crate::registry::sequence::{Counted, Element};
 use crate::registry::wire::{self, ViewError};
+use crate::registry::{TypeDef, TypeForm, TypeId, TypeIds};
 
 /// Bytes of a tree index.
 const INDEX_BYTES: usize = 4;
@@ -378,21 +381,314 @@ pub(crate) fn entry_at(leaves: &[u8], offset: usize) -> Result<LookupEntry<'_>, 
     Ok(LookupEntry::decode(input, ())?.0)
 }
 
-/// Decodes only the type id and definition of the leaf starting at `offset` of `leaves`, skipping
-/// its already-validated path segments without re-running UTF-8 checks.
-pub(crate) fn type_def_at(
-    leaves: &[u8],
-    offset: usize,
-) -> Result<(u32, ProofTypeDef<'_>), ViewError> {
-    let input = leaves.get(offset..).filter(|rest| !rest.is_empty()).ok_or(ViewError::Malformed)?;
+/// The minimum decoded shape of a proof leaf needed to compute zero-size depth and `mode`
+/// presence without re-validating path or field UTF-8.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ZeroLeaf<'bytes> {
+    /// A composite: its field count and encoded fields starting after the count.
+    Composite {
+        /// Number of fields.
+        count: u32,
+        /// Encoded fields after the count.
+        fields: &'bytes [u8],
+    },
+    /// A tuple: its item count and encoded type references starting after the count.
+    Tuple {
+        /// Number of items.
+        count: u32,
+        /// Encoded type references after the count.
+        items: &'bytes [u8],
+    },
+    /// An array of `len` elements of `ty`.
+    Array {
+        /// Number of elements.
+        len: u32,
+        /// Element type reference.
+        ty: TypeRef,
+    },
+    /// An enum, sequence or bit sequence, which never encodes in zero bytes.
+    NonZero,
+}
+
+/// Skips an already-validated path at the front of `input` without re-running UTF-8 checks.
+#[inline]
+fn skip_path_unchecked(input: &[u8]) -> Result<&[u8], ViewError> {
     let (segment_count, mut rest) = wire::length(input)?;
     for _ in 0..segment_count {
         let (_, after) = wire::bytes(rest)?;
         rest = after;
     }
-    let (type_def, rest) = decode_type_def(rest)?;
+    Ok(rest)
+}
+
+/// Decodes the leaf at `offset` of `leaves`, checks its type id equals `expected_id`, and returns
+/// its [`TypeDef`] directly without staging a [`ProofTypeDef`]. Returns `Ok(None)` when the leaf
+/// is an enumeration whose variant table is built from the sorted leaf records.
+pub(crate) fn resolve_leaf_type_def(
+    leaves: &[u8],
+    offset: usize,
+    expected_id: u32,
+    synthetic_start: u32,
+) -> Result<Option<TypeDef<'_>>, QueryError> {
+    let input =
+        leaves.get(offset..).filter(|rest| !rest.is_empty()).ok_or(QueryError::Malformed)?;
+    let rest = skip_path_unchecked(input).map_err(synthetic::query_malformed)?;
+    let (tag, rest) = wire::byte(rest).map_err(synthetic::query_malformed)?;
+    let form = TypeForm::Proof(synthetic_start);
+    match tag {
+        COMPOSITE => {
+            let (fields, rest) =
+                decode_proof_fields_unchecked(rest).map_err(synthetic::query_malformed)?;
+            let _: u32 = expect_entry_id(rest, expected_id)?;
+            Ok(Some(TypeDef::Composite(Fields::from_parts(fields.len(), fields.bytes(), form))))
+        }
+        ENUMERATION => {
+            let (_, rest) = wire::bytes(rest).map_err(synthetic::query_malformed)?;
+            let (count, rest) = wire::length(rest).map_err(synthetic::query_malformed)?;
+            let rest =
+                skip_proof_fields_unchecked(rest, count).map_err(synthetic::query_malformed)?;
+            let (_, rest) = wire::compact_u32(rest).map_err(synthetic::query_malformed)?;
+            let _: u32 = expect_entry_id(rest, expected_id)?;
+            Ok(None)
+        }
+        SEQUENCE => {
+            let (ty, rest) = reference::decode(rest).map_err(synthetic::query_malformed)?;
+            let _: u32 = expect_entry_id(rest, expected_id)?;
+            Ok(Some(TypeDef::Sequence(resolve_type_ref(ty, synthetic_start)?)))
+        }
+        ARRAY => {
+            let (len, rest) = wire::word(rest).map_err(synthetic::query_malformed)?;
+            let (ty, rest) = reference::decode(rest).map_err(synthetic::query_malformed)?;
+            let _: u32 = expect_entry_id(rest, expected_id)?;
+            Ok(Some(TypeDef::Array { len, ty: resolve_type_ref(ty, synthetic_start)? }))
+        }
+        TUPLE => {
+            let (items, rest) =
+                decode_type_refs_unchecked(rest).map_err(synthetic::query_malformed)?;
+            let _: u32 = expect_entry_id(rest, expected_id)?;
+            Ok(Some(TypeDef::Tuple(TypeIds::from_parts(items.len(), items.bytes(), form))))
+        }
+        BIT_SEQUENCE => {
+            let (num_bytes, rest) = wire::byte(rest).map_err(synthetic::query_malformed)?;
+            let (order, rest) = wire::byte(rest).map_err(synthetic::query_malformed)?;
+            let order = decode_bit_order(order).map_err(synthetic::query_malformed)?;
+            let _: u32 = expect_entry_id(rest, expected_id)?;
+            Ok(Some(TypeDef::BitSequence(synthetic::bit_sequence_def(
+                num_bytes,
+                order,
+                synthetic_start,
+            )?)))
+        }
+        _ => Err(QueryError::Malformed),
+    }
+}
+
+/// Checks that the compact type id at the front of `rest` matches `expected_id`, returning it.
+fn expect_entry_id(rest: &[u8], expected_id: u32) -> Result<u32, QueryError> {
+    let (entry_id, _) = wire::compact_u32(rest).map_err(synthetic::query_malformed)?;
+    if entry_id != expected_id {
+        return Err(QueryError::Malformed);
+    }
+    Ok(entry_id)
+}
+
+/// Resolves a proof type reference to a [`TypeId`] under `synthetic_start`.
+fn resolve_type_ref(reference: TypeRef, synthetic_start: u32) -> Result<TypeId, QueryError> {
+    if let TypeRef::PerId(id) = reference
+        && id >= synthetic_start
+    {
+        return Err(QueryError::UnknownType);
+    }
+    reference.type_id(synthetic_start).map_err(synthetic::query_malformed)
+}
+
+/// Decodes a counted sequence of proof type references.
+fn decode_type_refs_unchecked(input: &[u8]) -> Result<(TypeRefs<'_>, &[u8]), ViewError> {
+    let (count, items_start) = wire::length(input)?;
+    let mut cursor = items_start;
+    for _ in 0..count {
+        (_, cursor) = reference::decode(cursor)?;
+    }
+    let items_bytes =
+        items_start.get(..wire::consumed(items_start, cursor)).ok_or(ViewError::Malformed)?;
+    Ok((TypeRefs::from_parts(count, items_bytes, ()), cursor))
+}
+
+/// Decodes the one-byte RFC-0078 bit order tag.
+const fn decode_bit_order(order: u8) -> Result<BitOrder, ViewError> {
+    match order {
+        MSB0 => Ok(BitOrder::Msb0),
+        LSB0 => Ok(BitOrder::Lsb0),
+        _ => Err(ViewError::Malformed),
+    }
+}
+
+/// Decodes only the type id and definition of the leaf starting at `offset` of `leaves`, skipping
+/// its already-validated path segments and avoiding redundant UTF-8 re-validation.
+pub(crate) fn type_def_at(
+    leaves: &[u8],
+    offset: usize,
+) -> Result<(u32, ProofTypeDef<'_>), ViewError> {
+    let input = leaves.get(offset..).filter(|rest| !rest.is_empty()).ok_or(ViewError::Malformed)?;
+    let rest = skip_path_unchecked(input)?;
+    let (type_def, rest) = decode_type_def_unchecked(rest)?;
     let (type_id, _) = wire::compact_u32(rest)?;
     Ok((type_id, type_def))
+}
+
+/// Returns the raw encoded path slice (segment count and bytes) of the leaf at `offset`, without
+/// re-validating UTF-8.
+pub(crate) fn path_bytes_at(leaves: &[u8], offset: usize) -> Result<&[u8], ViewError> {
+    let input = leaves.get(offset..).filter(|rest| !rest.is_empty()).ok_or(ViewError::Malformed)?;
+    let after = skip_path_unchecked(input)?;
+    input.get(..wire::consumed(input, after)).ok_or(ViewError::Malformed)
+}
+
+/// Decodes an enumeration leaf starting at `offset` of `leaves`, skipping its already-validated
+/// path segments and avoiding redundant UTF-8 re-validation without staging a [`ProofTypeDef`].
+#[inline]
+pub(crate) fn enumeration_at(leaves: &[u8], offset: usize) -> Result<Enumeration<'_>, ViewError> {
+    let input = leaves.get(offset..).filter(|rest| !rest.is_empty()).ok_or(ViewError::Malformed)?;
+    let rest = skip_path_unchecked(input)?;
+    let (tag, rest) = wire::byte(rest)?;
+    if tag != ENUMERATION {
+        return Err(ViewError::Malformed);
+    }
+    let (name, rest) = wire::bytes(rest)?;
+    let (fields, rest) = decode_proof_fields_unchecked(rest)?;
+    let (index, _) = wire::compact_u32(rest)?;
+    Ok(Enumeration { name, fields, index })
+}
+
+/// Returns the variant name of the enumeration leaf at `offset` without re-validating path UTF-8.
+pub(crate) fn variant_name_at(leaves: &[u8], offset: usize) -> Result<&[u8], ViewError> {
+    let input = leaves.get(offset..).filter(|rest| !rest.is_empty()).ok_or(ViewError::Malformed)?;
+    let rest = skip_path_unchecked(input)?;
+    let (tag, rest) = wire::byte(rest)?;
+    if tag != ENUMERATION {
+        return Err(ViewError::Malformed);
+    }
+    Ok(wire::bytes(rest)?.0)
+}
+
+/// Reads the zero-size shape of the leaf at `offset` without re-validating path or field UTF-8.
+pub(crate) fn zero_leaf_at(leaves: &[u8], offset: usize) -> Result<ZeroLeaf<'_>, ViewError> {
+    let input = leaves.get(offset..).filter(|rest| !rest.is_empty()).ok_or(ViewError::Malformed)?;
+    let rest = skip_path_unchecked(input)?;
+    let (tag, rest) = wire::byte(rest)?;
+    match tag {
+        COMPOSITE => {
+            let (count, fields) = wire::length(rest)?;
+            Ok(ZeroLeaf::Composite { count, fields })
+        }
+        TUPLE => {
+            let (count, items) = wire::length(rest)?;
+            Ok(ZeroLeaf::Tuple { count, items })
+        }
+        ARRAY => {
+            let (len, rest) = wire::word(rest)?;
+            let (ty, _) = reference::decode(rest)?;
+            Ok(ZeroLeaf::Array { len, ty })
+        }
+        ENUMERATION | SEQUENCE | BIT_SEQUENCE => Ok(ZeroLeaf::NonZero),
+        _ => Err(ViewError::Malformed),
+    }
+}
+
+/// A proof field's optional raw name and type reference decoded without UTF-8 re-validation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct RawFieldRef<'bytes> {
+    /// Raw field name bytes, if named.
+    pub name: Option<&'bytes [u8]>,
+    /// Field type reference.
+    pub ty: TypeRef,
+}
+
+/// Decodes one proof field's optional raw name and type reference without re-validating UTF-8.
+#[inline]
+pub(crate) fn next_field_name_type_unchecked(
+    input: &[u8],
+) -> Result<(RawFieldRef<'_>, &[u8]), ViewError> {
+    let (has_name, rest) = wire::boolean(input)?;
+    let (name, rest) = if has_name {
+        let (bytes, after) = wire::bytes(rest)?;
+        (Some(bytes), after)
+    } else {
+        (None, rest)
+    };
+    let (ty, rest) = reference::decode(rest)?;
+    let (has_type_name, rest) = wire::boolean(rest)?;
+    let rest = if has_type_name { wire::bytes(rest)?.1 } else { rest };
+    Ok((RawFieldRef { name, ty }, rest))
+}
+
+/// Skips an optional length-prefixed string whose UTF-8 was already validated.
+#[inline]
+fn skip_optional_bytes_unchecked(input: &[u8]) -> Result<&[u8], ViewError> {
+    let (present, rest) = wire::boolean(input)?;
+    if !present {
+        return Ok(rest);
+    }
+    Ok(wire::bytes(rest)?.1)
+}
+
+/// Skips `count` proof fields whose UTF-8 was already validated when the proof opened.
+// reason: keeps the field-skip loop out of `type_def_at` and `ProofVariants::variant` so
+// `decode_proof_fields_unchecked` inlines without a 48 B out-of-line frame on Cortex-M33.
+#[inline(never)]
+fn skip_proof_fields_unchecked(mut rest: &[u8], count: u32) -> Result<&[u8], ViewError> {
+    for _ in 0..count {
+        rest = skip_optional_bytes_unchecked(rest)?;
+        (_, rest) = reference::decode(rest)?;
+        rest = skip_optional_bytes_unchecked(rest)?;
+    }
+    Ok(rest)
+}
+
+/// Decodes a counted proof field sequence whose UTF-8 was already verified when the proof opened.
+#[inline]
+fn decode_proof_fields_unchecked(input: &[u8]) -> Result<(ProofFields<'_>, &[u8]), ViewError> {
+    let (count, fields_start) = wire::length(input)?;
+    let cursor = skip_proof_fields_unchecked(fields_start, count)?;
+    let fields_bytes =
+        fields_start.get(..wire::consumed(fields_start, cursor)).ok_or(ViewError::Malformed)?;
+    Ok((ProofFields::from_parts(count, fields_bytes, ()), cursor))
+}
+
+/// Decodes a leaf definition whose UTF-8 was already verified when the proof opened.
+fn decode_type_def_unchecked(input: &[u8]) -> Result<(ProofTypeDef<'_>, &[u8]), ViewError> {
+    let (tag, rest) = wire::byte(input)?;
+    match tag {
+        COMPOSITE => {
+            let (fields, rest) = decode_proof_fields_unchecked(rest)?;
+            Ok((ProofTypeDef::Composite(fields), rest))
+        }
+        ENUMERATION => {
+            let (name, rest) = wire::bytes(rest)?;
+            let (fields, rest) = decode_proof_fields_unchecked(rest)?;
+            let (index, rest) = wire::compact_u32(rest)?;
+            Ok((ProofTypeDef::Enumeration(Enumeration { name, fields, index }), rest))
+        }
+        SEQUENCE => {
+            let (ty, rest) = reference::decode(rest)?;
+            Ok((ProofTypeDef::Sequence(ty), rest))
+        }
+        ARRAY => {
+            let (len, rest) = wire::word(rest)?;
+            let (ty, rest) = reference::decode(rest)?;
+            Ok((ProofTypeDef::Array { len, ty }, rest))
+        }
+        TUPLE => {
+            let (items, rest) = decode_type_refs_unchecked(rest)?;
+            Ok((ProofTypeDef::Tuple(items), rest))
+        }
+        BIT_SEQUENCE => {
+            let (num_bytes, rest) = wire::byte(rest)?;
+            let (order, rest) = wire::byte(rest)?;
+            Ok((ProofTypeDef::BitSequence { num_bytes, order: decode_bit_order(order)? }, rest))
+        }
+        _ => Err(ViewError::Malformed),
+    }
 }
 
 /// Decodes a leaf definition.

@@ -69,6 +69,69 @@ impl<'bytes> Nibbles<'bytes> {
         let &byte = self.bytes.get(physical / NIBBLES_PER_BYTE).ok_or(TrieError::Malformed)?;
         Ok(if physical % NIBBLES_PER_BYTE == 0 { byte >> NIBBLE_BITS } else { byte & LOW_NIBBLE })
     }
+
+    /// Returns whether the nibbles of `self` starting at `offset` begin with `partial`, using a
+    /// byte-slice comparison when `offset` and `partial` share nibble parity.
+    // reason: stack-frame barrier keeping `matches_aligned` separate from `proof_nodes_dyn` while
+    // `lookup_from` hashes proof nodes on Cortex-M33.
+    #[inline(never)]
+    pub(crate) fn matches_at(&self, offset: usize, partial: &Self) -> Result<bool, TrieError> {
+        let Some(rest) = self.len.checked_sub(offset) else { return Ok(false) };
+        if partial.len > rest {
+            return Ok(false);
+        }
+        if partial.len == 0 {
+            return Ok(true);
+        }
+        let self_phys = offset.checked_add(usize::from(self.odd)).ok_or(TrieError::Malformed)?;
+        let self_odd = self_phys % NIBBLES_PER_BYTE == 1;
+        if self_odd == partial.odd {
+            return self.matches_aligned(self_phys / NIBBLES_PER_BYTE, partial);
+        }
+        for index in 0..partial.len {
+            let at = offset.checked_add(index).ok_or(TrieError::Malformed)?;
+            if self.at(at)? != partial.at(index)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// Byte-aligned fast path for [`Self::matches_at`].
+    fn matches_aligned(&self, mut self_byte: usize, partial: &Self) -> Result<bool, TrieError> {
+        let mut part_byte: usize = 0;
+        let mut remaining = partial.len;
+        if partial.odd {
+            let &sb = self.bytes.get(self_byte).ok_or(TrieError::Malformed)?;
+            let &pb = partial.bytes.first().ok_or(TrieError::Malformed)?;
+            if (sb & LOW_NIBBLE) != (pb & LOW_NIBBLE) {
+                return Ok(false);
+            }
+            self_byte = self_byte.checked_add(1).ok_or(TrieError::Malformed)?;
+            part_byte = 1;
+            remaining = remaining.saturating_sub(1);
+        }
+        let whole_bytes = remaining / NIBBLES_PER_BYTE;
+        if whole_bytes != 0 {
+            let self_end = self_byte.checked_add(whole_bytes).ok_or(TrieError::Malformed)?;
+            let part_end = part_byte.checked_add(whole_bytes).ok_or(TrieError::Malformed)?;
+            let self_slice = self.bytes.get(self_byte..self_end).ok_or(TrieError::Malformed)?;
+            let part_slice = partial.bytes.get(part_byte..part_end).ok_or(TrieError::Malformed)?;
+            if self_slice != part_slice {
+                return Ok(false);
+            }
+            self_byte = self_end;
+            part_byte = part_end;
+        }
+        if remaining % NIBBLES_PER_BYTE == 1 {
+            let &sb = self.bytes.get(self_byte).ok_or(TrieError::Malformed)?;
+            let &pb = partial.bytes.get(part_byte).ok_or(TrieError::Malformed)?;
+            if (sb >> NIBBLE_BITS) != (pb >> NIBBLE_BITS) {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
 }
 
 /// Returns the bytes `nibble_count` nibbles occupy.
@@ -104,5 +167,21 @@ mod tests {
         assert_eq!(digits(&odd), [1, 2, 3, 0, 0, 0]);
         assert_eq!(Nibbles::partial(&[0x11, 0x23], 3), Err(TrieError::Malformed));
         assert_eq!(Nibbles::partial(&[0x01], 3), Err(TrieError::Malformed));
+    }
+
+    #[test]
+    fn matches_at_agrees_across_aligned_and_misaligned_parities() {
+        let key = Nibbles::of_key(&[0x12, 0xAB, 0xF0]).unwrap();
+        let even = Nibbles::partial(&[0xAB, 0xF0], 4).unwrap();
+        let odd = Nibbles::partial(&[0x02, 0xAB, 0xF0], 5).unwrap();
+        let short_odd = Nibbles::partial(&[0x02, 0xAB], 3).unwrap();
+        let misaligned = Nibbles::partial(&[0x2A, 0xBF], 4).unwrap();
+        assert_eq!(key.matches_at(2, &even), Ok(true));
+        assert_eq!(key.matches_at(0, &even), Ok(false));
+        assert_eq!(key.matches_at(1, &odd), Ok(true));
+        assert_eq!(key.matches_at(1, &short_odd), Ok(true));
+        assert_eq!(key.matches_at(1, &misaligned), Ok(true));
+        assert_eq!(key.matches_at(2, &misaligned), Ok(false));
+        assert_eq!(key.matches_at(6, &even), Ok(false));
     }
 }

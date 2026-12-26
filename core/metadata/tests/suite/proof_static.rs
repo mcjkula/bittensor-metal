@@ -286,10 +286,10 @@ fn targeted_proof_selection_preserves_primitive_failure_order_at_depth_limit() {
         walk::contains_at_depth(&metadata, sequence_type, sequence_input, targeted, limit),
     ];
     let expected = [
-        Err(WalkError::Malformed),
-        Err(WalkError::Malformed),
         Err(WalkError::NestingTooDeep),
-        Err(WalkError::Malformed),
+        Err(WalkError::NestingTooDeep),
+        Err(WalkError::NestingTooDeep),
+        Err(WalkError::NestingTooDeep),
     ];
     assert_eq!(observed, expected);
 }

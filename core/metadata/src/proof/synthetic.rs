@@ -12,9 +12,6 @@ use crate::registry::reference::{self, TypeRef};
 use crate::registry::wire::ViewError;
 use crate::registry::{PortableType, Primitive, TypeDef, TypeForm, TypeId, TypeIds};
 
-/// The primitives a bit sequence stores its bits in.
-const STORES: [Primitive; 4] = [Primitive::U8, Primitive::U16, Primitive::U32, Primitive::U64];
-
 /// Path segments of a compact: `Compact` and the primitive's name.
 const COMPACT_SEGMENTS: u32 = 2;
 
@@ -62,14 +59,11 @@ const MSB0_PATH: &[u8] = &[
     b'0',
 ];
 
-/// Returns the first synthetic type id: one past every type id the proof names.
-pub(crate) fn base(proof: &Proof<'_>) -> Result<u32, ProofError> {
-    let mut maximum = None;
-    for entry in &proof.leaves {
-        let entry = entry.map_err(proof::malformed)?;
-        include(&mut maximum, entry.type_id);
-        type_def_maximum(&entry.type_def, &mut maximum)?;
-    }
+/// Returns the first synthetic type id given the maximum type id already seen among the leaves.
+pub(crate) fn base_from_extrinsic(
+    proof: &Proof<'_>,
+    mut maximum: Option<u32>,
+) -> Result<u32, ProofError> {
     let extrinsic = &proof.extrinsic;
     for ty in [extrinsic.address_ty, extrinsic.call_ty, extrinsic.signature_ty] {
         type_ref_maximum(ty, &mut maximum);
@@ -89,7 +83,7 @@ pub(crate) fn base(proof: &Proof<'_>) -> Result<u32, ProofError> {
 }
 
 /// Raises `maximum` to every type id a definition references.
-fn type_def_maximum(
+pub(crate) fn type_def_maximum(
     definition: &ProofTypeDef<'_>,
     maximum: &mut Option<u32>,
 ) -> Result<(), ProofError> {
@@ -121,7 +115,7 @@ fn type_ref_maximum(ty: TypeRef, maximum: &mut Option<u32>) {
 }
 
 /// Raises `maximum` to `value`.
-fn include(maximum: &mut Option<u32>, value: u32) {
+pub(crate) fn include(maximum: &mut Option<u32>, value: u32) {
     *maximum = Some(match *maximum {
         Some(current) => current.max(value),
         None => value,
@@ -129,9 +123,46 @@ fn include(maximum: &mut Option<u32>, value: u32) {
 }
 
 /// Returns the store primitive of a bit sequence whose store is `num_bytes` wide.
-pub(crate) fn store_primitive(num_bytes: u8) -> Option<Primitive> {
-    let width = Some(usize::from(num_bytes));
-    STORES.into_iter().find(|store| store.encoded_len() == width)
+pub(crate) const fn store_primitive(num_bytes: u8) -> Option<Primitive> {
+    match num_bytes {
+        1 => Some(Primitive::U8),
+        2 => Some(Primitive::U16),
+        4 => Some(Primitive::U32),
+        8 => Some(Primitive::U64),
+        _ => None,
+    }
+}
+
+/// Returns the definition of synthetic type `id` without looking up its path segments.
+pub(crate) fn type_def<'bytes>(
+    id: TypeId,
+    synthetic_start: u32,
+) -> Result<TypeDef<'bytes>, QueryError> {
+    let offset = id.get().checked_sub(synthetic_start).ok_or(QueryError::UnknownType)?;
+    let form = TypeForm::Proof(synthetic_start);
+    let unit_fields = Fields::from_parts(0, &[], form);
+    match offset {
+        reference::VOID_OFFSET => Ok(TypeDef::Tuple(TypeIds::from_parts(0, &[], form))),
+        reference::LSB0_OFFSET | reference::MSB0_OFFSET => Ok(TypeDef::Composite(unit_fields)),
+        _ => {
+            let Ok(index) = u8::try_from(offset) else { return Err(QueryError::UnknownType) };
+            if let Some(primitive) = Primitive::try_from_index(index) {
+                return Ok(TypeDef::Primitive(primitive));
+            }
+            let inner =
+                offset.checked_sub(reference::COMPACT_OFFSET).ok_or(QueryError::UnknownType)?;
+            let compact = inner
+                .checked_sub(cast::widen_u8_to_u32(Primitive::U8.code()))
+                .ok_or(QueryError::UnknownType)?;
+            if cast::widen_u32_to_usize(compact) >= COMPACT_PATHS.len() {
+                return Err(QueryError::UnknownType);
+            }
+            let Ok(inner) = reference::synthetic(synthetic_start, inner) else {
+                return Err(QueryError::Malformed);
+            };
+            Ok(TypeDef::Compact(inner))
+        }
+    }
 }
 
 /// Returns the synthetic type `id`: a primitive, a compact, the unit or a bit order.

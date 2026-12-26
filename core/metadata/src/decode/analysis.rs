@@ -27,6 +27,9 @@ const ACCESSIBLE: u8 = 0x80;
 /// The bits of an accessible marker that hold the depth.
 const ACCESSIBLE_DEPTH: u8 = 0x7F;
 
+/// Sentinel marking types not reachable from any zero-indexed root during static-depth analysis.
+const UNREACHABLE: u32 = u32::MAX;
+
 /// Bits of a zero-reachability bit-set byte.
 const BITS_PER_BYTE: usize = 8;
 
@@ -137,6 +140,7 @@ fn initialize_zero_reachability(parts: &mut Parts<'_>) -> Result<(), ViewError> 
         }
     }
     let mut rows: usize = 0;
+    let mut any_zero_indexed = false;
     for index in 0..parts.summaries.len() {
         let mut summary = read_summary(parts.summaries, index)?;
         let empty_array = summary.kind == TypeKind::Array && summary.data0 == 0;
@@ -145,9 +149,20 @@ fn initialize_zero_reachability(parts: &mut Parts<'_>) -> Result<(), ViewError> 
                 summary.fixed_state = SizeClass::ZeroIndexed;
                 summary.data2 = rows;
                 write_summary(&summary, index, parts.summaries)?;
+                any_zero_indexed = true;
             }
             rows = rows.saturating_add(1);
         }
+    }
+    if !any_zero_indexed {
+        return Ok(());
+    }
+    for root in 0..parts.summaries.len() {
+        let summary = read_summary(parts.summaries, root)?;
+        if summary.fixed_state != SizeClass::ZeroIndexed {
+            continue;
+        }
+        fill_row(&settled, parts, root, summary.data2)?;
     }
     initialize_static_depths(parts)?;
     let stride = zero_row_bytes(settled.type_count);
@@ -162,13 +177,6 @@ fn initialize_zero_reachability(parts: &mut Parts<'_>) -> Result<(), ViewError> 
         let row = row_mut(parts.zero_reachability, summary.data2, stride)?;
         let Some(first) = row.first_mut() else { return Err(ViewError::Malformed) };
         *first = depth;
-    }
-    for root in 0..parts.summaries.len() {
-        let summary = read_summary(parts.summaries, root)?;
-        if summary.fixed_state != SizeClass::ZeroIndexed {
-            continue;
-        }
-        fill_row(&settled, parts, root, summary.data2)?;
     }
     Ok(())
 }
@@ -320,23 +328,36 @@ fn settle(
     Ok(())
 }
 
-/// Computes each type's longest chain of children, capped one past the nesting limit, into the
-/// dense table.
+/// Computes the longest chain of children for every type reachable from a zero-indexed root,
+/// capped one past the nesting limit, into the dense table.
 fn initialize_static_depths(parts: &mut Parts<'_>) -> Result<(), ViewError> {
     let settled = parts.settled;
-    parts.dense.fill(DEPTH_CAP.to_le_bytes());
+    parts.dense.fill(UNREACHABLE.to_le_bytes());
+    mark_static_depth_candidates(parts)?;
     for _ in 0..DEPTH_CAP {
         let mut changed = false;
         for index in 0..parts.summaries.len() {
+            let current = word(parts.dense, index)?;
+            if current == UNREACHABLE {
+                continue;
+            }
+            let summary = read_summary(parts.summaries, index)?;
+            if matches!(
+                summary.kind,
+                TypeKind::Primitive | TypeKind::Compact | TypeKind::BitSequence
+            ) {
+                continue;
+            }
             let mut maximum: u32 = 0;
-            let Ok(children) = settled.types(parts.summaries).child_types(index) else {
+            let Ok(children) = settled.types(parts.summaries).child_types_of(index, &summary)
+            else {
                 return Err(ViewError::Malformed);
             };
             for child in children {
                 let below = word(parts.dense, child.index())?.saturating_add(1).min(DEPTH_CAP);
                 maximum = maximum.max(below);
             }
-            if word(parts.dense, index)? != maximum {
+            if current != maximum {
                 write_word(cast::widen_u32_to_usize(maximum), index, parts.dense)?;
                 changed = true;
             }
@@ -344,6 +365,68 @@ fn initialize_static_depths(parts: &mut Parts<'_>) -> Result<(), ViewError> {
         if !changed {
             break;
         }
+    }
+    Ok(())
+}
+
+/// Seeds `parts.dense` for every type appearing in any zero-indexed root's static reachability set:
+/// 0 for childless leaf kinds (`Primitive`, `Compact`, `BitSequence`) and `DEPTH_CAP` for others.
+fn mark_static_depth_candidates(parts: &mut Parts<'_>) -> Result<(), ViewError> {
+    let type_count = parts.summaries.len();
+    let width = type_count.div_ceil(BITS_PER_BYTE);
+    let stride = zero_row_bytes(parts.settled.type_count);
+    let static_start = 1_usize.saturating_add(width);
+    for root in 0..type_count {
+        let summary = read_summary(parts.summaries, root)?;
+        if summary.fixed_state != SizeClass::ZeroIndexed {
+            continue;
+        }
+        let Some(row_start) = summary.data2.checked_mul(stride) else {
+            return Err(ViewError::Malformed);
+        };
+        let Some(row_end) = row_start.checked_add(stride) else {
+            return Err(ViewError::Malformed);
+        };
+        let Some(bits) =
+            parts.zero_reachability.get(row_start..row_end).and_then(|row| row.get(static_start..))
+        else {
+            return Err(ViewError::Malformed);
+        };
+        let mut byte_index: usize = 0;
+        for &byte in bits {
+            if byte != 0 {
+                seed_static_depth_byte(byte, byte_index, type_count, parts.summaries, parts.dense)?;
+            }
+            // reason: `byte_index` advances once per byte of `bits`, so it never exceeds `bits.len()`.
+            byte_index = byte_index.wrapping_add(1);
+        }
+    }
+    Ok(())
+}
+
+/// Seeds `dense` for every set bit in one byte of a zero-indexed root's static reachability
+/// bitset.
+fn seed_static_depth_byte(
+    byte: u8,
+    byte_index: usize,
+    type_count: usize,
+    summaries: &[[u8; table::TYPE_SUMMARY_BYTES]],
+    dense: &mut [[u8; table::WORD_BYTES]],
+) -> Result<(), ViewError> {
+    for bit in 0..BITS_PER_BYTE {
+        let Ok(shift) = u32::try_from(bit) else { continue };
+        if byte.wrapping_shr(shift) & 1 == 0 {
+            continue;
+        }
+        let index = byte_index.saturating_mul(BITS_PER_BYTE).saturating_add(bit);
+        if index >= type_count || word(dense, index)? != UNREACHABLE {
+            continue;
+        }
+        let kind = read_summary(summaries, index)?.kind;
+        let is_leaf =
+            matches!(kind, TypeKind::Primitive | TypeKind::Compact | TypeKind::BitSequence);
+        let initial = if is_leaf { 0 } else { cast::widen_u32_to_usize(DEPTH_CAP) };
+        write_word(initial, index, dense)?;
     }
     Ok(())
 }

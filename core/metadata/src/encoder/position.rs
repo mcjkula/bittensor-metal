@@ -5,12 +5,15 @@ use scale::compact;
 
 use crate::cursor::Shape;
 use crate::decode::open::MetadataView;
+use crate::decode::table::TypeSummary;
 use crate::depth::{self, Depth, DepthError};
+use crate::encoder::cursor::Trust;
 use crate::encoder::{self, EncodeError, Input};
-use crate::registry::variant::Variants;
+use crate::registry::bits::BitSequenceDef;
+use crate::registry::variant::{IndexedVariants, Variants};
 use crate::registry::wire::ViewError;
-use crate::registry::{TypeDef, TypeId};
-use crate::value::{self, CursorDefinition, Resolver as _};
+use crate::registry::{Primitive, TypeDef, TypeId, TypeKind};
+use crate::value::{self, Resolver as _};
 use crate::{cast, query};
 
 /// Aggregates an encoder keeps open: one per level below the root.
@@ -41,6 +44,8 @@ pub(crate) struct Push {
     pub type_id: TypeId,
     /// Number of children the value opens.
     pub child_count: usize,
+    /// Encoded byte length of this push.
+    pub encoded_len: usize,
     /// The aggregate the value opens, if it is one.
     pub branch_kind: Option<BranchKind>,
 }
@@ -135,85 +140,27 @@ impl Position {
             return Ok(false);
         }
         for frame in self.open() {
-            let definition =
-                metadata.resolve_definition(frame.type_id).map_err(encoder::looked_up)?;
-            if cast::widen_u32_to_usize(frame.next_child) < child_count_of(*frame, &definition)? {
+            if cast::widen_u32_to_usize(frame.next_child) < child_count_of(metadata, *frame)? {
                 return Ok(false);
             }
         }
         Ok(true)
     }
 
-    /// Checks `value` against the expected type and returns what pushing it opens.
+    /// Checks `value` against the expected type and returns its encoded length and children.
     pub(crate) fn prepare_push(
         &self,
         metadata: &MetadataView<'_, '_>,
         value: &Input<'_>,
         sequence_length: usize,
+        trust: Trust,
     ) -> Result<Push, EncodeError> {
-        let _: Option<TypeId> = self.validate_state(metadata)?;
-        let Some(type_id) = self.expected_type()? else { return Err(EncodeError::InvalidValue) };
-        let definition = metadata.resolve_definition(type_id).map_err(encoder::looked_up)?;
-        let child_count = validated_child_count(&definition, value, sequence_length)?;
-        let branch_kind = match definition {
-            TypeDef::Composite(_) => Some(BranchKind::Composite),
-            TypeDef::Variant(_) => Some(BranchKind::Variant),
-            TypeDef::Sequence(_) => Some(BranchKind::Sequence),
-            TypeDef::Array { len: _, ty: _ } => Some(BranchKind::Array),
-            TypeDef::Tuple(_) => Some(BranchKind::Tuple),
-            TypeDef::Primitive(_) | TypeDef::Compact(_) | TypeDef::BitSequence(_) => None,
-        };
-        Ok(Push { type_id, child_count, branch_kind })
-    }
-
-    /// Returns the length of `value`, which `push` admitted.
-    pub(crate) fn encoded_len(
-        &self,
-        metadata: &MetadataView<'_, '_>,
-        value: &Input<'_>,
-        push: Push,
-    ) -> Result<usize, EncodeError> {
-        let resolved = metadata.resolve_definition(push.type_id).map_err(encoder::looked_up)?;
-        if push.child_count != 0 && usize::from(self.frame_count) == FRAMES {
-            return Err(EncodeError::NestingTooDeep);
+        if trust == Trust::Unverified {
+            let _: Option<TypeId> = self.validate_state(metadata)?;
         }
-        let size = match (resolved, *value) {
-            (TypeDef::Composite(_), Shape::Composite)
-            | (TypeDef::Array { len: _, ty: _ }, Shape::Array)
-            | (TypeDef::Tuple(_), Shape::Tuple) => 0,
-            (TypeDef::Variant(_), _) => 1,
-            (TypeDef::Sequence(_), Shape::Sequence) => {
-                let Ok(count) = u32::try_from(push.child_count) else {
-                    return Err(EncodeError::LengthOverflow);
-                };
-                compact::byte_len(u128::from(count))
-            }
-            (TypeDef::Primitive(primitive), Shape::Primitive(scalar)) => {
-                encoder::primitive_len(primitive, &scalar)?
-            }
-            (TypeDef::Compact(inner), Shape::Compact(compact)) => {
-                let depth = Depth::try_from_level(self.frame_count).map_err(too_deep)?;
-                let primitive =
-                    value::compact_primitive(metadata, inner, depth).map_err(encoder::walked)?;
-                encoder::compact_len(primitive, &compact)?
-            }
-            (TypeDef::BitSequence(definition), Shape::BitSequence(bits)) => {
-                let format =
-                    query::bit_sequence_format(metadata, definition).map_err(encoder::looked_up)?;
-                encoder::bit_sequence_len(format, &bits)?
-            }
-            (
-                TypeDef::Composite(_)
-                | TypeDef::Sequence(_)
-                | TypeDef::Array { len: _, ty: _ }
-                | TypeDef::Tuple(_)
-                | TypeDef::Primitive(_)
-                | TypeDef::Compact(_)
-                | TypeDef::BitSequence(_),
-                _,
-            ) => return Err(EncodeError::InvalidValue),
-        };
-        Ok(size)
+        let Some(type_id) = self.expected_type()? else { return Err(EncodeError::InvalidValue) };
+        let summary = metadata.summary_of(type_id).map_err(encoder::looked_up)?;
+        prepare_summary_push(metadata, type_id, &summary, value, sequence_length, self.frame_count)
     }
 
     /// Checks that each open aggregate's last child is the next aggregate or the expected type,
@@ -227,8 +174,7 @@ impl Position {
         }
         let pending = self.expected_type()?;
         if self.frame_count == 0 {
-            let unknown =
-                pending.is_some_and(|type_id| metadata.resolve_definition(type_id).is_err());
+            let unknown = pending.is_some_and(|type_id| metadata.summary_of(type_id).is_err());
             if unknown {
                 return Err(EncodeError::InvalidCursor);
             }
@@ -282,7 +228,7 @@ impl Position {
         &mut self,
         metadata: &MetadataView<'_, '_>,
         value: &Input<'_>,
-        push: Push,
+        push: &Push,
     ) -> Result<(), EncodeError> {
         let Some(kind) = push.branch_kind else { return self.advance_sibling(metadata) };
         if push.child_count == 0 {
@@ -335,9 +281,7 @@ impl Position {
             let Some(&frame) = self.frames.get(usize::from(top)) else {
                 return Err(EncodeError::InvalidCursor);
             };
-            let definition =
-                metadata.resolve_definition(frame.type_id).map_err(encoder::looked_up)?;
-            if cast::widen_u32_to_usize(frame.next_child) >= child_count_of(frame, &definition)? {
+            if cast::widen_u32_to_usize(frame.next_child) >= child_count_of(metadata, frame)? {
                 level = top;
                 continue;
             }
@@ -355,81 +299,141 @@ impl Position {
     }
 }
 
-/// Returns how many children `value` of `definition` opens.
-fn validated_child_count(
-    definition: &TypeDef<'_>,
+/// Validates `value` against `summary` and computes its children and encoded length in one pass.
+fn prepare_summary_push(
+    metadata: &MetadataView<'_, '_>,
+    type_id: TypeId,
+    summary: &TypeSummary,
     value: &Input<'_>,
     sequence_length: usize,
-) -> Result<usize, EncodeError> {
-    let count = match *definition {
-        TypeDef::Composite(fields) => {
+    frame_count: u8,
+) -> Result<Push, EncodeError> {
+    let (child_count, encoded_len, branch_kind) = match summary.kind {
+        TypeKind::Composite => {
             if !matches!(*value, Shape::Composite) {
                 return Err(EncodeError::InvalidValue);
             }
-            cast::widen_u32_to_usize(fields.len())
+            (cast::widen_u32_to_usize(summary.data0), 0, Some(BranchKind::Composite))
         }
-        TypeDef::Variant(variants) => {
-            let Shape::Variant(index) = *value else { return Err(EncodeError::InvalidValue) };
-            let Variants::Indexed(indexed) = variants else { return Err(EncodeError::Malformed) };
-            let children = indexed.child_types(index).map_err(viewed)?;
-            let Some(children) = children else { return Err(EncodeError::InvalidValue) };
-            children.len()
-        }
-        TypeDef::Sequence(_) => {
-            if !matches!(*value, Shape::Sequence) {
-                return Err(EncodeError::InvalidValue);
-            }
-            sequence_length
-        }
-        TypeDef::Array { len, ty: _ } => {
-            if !matches!(*value, Shape::Array) {
-                return Err(EncodeError::InvalidValue);
-            }
-            cast::widen_u32_to_usize(len)
-        }
-        TypeDef::Tuple(items) => {
+        TypeKind::Tuple => {
             if !matches!(*value, Shape::Tuple) {
                 return Err(EncodeError::InvalidValue);
             }
-            cast::widen_u32_to_usize(items.len())
+            (cast::widen_u32_to_usize(summary.data0), 0, Some(BranchKind::Tuple))
         }
-        TypeDef::Primitive(_) => {
-            if !matches!(*value, Shape::Primitive(_)) {
+        TypeKind::Array => {
+            if !matches!(*value, Shape::Array) {
                 return Err(EncodeError::InvalidValue);
             }
-            0
+            (cast::widen_u32_to_usize(summary.data0), 0, Some(BranchKind::Array))
         }
-        TypeDef::Compact(_) => {
-            if !matches!(*value, Shape::Compact(_)) {
+        TypeKind::Sequence => {
+            if !matches!(*value, Shape::Sequence) {
                 return Err(EncodeError::InvalidValue);
             }
-            0
+            let _: u8 = require_depth(sequence_length, frame_count)?;
+            let Ok(count) = u32::try_from(sequence_length) else {
+                return Err(EncodeError::LengthOverflow);
+            };
+            (sequence_length, compact::byte_len(u128::from(count)), Some(BranchKind::Sequence))
         }
-        TypeDef::BitSequence(_) => {
-            if !matches!(*value, Shape::BitSequence(_)) {
+        TypeKind::Variant => {
+            let Shape::Variant(index) = *value else { return Err(EncodeError::InvalidValue) };
+            let indexed = indexed_variants_of(metadata, type_id, summary)?;
+            let Some(children) = indexed.child_types(index).map_err(viewed)? else {
                 return Err(EncodeError::InvalidValue);
-            }
-            0
+            };
+            (children.len(), 1, Some(BranchKind::Variant))
+        }
+        TypeKind::Primitive | TypeKind::Compact | TypeKind::BitSequence => {
+            let len = leaf_encoded_len(metadata, summary, value, frame_count)?;
+            (0, len, None)
         }
     };
-    Ok(count)
+    let _: u8 = require_depth(child_count, frame_count)?;
+    Ok(Push { type_id, child_count, encoded_len, branch_kind })
 }
 
-/// Returns how many children the open aggregate `frame` of `definition` has.
-fn child_count_of(frame: Frame, definition: &TypeDef<'_>) -> Result<usize, EncodeError> {
-    let count = match *definition {
-        TypeDef::Composite(fields) => cast::widen_u32_to_usize(fields.len()),
-        TypeDef::Variant(variants) => {
-            let Variants::Indexed(indexed) = variants else { return Err(EncodeError::Malformed) };
+/// Computes the encoded length of a primitive, compact, or bit-sequence leaf.
+fn leaf_encoded_len(
+    metadata: &MetadataView<'_, '_>,
+    summary: &TypeSummary,
+    value: &Input<'_>,
+    frame_count: u8,
+) -> Result<usize, EncodeError> {
+    let type_count = metadata.type_count();
+    match (summary.kind, *value) {
+        (TypeKind::Primitive, Shape::Primitive(scalar)) => {
+            let primitive = u8::try_from(summary.data0).ok().and_then(Primitive::try_from_index);
+            let Some(primitive) = primitive else { return Err(EncodeError::Malformed) };
+            encoder::primitive_len(primitive, &scalar)
+        }
+        (TypeKind::Compact, Shape::Compact(compact)) => {
+            if summary.data0 >= type_count {
+                return Err(EncodeError::Malformed);
+            }
+            let depth = Depth::try_from_level(frame_count).map_err(too_deep)?;
+            let primitive = value::compact_primitive(metadata, TypeId::new(summary.data0), depth)
+                .map_err(encoder::walked)?;
+            encoder::compact_len(primitive, &compact)
+        }
+        (TypeKind::BitSequence, Shape::BitSequence(bits)) => {
+            if summary.data0 >= type_count || summary.data1 >= type_count {
+                return Err(EncodeError::Malformed);
+            }
+            let definition = BitSequenceDef {
+                store_type: TypeId::new(summary.data0),
+                order_type: TypeId::new(summary.data1),
+            };
+            let format =
+                query::bit_sequence_format(metadata, definition).map_err(encoder::looked_up)?;
+            encoder::bit_sequence_len(format, &bits)
+        }
+        _ => Err(EncodeError::InvalidValue),
+    }
+}
+
+/// Rejects opening a non-empty child frame once `frame_count` reaches [`FRAMES`], returning the
+/// admitted `frame_count`.
+const fn require_depth(child_count: usize, frame_count: u8) -> Result<u8, EncodeError> {
+    if child_count != 0 && cast::widen_u8_to_usize(frame_count) == FRAMES {
+        return Err(EncodeError::NestingTooDeep);
+    }
+    Ok(frame_count)
+}
+
+/// Resolves the indexed variants of an enum type from `summary`.
+fn indexed_variants_of<'metadata>(
+    metadata: &MetadataView<'metadata, '_>,
+    type_id: TypeId,
+    summary: &TypeSummary,
+) -> Result<IndexedVariants<'metadata>, EncodeError> {
+    let types = metadata.type_tables().map_err(encoder::looked_up)?;
+    let TypeDef::Variant(Variants::Indexed(indexed)) =
+        types.definition_of(type_id.index(), summary).map_err(encoder::looked_up)?
+    else {
+        return Err(EncodeError::Malformed);
+    };
+    Ok(indexed)
+}
+
+/// Returns how many children the open aggregate `frame` has.
+fn child_count_of(metadata: &MetadataView<'_, '_>, frame: Frame) -> Result<usize, EncodeError> {
+    let summary = metadata.summary_of(frame.type_id).map_err(encoder::looked_up)?;
+    let count = match summary.kind {
+        TypeKind::Composite | TypeKind::Tuple | TypeKind::Array => {
+            cast::widen_u32_to_usize(summary.data0)
+        }
+        TypeKind::Sequence => cast::widen_u32_to_usize(frame.choice),
+        TypeKind::Variant => {
+            let indexed = indexed_variants_of(metadata, frame.type_id, &summary)?;
             let Ok(index) = u8::try_from(frame.choice) else { return Err(EncodeError::Malformed) };
-            let children = indexed.child_types(index).map_err(viewed)?;
-            let Some(children) = children else { return Err(EncodeError::Malformed) };
+            let Some(children) = indexed.child_types(index).map_err(viewed)? else {
+                return Err(EncodeError::Malformed);
+            };
             children.len()
         }
-        TypeDef::Sequence(_) => cast::widen_u32_to_usize(frame.choice),
-        TypeDef::Array { len, ty: _ } => cast::widen_u32_to_usize(len),
-        TypeDef::Tuple(items) => cast::widen_u32_to_usize(items.len()),
-        TypeDef::Primitive(_) | TypeDef::Compact(_) | TypeDef::BitSequence(_) => {
+        TypeKind::Primitive | TypeKind::Compact | TypeKind::BitSequence => {
             return Err(EncodeError::Malformed);
         }
     };
@@ -442,42 +446,46 @@ fn child_type(
     frame: Frame,
     child_index: u32,
 ) -> Result<TypeId, EncodeError> {
-    let selected = metadata.cursor_definition(frame.type_id).map_err(encoder::looked_up)?;
-    let definition = match selected {
-        CursorDefinition::IndexedComposite(children) | CursorDefinition::IndexedTuple(children) => {
-            if child_index >= children.count {
+    let summary = metadata.summary_of(frame.type_id).map_err(encoder::looked_up)?;
+    match summary.kind {
+        TypeKind::Composite | TypeKind::Tuple => {
+            if child_index >= summary.data0 {
                 return Err(EncodeError::InvalidValue);
             }
-            let Some(index) = children.start.checked_add(cast::widen_u32_to_usize(child_index))
+            let Some(index) = cast::widen_u32_to_usize(summary.data1)
+                .checked_add(cast::widen_u32_to_usize(child_index))
             else {
                 return Err(EncodeError::Malformed);
             };
-            let Ok(child) = metadata.cursor_child(index) else {
+            metadata.cursor_child_type(index).map_err(encoder::looked_up)
+        }
+        TypeKind::Sequence => {
+            if child_index >= frame.choice {
+                return Err(EncodeError::InvalidValue);
+            }
+            if summary.data0 >= metadata.type_count() {
+                return Err(EncodeError::Malformed);
+            }
+            Ok(TypeId::new(summary.data0))
+        }
+        TypeKind::Array => {
+            if child_index >= summary.data0 {
+                return Err(EncodeError::InvalidValue);
+            }
+            if summary.data1 >= metadata.type_count() {
+                return Err(EncodeError::Malformed);
+            }
+            Ok(TypeId::new(summary.data1))
+        }
+        TypeKind::Variant => {
+            let indexed = indexed_variants_of(metadata, frame.type_id, &summary)?;
+            let Ok(index) = u8::try_from(frame.choice) else { return Err(EncodeError::Malformed) };
+            let Some(children) = indexed.child_types(index).map_err(viewed)? else {
                 return Err(EncodeError::Malformed);
             };
-            return Ok(child.ty);
+            children.get(cast::widen_u32_to_usize(child_index)).ok_or(EncodeError::InvalidValue)
         }
-        CursorDefinition::Primitive(_) => return Err(EncodeError::InvalidValue),
-        CursorDefinition::Standard(definition) => definition,
-    };
-    if let TypeDef::Variant(variants) = definition {
-        let Variants::Indexed(indexed) = variants else { return Err(EncodeError::Malformed) };
-        let Ok(index) = u8::try_from(frame.choice) else { return Err(EncodeError::Malformed) };
-        let children = indexed.child_types(index).map_err(viewed)?;
-        let Some(children) = children else { return Err(EncodeError::Malformed) };
-        return children
-            .get(cast::widen_u32_to_usize(child_index))
-            .ok_or(EncodeError::InvalidValue);
-    }
-    if cast::widen_u32_to_usize(child_index) >= child_count_of(frame, &definition)? {
-        return Err(EncodeError::InvalidValue);
-    }
-    match definition {
-        TypeDef::Sequence(element) | TypeDef::Array { len: _, ty: element } => Ok(element),
-        TypeDef::Composite(_) | TypeDef::Tuple(_) | TypeDef::Variant(_) => {
-            Err(EncodeError::Malformed)
-        }
-        TypeDef::Primitive(_) | TypeDef::Compact(_) | TypeDef::BitSequence(_) => {
+        TypeKind::Primitive | TypeKind::Compact | TypeKind::BitSequence => {
             Err(EncodeError::InvalidValue)
         }
     }
@@ -543,21 +551,20 @@ mod tests {
 
         let mut position = Position::new(Some(cyclic));
         for _ in 0..FRAMES {
-            let push = position.prepare_push(&view, &Shape::Composite, 0).unwrap();
-            assert_eq!(position.encoded_len(&view, &Shape::Composite, push), Ok(0));
-            position.advance(&view, &Shape::Composite, push).unwrap();
+            let push = position.prepare_push(&view, &Shape::Composite, 0, Trust::Trusted).unwrap();
+            assert_eq!(push.encoded_len, 0);
+            position.advance(&view, &Shape::Composite, &push).unwrap();
         }
         assert_eq!(usize::from(position.frame_count), FRAMES);
 
         // Wrong shape at depth 64 must report InvalidValue, not NestingTooDeep.
         assert_eq!(
-            position.prepare_push(&view, &Shape::Primitive(Scalar::U8(1)), 0),
+            position.prepare_push(&view, &Shape::Primitive(Scalar::U8(1)), 0, Trust::Trusted),
             Err(EncodeError::InvalidValue)
         );
         // Matching shape that tries to open a 65th frame must report NestingTooDeep.
-        let push = position.prepare_push(&view, &Shape::Composite, 0).unwrap();
         assert_eq!(
-            position.encoded_len(&view, &Shape::Composite, push),
+            position.prepare_push(&view, &Shape::Composite, 0, Trust::Trusted),
             Err(EncodeError::NestingTooDeep)
         );
     }

@@ -494,15 +494,19 @@ impl<'bytes, R: Resolver<'bytes> + ?Sized> Visit<'_, '_, '_, '_, 'bytes, R> {
             self.mode.record_aggregate(ty);
             return Ok((Frame::EMPTY, KIND_NONE));
         }
-        if !self.mode.tracks_hits() && self.zero_sized_below(element, depth)? {
+        let below = depth.descend().map_err(value::too_deep)?;
+        if !self.mode.tracks_hits()
+            && self.resolver.zero_sized(element, below).map_err(value::sized)?
+        {
             return Ok((Frame::EMPTY, KIND_NONE));
         }
         if self.fixed_primitives(element, cast::widen_u32_to_usize(count))? {
-            let _: Depth = depth.descend().map_err(value::too_deep)?;
             self.mode.record_aggregate(ty);
             return Ok((Frame::EMPTY, KIND_NONE));
         }
-        let remaining = if self.mode.tracks_hits() && self.zero_sized_below(element, depth)? {
+        let remaining = if self.mode.tracks_hits()
+            && self.resolver.zero_sized(element, below).map_err(value::sized)?
+        {
             1
         } else {
             count
@@ -523,20 +527,15 @@ impl<'bytes, R: Resolver<'bytes> + ?Sized> Visit<'_, '_, '_, '_, 'bytes, R> {
             self.mode.record_aggregate(ty);
             return Ok((Frame::EMPTY, KIND_NONE));
         }
+        let below = depth.descend().map_err(value::too_deep)?;
         if self.fixed_primitives(element, cast::widen_u32_to_usize(len))? {
-            let _: Depth = depth.descend().map_err(value::too_deep)?;
             self.mode.record_aggregate(ty);
             return Ok((Frame::EMPTY, KIND_NONE));
         }
-        let remaining = if self.zero_sized_below(element, depth)? { 1 } else { len };
+        let remaining =
+            if self.resolver.zero_sized(element, below).map_err(value::sized)? { 1 } else { len };
         self.mode.record_aggregate(ty);
         Ok((Frame { child_offset: element.get(), remaining }, KIND_REPEATED))
-    }
-
-    /// Returns whether `element` is zero-sized one level below `depth`.
-    fn zero_sized_below(&self, element: TypeId, depth: Depth) -> Result<bool, WalkError> {
-        let below = depth.descend().map_err(value::too_deep)?;
-        self.resolver.zero_sized(element, below).map_err(value::sized)
     }
 
     /// Consumes `count` elements at once when `element` is a fixed-width primitive.
@@ -590,13 +589,14 @@ fn next_child_type<'bytes, R: Resolver<'bytes> + ?Sized>(
         }
         KIND_INDEXED => {
             let Some(left) = frame.remaining.checked_sub(1) else { return Ok(None) };
-            let Ok(child) = resolver.cursor_child(cast::widen_u32_to_usize(frame.child_offset))
+            let Ok(child_ty) =
+                resolver.cursor_child_type(cast::widen_u32_to_usize(frame.child_offset))
             else {
                 return Err(WalkError::Malformed);
             };
             frame.child_offset = frame.child_offset.checked_add(1).ok_or(WalkError::Malformed)?;
             frame.remaining = left;
-            Ok(Some(child.ty))
+            Ok(Some(child_ty))
         }
         KIND_WIRE_FIELDS => {
             if frame.remaining == 0 {
@@ -927,7 +927,7 @@ pub fn validate<'bytes, R: Resolver<'bytes> + ?Sized>(
 }
 
 /// Skips `count` values of a fixed-width primitive at once, or returns `None` for `str`.
-fn skip_fixed_primitives(
+pub(crate) fn skip_fixed_primitives(
     primitive: Primitive,
     count: usize,
     input: &[u8],
@@ -967,6 +967,8 @@ fn skip_fixed_primitives(
 
 #[cfg(test)]
 mod tests {
+    extern crate alloc;
+
     use core::array;
 
     use super::*;
@@ -1316,5 +1318,84 @@ mod tests {
         // Container proof-leaf targets still match.
         assert_eq!(contains(&table, id(3), &[12, 1, 2, 3], seq_target), Ok(true));
         assert_eq!(contains(&table, id(4), &[1, 2, 3], arr_target), Ok(true));
+    }
+
+    #[test]
+    fn depth_64_precedes_malformed_input_for_array_and_sequence_in_all_modes() {
+        let definitions = [
+            TypeDef::Primitive(Primitive::U8),
+            TypeDef::Array { len: 1, ty: id(0) },
+            TypeDef::Sequence(id(0)),
+        ];
+        let table = Table::new(&definitions);
+        let max_depth = at(depth::MAX_TYPE_NESTING);
+        let target = Some(targeting(1));
+
+        // Array { len: 1, ty: u8 } at depth 64 with empty input must report NestingTooDeep, not Malformed.
+        assert_eq!(
+            contains_at_depth(&table, id(1), &[], None, max_depth),
+            Err(WalkError::NestingTooDeep)
+        );
+        assert_eq!(
+            contains_at_depth(&table, id(1), &[], target, max_depth),
+            Err(WalkError::NestingTooDeep)
+        );
+
+        // Non-empty Sequence(u8) at depth 64 with truncated payload (count=1, missing element)
+        // must report NestingTooDeep in both Validate and Find modes.
+        assert_eq!(
+            contains_at_depth(&table, id(2), &[4], None, max_depth),
+            Err(WalkError::NestingTooDeep)
+        );
+        assert_eq!(
+            contains_at_depth(&table, id(2), &[4], target, max_depth),
+            Err(WalkError::NestingTooDeep)
+        );
+
+        // Empty Sequence(u8) at depth 64 consumes no child depth and succeeds.
+        assert_eq!(contains_at_depth(&table, id(2), &[0], target, max_depth), Ok((false, &[][..])));
+    }
+
+    #[test]
+    fn depth_64_precedes_malformed_input_for_array_and_sequence_in_collect() {
+        let max_depth = at(depth::MAX_TYPE_NESTING);
+        let mut work = alloc::vec![
+            0_u8;
+            crate::decode::census::workspace_len(subtensor_metadata::METADATA).unwrap()
+        ];
+        let metadata = Metadata::init(subtensor_metadata::METADATA, &mut work).unwrap();
+        let mut seq_u8 = None;
+        let mut arr_non_empty = None;
+        for raw in 0..metadata.type_count() {
+            let ty = TypeId::new(raw);
+            let is_u8 = |inner| {
+                matches!(metadata.resolve_definition(inner), Ok(TypeDef::Primitive(Primitive::U8)))
+            };
+            match metadata.resolve_definition(ty).unwrap() {
+                TypeDef::Sequence(inner) if seq_u8.is_none() && is_u8(inner) => seq_u8 = Some(ty),
+                TypeDef::Array { len, ty: inner }
+                    if len > 0 && arr_non_empty.is_none() && is_u8(inner) =>
+                {
+                    arr_non_empty = Some(ty);
+                }
+                TypeDef::Composite(_)
+                | TypeDef::Variant(_)
+                | TypeDef::Sequence(_)
+                | TypeDef::Array { len: _, ty: _ }
+                | TypeDef::Tuple(_)
+                | TypeDef::Primitive(_)
+                | TypeDef::Compact(_)
+                | TypeDef::BitSequence(_) => {}
+            }
+        }
+        let mut hits = HitSet::EMPTY;
+        assert_eq!(
+            collect_at_depth(&metadata, seq_u8.unwrap(), &[4], &mut hits, max_depth),
+            Err(WalkError::NestingTooDeep)
+        );
+        assert_eq!(
+            collect_at_depth(&metadata, arr_non_empty.unwrap(), &[], &mut hits, max_depth),
+            Err(WalkError::NestingTooDeep)
+        );
     }
 }

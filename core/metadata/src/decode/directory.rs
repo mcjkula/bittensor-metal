@@ -3,13 +3,11 @@
 
 use crate::cast;
 use crate::decode::encoding::CallEncoding;
-use crate::decode::pallet::{
-    self, Constant, Pallet, PalletEnum, Storage, StorageEntry, ViewFunction,
-};
+use crate::decode::pallet::{self, Constant, Pallet, PalletEnum, StorageEntry, ViewFunction};
 use crate::decode::resolve::TypeTables;
 use crate::decode::table::{self, DirectoryPallet, NameOffset};
 use crate::decode::{self, DecodeError, QueryError, Scope, VariantError, fill};
-use crate::registry::sequence::{Counted, Element as _};
+use crate::registry::sequence::Element as _;
 use crate::registry::variant::{Variant, Variants};
 use crate::registry::wire::{self, ViewError};
 use crate::registry::{TypeDef, TypeId, name};
@@ -165,8 +163,10 @@ impl<'metadata> Directory<'metadata> {
         pallet_name: &[u8],
         constant_name: &[u8],
     ) -> Result<Option<Constant<'metadata>>, QueryError> {
-        let Some(found) = self.pallet_by_name(pallet_name)? else { return Ok(None) };
-        found.constant_by_name(constant_name).map_err(decode::undecodable)
+        let Some(found) = self.locate(pallet_name)? else { return Ok(None) };
+        let after_storage = self.skip_storage_after_name(&found)?;
+        pallet::constant_after_storage(after_storage, self.scope, constant_name)
+            .map_err(decode::undecodable)
     }
 
     /// Returns the event or error type of the pallet `pallet_name`, if it has one, without
@@ -195,19 +195,6 @@ impl<'metadata> Directory<'metadata> {
         ViewFunction::by_name(&view_functions, function_name).map_err(decode::undecodable)
     }
 
-    /// Returns the pallet `name`, decoded, if there is one.
-    pub(crate) fn pallet_by_name(
-        &self,
-        name: &[u8],
-    ) -> Result<Option<Pallet<'metadata>>, QueryError> {
-        let Some(found) = self.locate(name)? else { return Ok(None) };
-        let offsets = self.storage_of(&found)?;
-        let start = cast::widen_u32_to_usize(found.pallet.name.byte_offset);
-        let Some(input) = self.bytes.get(start..) else { return Err(QueryError::Malformed) };
-        let decoded = decode_with_storage_offsets(self.bytes, input, self.scope, offsets);
-        Ok(Some(decoded.map_err(decode::undecodable)?))
-    }
-
     /// Returns the pallet at `position` of the declaration order, decoded, or `None` past the
     /// last.
     pub(crate) fn pallet_at(
@@ -227,27 +214,8 @@ impl<'metadata> Directory<'metadata> {
         let Some(after_name) = self.bytes.get(found.name_end..) else {
             return Err(QueryError::Malformed);
         };
-        let (present, after_flag) = wire::boolean(after_name).map_err(decode::unreadable)?;
-        if !present {
-            return Ok(after_flag);
-        }
-        let (_, after_prefix) = wire::text(after_flag).map_err(decode::unreadable)?;
-        let (count, entries_start) = wire::length(after_prefix).map_err(decode::unreadable)?;
-        let count = cast::widen_u32_to_usize(count);
-        if count != offsets.len() {
-            return Err(QueryError::Malformed);
-        }
-        let start = wire::consumed(self.bytes, entries_start);
-        let mut last = start;
-        for &record in offsets {
-            last = last.max(cast::widen_u32_to_usize(NameOffset::from_wire(record).byte_offset));
-        }
-        let after = self.bytes.get(last..).ok_or(QueryError::Malformed)?;
-        if count == 0 {
-            Ok(after)
-        } else {
-            Ok(StorageEntry::decode(after, self.scope).map_err(decode::undecodable)?.1)
-        }
+        skip_storage_with_offsets(self.bytes, after_name, self.scope, offsets)
+            .map_err(decode::undecodable)
     }
 
     /// Finds the pallet `name` by hash, then by name.
@@ -298,20 +266,19 @@ impl<'metadata> Directory<'metadata> {
     }
 }
 
-/// Decodes the pallet at the front of `input` with its storage entries given by `offsets`: the
-/// pallet's entries are skipped to the last one rather than read in order.
-fn decode_with_storage_offsets<'bytes>(
+/// Skips a pallet's optional storage starting right after its name using `offsets`, returning
+/// the slice immediately after storage.
+fn skip_storage_with_offsets<'bytes>(
     bytes: &'bytes [u8],
-    input: &'bytes [u8],
+    after_name: &'bytes [u8],
     scope: Scope,
     offsets: &[[u8; table::NAME_OFFSET_BYTES]],
-) -> Result<Pallet<'bytes>, DecodeError> {
-    let (name, rest) = wire::text(input).map_err(decode::malformed)?;
-    let (present, after_flag) = wire::boolean(rest).map_err(decode::malformed)?;
+) -> Result<&'bytes [u8], DecodeError> {
+    let (present, after_flag) = wire::boolean(after_name).map_err(decode::malformed)?;
     if !present {
-        return Ok(pallet::decode_after_storage(after_flag, scope, name, None)?.0);
+        return Ok(after_flag);
     }
-    let (prefix, after_prefix) = wire::text(after_flag).map_err(decode::malformed)?;
+    let (_, after_prefix) = wire::bytes(after_flag).map_err(decode::malformed)?;
     let (count, entries_input) = wire::length(after_prefix).map_err(decode::malformed)?;
     if cast::widen_u32_to_usize(count) != offsets.len() {
         return Err(DecodeError::Malformed);
@@ -325,11 +292,7 @@ fn decode_with_storage_offsets<'bytes>(
     if count != 0 {
         after = StorageEntry::decode(after, scope)?.1;
     }
-    let Some(entries) = bytes.get(start..wire::consumed(bytes, after)) else {
-        return Err(DecodeError::Malformed);
-    };
-    let storage = Storage { prefix, entries: Counted::from_parts(count, entries, scope) };
-    Ok(pallet::decode_after_storage(after, scope, name, Some(&storage))?.0)
+    Ok(after)
 }
 
 /// Returns the name hash of a storage offset record.

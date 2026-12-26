@@ -57,6 +57,7 @@ impl ProofNodeTraversal {
         target: u32,
         visit: &mut NodeVisit<'_, '_, '_>,
     ) -> Result<(), GenerateError> {
+        let target_level = merkle::tree_level(target);
         // Bound: pops 1 node per pass and pushes at most 2 children per tree level up to `WALK_LEVELS`.
         while let Some(top) = self.len.checked_sub(1) {
             self.len = top;
@@ -65,7 +66,6 @@ impl ProofNodeTraversal {
                 return Ok(());
             }
             let current_level = merkle::tree_level(current);
-            let target_level = merkle::tree_level(target);
             let ancestor = target_level
                 .checked_sub(current_level)
                 .and_then(|levels| merkle::ancestor_index(target, levels));

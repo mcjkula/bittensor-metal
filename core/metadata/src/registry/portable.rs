@@ -71,6 +71,115 @@ pub fn decode_header(input: &[u8]) -> Result<(PortableTypeHeader<'_>, &[u8]), Vi
     Ok((PortableTypeHeader { type_id: TypeId::new(id), path }, rest))
 }
 
+/// Decodes the id and skips the path of a portable type whose UTF-8 was already validated in pass 1.
+pub(crate) fn decode_header_unchecked(input: &[u8]) -> Result<(TypeId, &[u8]), ViewError> {
+    let (id, rest) = wire::compact_u32(input)?;
+    let rest = wire::skip_strings_unchecked(rest)?;
+    Ok((TypeId::new(id), rest))
+}
+
+/// Skips the type parameters whose UTF-8 was already validated in pass 1.
+pub(crate) fn skip_type_params_unchecked(
+    input: &[u8],
+    type_count: u32,
+) -> Result<&[u8], ViewError> {
+    let (count, mut rest) = wire::length(input)?;
+    for _ in 0..count {
+        (_, rest) = wire::bytes(rest)?;
+        let (present, after) = wire::boolean(rest)?;
+        rest = after;
+        if present {
+            (_, rest) = wire::type_id(rest, type_count)?;
+        }
+    }
+    Ok(rest)
+}
+
+/// Decodes a portable type for secondary zero-row passes after pass 1 already validated UTF-8.
+pub(crate) fn decode_portable_type_unchecked(
+    input: &[u8],
+    type_count: u32,
+) -> Result<(TypeId, TypeDef<'_>, &[u8]), DefinitionError> {
+    let Ok((type_id, rest)) = decode_header_unchecked(input) else {
+        return Err(DefinitionError::Malformed);
+    };
+    let Ok(rest) = skip_type_params_unchecked(rest, type_count) else {
+        return Err(DefinitionError::Malformed);
+    };
+    let Ok((index, rest)) = wire::byte(rest) else { return Err(DefinitionError::Malformed) };
+    let Some(kind) = TypeKind::try_from_index(index) else {
+        return Err(DefinitionError::UnknownTypeDef { index });
+    };
+    let Ok((type_def, rest)) = decode_kind_unchecked(kind, rest, type_count) else {
+        return Err(DefinitionError::Malformed);
+    };
+    let Ok(rest) = wire::skip_strings_unchecked(rest) else {
+        return Err(DefinitionError::Malformed);
+    };
+    Ok((type_id, type_def, rest))
+}
+
+/// Decodes one definition body without re-validating UTF-8 already checked in pass 1.
+fn decode_kind_unchecked(
+    kind: TypeKind,
+    input: &[u8],
+    type_count: u32,
+) -> Result<(TypeDef<'_>, &[u8]), ViewError> {
+    match kind {
+        TypeKind::Composite => {
+            let (count, start) = wire::length(input)?;
+            let mut rest = start;
+            for _ in 0..count {
+                (_, rest) = field::decode_unchecked(rest, type_count)?;
+            }
+            let Some(bytes) = start.get(..wire::consumed(start, rest)) else {
+                return Err(ViewError::Malformed);
+            };
+            Ok((
+                TypeDef::Composite(field::Fields::from_parts(
+                    count,
+                    bytes,
+                    TypeForm::Registry(type_count),
+                )),
+                rest,
+            ))
+        }
+        TypeKind::Variant => {
+            let (variants, rest) = variant::decode_variants_unchecked(input, type_count)?;
+            Ok((TypeDef::Variant(Variants::Wire(variants)), rest))
+        }
+        TypeKind::Sequence => {
+            let (ty, rest) = wire::type_id(input, type_count)?;
+            Ok((TypeDef::Sequence(ty), rest))
+        }
+        TypeKind::Array => {
+            let (len, rest) = wire::word(input)?;
+            let (ty, rest) = wire::type_id(rest, type_count)?;
+            Ok((TypeDef::Array { len, ty }, rest))
+        }
+        TypeKind::Tuple => {
+            let (items, rest) = TypeIds::decode(input, TypeForm::Registry(type_count))?;
+            Ok((TypeDef::Tuple(items), rest))
+        }
+        TypeKind::Primitive => {
+            let (index, rest) = wire::byte(input)?;
+            let Some(primitive) = Primitive::try_from_index(index) else {
+                return Err(ViewError::Malformed);
+            };
+            Ok((TypeDef::Primitive(primitive), rest))
+        }
+        TypeKind::Compact => {
+            let (ty, rest) = wire::type_id(input, type_count)?;
+            Ok((TypeDef::Compact(ty), rest))
+        }
+        TypeKind::BitSequence => {
+            let (store_type, rest) = wire::type_id(input, type_count)?;
+            let (order_type, rest) = wire::type_id(rest, type_count)?;
+            Ok((TypeDef::BitSequence(BitSequenceDef { store_type, order_type }), rest))
+        }
+    }
+}
+
 /// Decodes a whole portable type of a registry of `type_count` types.
 pub fn decode_portable_type(
     input: &[u8],

@@ -95,8 +95,7 @@ fn a_transaction_proof_reopens_over_its_values_and_workspace() {
     let reopened = Transaction::reopen(&values, &work, &verified).unwrap();
     assert_eq!(format!("{reopened:?}"), expected);
     assert_eq!(reopened.verified(), Ok(verified));
-    let slack = 3;
-    let used = work.len() - slack;
+    let used = work.len();
     let _: Transaction<'_> = Transaction::reopen(&values, &work[..used], &verified).unwrap();
     let _: ProofError = Transaction::reopen(&values, &work[..used - 1], &verified).unwrap_err();
 }

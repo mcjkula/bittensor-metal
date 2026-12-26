@@ -11,7 +11,7 @@ use crate::registry::bits::{BitOrder, BitSequenceDef};
 use crate::registry::field::Fields;
 use crate::registry::path::Path;
 use crate::registry::variant::Variant;
-use crate::registry::{Primitive, TypeDef, TypeId, TypeIds};
+use crate::registry::{Primitive, TypeId, TypeIds, TypeKind};
 
 /// Extrinsic version the metadata digest covers.
 const EXTRINSIC_VERSION: u8 = 4;
@@ -266,9 +266,22 @@ fn encode_type_ref(
     id: TypeId,
     sink: &mut Sink<'_>,
 ) -> Result<(), GenerateError> {
-    match metadata.resolve(id).map_err(GenerateError::query)?.type_def {
-        TypeDef::Primitive(primitive) => sink.byte(primitive.code()),
-        TypeDef::Compact(inner) => {
+    let summary = metadata.view().summary_of(id).map_err(GenerateError::query)?;
+    match summary.kind {
+        TypeKind::Primitive => {
+            let Ok(code) = u8::try_from(summary.data0) else {
+                return Err(GenerateError::Malformed);
+            };
+            if Primitive::try_from_index(code).is_none() {
+                return Err(GenerateError::Malformed);
+            }
+            sink.byte(code)
+        }
+        TypeKind::Compact => {
+            let inner = TypeId::new(summary.data0);
+            if !metadata.has_type(inner) {
+                return Err(GenerateError::Malformed);
+            }
             let below = Depth::ROOT.descend().map_err(GenerateError::depth)?;
             let resolved = query::resolve_primitive(metadata, inner, below)
                 .map_err(GenerateError::primitive)?;
@@ -278,12 +291,12 @@ fn encode_type_ref(
             };
             sink.byte(tag)
         }
-        TypeDef::Composite(_)
-        | TypeDef::Variant(_)
-        | TypeDef::Sequence(_)
-        | TypeDef::Array { len: _, ty: _ }
-        | TypeDef::Tuple(_)
-        | TypeDef::BitSequence(_) => {
+        TypeKind::Composite
+        | TypeKind::Variant
+        | TypeKind::Sequence
+        | TypeKind::Array
+        | TypeKind::Tuple
+        | TypeKind::BitSequence => {
             match metadata.extrinsic_type_dense(id).map_err(GenerateError::query)? {
                 Some(dense) => {
                     sink.byte(PER_ID)?;

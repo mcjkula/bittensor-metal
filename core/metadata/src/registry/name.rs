@@ -5,6 +5,8 @@
 //! parameters, and the custom values. Within one scope every name is distinct; the check runs over
 //! caller scratch, one record per name.
 
+use core::cmp::Ordering;
+use core::convert::Infallible;
 use core::mem;
 
 use crate::cast;
@@ -143,13 +145,18 @@ impl<'scratch, 'bytes> NameScratch<'scratch, 'bytes> {
         // Bound: each pass advances `start` by at least 1 until `names.len()`.
         while let Some(first) = names.get(start) {
             let run_hash = NameRef::from_wire(*first).hash;
-            let mut end = start;
+            let mut end = start.saturating_add(1);
             // Bound: each pass advances `end` by 1 until `names.len()`.
             while names.get(end).is_some_and(|wire| NameRef::from_wire(*wire).hash == run_hash) {
                 end = end.saturating_add(1);
             }
-            let Some(run) = names.get(start..end) else { return Err(ViewError::Malformed) };
-            start = start.saturating_add(distinct_pairwise(self.bytes, run)?);
+            if end.saturating_sub(start) >= 2 {
+                let Some(run) = names.get_mut(start..end) else {
+                    return Err(ViewError::Malformed);
+                };
+                distinct_by_sort(self.bytes, run)?;
+            }
+            start = end;
         }
         Ok(())
     }
@@ -179,6 +186,19 @@ fn distinct_pairwise(bytes: &[u8], names: &[[u8; NAME_REF_BYTES]]) -> Result<usi
     Ok(names.len())
 }
 
+/// Requires every name in a hash-colliding run to be distinct in O(k log k) time and O(1) space.
+fn distinct_by_sort(bytes: &[u8], run: &mut [[u8; NAME_REF_BYTES]]) -> Result<(), ViewError> {
+    heap_sort_by(run, |left, right| {
+        Ok(text(bytes, NameRef::from_wire(left))?.cmp(text(bytes, NameRef::from_wire(right))?))
+    })?;
+    for &[left, right] in run.array_windows::<2>() {
+        if text(bytes, NameRef::from_wire(left))? == text(bytes, NameRef::from_wire(right))? {
+            return Err(ViewError::Malformed);
+        }
+    }
+    Ok(())
+}
+
 /// Returns the bytes `name` refers to.
 fn text(bytes: &[u8], name: NameRef) -> Result<&[u8], ViewError> {
     let start = cast::widen_u32_to_usize(name.offset);
@@ -194,47 +214,65 @@ fn sort_by_hash(names: &mut [[u8; NAME_REF_BYTES]]) {
 
 /// Sorts `items` by `key` with a heap sort.
 pub(crate) fn heap_sort<T: Copy, K: Fn(T) -> u64>(items: &mut [T], key: K) {
-    for start in (0..items.len() / HEAP_ARITY).rev() {
-        sift_down(items, start, &key);
-    }
-    for end in (1..items.len()).rev() {
-        let Some(heap) = items.get_mut(..=end) else { return };
-        let Some((first, rest)) = heap.split_first_mut() else { return };
-        let Some(last) = rest.last_mut() else { return };
-        mem::swap(first, last);
-        let Some(remaining) = items.get_mut(..end) else { return };
-        sift_down(remaining, 0, &key);
-    }
+    let Ok(()) = heap_sort_by(items, |left, right| Ok::<_, Infallible>(key(left).cmp(&key(right))));
 }
 
-/// Restores the heap order below `root`.
-fn sift_down<T: Copy, K: Fn(T) -> u64>(items: &mut [T], root: usize, key: &K) {
+/// Sorts `items` with a fallible comparator in place using heap sort.
+pub(crate) fn heap_sort_by<T: Copy, E, C: Fn(T, T) -> Result<Ordering, E>>(
+    items: &mut [T],
+    compare: C,
+) -> Result<(), E> {
+    for start in (0..items.len() / HEAP_ARITY).rev() {
+        sift_down_by(items, start, &compare)?;
+    }
+    for end in (1..items.len()).rev() {
+        let Some(heap) = items.get_mut(..=end) else { return Ok(()) };
+        let Some((first, rest)) = heap.split_first_mut() else { return Ok(()) };
+        let Some(last) = rest.last_mut() else { return Ok(()) };
+        mem::swap(first, last);
+        let Some(remaining) = items.get_mut(..end) else { return Ok(()) };
+        sift_down_by(remaining, 0, &compare)?;
+    }
+    Ok(())
+}
+
+/// Restores the heap order below `root` using `compare`.
+fn sift_down_by<T: Copy, E, C: Fn(T, T) -> Result<Ordering, E>>(
+    items: &mut [T],
+    root: usize,
+    compare: &C,
+) -> Result<(), E> {
     let mut parent = root;
     // Bound: each pass moves `parent` to a child, ending within log2(len) passes.
     loop {
         let left = parent.saturating_mul(HEAP_ARITY).saturating_add(1);
         let right = left.saturating_add(1);
         let mut largest = parent;
-        if larger(items, left, largest, key) {
+        if larger_by(items, left, largest, compare)? {
             largest = left;
         }
-        if larger(items, right, largest, key) {
+        if larger_by(items, right, largest, compare)? {
             largest = right;
         }
         if largest == parent {
-            return;
+            return Ok(());
         }
-        let Ok([high, low]) = items.get_disjoint_mut([parent, largest]) else { return };
+        let Ok([high, low]) = items.get_disjoint_mut([parent, largest]) else { return Ok(()) };
         mem::swap(high, low);
         parent = largest;
     }
 }
 
-/// Returns whether the item at `index` exists and has a larger key than the one at `than`.
-fn larger<T: Copy, K: Fn(T) -> u64>(items: &[T], index: usize, than: usize, key: &K) -> bool {
+/// Returns whether the item at `index` exists and compares greater than the one at `than`.
+fn larger_by<T: Copy, E, C: Fn(T, T) -> Result<Ordering, E>>(
+    items: &[T],
+    index: usize,
+    than: usize,
+    compare: &C,
+) -> Result<bool, E> {
     match (items.get(index), items.get(than)) {
-        (Some(&candidate), Some(&current)) => key(candidate) > key(current),
-        _ => false,
+        (Some(&candidate), Some(&current)) => Ok(compare(candidate, current)? == Ordering::Greater),
+        _ => Ok(false),
     }
 }
 

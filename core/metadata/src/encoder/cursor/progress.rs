@@ -5,7 +5,9 @@ use crate::cast;
 use crate::cursor::Shape;
 use crate::decode::encoding::ByteSliceRef;
 use crate::decode::open::{Metadata, MetadataView};
-use crate::encoder::cursor::{self, Active, ActiveRef, EncodedField, EncoderCursor, Header};
+use crate::encoder::cursor::{
+    self, Active, ActiveRef, EncodedField, EncoderCursor, Header, Output, Trust,
+};
 use crate::encoder::position::Position;
 use crate::encoder::source::{Fields, SourceKind, Target, TypeSource};
 use crate::encoder::{EncodeError, Input};
@@ -26,6 +28,36 @@ const SPAN_WORDS: usize = 2;
 
 /// Tag of [`Target::Generic`].
 const GENERIC: u8 = 0;
+
+/// Sized adapter forwarding [`Output`] calls from any `&mut O` (`O: ?Sized`) to `&mut dyn Output`.
+struct BorrowedOutput<'output, O: ?Sized>(&'output mut O);
+
+impl<O: Output + ?Sized> Output for BorrowedOutput<'_, O> {
+    fn capacity(&self) -> usize {
+        self.0.capacity()
+    }
+
+    fn read_range(&self, start: usize, end: usize) -> Option<&[u8]> {
+        self.0.read_range(start, end)
+    }
+
+    fn write_range(&mut self, start: usize, end: usize) -> Option<&mut [u8]> {
+        self.0.write_range(start, end)
+    }
+
+    fn copy_at(&mut self, bytes: &[u8], offset: usize) -> Result<usize, EncodeError> {
+        self.0.copy_at(bytes, offset)
+    }
+
+    fn move_down(
+        &mut self,
+        source: usize,
+        destination: usize,
+        len: usize,
+    ) -> Result<usize, EncodeError> {
+        self.0.move_down(source, destination, len)
+    }
+}
 
 /// Tag of [`Target::Call`].
 const CALL: u8 = 1;
@@ -186,14 +218,16 @@ impl Progress {
     ) -> Result<Option<TypeId>, EncodeError> {
         let mut header = Header::EMPTY;
         let _: u32 = self.unpack_header_into(0, &mut header)?;
-        ActiveRef { metadata, position: &self.position, header: &header }.expected_type()
+        ActiveRef { metadata, position: &self.position, header: &header, trust: Trust::Unverified }
+            .expected_type()
     }
 
     /// Returns whether every field is complete, without copying the progress.
     pub fn done_in_place(&self, metadata: &MetadataView<'_, '_>) -> Result<bool, EncodeError> {
         let mut header = Header::EMPTY;
         let _: u32 = self.unpack_header_into(0, &mut header)?;
-        ActiveRef { metadata, position: &self.position, header: &header }.done()
+        ActiveRef { metadata, position: &self.position, header: &header, trust: Trust::Unverified }
+            .done()
     }
 
     /// Returns the index of the field the cursor is in, which names the field of a failure.
@@ -207,9 +241,17 @@ impl Progress {
         metadata: &MetadataView<'_, '_>,
         output: &mut [u8],
     ) -> Result<usize, EncodeError> {
-        let mut header = Header::EMPTY;
-        let _: u32 = self.unpack_header_into(output.len(), &mut header)?;
-        ActiveRef { metadata, position: &self.position, header: &header }.finalize(output)
+        self.finalize_into(metadata, output)
+    }
+
+    /// Completes the encoding in place into an [`Output`] buffer and returns its length.
+    pub fn finalize_into<O: Output + ?Sized>(
+        &self,
+        metadata: &MetadataView<'_, '_>,
+        output: &mut O,
+    ) -> Result<usize, EncodeError> {
+        let mut borrowed = BorrowedOutput(output);
+        self.finalize_dyn(metadata, &mut borrowed)
     }
 
     /// Returns the cursor over an output of `output_len` bytes that this progress records.
@@ -231,6 +273,7 @@ impl Progress {
             cursor_offset: header.cursor_offset,
             final_written: header.final_written,
             field_start: header.field_start,
+            trust: Trust::Unverified,
         })
     }
 
@@ -406,6 +449,67 @@ impl Progress {
         self.push_encoded_field_in_place(metadata, encoded, EncodedField::ByteArray, output)
     }
 
+    /// Pushes a typed [`Input`] in place into an [`Output`] buffer.
+    pub fn push_input_into<O: Output + ?Sized>(
+        &mut self,
+        metadata: &MetadataView<'_, '_>,
+        value: &Input<'_>,
+        sequence_length: usize,
+        output: &mut O,
+    ) -> Result<usize, EncodeError> {
+        let mut header = Header::EMPTY;
+        let _: u32 = self.unpack_header_into(output.capacity(), &mut header)?;
+        let mut active = Active {
+            metadata,
+            position: &mut self.position,
+            header: &mut header,
+            trust: Trust::Unverified,
+        };
+        let written = active.push_value(value, sequence_length, output)?;
+        if output.capacity() == 0 || output.capacity() >= written {
+            let packed = PackedHeader::pack(&header)?;
+            self.apply_packed(&packed);
+        }
+        Ok(written)
+    }
+
+    /// Pushes `encoded`, a complete value of the expected field type, in place into an [`Output`]
+    /// buffer after validating it.
+    pub fn push_encoded_into<O: Output + ?Sized>(
+        &mut self,
+        metadata: &MetadataView<'_, '_>,
+        encoded: &[u8],
+        output: &mut O,
+    ) -> Result<usize, EncodeError> {
+        self.push_encoded_field_into(metadata, encoded, EncodedField::Value, output)
+    }
+
+    /// Pushes `encoded`, the bytes of the expected fixed-length `u8` array field, in place into an
+    /// [`Output`] buffer.
+    pub fn push_bytes_into<O: Output + ?Sized>(
+        &mut self,
+        metadata: &MetadataView<'_, '_>,
+        encoded: &[u8],
+        output: &mut O,
+    ) -> Result<usize, EncodeError> {
+        self.push_encoded_field_into(metadata, encoded, EncodedField::ByteArray, output)
+    }
+
+    /// Non-generic finalization over `&mut dyn Output`.
+    // reason: keeps 32 bytes of `Header` and `ActiveRef::finalize` state off
+    // `bittensor_metal_metadata_value_encode`'s stack frame on Cortex-M33.
+    #[inline(never)]
+    fn finalize_dyn(
+        &self,
+        metadata: &MetadataView<'_, '_>,
+        output: &mut dyn Output,
+    ) -> Result<usize, EncodeError> {
+        let mut header = Header::EMPTY;
+        let _: u32 = self.unpack_header_into(output.capacity(), &mut header)?;
+        ActiveRef { metadata, position: &self.position, header: &header, trust: Trust::Unverified }
+            .finalize(output)
+    }
+
     /// Pushes a typed value directly against this progress.
     fn push_value_in_place(
         &mut self,
@@ -414,15 +518,7 @@ impl Progress {
         sequence_length: usize,
         output: &mut [u8],
     ) -> Result<usize, EncodeError> {
-        let mut header = Header::EMPTY;
-        let _: u32 = self.unpack_header_into(output.len(), &mut header)?;
-        let mut active = Active { metadata, position: &mut self.position, header: &mut header };
-        let written = active.push_value(value, sequence_length, output)?;
-        if output.is_empty() || output.len() >= written {
-            let packed = PackedHeader::pack(&header)?;
-            self.apply_packed(&packed);
-        }
-        Ok(written)
+        self.push_input_into(metadata, value, sequence_length, output)
     }
 
     /// Pushes an encoded field directly against this progress.
@@ -433,11 +529,27 @@ impl Progress {
         field: EncodedField,
         output: &mut [u8],
     ) -> Result<usize, EncodeError> {
+        self.push_encoded_field_into(metadata, encoded, field, output)
+    }
+
+    /// Pushes an encoded field directly against this progress into an [`Output`] buffer.
+    fn push_encoded_field_into<O: Output + ?Sized>(
+        &mut self,
+        metadata: &MetadataView<'_, '_>,
+        encoded: &[u8],
+        field: EncodedField,
+        output: &mut O,
+    ) -> Result<usize, EncodeError> {
         let mut header = Header::EMPTY;
-        let _: u32 = self.unpack_header_into(output.len(), &mut header)?;
-        let mut active = Active { metadata, position: &mut self.position, header: &mut header };
+        let _: u32 = self.unpack_header_into(output.capacity(), &mut header)?;
+        let mut active = Active {
+            metadata,
+            position: &mut self.position,
+            header: &mut header,
+            trust: Trust::Unverified,
+        };
         let written = active.push_encoded_value(encoded, field, output)?;
-        if output.is_empty() || output.len() >= written {
+        if output.capacity() == 0 || output.capacity() >= written {
             let packed = PackedHeader::pack(&header)?;
             self.apply_packed(&packed);
         }

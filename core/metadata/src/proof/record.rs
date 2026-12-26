@@ -1,7 +1,10 @@
 //! The record a verified proof keeps per leaf in its scratch, and the enum variants those records
 //! locate.
 
-use crate::proof::wire::{self, ProofTypeDef};
+use core::cmp::Ordering;
+
+use crate::cast;
+use crate::proof::wire;
 use crate::registry::TypeForm;
 use crate::registry::field::Fields;
 use crate::registry::variant::Variant;
@@ -11,51 +14,50 @@ use crate::registry::wire::ViewError;
 const TYPE_ID_BYTES: usize = 4;
 
 /// Bytes of a leaf's offset in its record.
-const OFFSET_BYTES: usize = size_of::<usize>();
+const OFFSET_BYTES: usize = 4;
 
-/// Bytes of one record: the type id, the offset, the zero depth and padding to four bytes, the
-/// layout the C API's scratch sizes count.
-pub(crate) const RECORD_BYTES: usize = TYPE_ID_BYTES + OFFSET_BYTES + 4;
+/// Bytes of one record: the type id, the 32-bit leaf offset, and the packed zero-depth flags byte.
+pub(crate) const RECORD_BYTES: usize = TYPE_ID_BYTES + OFFSET_BYTES + 1;
 
-/// Position of the zero depth in a record.
-const ZERO_DEPTH_AT: usize = TYPE_ID_BYTES + OFFSET_BYTES;
+/// Low 7 bits of the flags byte holding the zero-sized nesting depth (`0..=65`).
+pub(crate) const ZERO_DEPTH_MASK: u8 = 0x7F;
 
-/// One leaf's record: its type id, where its encoding starts among the leaves and the levels a
-/// zero-sized value of its type nests, or zero when it is not zero-sized.
+/// High bit of the flags byte marking a zero-sized leaf that contains a `mode` field.
+pub(crate) const ZERO_HAS_MODE: u8 = 0x80;
+
+/// One leaf's record: its type id, where its encoding starts among the leaves and the packed
+/// zero-depth and `mode`-presence flags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct LeafRecord {
     /// Type id of the leaf.
     pub type_id: u32,
     /// Offset of the leaf's encoding.
-    pub offset: usize,
-    /// Zero depth of the leaf's type.
-    pub zero_depth: u8,
+    pub offset: u32,
+    /// Packed zero depth (bits `0..7`) and `ZERO_HAS_MODE` flag (bit `7`).
+    pub zero_depth_flags: u8,
 }
 
 impl LeafRecord {
     /// Reads a record.
-    pub(crate) fn decode(wire: [u8; RECORD_BYTES]) -> Result<Self, ViewError> {
-        let (type_id, rest) =
-            wire.split_first_chunk::<TYPE_ID_BYTES>().ok_or(ViewError::Malformed)?;
-        let (offset, rest) =
-            rest.split_first_chunk::<OFFSET_BYTES>().ok_or(ViewError::Malformed)?;
-        let &zero_depth = rest.first().ok_or(ViewError::Malformed)?;
-        Ok(Self {
-            type_id: u32::from_le_bytes(*type_id),
-            offset: usize::from_le_bytes(*offset),
-            zero_depth,
-        })
+    pub(crate) const fn from_wire(wire: [u8; RECORD_BYTES]) -> Self {
+        let [t0, t1, t2, t3, o0, o1, o2, o3, zero_depth_flags] = wire;
+        Self {
+            type_id: u32::from_le_bytes([t0, t1, t2, t3]),
+            offset: u32::from_le_bytes([o0, o1, o2, o3]),
+            zero_depth_flags,
+        }
     }
 
     /// Writes the record.
-    pub(crate) fn to_wire(self) -> [u8; RECORD_BYTES] {
-        let mut wire = [0_u8; RECORD_BYTES];
-        let parts = self.type_id.to_le_bytes().into_iter().chain(self.offset.to_le_bytes());
-        // reason: the record is a fixed layout of fixed-width parts.
-        for (slot, byte) in wire.iter_mut().zip(parts.chain([self.zero_depth])) {
-            *slot = byte;
-        }
-        wire
+    pub(crate) const fn to_wire(self) -> [u8; RECORD_BYTES] {
+        let [t0, t1, t2, t3] = self.type_id.to_le_bytes();
+        let [o0, o1, o2, o3] = self.offset.to_le_bytes();
+        [t0, t1, t2, t3, o0, o1, o2, o3, self.zero_depth_flags]
+    }
+
+    /// Returns the leaf offset widened to `usize`.
+    pub(crate) const fn offset_usize(self) -> usize {
+        cast::widen_u32_to_usize(self.offset)
     }
 }
 
@@ -99,18 +101,47 @@ impl<'bytes> ProofVariants<'bytes> {
         ProofVariantIter { variants: *self, position: 0 }
     }
 
+    /// Returns the variant with `index`, probing the direct slot `min(index, len - 1)` first (O(1)
+    /// for dense enums) and falling back to binary search over the strictly ascending prefix.
+    // reason: stack-frame barrier keeping proof-variant binary-search locals off indexed
+    // `Variants::by_index` calls on Cortex-M33.
+    #[inline(never)]
+    pub(crate) fn by_index(&self, index: u8) -> Result<Option<Variant<'bytes>>, ViewError> {
+        let Some(last) = self.records.len().checked_sub(1) else { return Ok(None) };
+        let direct = usize::from(index).min(last);
+        let &direct_wire = self.records.get(direct).ok_or(ViewError::Malformed)?;
+        let candidate = self.variant(LeafRecord::from_wire(direct_wire))?;
+        match candidate.index.cmp(&index) {
+            Ordering::Equal => return Ok(Some(candidate)),
+            Ordering::Less => return Ok(None),
+            Ordering::Greater => {}
+        }
+        let mut low: usize = 0;
+        let mut high = direct;
+        // Bound: each pass halves `high - low` until `low == high` or `index` is found.
+        while low < high {
+            let mid = low.saturating_add(high.saturating_sub(low) / 2);
+            let &wire = self.records.get(mid).ok_or(ViewError::Malformed)?;
+            let variant = self.variant(LeafRecord::from_wire(wire))?;
+            match variant.index.cmp(&index) {
+                Ordering::Equal => return Ok(Some(variant)),
+                Ordering::Less => low = mid.saturating_add(1),
+                Ordering::Greater => high = mid,
+            }
+        }
+        Ok(None)
+    }
+
     /// Returns the variant at `position`.
     fn at(&self, position: usize) -> Option<Result<Variant<'bytes>, ViewError>> {
         let wire = self.records.get(position)?;
-        Some(LeafRecord::decode(*wire).and_then(|record| self.variant(record)))
+        Some(self.variant(LeafRecord::from_wire(*wire)))
     }
 
     /// Returns the variant the leaf of `record` holds.
+    #[inline]
     fn variant(&self, record: LeafRecord) -> Result<Variant<'bytes>, ViewError> {
-        let entry = wire::entry_at(self.leaves, record.offset)?;
-        let ProofTypeDef::Enumeration(enumeration) = entry.type_def else {
-            return Err(ViewError::Malformed);
-        };
+        let enumeration = wire::enumeration_at(self.leaves, record.offset_usize())?;
         let Ok(index) = u8::try_from(enumeration.index) else { return Err(ViewError::Malformed) };
         let form = TypeForm::Proof(self.synthetic_start);
         let fields = enumeration.fields;
@@ -147,7 +178,14 @@ impl<'bytes> IntoIterator for &ProofVariants<'bytes> {
     }
 }
 
-/// Sets the zero depth of a record.
-pub(crate) const fn store_zero_depth(zero_depth: u8, wire: &mut [u8; RECORD_BYTES]) {
-    wire[ZERO_DEPTH_AT] = zero_depth;
+/// Returns the packed zero-depth flags byte of a record.
+pub(crate) const fn zero_depth_flags(wire: [u8; RECORD_BYTES]) -> u8 {
+    let [.., flags] = wire;
+    flags
+}
+
+/// Sets the packed zero-depth flags byte of a record.
+pub(crate) const fn store_zero_depth(zero_depth_flags: u8, wire: &mut [u8; RECORD_BYTES]) {
+    let [.., flags] = wire;
+    *flags = zero_depth_flags;
 }

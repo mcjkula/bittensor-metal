@@ -17,7 +17,7 @@ use crate::decode::header::{self, Version};
 use crate::decode::layout::Layout;
 use crate::decode::opened::{self, Opened};
 use crate::decode::pallet::{Constant, MethodParam, Pallet, PalletEnum};
-use crate::decode::reachability::{self, Reachability};
+use crate::decode::reachability::Reachability;
 use crate::decode::resolve::TypeTables;
 use crate::decode::table::{self, DirectoryPallet, TypeChild, TypeOffset, TypeSummary};
 use crate::decode::{
@@ -180,6 +180,11 @@ impl<'metadata> Metadata<'metadata> {
     /// Returns the number of types in the registry.
     pub fn type_count(&self) -> u32 {
         self.view().type_count()
+    }
+
+    /// Returns whether `id` names a type in the registry.
+    pub(crate) const fn has_type(&self, id: TypeId) -> bool {
+        id.index() < self.opened.counts.type_count
     }
 
     /// Returns the runtime's name, from the `System` pallet's `Version` constant.
@@ -386,16 +391,6 @@ impl<'metadata> Metadata<'metadata> {
         source: TypeId,
     ) -> Result<Option<&'metadata [u8]>, QueryError> {
         self.view().zero_contains_bits(source)
-    }
-
-    /// Returns the static-contains bit set bytes of `source` at `depth`, or `None` when `source`
-    /// owns no row or nests deeper than `depth`.
-    pub(crate) fn static_contains_bits(
-        &self,
-        source: TypeId,
-        depth: Depth,
-    ) -> Result<Option<&'metadata [u8]>, QueryError> {
-        self.view().static_contains_bits(source, depth)
     }
 
     /// Returns the `index`-th transaction extension of a signed v4 extrinsic directly, or `None`
@@ -663,21 +658,12 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
     /// Returns the composite field or tuple item record at `index`, slicing only the `children`
     /// table.
     pub fn cursor_child_at(self, index: usize) -> Result<Field<'metadata>, ViewError> {
-        let counts = &self.opened.counts;
-        if index >= counts.type_children {
-            return Err(ViewError::Malformed);
-        }
-        let start = self.summaries_start().map_err(|_err| ViewError::Malformed)?;
-        let children_start = advance(start, counts.type_count, table::TYPE_SUMMARY_BYTES)
-            .map_err(|_err| ViewError::Malformed)?;
-        let (children, _) = table_slice::<{ table::TYPE_CHILD_BYTES }>(
-            self.tables,
-            children_start,
-            counts.type_children,
-        )
-        .map_err(|_err| ViewError::Malformed)?;
-        let &wire = children.get(index).ok_or(ViewError::Malformed)?;
-        TypeChild::from_wire(wire).to_field(self.bytes)
+        TypeChild::from_wire(self.cursor_child_wire(index)?).to_field(self.bytes)
+    }
+
+    /// Returns only the type id of the composite field or tuple item at `index`.
+    pub(crate) fn cursor_child_type_at(self, index: usize) -> Result<TypeId, ViewError> {
+        Ok(TypeId::new(TypeChild::from_wire(self.cursor_child_wire(index)?).type_id))
     }
 
     /// Returns the number of indexed composite/tuple children in the workspace.
@@ -700,8 +686,8 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
 
     /// Returns the fixed encoded size of `id`, or `None` when it depends on the value.
     pub fn fixed_encoded_len(self, id: TypeId) -> Result<Option<usize>, FixedSizeError> {
-        let types = self.type_tables().map_err(|_err| FixedSizeError::Malformed)?;
-        types.fixed_encoded_len(id)
+        let summary = self.summary_of(id).map_err(size_looked_up)?;
+        decode::resolve::fixed_encoded_len_of(&summary)
     }
 
     /// Returns the fixed encoded size of `id` as a 32-bit count, or `None` when it depends on
@@ -714,8 +700,8 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
 
     /// Returns whether `id` encodes in zero bytes within the budget `depth`.
     pub fn zero_sized_at_depth(self, id: TypeId, depth: Depth) -> Result<bool, FixedSizeError> {
-        let types = self.type_tables().map_err(|_err| FixedSizeError::Malformed)?;
-        types.zero_sized_at_depth(id, depth)
+        let summary = self.summary_of(id).map_err(size_looked_up)?;
+        decode::resolve::zero_sized_of(&summary, depth)
     }
 
     /// Returns whether the value of the zero-sized `source` holds a value of `target`, or `None`
@@ -739,8 +725,8 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
 
     /// Returns whether an extrinsic reaches the type at `index`.
     pub fn extrinsic_type_accessible(self, index: usize) -> bool {
-        let Ok(types) = self.type_tables() else { return false };
-        reachability::accessible(&types, index)
+        let Ok(raw) = u32::try_from(index) else { return false };
+        self.summary_of(TypeId::new(raw)).is_ok_and(|summary| summary.accessible != 0)
     }
 
     /// Returns the rank of `id` among the types an extrinsic reaches, or `None` when it reaches
@@ -885,17 +871,6 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
     ) -> Result<Option<&'metadata [u8]>, QueryError> {
         let types = self.type_tables()?;
         self.reachability()?.zero_contains_bits(&types, source)
-    }
-
-    /// Returns the static-contains bit set bytes of `source` at `depth`, or `None` when `source`
-    /// owns no row or nests deeper than `depth`.
-    pub(crate) fn static_contains_bits(
-        self,
-        source: TypeId,
-        depth: Depth,
-    ) -> Result<Option<&'metadata [u8]>, QueryError> {
-        let types = self.type_tables()?;
-        self.reachability()?.static_contains_bits(&types, source, depth)
     }
 
     /// Returns the `index`-th transaction extension of a signed v4 extrinsic directly, or `None`
@@ -1182,16 +1157,8 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         all.get(..active).unwrap_or(&[])
     }
 
-    /// Returns the byte offset of the `summaries` table in the aligned workspace.
-    fn summaries_start(self) -> Result<usize, QueryError> {
-        let counts = &self.opened.counts;
-        let after_offsets = advance(0, counts.type_count, table::TYPE_OFFSET_BYTES)?;
-        let shared = census::shared_words(counts).map_err(decode::undecodable)?;
-        advance(after_offsets, shared, table::WORD_BYTES)
-    }
-
     /// Returns the zero-reachability and dense extrinsic-type tables sliced from the workspace.
-    fn reachability(self) -> Result<Reachability<'metadata>, QueryError> {
+    pub(crate) fn reachability(self) -> Result<Reachability<'metadata>, QueryError> {
         let counts = &self.opened.counts;
         let dense_start = advance(0, counts.type_count, table::TYPE_OFFSET_BYTES)?;
         let (dense, _) =
@@ -1208,6 +1175,32 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         let zero_reachability =
             self.tables.get(zero_start..zero_end).ok_or(QueryError::Malformed)?;
         Ok(Reachability::new(zero_reachability, dense))
+    }
+
+    /// Returns the byte offset of the `summaries` table in the aligned workspace.
+    fn summaries_start(self) -> Result<usize, QueryError> {
+        let counts = &self.opened.counts;
+        let after_offsets = advance(0, counts.type_count, table::TYPE_OFFSET_BYTES)?;
+        let shared = census::shared_words(counts).map_err(decode::undecodable)?;
+        advance(after_offsets, shared, table::WORD_BYTES)
+    }
+
+    /// Returns the raw workspace record of the indexed child at `index`.
+    fn cursor_child_wire(self, index: usize) -> Result<[u8; table::TYPE_CHILD_BYTES], ViewError> {
+        let counts = &self.opened.counts;
+        if index >= counts.type_children {
+            return Err(ViewError::Malformed);
+        }
+        let start = self.summaries_start().map_err(|_err| ViewError::Malformed)?;
+        let children_start = advance(start, counts.type_count, table::TYPE_SUMMARY_BYTES)
+            .map_err(|_err| ViewError::Malformed)?;
+        let (children, _) = table_slice::<{ table::TYPE_CHILD_BYTES }>(
+            self.tables,
+            children_start,
+            counts.type_children,
+        )
+        .map_err(|_err| ViewError::Malformed)?;
+        children.get(index).copied().ok_or(ViewError::Malformed)
     }
 
     /// Returns the metadata from `offset` on.
@@ -1269,6 +1262,14 @@ const fn counted(failure: SizeError) -> OpenError {
 /// Maps a rejected analysis to malformed metadata.
 const fn opened(_: ViewError) -> OpenError {
     OpenError::MalformedMetadata(DecodeError::Malformed)
+}
+
+/// Maps a failed summary lookup to a failed size lookup.
+const fn size_looked_up(failure: QueryError) -> FixedSizeError {
+    match failure {
+        QueryError::UnknownType => FixedSizeError::UnknownType,
+        QueryError::Malformed => FixedSizeError::Malformed,
+    }
 }
 
 /// Maps a malformed view to a failed variant lookup.

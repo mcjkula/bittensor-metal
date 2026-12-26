@@ -1,68 +1,60 @@
 //! Whether the type graph below a type reaches another, without a value to follow.
 
-use core::array;
-
 use crate::cast;
 use crate::decode::open::Metadata;
+use crate::decode::reachability::Reachability;
+use crate::decode::resolve::TypeTables;
 use crate::depth::{self, Depth};
 use crate::proof::GenerateError;
-use crate::registry::field::Field;
-use crate::registry::sequence::CountedIter;
-use crate::registry::variant::VariantIter;
-use crate::registry::{TypeDef, TypeId};
+use crate::registry::{TypeId, TypeKind};
 use crate::value::walk::HitSet;
 
 /// Levels of the type graph [`contains_type`] follows.
 const GRAPH_LEVELS: usize = cast::widen_u8_to_usize(depth::MAX_TYPE_NESTING) + 1;
 
-/// The children of one type of the type graph still to visit.
-enum GraphChildren<'bytes> {
-    /// None.
-    Done,
-    /// One child.
-    Single(Option<TypeId>),
-    /// The items of a tuple.
-    Items(CountedIter<'bytes, TypeId>),
-    /// The fields of a composite.
-    Fields(CountedIter<'bytes, Field<'bytes>>),
-    /// The fields of every variant of an enum.
-    Variants {
-        /// The variants after the current one.
-        variants: VariantIter<'bytes>,
-        /// The fields of the current variant.
-        fields: Option<CountedIter<'bytes, Field<'bytes>>>,
-    },
+/// Frame kind: no remaining children.
+const KIND_DONE: u8 = 0;
+
+/// Frame kind: one direct child (`offset` holds the child type id).
+const KIND_SINGLE: u8 = 1;
+
+/// Frame kind: indexed composite fields or tuple items in `TypeTables::children`.
+const KIND_CHILDREN: u8 = 2;
+
+/// Frame kind: indexed variant fields in `TypeTables::variant_children`.
+const KIND_VARIANT_CHILDREN: u8 = 3;
+
+/// Compact per-level cursor over one type's direct children in the workspace tables.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct GraphFrame {
+    /// Child type id (`KIND_SINGLE`) or next index in `children` / `variant_children`.
+    offset: u32,
+    /// Remaining children to emit.
+    remaining: u32,
 }
 
-impl<'bytes> GraphChildren<'bytes> {
-    /// Returns the children of a definition.
-    const fn of(definition: &TypeDef<'bytes>) -> Self {
-        match *definition {
-            TypeDef::Primitive(_) | TypeDef::Compact(_) | TypeDef::BitSequence(_) => Self::Done,
-            TypeDef::Sequence(child) | TypeDef::Array { len: _, ty: child } => {
-                Self::Single(Some(child))
-            }
-            TypeDef::Tuple(items) => Self::Items(items.iter()),
-            TypeDef::Composite(fields) => Self::Fields(fields.iter()),
-            TypeDef::Variant(variants) => {
-                Self::Variants { variants: variants.iter(), fields: None }
-            }
-        }
-    }
+impl GraphFrame {
+    /// Empty frame.
+    const EMPTY: Self = Self { offset: 0, remaining: 0 };
+}
 
-    /// Returns the next child.
-    fn next_child(&mut self) -> Result<Option<TypeId>, GenerateError> {
-        match self {
-            Self::Done => Ok(None),
-            Self::Single(child) => Ok(child.take()),
-            Self::Items(items) => items.next().transpose().map_err(GenerateError::view),
-            Self::Fields(fields) => {
-                let field = fields.next().transpose().map_err(GenerateError::view)?;
-                Ok(field.map(|found| found.ty))
-            }
-            Self::Variants { variants, fields } => next_variant_field(variants, fields),
-        }
-    }
+/// Whether the graph walk collects all reachable types or searches for one target.
+enum GraphMode<'hits> {
+    /// Records every reachable type into `hits`.
+    Collect(&'hits mut HitSet),
+    /// Returns `true` as soon as `target` is reached.
+    Find(TypeId),
+}
+
+/// Outcome of consulting precomputed zero-reachability bit sets for a node.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum StaticResult {
+    /// `Find` mode matched the target statically.
+    Found,
+    /// Node's full reachable set was handled statically; no descent needed.
+    Handled,
+    /// Must descend into the node's children dynamically.
+    Descend,
 }
 
 /// Records every type reachable in the type graph below `root` into `hits`, matching the cycle
@@ -73,50 +65,9 @@ pub(crate) fn collect_types(
     hits: &mut HitSet,
 ) -> Result<(), GenerateError> {
     hits.record_type(root);
-    if let Some(bits) =
-        metadata.static_contains_bits(root, Depth::ROOT).map_err(GenerateError::query)?
-    {
-        hits.record_type_bits(bits);
-        return Ok(());
-    }
     let mut path = [TypeId::new(0); GRAPH_LEVELS];
-    let mut stack: [GraphChildren<'_>; GRAPH_LEVELS] = array::from_fn(|_| GraphChildren::Done);
-    let definition = metadata.resolve_definition(root).map_err(GenerateError::query)?;
-    path[0] = root;
-    stack[0] = GraphChildren::of(&definition);
-    let mut depth = Depth::ROOT;
-    // Bound: each pass advances a child iterator, pushes up to `GRAPH_LEVELS`, or pops down to 0.
-    loop {
-        let level = usize::from(depth.level());
-        let next = stack.get_mut(level).ok_or(GenerateError::Malformed)?.next_child()?;
-        let Some(child) = next else {
-            let Some(parent) = depth.level().checked_sub(1) else { return Ok(()) };
-            depth = Depth::try_from_level(parent).map_err(GenerateError::depth)?;
-            continue;
-        };
-        hits.record_type(child);
-        if path.get(..=level).ok_or(GenerateError::Malformed)?.contains(&child) {
-            continue;
-        }
-        let below = depth.descend().map_err(GenerateError::depth)?;
-        if let Some(bits) =
-            metadata.static_contains_bits(child, below).map_err(GenerateError::query)?
-        {
-            hits.record_type_bits(bits);
-            continue;
-        }
-        let next_level = usize::from(below.level());
-        let next_def = metadata.resolve_definition(child).map_err(GenerateError::query)?;
-        let Some(path_slot) = path.get_mut(next_level) else {
-            return Err(GenerateError::NestingTooDeep);
-        };
-        *path_slot = child;
-        let Some(frame_slot) = stack.get_mut(next_level) else {
-            return Err(GenerateError::NestingTooDeep);
-        };
-        *frame_slot = GraphChildren::of(&next_def);
-        depth = below;
-    }
+    let _: bool = walk(metadata, root, &mut path, Depth::ROOT, &mut GraphMode::Collect(hits))?;
+    Ok(())
 }
 
 /// Returns whether the type graph below `root` reaches `target`, not following a type into
@@ -142,28 +93,42 @@ fn contains_below(
     path: &mut [TypeId; GRAPH_LEVELS],
     start_depth: Depth,
 ) -> Result<bool, GenerateError> {
-    if let Some(found) =
-        metadata.static_contains(current, target, start_depth).map_err(GenerateError::query)?
-    {
-        return Ok(found);
+    walk(metadata, current, path, start_depth, &mut GraphMode::Find(target))
+}
+
+/// Walks the type graph below `current` from `start_depth` using compact indexed frames.
+fn walk(
+    metadata: &Metadata<'_>,
+    current: TypeId,
+    path: &mut [TypeId; GRAPH_LEVELS],
+    start_depth: Depth,
+    mode: &mut GraphMode<'_>,
+) -> Result<bool, GenerateError> {
+    let types = metadata.view().type_tables().map_err(GenerateError::query)?;
+    let reach = metadata.view().reachability().map_err(GenerateError::query)?;
+    match static_shortcut(&types, &reach, current, start_depth, mode)? {
+        StaticResult::Found => return Ok(true),
+        StaticResult::Handled => return Ok(false),
+        StaticResult::Descend => {}
     }
     let start_level = usize::from(start_depth.level());
-    let mut stack: [GraphChildren<'_>; GRAPH_LEVELS] = array::from_fn(|_| GraphChildren::Done);
-    let definition = metadata.resolve_definition(current).map_err(GenerateError::query)?;
-    let Some(first_path) = path.get_mut(start_level) else {
-        return Err(GenerateError::NestingTooDeep);
-    };
-    *first_path = current;
-    let Some(first_frame) = stack.get_mut(start_level) else {
-        return Err(GenerateError::NestingTooDeep);
-    };
-    *first_frame = GraphChildren::of(&definition);
+    let mut frames = [GraphFrame::EMPTY; GRAPH_LEVELS];
+    let mut kinds = [KIND_DONE; GRAPH_LEVELS];
+    let (first_frame, first_kind) = frame_for(&types, current)?;
+    if first_kind == KIND_DONE {
+        return Ok(false);
+    }
+    *path.get_mut(start_level).ok_or(GenerateError::NestingTooDeep)? = current;
+    *frames.get_mut(start_level).ok_or(GenerateError::NestingTooDeep)? = first_frame;
+    *kinds.get_mut(start_level).ok_or(GenerateError::NestingTooDeep)? = first_kind;
     let mut depth = start_depth;
-    // Bound: each pass advances a child iterator, pushes up to `GRAPH_LEVELS`, or pops to `start_level`.
+    // Bound: each pass advances one indexed child, pushes up to `GRAPH_LEVELS`, or pops to `start_level`.
     loop {
         let level = usize::from(depth.level());
-        let next = stack.get_mut(level).ok_or(GenerateError::Malformed)?.next_child()?;
-        let Some(child) = next else {
+        let (Some(frame), Some(&kind)) = (frames.get_mut(level), kinds.get(level)) else {
+            return Err(GenerateError::Malformed);
+        };
+        let Some(child) = next_child(&types, frame, kind)? else {
             if level == start_level {
                 return Ok(false);
             }
@@ -171,49 +136,125 @@ fn contains_below(
             depth = Depth::try_from_level(parent).map_err(GenerateError::depth)?;
             continue;
         };
-        if child == target {
-            return Ok(true);
+        match mode {
+            GraphMode::Collect(hits) => hits.record_type(child),
+            GraphMode::Find(target) if child == *target => return Ok(true),
+            GraphMode::Find(_) => {}
         }
-        let visited = path.get(..=level).ok_or(GenerateError::Malformed)?.contains(&child);
-        if visited {
+        if path.get(..=level).ok_or(GenerateError::Malformed)?.contains(&child) {
             continue;
         }
         let below = depth.descend().map_err(GenerateError::depth)?;
-        if let Some(found) =
-            metadata.static_contains(child, target, below).map_err(GenerateError::query)?
-        {
-            if found {
-                return Ok(true);
-            }
+        match static_shortcut(&types, &reach, child, below, mode)? {
+            StaticResult::Found => return Ok(true),
+            StaticResult::Handled => continue,
+            StaticResult::Descend => {}
+        }
+        let (next_frame, next_kind) = frame_for(&types, child)?;
+        if next_kind == KIND_DONE {
             continue;
         }
         let next_level = usize::from(below.level());
-        let next_def = metadata.resolve_definition(child).map_err(GenerateError::query)?;
-        let Some(path_slot) = path.get_mut(next_level) else {
-            return Err(GenerateError::NestingTooDeep);
-        };
-        *path_slot = child;
-        let Some(frame_slot) = stack.get_mut(next_level) else {
-            return Err(GenerateError::NestingTooDeep);
-        };
-        *frame_slot = GraphChildren::of(&next_def);
+        *path.get_mut(next_level).ok_or(GenerateError::NestingTooDeep)? = child;
+        *frames.get_mut(next_level).ok_or(GenerateError::NestingTooDeep)? = next_frame;
+        *kinds.get_mut(next_level).ok_or(GenerateError::NestingTooDeep)? = next_kind;
         depth = below;
     }
 }
 
-/// Returns the type of the next field of the current variant, moving to the next variant when
-/// the current one has none left.
-fn next_variant_field<'bytes>(
-    variants: &mut VariantIter<'bytes>,
-    fields: &mut Option<CountedIter<'bytes, Field<'bytes>>>,
-) -> Result<Option<TypeId>, GenerateError> {
-    // Bound: each pass either returns one field or advances `variants` by one variant.
-    loop {
-        if let Some(field) = fields.as_mut().and_then(Iterator::next) {
-            return Ok(Some(field.map_err(GenerateError::view)?.ty));
+/// Checks whether precomputed static reachability resolves `ty` at `depth`.
+fn static_shortcut(
+    types: &TypeTables<'_>,
+    reach: &Reachability<'_>,
+    ty: TypeId,
+    depth: Depth,
+    mode: &mut GraphMode<'_>,
+) -> Result<StaticResult, GenerateError> {
+    match mode {
+        GraphMode::Collect(hits) => {
+            if let Some(bits) =
+                reach.static_contains_bits(types, ty, depth).map_err(GenerateError::query)?
+            {
+                hits.record_type_bits(bits);
+                return Ok(StaticResult::Handled);
+            }
+            Ok(StaticResult::Descend)
         }
-        let Some(variant) = variants.next() else { return Ok(None) };
-        *fields = Some(variant.map_err(GenerateError::view)?.fields.iter());
+        GraphMode::Find(target) => {
+            match reach.static_contains(types, ty, *target, depth).map_err(GenerateError::query)? {
+                Some(true) => Ok(StaticResult::Found),
+                Some(false) => Ok(StaticResult::Handled),
+                None => Ok(StaticResult::Descend),
+            }
+        }
+    }
+}
+
+/// Builds the compact child frame of `ty` from `types`.
+fn frame_for(types: &TypeTables<'_>, ty: TypeId) -> Result<(GraphFrame, u8), GenerateError> {
+    let index = types.index(ty).map_err(GenerateError::query)?;
+    let summary = types.summary(index).map_err(GenerateError::view)?;
+    match summary.kind {
+        TypeKind::Primitive | TypeKind::Compact | TypeKind::BitSequence => {
+            Ok((GraphFrame::EMPTY, KIND_DONE))
+        }
+        TypeKind::Sequence => {
+            let child = types.summary_type_id(summary.data0).map_err(GenerateError::view)?;
+            Ok((GraphFrame { offset: child.get(), remaining: 1 }, KIND_SINGLE))
+        }
+        TypeKind::Array => {
+            let child = types.summary_type_id(summary.data1).map_err(GenerateError::view)?;
+            Ok((GraphFrame { offset: child.get(), remaining: 1 }, KIND_SINGLE))
+        }
+        TypeKind::Composite | TypeKind::Tuple => {
+            if summary.data0 == 0 {
+                return Ok((GraphFrame::EMPTY, KIND_DONE));
+            }
+            Ok((GraphFrame { offset: summary.data1, remaining: summary.data0 }, KIND_CHILDREN))
+        }
+        TypeKind::Variant => {
+            let count = types.variant_child_count(&summary).map_err(GenerateError::view)?;
+            if count == 0 {
+                return Ok((GraphFrame::EMPTY, KIND_DONE));
+            }
+            let Ok(start) = u32::try_from(summary.data2) else {
+                return Err(GenerateError::Malformed);
+            };
+            Ok((GraphFrame { offset: start, remaining: count }, KIND_VARIANT_CHILDREN))
+        }
+    }
+}
+
+/// Returns the next direct child from `frame`, advancing it in place.
+fn next_child(
+    types: &TypeTables<'_>,
+    frame: &mut GraphFrame,
+    kind: u8,
+) -> Result<Option<TypeId>, GenerateError> {
+    if frame.remaining == 0 {
+        return Ok(None);
+    }
+    match kind {
+        KIND_DONE => Ok(None),
+        KIND_SINGLE => {
+            frame.remaining = 0;
+            Ok(Some(TypeId::new(frame.offset)))
+        }
+        KIND_CHILDREN => {
+            let index = cast::widen_u32_to_usize(frame.offset);
+            frame.offset = frame.offset.checked_add(1).ok_or(GenerateError::Malformed)?;
+            frame.remaining = frame.remaining.saturating_sub(1);
+            let child = types.child_type_at(index).map_err(GenerateError::view)?;
+            Ok(Some(types.summary_type_id(child.get()).map_err(GenerateError::view)?))
+        }
+        KIND_VARIANT_CHILDREN => {
+            let index = cast::widen_u32_to_usize(frame.offset);
+            frame.offset = frame.offset.checked_add(1).ok_or(GenerateError::Malformed)?;
+            frame.remaining = frame.remaining.saturating_sub(1);
+            let child = types.variant_child_type_at(index).map_err(GenerateError::view)?;
+            Ok(Some(types.summary_type_id(child.get()).map_err(GenerateError::view)?))
+        }
+        _ => Err(GenerateError::Malformed),
     }
 }
 

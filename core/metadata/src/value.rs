@@ -122,6 +122,14 @@ pub trait Resolver<'bytes> {
         Err(ChildrenError::Unsupported)
     }
 
+    /// Returns the type id of the indexed child `index`.
+    fn cursor_child_type(&self, index: usize) -> Result<TypeId, QueryError> {
+        match self.cursor_child(index) {
+            Ok(child) => Ok(child.ty),
+            Err(_) => Err(QueryError::Malformed),
+        }
+    }
+
     /// Returns the path of `id`.
     fn type_path(&self, id: TypeId) -> Result<Path<'bytes>, QueryError> {
         Ok(self.portable_type(id)?.path)

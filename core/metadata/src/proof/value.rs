@@ -148,12 +148,27 @@ pub fn verify_measured_into<'measured>(
     output: &mut Verified,
 ) -> Result<TypeId, ProofError> {
     let leaf = verify::into(proof, measurement, scratch, output)?;
+    match validate_value_root(&leaf, root_per_id, encoded) {
+        Ok(root) => Ok(root),
+        Err(failure) => {
+            *output = Verified::ZERO;
+            Err(failure)
+        }
+    }
+}
+
+/// Resolves `root_per_id` in `leaf`, requires a non-empty path, and validates `encoded`.
+fn validate_value_root(
+    leaf: &LeafView<'_>,
+    root_per_id: u32,
+    encoded: &[u8],
+) -> Result<TypeId, ProofError> {
     let root = leaf.type_id(TypeRef::PerId(root_per_id)).map_err(failure)?;
     let path = leaf.path(root).map_err(failure)?;
     if path.is_empty() {
         return Err(ProofError::InvalidEnvelope);
     }
-    walk::validate(&leaf, root, encoded).map_err(ProofError::walk)?;
+    walk::validate(leaf, root, encoded).map_err(ProofError::walk)?;
     Ok(root)
 }
 

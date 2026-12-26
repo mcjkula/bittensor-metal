@@ -340,6 +340,134 @@ pub(crate) enum PalletEnum {
     Error,
 }
 
+/// Finds the constant named `name` starting just after a pallet's storage, skipping calls and
+/// events without decoding errors, associated types, view functions, or pallet docs.
+pub(crate) fn constant_after_storage<'input>(
+    input: &'input [u8],
+    scope: Scope,
+    name: &[u8],
+) -> Result<Option<Constant<'input>>, DecodeError> {
+    let (_, rest) = decode_optional_enum_type(input, scope)?;
+    let (_, rest) = decode_optional_enum_type(rest, scope)?;
+    let (count, mut rest) = wire::length(rest).map_err(decode::malformed)?;
+    for _ in 0..count {
+        let (constant, after) = decode_constant_unchecked(rest, scope)?;
+        if constant.name == name {
+            return Ok(Some(constant));
+        }
+        rest = after;
+    }
+    Ok(None)
+}
+
+/// Decodes a storage entry during pass 2 (UTF-8 already verified in pass 1) and returns its name.
+pub(crate) fn decode_storage_entry_name_unchecked(
+    input: &[u8],
+    scope: Scope,
+) -> Result<(&[u8], &[u8]), DecodeError> {
+    let (name, rest) = wire::bytes(input).map_err(decode::malformed)?;
+    let (modifier, rest) = wire::byte(rest).map_err(decode::malformed)?;
+    if modifier > 1 {
+        return Err(DecodeError::Malformed);
+    }
+    let (_, rest) = decode_entry_type(rest, scope.type_count)?;
+    let (_, rest) = wire::bytes(rest).map_err(decode::malformed)?;
+    let rest = wire::skip_strings_unchecked(rest).map_err(decode::malformed)?;
+    let rest = skip_item_deprecation_unchecked(rest, scope.version)?;
+    Ok((name, rest))
+}
+
+/// Decodes a constant without re-validating UTF-8 already checked when metadata opened.
+pub(crate) fn decode_constant_unchecked(
+    input: &[u8],
+    scope: Scope,
+) -> Result<(Constant<'_>, &[u8]), DecodeError> {
+    let (name, rest) = wire::bytes(input).map_err(decode::malformed)?;
+    let (ty, rest) = wire::type_id(rest, scope.type_count).map_err(decode::malformed)?;
+    let (value, rest) = wire::bytes(rest).map_err(decode::malformed)?;
+    let rest = wire::skip_strings_unchecked(rest).map_err(decode::malformed)?;
+    let rest = skip_item_deprecation_unchecked(rest, scope.version)?;
+    Ok((Constant { name, ty, value }, rest))
+}
+
+/// Decodes an optional enum type during pass 2 without re-validating deprecation note UTF-8.
+pub(crate) fn decode_optional_enum_type_unchecked(
+    input: &[u8],
+    scope: Scope,
+) -> Result<(Option<TypeId>, &[u8]), DecodeError> {
+    let (present, rest) = wire::boolean(input).map_err(decode::malformed)?;
+    if !present {
+        return Ok((None, rest));
+    }
+    let (ty, rest) = wire::type_id(rest, scope.type_count).map_err(decode::malformed)?;
+    let rest = skip_enum_deprecation_unchecked(rest, scope.version)?;
+    Ok((Some(ty), rest))
+}
+
+/// Skips associated types during pass 2 without re-validating UTF-8 already checked in pass 1.
+pub(crate) fn skip_associated_types_unchecked(
+    input: &[u8],
+    type_count: u32,
+) -> Result<&[u8], DecodeError> {
+    let (count, mut rest) = wire::length(input).map_err(decode::malformed)?;
+    for _ in 0..count {
+        (_, rest) = wire::bytes(rest).map_err(decode::malformed)?;
+        (_, rest) = wire::type_id(rest, type_count).map_err(decode::malformed)?;
+        rest = wire::skip_strings_unchecked(rest).map_err(decode::malformed)?;
+    }
+    Ok(rest)
+}
+
+/// Skips a V16 item deprecation record without re-validating UTF-8 already checked in pass 1.
+pub(crate) fn skip_item_deprecation_unchecked(
+    input: &[u8],
+    version: Version,
+) -> Result<&[u8], DecodeError> {
+    if version == Version::V15 {
+        return Ok(input);
+    }
+    let (status, rest) = wire::byte(input).map_err(decode::malformed)?;
+    match status {
+        NOT_DEPRECATED | DEPRECATED_WITHOUT_NOTE => Ok(rest),
+        DEPRECATED => skip_deprecation_note_unchecked(rest),
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+/// Skips V16 enum deprecation records without re-validating UTF-8 already checked in pass 1.
+fn skip_enum_deprecation_unchecked(input: &[u8], version: Version) -> Result<&[u8], DecodeError> {
+    if version == Version::V15 {
+        return Ok(input);
+    }
+    let (count, mut rest) = wire::length(input).map_err(decode::malformed)?;
+    let mut previous: Option<u8> = None;
+    for _ in 0..count {
+        let (variant_index, after_index) = wire::byte(rest).map_err(decode::malformed)?;
+        if previous.is_some_and(|prior| variant_index <= prior) {
+            return Err(DecodeError::Malformed);
+        }
+        previous = Some(variant_index);
+        let (status, after) = wire::byte(after_index).map_err(decode::malformed)?;
+        rest = match status {
+            DEPRECATED_WITHOUT_NOTE => after,
+            DEPRECATED => skip_deprecation_note_unchecked(after)?,
+            _ => return Err(DecodeError::Malformed),
+        };
+    }
+    Ok(rest)
+}
+
+/// Skips a deprecation note and its optional replacement without re-validating UTF-8.
+fn skip_deprecation_note_unchecked(input: &[u8]) -> Result<&[u8], DecodeError> {
+    let (_, rest) = wire::bytes(input).map_err(decode::malformed)?;
+    let (present, rest) = wire::boolean(rest).map_err(decode::malformed)?;
+    if !present {
+        return Ok(rest);
+    }
+    let (_, rest) = wire::bytes(rest).map_err(decode::malformed)?;
+    Ok(rest)
+}
+
 /// Decodes only the event or error enum type of a pallet starting just after its storage,
 /// skipping calls (and constants for error) without staging a full [`Pallet`] on the stack.
 pub(crate) fn enum_type_after_storage(

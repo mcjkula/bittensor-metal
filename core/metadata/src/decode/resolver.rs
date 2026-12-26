@@ -65,6 +65,10 @@ impl<'tables> Resolver<'tables> for TypeTables<'tables> {
         self.child_at(index).map_err(unindexed)
     }
 
+    fn cursor_child_type(&self, index: usize) -> Result<TypeId, QueryError> {
+        self.child_type_at(index).map_err(decode::unreadable)
+    }
+
     fn cursor_children(&self, children: IndexedChildren) -> Result<IndexedChildren, ChildrenError> {
         let end = children.start.checked_add(cast::widen_u32_to_usize(children.count));
         if end.is_none_or(|last| last > self.children.len()) {
@@ -165,6 +169,10 @@ impl<'metadata> Resolver<'metadata> for MetadataView<'metadata, '_> {
         self.cursor_child_at(index).map_err(unindexed)
     }
 
+    fn cursor_child_type(&self, index: usize) -> Result<TypeId, QueryError> {
+        self.cursor_child_type_at(index).map_err(decode::unreadable)
+    }
+
     fn cursor_children(&self, children: IndexedChildren) -> Result<IndexedChildren, ChildrenError> {
         let end = children.start.checked_add(cast::widen_u32_to_usize(children.count));
         if end.is_none_or(|last| last > self.child_count()) {
@@ -214,6 +222,10 @@ impl<'metadata> Resolver<'metadata> for Metadata<'metadata> {
 
     fn cursor_child(&self, index: usize) -> Result<Field<'metadata>, ChildrenError> {
         self.view().cursor_child(index)
+    }
+
+    fn cursor_child_type(&self, index: usize) -> Result<TypeId, QueryError> {
+        self.view().cursor_child_type(index)
     }
 
     fn cursor_children(&self, children: IndexedChildren) -> Result<IndexedChildren, ChildrenError> {

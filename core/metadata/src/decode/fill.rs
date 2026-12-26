@@ -4,18 +4,18 @@
 use scale::compact;
 
 use crate::cast;
-use crate::decode::api::{self, CustomValueMetadata, RuntimeApi};
 use crate::decode::extrinsic::{self, CompactIndexes, ExtensionOrder, ExtrinsicMetadata};
 use crate::decode::header::Version;
 use crate::decode::layout::{self, Layout};
-use crate::decode::pallet::{self, Constant, MethodParam, StorageEntry, ViewFunction};
-use crate::decode::table::{self, DirectoryPallet, NameOffset, TypeChild, TypeOffset, TypeSummary};
-use crate::decode::{self, DecodeError, Scope, configuration};
-use crate::registry::field::{self, Fields};
+use crate::decode::pallet::{self, Constant};
+use crate::decode::table::{
+    self, DirectoryPallet, NameOffset, SizeClass, TypeChild, TypeOffset, TypeSummary,
+};
+use crate::decode::{self, DecodeError, Scope, api, configuration};
 use crate::registry::name::{self, NameScratch};
-use crate::registry::sequence::{Counted, Element as _};
+use crate::registry::sequence::Counted;
 use crate::registry::variant::{self, Variant, VariantIndexing, VariantRecord};
-use crate::registry::{self, TypeDef, TypeId, TypeIds, TypeKind, portable, wire};
+use crate::registry::{self, Primitive, TypeId, TypeKind, field, portable, wire};
 
 /// A pallet index no pallet holds yet.
 const NO_PALLET: u16 = u16::MAX;
@@ -127,26 +127,26 @@ impl<'bytes> PalletFill<'_, 'bytes> {
         names: &mut NameScratch<'_, '_>,
     ) -> Result<(DirectoryPallet, &'bytes [u8]), DecodeError> {
         let offset = wire::consumed(self.bytes, input);
-        let (pallet_name, after_name) = wire::text(input).map_err(decode::malformed)?;
+        let (pallet_name, after_name) = wire::bytes(input).map_err(decode::malformed)?;
         let after_storage = self.read_storage(after_name)?;
-        let (calls_ty, after_calls) = pallet::decode_optional_enum_type(after_storage, self.scope)?;
-        let (_, after_event) = pallet::decode_optional_enum_type(after_calls, self.scope)?;
+        let (calls_ty, after_calls) =
+            pallet::decode_optional_enum_type_unchecked(after_storage, self.scope)?;
+        let (_, after_event) =
+            pallet::decode_optional_enum_type_unchecked(after_calls, self.scope)?;
         let after_constants = self.read_constants(pallet_name, after_event, names)?;
-        let (_, after_error) = pallet::decode_optional_enum_type(after_constants, self.scope)?;
+        let (_, after_error) =
+            pallet::decode_optional_enum_type_unchecked(after_constants, self.scope)?;
         let after_views = match self.scope.version {
             Version::V15 => after_error,
             Version::V16 => {
                 let after_types =
-                    pallet::skip_associated_types(after_error, self.scope.type_count)?;
-                let (views, after_views) =
-                    Counted::<ViewFunction<'_>>::decode(after_types, self.scope.type_count)?;
-                validate_view_functions(&views, names)?;
-                after_views
+                    pallet::skip_associated_types_unchecked(after_error, self.scope.type_count)?;
+                validate_view_functions_raw(after_types, self.scope.type_count, names)?
             }
         };
         let (index, after_index) = wire::byte(after_views).map_err(decode::malformed)?;
-        let after_docs = wire::skip_strings(after_index).map_err(decode::malformed)?;
-        let rest = pallet::skip_item_deprecation(after_docs, self.scope.version)?;
+        let after_docs = wire::skip_strings_unchecked(after_index).map_err(decode::malformed)?;
+        let rest = pallet::skip_item_deprecation_unchecked(after_docs, self.scope.version)?;
         let record = DirectoryPallet {
             name: NameOffset::try_new(offset, pallet_name).map_err(decode::malformed)?,
             calls_ty,
@@ -163,7 +163,7 @@ impl<'bytes> PalletFill<'_, 'bytes> {
         if !present {
             return Ok(after_flag);
         }
-        let (_, after_prefix) = wire::text(after_flag).map_err(decode::malformed)?;
+        let (_, after_prefix) = wire::bytes(after_flag).map_err(decode::malformed)?;
         let (entry_count, mut rest) = wire::length(after_prefix).map_err(decode::malformed)?;
         let end = self.storage_index.saturating_add(cast::widen_u32_to_usize(entry_count));
         let Some(entries) = self.storage_offsets.get_mut(self.storage_index..end) else {
@@ -171,11 +171,11 @@ impl<'bytes> PalletFill<'_, 'bytes> {
         };
         for entry in entries.iter_mut() {
             let entry_offset = wire::consumed(self.bytes, rest);
-            let (decoded, after_entry) = StorageEntry::decode(rest, self.scope)?;
+            let (entry_name, after_entry) =
+                pallet::decode_storage_entry_name_unchecked(rest, self.scope)?;
             rest = after_entry;
-            *entry = NameOffset::try_new(entry_offset, decoded.name)
-                .map_err(decode::malformed)?
-                .to_wire();
+            *entry =
+                NameOffset::try_new(entry_offset, entry_name).map_err(decode::malformed)?.to_wire();
         }
         self.storage_index = end;
         sort_storage_names(self.bytes, entries)?;
@@ -193,7 +193,7 @@ impl<'bytes> PalletFill<'_, 'bytes> {
         let (constant_count, mut rest) = wire::length(input).map_err(decode::malformed)?;
         names.reset();
         for _ in 0..constant_count {
-            let (constant, after_constant) = Constant::decode(rest, self.scope)?;
+            let (constant, after_constant) = pallet::decode_constant_unchecked(rest, self.scope)?;
             rest = after_constant;
             names.add(constant.name).map_err(decode::malformed)?;
             if pallet_name == configuration::SYSTEM_PALLET {
@@ -266,14 +266,12 @@ pub(crate) fn workspace<'bytes>(
         Version::V16 => rest,
     };
     let runtime_apis_offset = wire::consumed(bytes, rest);
-    let (runtime_apis, rest) = Counted::<RuntimeApi<'_>>::decode(rest, scope)?;
+    let rest = validate_runtime_apis_raw(rest, scope, &mut names)?;
     let (outer, rest) = api::decode_outer_enums(rest, type_count)?;
-    let (custom, rest) = Counted::<CustomValueMetadata<'_>>::decode(rest, type_count)?;
+    let rest = validate_custom_values_raw(rest, type_count, &mut names)?;
     validate_transaction_extensions(bytes, &extrinsic, &mut names, layout.extension_offsets)?;
-    validate_runtime_apis(&runtime_apis, &mut names)?;
     let types = CallTypes { offsets: layout.type_offsets, summaries: layout.summaries };
     validate_call_mapping(bytes, &types, layout.pallets, &extrinsic, outer.call)?;
-    validate_custom_values(&custom, &mut names)?;
     Ok(Filled {
         extrinsic,
         version: constants.version,
@@ -302,7 +300,8 @@ fn registry_tables<'bytes>(
     Ok(rest)
 }
 
-/// Decodes one type of the registry and writes its tables.
+/// Decodes one type of the registry and writes its tables without re-validating UTF-8 already
+/// verified in pass 1.
 fn type_entry<'bytes>(
     bytes: &'bytes [u8],
     input: &'bytes [u8],
@@ -311,37 +310,18 @@ fn type_entry<'bytes>(
     written: &mut Written,
 ) -> Result<&'bytes [u8], DecodeError> {
     let entry_offset = wire::consumed(bytes, input);
-    let (header, after_header) = portable::decode_header(input).map_err(decode::malformed)?;
-    let after_params =
-        portable::skip_type_params(after_header, type_count).map_err(decode::malformed)?;
+    let (type_id, after_header) =
+        portable::decode_header_unchecked(input).map_err(decode::malformed)?;
+    let after_params = portable::skip_type_params_unchecked(after_header, type_count)
+        .map_err(decode::malformed)?;
     let definition_offset = wire::consumed(bytes, after_params);
-    let index = header.type_id.index();
+    let index = type_id.index();
     let Some(slot) = tables.type_offsets.get(index) else { return Err(DecodeError::Malformed) };
     if TypeOffset::from_wire(*slot).entry_offset != TypeOffset::UNSET.entry_offset {
         return Err(DecodeError::Malformed);
     }
-    let records = tables.variant_records.get_mut(written.records..).unwrap_or(&mut []);
-    let indexing = VariantIndexing { names: &mut *tables.names, records };
-    let (decoded, after_definition) =
-        portable::decode_type_def(after_params, type_count, Some(indexing))
-            .map_err(decode::definition)?;
-    let type_def = decoded.type_def();
-    let child_start = u32::try_from(written.children).map_err(rejected)?;
-    let mut summary = TypeSummary::new(&type_def, child_start);
-    match type_def {
-        TypeDef::Composite(fields) => write_fields(bytes, &fields, tables.children, written)?,
-        TypeDef::Tuple(items) => write_items(&items, tables.children, written)?,
-        TypeDef::Variant(variants) => {
-            summary.data1 = u32::try_from(written.records).map_err(rejected)?;
-            summary.data2 = written.variant_children;
-            write_variant_children(bytes, variants.len(), type_count, tables, written)?;
-        }
-        TypeDef::Sequence(_)
-        | TypeDef::Array { len: _, ty: _ }
-        | TypeDef::Primitive(_)
-        | TypeDef::Compact(_)
-        | TypeDef::BitSequence(_) => {}
-    }
+    let (summary, after_definition) =
+        decode_type_def_for(bytes, after_params, type_count, tables, written)?;
     let offset = TypeOffset {
         entry_offset: u32::try_from(entry_offset).map_err(rejected)?,
         definition_offset: u32::try_from(definition_offset).map_err(rejected)?,
@@ -352,34 +332,100 @@ fn type_entry<'bytes>(
     wire::skip_strings_unchecked(after_definition).map_err(decode::malformed)
 }
 
-/// Writes one child record per field of a composite.
-fn write_fields(
-    bytes: &[u8],
-    fields: &Fields<'_>,
-    children: &mut [[u8; table::TYPE_CHILD_BYTES]],
+/// Decodes one type definition body during pass 2, writing composite/tuple children and variant
+/// tables directly in a single pass.
+fn decode_type_def_for<'bytes>(
+    bytes: &'bytes [u8],
+    input: &'bytes [u8],
+    type_count: u32,
+    tables: &mut RegistryTables<'_, '_, '_>,
     written: &mut Written,
-) -> Result<(), DecodeError> {
-    for field in fields {
-        let child = TypeChild::field(bytes, &field.map_err(decode::malformed)?)
+) -> Result<(TypeSummary, &'bytes [u8]), DecodeError> {
+    let (kind_index, rest) = wire::byte(input).map_err(decode::malformed)?;
+    let Some(kind) = TypeKind::try_from_index(kind_index) else {
+        return Err(DecodeError::UnknownTypeDef { index: kind_index });
+    };
+    match kind {
+        TypeKind::Composite => {
+            let child_start = u32::try_from(written.children).map_err(rejected)?;
+            let (fields, after) = field::decode_fields_for_fill(
+                rest,
+                type_count,
+                tables.names,
+                Some((tables.children, &mut written.children)),
+            )
             .map_err(decode::malformed)?;
-        put(child.to_wire(), written.children, children)?;
-        written.children = written.children.saturating_add(1);
+            Ok((unvisited_summary(kind, fields.len(), child_start, 0), after))
+        }
+        TypeKind::Variant => {
+            let records = tables.variant_records.get_mut(written.records..).unwrap_or(&mut []);
+            let indexing = VariantIndexing { names: &mut *tables.names, records };
+            let (count, after) = variant::decode_variants_for_fill(rest, type_count, indexing)
+                .map_err(decode::malformed)?;
+            let record_start = u32::try_from(written.records).map_err(rejected)?;
+            let child_start = written.variant_children;
+            write_variant_children(bytes, count, type_count, tables, written)?;
+            Ok((unvisited_summary(kind, count, record_start, child_start), after))
+        }
+        TypeKind::Sequence | TypeKind::Compact => {
+            let (ty, after) = wire::type_id(rest, type_count).map_err(decode::malformed)?;
+            Ok((unvisited_summary(kind, ty.get(), 0, 0), after))
+        }
+        TypeKind::Array => {
+            let (len, after_len) = wire::word(rest).map_err(decode::malformed)?;
+            let (ty, after) = wire::type_id(after_len, type_count).map_err(decode::malformed)?;
+            Ok((unvisited_summary(kind, len, ty.get(), 0), after))
+        }
+        TypeKind::Tuple => {
+            let child_start = u32::try_from(written.children).map_err(rejected)?;
+            let (count, after) = write_tuple_items(rest, type_count, tables.children, written)?;
+            Ok((unvisited_summary(kind, count, child_start, 0), after))
+        }
+        TypeKind::Primitive => {
+            let (prim_index, after) = wire::byte(rest).map_err(decode::malformed)?;
+            let Some(primitive) = Primitive::try_from_index(prim_index) else {
+                return Err(DecodeError::Malformed);
+            };
+            Ok((unvisited_summary(kind, u32::from(primitive.code()), 0, 0), after))
+        }
+        TypeKind::BitSequence => {
+            let (store_type, after_store) =
+                wire::type_id(rest, type_count).map_err(decode::malformed)?;
+            let (order_type, after) =
+                wire::type_id(after_store, type_count).map_err(decode::malformed)?;
+            Ok((unvisited_summary(kind, store_type.get(), order_type.get(), 0), after))
+        }
     }
-    Ok(())
 }
 
-/// Writes one child record per item of a tuple.
-fn write_items(
-    items: &TypeIds<'_>,
+/// Builds an initial unvisited [`TypeSummary`] from its kind and data slots.
+const fn unvisited_summary(kind: TypeKind, data0: u32, data1: u32, data2: usize) -> TypeSummary {
+    TypeSummary {
+        data0,
+        data1,
+        data2,
+        kind,
+        fixed_depth: 0,
+        fixed_state: SizeClass::Unvisited,
+        accessible: 0,
+    }
+}
+
+/// Decodes a tuple's type ids and writes one child record per item in a single pass.
+fn write_tuple_items<'input>(
+    input: &'input [u8],
+    type_count: u32,
     children: &mut [[u8; table::TYPE_CHILD_BYTES]],
     written: &mut Written,
-) -> Result<(), DecodeError> {
-    for item in items {
-        let child = TypeChild::item(item.map_err(decode::malformed)?);
-        put(child.to_wire(), written.children, children)?;
+) -> Result<(u32, &'input [u8]), DecodeError> {
+    let (count, mut rest) = wire::length(input).map_err(decode::malformed)?;
+    for _ in 0..count {
+        let (item, after) = wire::type_id(rest, type_count).map_err(decode::malformed)?;
+        rest = after;
+        put(TypeChild::item(item).to_wire(), written.children, children)?;
         written.children = written.children.saturating_add(1);
     }
-    Ok(())
+    Ok((count, rest))
 }
 
 /// Writes the field types of the `count` variant records the enum just indexed.
@@ -401,7 +447,7 @@ fn write_variant_children(
         let (field_count, mut rest) = wire::length(after_name).map_err(decode::malformed)?;
         for _ in 0..field_count {
             let (found, after_field) =
-                field::decode_cursor(rest, type_count).map_err(decode::malformed)?;
+                field::decode_unchecked(rest, type_count).map_err(decode::malformed)?;
             rest = after_field;
             put(found.ty.get().to_le_bytes(), written.variant_children, tables.variant_children)?;
             written.variant_children = written.variant_children.saturating_add(1);
@@ -441,7 +487,7 @@ pub(crate) fn pallets<'bytes>(
         let record = DirectoryPallet::from_wire(&item);
         let offset = cast::widen_u32_to_usize(record.name.byte_offset);
         let Some(name_input) = bytes.get(offset..) else { return Err(DecodeError::Malformed) };
-        let (pallet_name, _) = wire::text(name_input).map_err(decode::malformed)?;
+        let (pallet_name, _) = wire::bytes(name_input).map_err(decode::malformed)?;
         names.add_hashed(pallet_name, record.name.name_hash).map_err(decode::malformed)?;
     }
     names.finish().map_err(decode::malformed)?;
@@ -582,11 +628,12 @@ pub(crate) fn validate_transaction_extensions(
     let mut rest = versions.bytes;
     let words = names.words();
     let Some(seen) = words.get_mut(..offsets.len()) else { return Err(DecodeError::Malformed) };
+    seen.fill([0; table::EXTENSION_OFFSET_BYTES]);
     for _ in 0..versions.count {
-        let (_, after) = wire::byte(rest).map_err(decode::malformed)?;
+        let (version, after) = wire::byte(rest).map_err(decode::malformed)?;
         let (indexes, after) = extrinsic::decode_compact_indexes(after)?;
         rest = after;
-        validate_extension_indexes(&indexes, seen)?;
+        validate_extension_indexes(&indexes, seen, u32::from(version).saturating_add(1))?;
     }
     if !rest.is_empty() {
         return Err(DecodeError::Malformed);
@@ -606,109 +653,263 @@ pub(crate) fn validate_transaction_extensions(
     Ok(())
 }
 
-/// Requires `indexes` to name distinct extensions below `seen.len()`; `seen` is scratch.
+/// Requires `indexes` to name distinct extensions below `seen.len()`; `seen` is scratch stamped
+/// with `stamp` (which must differ from every prior version's stamp and from zero).
 pub(crate) fn validate_extension_indexes(
     indexes: &CompactIndexes<'_>,
     seen: &mut [[u8; table::EXTENSION_OFFSET_BYTES]],
+    stamp: u32,
 ) -> Result<(), DecodeError> {
-    seen.fill([0; table::EXTENSION_OFFSET_BYTES]);
+    let marker = stamp.to_le_bytes();
     for index in indexes.iter() {
         let index = cast::widen_u32_to_usize(index.map_err(decode::malformed)?);
         let Some(mark) = seen.get_mut(index) else { return Err(DecodeError::Malformed) };
-        if *mark != [0; table::EXTENSION_OFFSET_BYTES] {
+        if *mark == marker {
             return Err(DecodeError::Malformed);
         }
-        *mark = 1_u32.to_le_bytes();
+        *mark = marker;
     }
     Ok(())
 }
 
-/// Checks that runtime API names, each API's method names and each method's parameter names are
-/// distinct.
-pub(crate) fn validate_runtime_apis<'bytes>(
-    apis: &Counted<'bytes, RuntimeApi<'bytes>>,
+/// Decodes and validates runtime APIs, their methods and method parameter names during pass 2
+/// without re-validating UTF-8 already checked in pass 1.
+fn validate_runtime_apis_raw<'input>(
+    input: &'input [u8],
+    scope: Scope,
     names: &mut NameScratch<'_, '_>,
-) -> Result<(), DecodeError> {
+) -> Result<&'input [u8], DecodeError> {
+    let (api_count, start) = wire::length(input).map_err(decode::malformed)?;
+    let end = validate_runtime_api_entries(start, api_count, scope, names)?;
+    Ok(end)
+}
+
+/// Validates runtime API names, method names, and parameter names for `api_count` APIs starting
+/// at `start`, returning the slice immediately after them.
+fn validate_runtime_api_entries<'bytes>(
+    start: &'bytes [u8],
+    api_count: u32,
+    scope: Scope,
+    names: &mut NameScratch<'_, '_>,
+) -> Result<&'bytes [u8], DecodeError> {
+    let mut rest = start;
+    let mut any_methods = false;
     names.reset();
-    for runtime_api in apis {
-        names.add(runtime_api.map_err(decode::malformed)?.name).map_err(decode::malformed)?;
+    for _ in 0..api_count {
+        let (api_name, after_name) = wire::bytes(rest).map_err(decode::malformed)?;
+        names.add(api_name).map_err(decode::malformed)?;
+        let (method_count, mut after_methods) =
+            wire::length(after_name).map_err(decode::malformed)?;
+        if method_count != 0 {
+            any_methods = true;
+        }
+        for _ in 0..method_count {
+            after_methods = skip_runtime_api_method_unchecked(after_methods, scope)?;
+        }
+        rest = api::skip_api_tail_unchecked(after_methods, scope)?;
     }
     names.finish().map_err(decode::malformed)?;
-    for runtime_api in apis {
-        let runtime_api = runtime_api.map_err(decode::malformed)?;
-        names.reset();
-        for method in &runtime_api.methods {
-            names.add(method.map_err(decode::malformed)?.name).map_err(decode::malformed)?;
-        }
-        names.finish().map_err(decode::malformed)?;
-        for method in &runtime_api.methods {
-            validate_method_params(&method.map_err(decode::malformed)?.params, names)?;
-        }
+    if !any_methods {
+        return Ok(rest);
     }
-    Ok(())
+    let mut scan = start;
+    for _ in 0..api_count {
+        let (_, after_name) = wire::bytes(scan).map_err(decode::malformed)?;
+        let after_methods = validate_api_methods_unchecked(after_name, scope, names)?;
+        scan = api::skip_api_tail_unchecked(after_methods, scope)?;
+    }
+    Ok(rest)
 }
 
-/// Checks that a method's parameter names are distinct.
-pub(crate) fn validate_method_params<'bytes>(
-    params: &Counted<'bytes, MethodParam<'bytes>>,
+/// Checks distinct method names and per-method parameter names for one runtime API.
+fn validate_api_methods_unchecked<'input>(
+    input: &'input [u8],
+    scope: Scope,
     names: &mut NameScratch<'_, '_>,
-) -> Result<(), DecodeError> {
+) -> Result<&'input [u8], DecodeError> {
+    let (method_count, start) = wire::length(input).map_err(decode::malformed)?;
+    let mut rest = start;
+    let mut any_multi_param = false;
     names.reset();
-    for param in params {
-        names.add(param.map_err(decode::malformed)?.name).map_err(decode::malformed)?;
-    }
-    names.finish().map_err(decode::malformed)
-}
-
-/// Checks that a pallet's view function names and each function's parameter names are distinct.
-fn validate_view_functions<'bytes>(
-    views: &Counted<'bytes, ViewFunction<'bytes>>,
-    names: &mut NameScratch<'_, '_>,
-) -> Result<(), DecodeError> {
-    names.reset();
-    for view in views {
-        names.add(view.map_err(decode::malformed)?.name).map_err(decode::malformed)?;
+    for _ in 0..method_count {
+        let (method_name, after_name) = wire::bytes(rest).map_err(decode::malformed)?;
+        names.add(method_name).map_err(decode::malformed)?;
+        let (param_count, after_params) = skip_params_unchecked(after_name, scope.type_count)?;
+        if param_count >= 2 {
+            any_multi_param = true;
+        }
+        rest = skip_method_tail_unchecked(after_params, scope)?;
     }
     names.finish().map_err(decode::malformed)?;
-    for view in views {
-        validate_method_params(&view.map_err(decode::malformed)?.params, names)?;
+    if !any_multi_param {
+        return Ok(rest);
     }
-    Ok(())
+    let mut scan = start;
+    for _ in 0..method_count {
+        let (_, after_name) = wire::bytes(scan).map_err(decode::malformed)?;
+        let after_params = validate_params_unchecked(after_name, scope.type_count, names)?;
+        scan = skip_method_tail_unchecked(after_params, scope)?;
+    }
+    Ok(rest)
 }
 
-/// Checks that custom value keys are distinct.
-pub(crate) fn validate_custom_values<'bytes>(
-    custom: &Counted<'bytes, CustomValueMetadata<'bytes>>,
+/// Skips one runtime API method without re-validating UTF-8.
+fn skip_runtime_api_method_unchecked(input: &[u8], scope: Scope) -> Result<&[u8], DecodeError> {
+    let (_, after_name) = wire::bytes(input).map_err(decode::malformed)?;
+    let (_, after_params) = skip_params_unchecked(after_name, scope.type_count)?;
+    skip_method_tail_unchecked(after_params, scope)
+}
+
+/// Skips the output type, docs and deprecation of one runtime API method without re-validating UTF-8.
+fn skip_method_tail_unchecked(input: &[u8], scope: Scope) -> Result<&[u8], DecodeError> {
+    let (_, after_output) = wire::type_id(input, scope.type_count).map_err(decode::malformed)?;
+    let after_docs = wire::skip_strings_unchecked(after_output).map_err(decode::malformed)?;
+    pallet::skip_item_deprecation_unchecked(after_docs, scope.version)
+}
+
+/// Skips counted method parameters without re-validating UTF-8 and returns their count.
+fn skip_params_unchecked(input: &[u8], type_count: u32) -> Result<(u32, &[u8]), DecodeError> {
+    let (count, mut rest) = wire::length(input).map_err(decode::malformed)?;
+    for _ in 0..count {
+        (_, rest) = wire::bytes(rest).map_err(decode::malformed)?;
+        (_, rest) = wire::type_id(rest, type_count).map_err(decode::malformed)?;
+    }
+    Ok((count, rest))
+}
+
+/// Checks that counted method parameters have distinct names without re-validating UTF-8.
+fn validate_params_unchecked<'input>(
+    input: &'input [u8],
+    type_count: u32,
     names: &mut NameScratch<'_, '_>,
-) -> Result<(), DecodeError> {
-    names.reset();
-    for value in custom {
-        names.add(value.map_err(decode::malformed)?.key).map_err(decode::malformed)?;
+) -> Result<&'input [u8], DecodeError> {
+    let (count, mut rest) = wire::length(input).map_err(decode::malformed)?;
+    if count < 2 {
+        for _ in 0..count {
+            (_, rest) = wire::bytes(rest).map_err(decode::malformed)?;
+            (_, rest) = wire::type_id(rest, type_count).map_err(decode::malformed)?;
+        }
+        return Ok(rest);
     }
-    names.finish().map_err(decode::malformed)
+    names.reset();
+    for _ in 0..count {
+        let (param_name, after_name) = wire::bytes(rest).map_err(decode::malformed)?;
+        let (_, after_ty) = wire::type_id(after_name, type_count).map_err(decode::malformed)?;
+        names.add(param_name).map_err(decode::malformed)?;
+        rest = after_ty;
+    }
+    names.finish().map_err(decode::malformed)?;
+    Ok(rest)
 }
 
-/// Sorts the storage entries of one pallet by name hash and rejects a repeated name.
+/// Decodes and validates a pallet's view functions and their parameter names during pass 2 without
+/// re-validating UTF-8 already checked in pass 1.
+fn validate_view_functions_raw<'input>(
+    input: &'input [u8],
+    type_count: u32,
+    names: &mut NameScratch<'_, '_>,
+) -> Result<&'input [u8], DecodeError> {
+    let (count, start) = wire::length(input).map_err(decode::malformed)?;
+    validate_view_function_entries(start, count, type_count, names)
+}
+
+/// Validates `count` view functions starting at `start` without re-validating UTF-8.
+fn validate_view_function_entries<'bytes>(
+    start: &'bytes [u8],
+    count: u32,
+    type_count: u32,
+    names: &mut NameScratch<'_, '_>,
+) -> Result<&'bytes [u8], DecodeError> {
+    let mut rest = start;
+    let mut any_multi_param = false;
+    names.reset();
+    for _ in 0..count {
+        let (_, after_id) = wire::take(rest, pallet::QUERY_ID_BYTES).map_err(decode::malformed)?;
+        let (name, after_name) = wire::bytes(after_id).map_err(decode::malformed)?;
+        names.add(name).map_err(decode::malformed)?;
+        let (param_count, after_params) = skip_params_unchecked(after_name, type_count)?;
+        if param_count >= 2 {
+            any_multi_param = true;
+        }
+        let (_, after_output) =
+            wire::type_id(after_params, type_count).map_err(decode::malformed)?;
+        let after_docs = wire::skip_strings_unchecked(after_output).map_err(decode::malformed)?;
+        rest = pallet::skip_item_deprecation_unchecked(after_docs, Version::V16)?;
+    }
+    names.finish().map_err(decode::malformed)?;
+    if !any_multi_param {
+        return Ok(rest);
+    }
+    let mut scan = start;
+    for _ in 0..count {
+        let (_, after_id) = wire::take(scan, pallet::QUERY_ID_BYTES).map_err(decode::malformed)?;
+        let (_, after_name) = wire::bytes(after_id).map_err(decode::malformed)?;
+        let after_params = validate_params_unchecked(after_name, type_count, names)?;
+        let (_, after_output) =
+            wire::type_id(after_params, type_count).map_err(decode::malformed)?;
+        let after_docs = wire::skip_strings_unchecked(after_output).map_err(decode::malformed)?;
+        scan = pallet::skip_item_deprecation_unchecked(after_docs, Version::V16)?;
+    }
+    Ok(rest)
+}
+
+/// Decodes and validates custom value keys in a single pass without re-validating UTF-8.
+fn validate_custom_values_raw<'input>(
+    input: &'input [u8],
+    type_count: u32,
+    names: &mut NameScratch<'_, '_>,
+) -> Result<&'input [u8], DecodeError> {
+    let (count, mut rest) = wire::length(input).map_err(decode::malformed)?;
+    names.reset();
+    for _ in 0..count {
+        let (key, after_key) = wire::bytes(rest).map_err(decode::malformed)?;
+        let (_, after_ty) = wire::type_id(after_key, type_count).map_err(decode::malformed)?;
+        let (_, after_value) = wire::bytes(after_ty).map_err(decode::malformed)?;
+        names.add(key).map_err(decode::malformed)?;
+        rest = after_value;
+    }
+    names.finish().map_err(decode::malformed)?;
+    Ok(rest)
+}
+
+/// Sorts the storage entries of one pallet by `(name_hash, byte_offset)` and rejects a repeated
+/// name in O(N log N) worst-case time even under full hash collisions.
 fn sort_storage_names(
     bytes: &[u8],
     entries: &mut [[u8; table::NAME_OFFSET_BYTES]],
 ) -> Result<(), DecodeError> {
     name::heap_sort(entries, NameOffset::sort_key);
-    let mut run_start: usize = 0;
-    let mut previous_hash = None;
-    for (index, &record) in entries.iter().enumerate() {
-        let current = NameOffset::from_wire(record);
-        if previous_hash.is_some_and(|hash| hash != current.name_hash) {
-            run_start = index;
+    let mut start: usize = 0;
+    // Bound: each pass advances `start` by at least 1 until `entries.len()`.
+    while let Some(&first) = entries.get(start) {
+        let run_hash = NameOffset::from_wire(first).name_hash;
+        let mut end = start.saturating_add(1);
+        // Bound: each pass advances `end` by 1 until `entries.len()`.
+        while entries
+            .get(end)
+            .is_some_and(|&record| NameOffset::from_wire(record).name_hash == run_hash)
+        {
+            end = end.saturating_add(1);
         }
-        previous_hash = Some(current.name_hash);
-        let current_name = storage_name_at(bytes, current.byte_offset)?;
-        let Some(run) = entries.get(run_start..index) else { return Err(DecodeError::Malformed) };
-        for &prior in run {
-            if storage_name_at(bytes, NameOffset::from_wire(prior).byte_offset)? == current_name {
+        if end.saturating_sub(start) < 2 {
+            start = end;
+            continue;
+        }
+        let Some(run) = entries.get_mut(start..end) else { return Err(DecodeError::Malformed) };
+        name::heap_sort_by(run, |left, right| {
+            let left_name = storage_name_at(bytes, NameOffset::from_wire(left).byte_offset)?;
+            let right_name = storage_name_at(bytes, NameOffset::from_wire(right).byte_offset)?;
+            Ok(left_name.cmp(right_name))
+        })?;
+        for &[left, right] in run.array_windows::<2>() {
+            if storage_name_at(bytes, NameOffset::from_wire(left).byte_offset)?
+                == storage_name_at(bytes, NameOffset::from_wire(right).byte_offset)?
+            {
                 return Err(DecodeError::Malformed);
             }
         }
+        name::heap_sort(run, |record| u64::from(NameOffset::from_wire(record).byte_offset));
+        start = end;
     }
     Ok(())
 }
@@ -746,6 +947,60 @@ mod tests {
     use alloc::vec::Vec;
 
     use super::*;
+    use crate::decode::api::{CustomValueMetadata, RuntimeApi};
+    use crate::decode::pallet::{MethodParam, StorageEntry, ViewFunction};
+    use crate::registry::sequence::Element as _;
+
+    fn validate_runtime_apis<'bytes>(
+        apis: &Counted<'bytes, RuntimeApi<'bytes>>,
+        names: &mut NameScratch<'_, '_>,
+    ) -> Result<(), DecodeError> {
+        let _: &[u8] =
+            validate_runtime_api_entries(apis.bytes(), apis.len(), apis.context(), names)?;
+        Ok(())
+    }
+
+    fn validate_method_params<'bytes>(
+        params: &Counted<'bytes, MethodParam<'bytes>>,
+        names: &mut NameScratch<'_, '_>,
+    ) -> Result<(), DecodeError> {
+        names.reset();
+        let mut rest = params.bytes();
+        for _ in 0..params.len() {
+            let (param_name, after_name) = wire::bytes(rest).map_err(decode::malformed)?;
+            let (_, after_ty) =
+                wire::type_id(after_name, params.context()).map_err(decode::malformed)?;
+            names.add(param_name).map_err(decode::malformed)?;
+            rest = after_ty;
+        }
+        names.finish().map_err(decode::malformed)
+    }
+
+    fn validate_view_functions<'bytes>(
+        views: &Counted<'bytes, ViewFunction<'bytes>>,
+        names: &mut NameScratch<'_, '_>,
+    ) -> Result<(), DecodeError> {
+        let _: &[u8] =
+            validate_view_function_entries(views.bytes(), views.len(), views.context(), names)?;
+        Ok(())
+    }
+
+    fn validate_custom_values<'bytes>(
+        custom: &Counted<'bytes, CustomValueMetadata<'bytes>>,
+        names: &mut NameScratch<'_, '_>,
+    ) -> Result<(), DecodeError> {
+        names.reset();
+        let mut rest = custom.bytes();
+        for _ in 0..custom.len() {
+            let (key, after_key) = wire::bytes(rest).map_err(decode::malformed)?;
+            let (_, after_ty) =
+                wire::type_id(after_key, custom.context()).map_err(decode::malformed)?;
+            let (_, after_value) = wire::bytes(after_ty).map_err(decode::malformed)?;
+            names.add(key).map_err(decode::malformed)?;
+            rest = after_value;
+        }
+        names.finish().map_err(decode::malformed)
+    }
 
     /// Appends one synthetic view function encoding to `output`.
     fn push_view(output: &mut Vec<u8>, name: &[u8], params: &[&[u8]]) {
@@ -862,16 +1117,27 @@ mod tests {
             extrinsic::decode_extension_versions(&[8, 0, 4, 4, 1, 4, 0]).unwrap();
         assert_eq!(rest, &[]);
         let mut seen = [[0_u8; table::EXTENSION_OFFSET_BYTES]; 1];
-        let (_, first) = wire::byte(versions.bytes).unwrap();
+        let (first_version, first) = wire::byte(versions.bytes).unwrap();
         let (first_indexes, after_first) = extrinsic::decode_compact_indexes(first).unwrap();
         assert_eq!(
-            validate_extension_indexes(&first_indexes, &mut seen),
+            validate_extension_indexes(
+                &first_indexes,
+                &mut seen,
+                u32::from(first_version).saturating_add(1),
+            ),
             Err(DecodeError::Malformed)
         );
-        let (_, second) = wire::byte(after_first).unwrap();
+        let (second_version, second) = wire::byte(after_first).unwrap();
         let (second_indexes, after_second) = extrinsic::decode_compact_indexes(second).unwrap();
         assert_eq!(after_second, &[]);
-        assert_eq!(validate_extension_indexes(&second_indexes, &mut seen), Ok(()));
+        assert_eq!(
+            validate_extension_indexes(
+                &second_indexes,
+                &mut seen,
+                u32::from(second_version).saturating_add(1),
+            ),
+            Ok(())
+        );
     }
 
     #[test]
@@ -887,7 +1153,8 @@ mod tests {
             let (sequence, rest) = extrinsic::decode_compact_indexes(&encoded[..len]).unwrap();
             assert_eq!(rest, &[]);
             let expected = if case == 0 { Ok(()) } else { Err(DecodeError::Malformed) };
-            assert_eq!(validate_extension_indexes(&sequence, &mut seen), expected);
+            let stamp = u32::try_from(case).unwrap().saturating_add(1);
+            assert_eq!(validate_extension_indexes(&sequence, &mut seen, stamp), expected);
         }
     }
 

@@ -12,7 +12,7 @@ use crate::encoder::cursor::progress::Progress;
 use crate::encoder::position::{Position, Push};
 use crate::encoder::source::{self, Fields, SourceKind, Target, TypeSource};
 use crate::encoder::{self, EncodeError, Input};
-use crate::registry::{Primitive, TypeDef, TypeId};
+use crate::registry::{Primitive, TypeId, TypeKind};
 use crate::value::{BitSequenceInput, Compact, Scalar, walk};
 use crate::{cast, storage};
 
@@ -25,6 +25,63 @@ const FIRST_FIELD_STAGING_RESERVE: usize =
 
 /// Bytes staged before each later part of a storage key: room for its digest.
 const LATER_FIELD_STAGING_RESERVE: usize = storage::MAX_STORAGE_DIGEST_BYTES;
+
+/// A caller-owned output buffer written only over the byte ranges each encoder step commits.
+pub trait Output {
+    /// Total capacity of the buffer in bytes; zero measures without writing.
+    fn capacity(&self) -> usize;
+
+    /// Borrows a previously written range `start..end` for reading.
+    fn read_range(&self, start: usize, end: usize) -> Option<&[u8]>;
+
+    /// Prepares `start..end` for writing and returns it as a mutable slice.
+    fn write_range(&mut self, start: usize, end: usize) -> Option<&mut [u8]>;
+
+    /// Copies `bytes` into `offset..offset + bytes.len()` and returns the end offset.
+    fn copy_at(&mut self, bytes: &[u8], offset: usize) -> Result<usize, EncodeError> {
+        let end = offset.checked_add(bytes.len()).ok_or(EncodeError::LengthOverflow)?;
+        let Some(slot) = self.write_range(offset, end) else {
+            return Err(EncodeError::LengthOverflow);
+        };
+        // reason: `slot` was cut to the length of `bytes` just above.
+        for (byte, &source) in slot.iter_mut().zip(bytes) {
+            *byte = source;
+        }
+        Ok(end)
+    }
+
+    /// Moves `len` previously written bytes at `source` down to `destination` and returns
+    /// `destination + len`.
+    fn move_down(
+        &mut self,
+        source: usize,
+        destination: usize,
+        len: usize,
+    ) -> Result<usize, EncodeError>;
+}
+
+impl Output for [u8] {
+    fn capacity(&self) -> usize {
+        self.len()
+    }
+
+    fn read_range(&self, start: usize, end: usize) -> Option<&[u8]> {
+        self.get(start..end)
+    }
+
+    fn write_range(&mut self, start: usize, end: usize) -> Option<&mut [u8]> {
+        self.get_mut(start..end)
+    }
+
+    fn move_down(
+        &mut self,
+        source: usize,
+        destination: usize,
+        len: usize,
+    ) -> Result<usize, EncodeError> {
+        encoder::move_down(source, destination, len, self)
+    }
+}
 
 /// The field that follows a completed one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,9 +154,9 @@ impl Header {
         self.output_len != 0 && self.output_len < required
     }
 
-    /// Requires `output` to be the output the cursor was made for, and returns its length.
-    const fn check_output(&self, output: &[u8]) -> Result<usize, EncodeError> {
-        if output.len() != self.output_len {
+    /// Requires `output_len` to match the output length the cursor was made for, and returns it.
+    const fn check_output(&self, output_len: usize) -> Result<usize, EncodeError> {
+        if output_len != self.output_len {
             return Err(EncodeError::InvalidCursor);
         }
         Ok(self.output_len)
@@ -129,6 +186,15 @@ impl Header {
     }
 }
 
+/// Whether an encoder step must validate state before reading.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Trust {
+    /// State came from caller bytes (`Progress::*_in_place` or unvalidated `resume`).
+    Unverified,
+    /// State was constructed and maintained exclusively by [`EncoderCursor`].
+    Trusted,
+}
+
 /// Read-only view of an encoder whose aggregate stack stays in place.
 pub(crate) struct ActiveRef<'view, 'metadata, 'opened, 'position, 'header> {
     /// The metadata.
@@ -137,6 +203,8 @@ pub(crate) struct ActiveRef<'view, 'metadata, 'opened, 'position, 'header> {
     pub position: &'position Position,
     /// The scalar encoder state, borrowed in place.
     pub header: &'header Header,
+    /// Whether `position` and `header` are already validated for `metadata`.
+    pub trust: Trust,
 }
 
 /// Mutable view of an encoder whose aggregate stack stays in place.
@@ -147,6 +215,8 @@ pub(crate) struct Active<'view, 'metadata, 'opened, 'position, 'header> {
     pub position: &'position mut Position,
     /// The scalar encoder state, mutated in place.
     pub header: &'header mut Header,
+    /// Whether `position` and `header` are already validated for `metadata`.
+    pub trust: Trust,
 }
 
 /// Where a completed storage key part goes.
@@ -162,7 +232,7 @@ struct StorageField {
 
 /// A cursor that encodes the values a metadata type, call, storage key or parameter list
 /// directs, in pre-order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy)]
 pub struct EncoderCursor<'metadata> {
     /// The metadata.
     metadata: &'metadata Metadata<'metadata>,
@@ -184,7 +254,27 @@ pub struct EncoderCursor<'metadata> {
     final_written: usize,
     /// Where the staged storage key part starts.
     field_start: usize,
+    /// Whether this cursor's state is already validated for `metadata`.
+    trust: Trust,
 }
+
+impl PartialEq for EncoderCursor<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        let same_context = self.metadata == other.metadata
+            && self.output_len == other.output_len
+            && self.position == other.position;
+        let same_target = self.target == other.target && self.type_source == other.type_source;
+        let same_fields = same_target
+            && self.field_index == other.field_index
+            && self.field_count == other.field_count;
+        let same_offsets = self.cursor_offset == other.cursor_offset
+            && self.final_written == other.final_written
+            && self.field_start == other.field_start;
+        same_context && same_fields && same_offsets
+    }
+}
+
+impl Eq for EncoderCursor<'_> {}
 
 impl<'metadata> EncoderCursor<'metadata> {
     /// Returns a cursor that encodes one value of `type_id` to an output of `output_len`
@@ -194,6 +284,7 @@ impl<'metadata> EncoderCursor<'metadata> {
         type_id: TypeId,
         output_len: usize,
     ) -> Self {
+        let trust = if metadata.has_type(type_id) { Trust::Trusted } else { Trust::Unverified };
         Self {
             metadata,
             output_len,
@@ -205,6 +296,7 @@ impl<'metadata> EncoderCursor<'metadata> {
             cursor_offset: 0,
             final_written: 0,
             field_start: 0,
+            trust,
         }
     }
 
@@ -277,14 +369,16 @@ impl<'metadata> EncoderCursor<'metadata> {
     pub fn expected_type(&self) -> Result<Option<TypeId>, EncodeError> {
         let header = self.header();
         let view = self.metadata.view();
-        ActiveRef { metadata: &view, position: &self.position, header: &header }.expected_type()
+        ActiveRef { metadata: &view, position: &self.position, header: &header, trust: self.trust }
+            .expected_type()
     }
 
     /// Returns whether every field is complete.
     pub fn done(&self) -> Result<bool, EncodeError> {
         let header = self.header();
         let view = self.metadata.view();
-        ActiveRef { metadata: &view, position: &self.position, header: &header }.done()
+        ActiveRef { metadata: &view, position: &self.position, header: &header, trust: self.trust }
+            .done()
     }
 
     /// Returns the index of the field the cursor is in, which names the field of a failure.
@@ -296,7 +390,8 @@ impl<'metadata> EncoderCursor<'metadata> {
     pub fn finalize(&self, output: &mut [u8]) -> Result<usize, EncodeError> {
         let header = self.header();
         let view = self.metadata.view();
-        ActiveRef { metadata: &view, position: &self.position, header: &header }.finalize(output)
+        ActiveRef { metadata: &view, position: &self.position, header: &header, trust: self.trust }
+            .finalize(output)
     }
 
     /// Pushes a composite, whose fields follow.
@@ -392,6 +487,7 @@ impl<'metadata> EncoderCursor<'metadata> {
             cursor_offset: header.cursor_offset,
             final_written: header.final_written,
             field_start: header.field_start,
+            trust: Trust::Trusted,
         })
     }
 
@@ -404,10 +500,15 @@ impl<'metadata> EncoderCursor<'metadata> {
     ) -> Result<usize, EncodeError> {
         let mut header = self.header();
         let view = self.metadata.view();
-        let mut active =
-            Active { metadata: &view, position: &mut self.position, header: &mut header };
+        let mut active = Active {
+            metadata: &view,
+            position: &mut self.position,
+            header: &mut header,
+            trust: self.trust,
+        };
         let written = active.push_value(value, sequence_length, output)?;
         self.apply_header(&header);
+        self.trust = Trust::Trusted;
         Ok(written)
     }
 
@@ -420,10 +521,15 @@ impl<'metadata> EncoderCursor<'metadata> {
     ) -> Result<usize, EncodeError> {
         let mut header = self.header();
         let view = self.metadata.view();
-        let mut active =
-            Active { metadata: &view, position: &mut self.position, header: &mut header };
+        let mut active = Active {
+            metadata: &view,
+            position: &mut self.position,
+            header: &mut header,
+            trust: self.trust,
+        };
         let written = active.push_encoded_value(encoded, field, output)?;
         self.apply_header(&header);
+        self.trust = Trust::Trusted;
         Ok(written)
     }
 
@@ -470,8 +576,11 @@ impl ActiveRef<'_, '_, '_, '_, '_> {
     }
 
     /// Completes the encoding and returns its length.
-    pub(crate) fn finalize(&self, output: &mut [u8]) -> Result<usize, EncodeError> {
-        let _: usize = self.header.check_output(output)?;
+    pub(crate) fn finalize<O: Output + ?Sized>(
+        &self,
+        output: &mut O,
+    ) -> Result<usize, EncodeError> {
+        let _: usize = self.header.check_output(output.capacity())?;
         let target = self.validate_state()?;
         if self.header.field_index != self.header.field_count {
             return Err(EncodeError::Incomplete);
@@ -496,7 +605,7 @@ impl ActiveRef<'_, '_, '_, '_, '_> {
                     return Ok(required);
                 }
                 if self.header.output_len != 0 {
-                    let _: usize = encoder::copy_at(query_id, 0, output)?;
+                    let _: usize = output.copy_at(query_id, 0)?;
                 }
             }
         }
@@ -506,7 +615,10 @@ impl ActiveRef<'_, '_, '_, '_, '_> {
     /// Writes the prefix that is the whole key of an entry without parts.
     // reason: keeps the 32-byte storage prefix buffer out of finalize_in_place on Cortex-M33 (PR2).
     #[inline(never)]
-    fn finalize_bare_storage_key(&self, output: &mut [u8]) -> Result<usize, EncodeError> {
+    fn finalize_bare_storage_key<O: Output + ?Sized>(
+        &self,
+        output: &mut O,
+    ) -> Result<usize, EncodeError> {
         if self.header.output_len < storage::PREFIX_BYTES {
             return Ok(storage::PREFIX_BYTES);
         }
@@ -515,6 +627,9 @@ impl ActiveRef<'_, '_, '_, '_, '_> {
 
     /// Checks the state, including the position in the current field.
     fn validate_state(&self) -> Result<&Target, EncodeError> {
+        if self.trust == Trust::Trusted {
+            return Ok(&self.header.target);
+        }
         let target = state::outer(self.metadata, self.position, self.header)?;
         let _: Option<TypeId> = self.position.validate_state(self.metadata)?;
         Ok(target)
@@ -523,34 +638,38 @@ impl ActiveRef<'_, '_, '_, '_, '_> {
 
 impl Active<'_, '_, '_, '_, '_> {
     /// Pushes a typed value in place.
-    pub(crate) fn push_value(
+    pub(crate) fn push_value<O: Output + ?Sized>(
         &mut self,
         value: &Input<'_>,
         sequence_length: usize,
-        output: &mut [u8],
+        output: &mut O,
     ) -> Result<usize, EncodeError> {
-        let _: usize = self.header.check_output(output)?;
-        let target = *state::outer(self.metadata, self.position, self.header)?;
-        let push = self.position.prepare_push(self.metadata, value, sequence_length)?;
+        let _: usize = self.header.check_output(output.capacity())?;
+        let target = if self.trust == Trust::Unverified {
+            *state::outer(self.metadata, self.position, self.header)?
+        } else {
+            self.header.target
+        };
+        let push = self.position.prepare_push(self.metadata, value, sequence_length, self.trust)?;
         match target {
             Target::StorageKey { prefix: _, name: _, hashers: _ } => {
-                self.push_storage(value, push, output)
+                self.push_storage(value, &push, output)
             }
             Target::Generic
             | Target::Call { pallet_index: _, call_index: _ }
             | Target::ApiParams
-            | Target::ViewFunctionParams { query_id: _ } => self.push_plain(value, push, output),
+            | Target::ViewFunctionParams { query_id: _ } => self.push_plain(value, &push, output),
         }
     }
 
     /// Pushes an encoded field in place.
-    pub(crate) fn push_encoded_value(
+    pub(crate) fn push_encoded_value<O: Output + ?Sized>(
         &mut self,
         encoded: &[u8],
         field: EncodedField,
-        output: &mut [u8],
+        output: &mut O,
     ) -> Result<usize, EncodeError> {
-        let _: usize = self.header.check_output(output)?;
+        let _: usize = self.header.check_output(output.capacity())?;
         let target = *self.validate_state()?;
         if !self.position.at_root()? {
             return Err(EncodeError::ExpectedFieldBoundary);
@@ -582,33 +701,35 @@ impl Active<'_, '_, '_, '_, '_> {
 
     /// Requires `type_id` to be an array of `len` `u8`, and returns the element type.
     fn require_byte_array(&self, type_id: TypeId, len: usize) -> Result<TypeId, EncodeError> {
-        let definition = self.metadata.resolve_definition(type_id).map_err(encoder::looked_up)?;
-        let TypeDef::Array { len: array_len, ty } = definition else {
-            return Err(EncodeError::InvalidValue);
-        };
-        if cast::widen_u32_to_usize(array_len) != len {
+        let summary = self.metadata.summary_of(type_id).map_err(encoder::looked_up)?;
+        if summary.kind != TypeKind::Array || cast::widen_u32_to_usize(summary.data0) != len {
             return Err(EncodeError::InvalidValue);
         }
-        let element = self.metadata.resolve_definition(ty).map_err(encoder::looked_up)?;
-        if element != TypeDef::Primitive(Primitive::U8) {
+        if summary.data1 >= self.metadata.type_count() {
+            return Err(EncodeError::Malformed);
+        }
+        let ty = TypeId::new(summary.data1);
+        let element = self.metadata.summary_of(ty).map_err(encoder::looked_up)?;
+        let primitive = u8::try_from(element.data0).ok().and_then(Primitive::try_from_index);
+        if element.kind != TypeKind::Primitive || primitive != Some(Primitive::U8) {
             return Err(EncodeError::InvalidValue);
         }
         Ok(ty)
     }
 
     /// Writes an encoded field of a value, call or parameter list.
-    fn push_plain_encoded(
+    fn push_plain_encoded<O: Output + ?Sized>(
         &mut self,
         encoded: &[u8],
         next: &PreparedAdvance,
-        output: &mut [u8],
+        output: &mut O,
     ) -> Result<usize, EncodeError> {
         let required = self.header.add(self.header.cursor_offset, encoded.len())?;
         if self.header.short(required) {
             return Ok(required);
         }
         if self.header.output_len != 0 {
-            let _: usize = encoder::copy_at(encoded, self.header.cursor_offset, output)?;
+            let _: usize = output.copy_at(encoded, self.header.cursor_offset)?;
         }
         let _: usize = write_call_prefix(self.header, output)?;
         self.position.start(None);
@@ -619,11 +740,11 @@ impl Active<'_, '_, '_, '_, '_> {
     }
 
     /// Stages and hashes an encoded storage key part.
-    fn push_storage_encoded(
+    fn push_storage_encoded<O: Output + ?Sized>(
         &mut self,
         encoded: &[u8],
         next: &PreparedAdvance,
-        output: &mut [u8],
+        output: &mut O,
     ) -> Result<usize, EncodeError> {
         let raw_start =
             self.header.add(self.header.cursor_offset, self.header.staging_reserve())?;
@@ -633,7 +754,7 @@ impl Active<'_, '_, '_, '_, '_> {
         }
         let field = self.prepare_storage_field(required, raw_start)?;
         if self.header.output_len != 0 {
-            let _: usize = encoder::copy_at(encoded, raw_start, output)?;
+            let _: usize = output.copy_at(encoded, raw_start)?;
             let _: usize = self.write_hashed_field(&field, raw_start, required, output)?;
         }
         self.header.field_start = raw_start;
@@ -645,25 +766,24 @@ impl Active<'_, '_, '_, '_, '_> {
     }
 
     /// Writes a typed value of a value, call or parameter list.
-    fn push_plain(
+    fn push_plain<O: Output + ?Sized>(
         &mut self,
         value: &Input<'_>,
-        push: Push,
-        output: &mut [u8],
+        push: &Push,
+        output: &mut O,
     ) -> Result<usize, EncodeError> {
         let start = self.header.cursor_offset;
-        let needed = self.position.encoded_len(self.metadata, value, push)?;
         let next = if self.position.completes_after(self.metadata, push.child_count)? {
             Some(self.prepare_advance()?)
         } else {
             None
         };
-        let required = self.header.add(start, needed)?;
+        let required = self.header.add(start, push.encoded_len)?;
         if self.header.short(required) {
             return Ok(required);
         }
         if self.header.output_len != 0 {
-            let slot = output.get_mut(start..required).ok_or(EncodeError::LengthOverflow)?;
+            let slot = output.write_range(start, required).ok_or(EncodeError::LengthOverflow)?;
             let _: usize = encoder::write(value, push.child_count, slot)?;
         }
         self.position.advance(self.metadata, value, push)?;
@@ -677,22 +797,21 @@ impl Active<'_, '_, '_, '_, '_> {
     }
 
     /// Stages a typed value of a storage key part, and hashes the part once it is complete.
-    fn push_storage(
+    fn push_storage<O: Output + ?Sized>(
         &mut self,
         value: &Input<'_>,
-        push: Push,
-        output: &mut [u8],
+        push: &Push,
+        output: &mut O,
     ) -> Result<usize, EncodeError> {
         let at_root = self.position.at_root()?;
         let reserve = if at_root { self.header.staging_reserve() } else { 0 };
         let raw_start = self.header.add(self.header.cursor_offset, reserve)?;
-        let needed = self.position.encoded_len(self.metadata, value, push)?;
         let next = if self.position.completes_after(self.metadata, push.child_count)? {
             Some(self.prepare_advance()?)
         } else {
             None
         };
-        let required = self.header.add(raw_start, needed)?;
+        let required = self.header.add(raw_start, push.encoded_len)?;
         if self.header.short(required) {
             return Ok(required);
         }
@@ -702,7 +821,8 @@ impl Active<'_, '_, '_, '_, '_> {
             None => None,
         };
         if self.header.output_len != 0 {
-            let slot = output.get_mut(raw_start..required).ok_or(EncodeError::LengthOverflow)?;
+            let slot =
+                output.write_range(raw_start, required).ok_or(EncodeError::LengthOverflow)?;
             let _: usize = encoder::write(value, push.child_count, slot)?;
             if let Some((_, field)) = &completion {
                 let _: usize = self.write_hashed_field(field, field_start, required, output)?;
@@ -781,33 +901,36 @@ impl Active<'_, '_, '_, '_, '_> {
 
     /// Writes the prefix before the first part, then the digest of the staged part and the part
     /// itself when its hasher keeps it, and returns their end.
-    fn write_hashed_field(
+    fn write_hashed_field<O: Output + ?Sized>(
         &self,
         field: &StorageField,
         field_start: usize,
         cursor_end: usize,
-        output: &mut [u8],
+        output: &mut O,
     ) -> Result<usize, EncodeError> {
         if self.header.final_written == 0 {
             let _: usize = write_storage_prefix(self.metadata, self.header, output)?;
         }
         let key_len = cursor_end.saturating_sub(field_start);
         let mut digest = [0_u8; storage::MAX_STORAGE_DIGEST_BYTES];
-        let key = output.get(field_start..cursor_end).ok_or(EncodeError::Malformed)?;
+        let key = output.read_range(field_start, cursor_end).ok_or(EncodeError::Malformed)?;
         let Some(digest_len) = storage::write_digest(key, field.hasher, &mut digest) else {
             return Err(EncodeError::Malformed);
         };
         let kept = field.end.saturating_sub(field.start).saturating_sub(digest_len);
         let digest = digest.get(..digest_len).ok_or(EncodeError::Malformed)?;
-        let key_end = encoder::copy_at(digest, field.start, output)?;
+        let key_end = output.copy_at(digest, field.start)?;
         if kept > key_len {
             return Err(EncodeError::Malformed);
         }
-        encoder::move_down(field_start, key_end, kept, output)
+        output.move_down(field_start, key_end, kept)
     }
 
     /// Checks the state, including the position in the current field.
     fn validate_state(&self) -> Result<&Target, EncodeError> {
+        if self.trust == Trust::Trusted {
+            return Ok(&self.header.target);
+        }
         let target = state::outer(self.metadata, self.position, self.header)?;
         let _: Option<TypeId> = self.position.validate_state(self.metadata)?;
         Ok(target)
@@ -897,24 +1020,28 @@ pub(crate) fn prepare_fields(
 }
 
 /// Writes the hashed pallet prefix and entry name.
-fn write_storage_prefix(
+fn write_storage_prefix<O: Output + ?Sized>(
     metadata: &MetadataView<'_, '_>,
     header: &Header,
-    output: &mut [u8],
+    output: &mut O,
 ) -> Result<usize, EncodeError> {
     let selected = header.storage_key()?;
     let prefix = metadata.byte_slice(selected.prefix).map_err(encoder::looked_up)?;
     let name = metadata.byte_slice(selected.name).map_err(encoder::looked_up)?;
-    storage::write_hashed_key_prefix(prefix, name, output).ok_or(EncodeError::LengthOverflow)
+    let slot = output.write_range(0, storage::PREFIX_BYTES).ok_or(EncodeError::LengthOverflow)?;
+    storage::write_hashed_key_prefix(prefix, name, slot).ok_or(EncodeError::LengthOverflow)
 }
 
 /// Writes the pallet and call indexes of a call, and returns their length.
-fn write_call_prefix(header: &Header, output: &mut [u8]) -> Result<usize, EncodeError> {
+fn write_call_prefix<O: Output + ?Sized>(
+    header: &Header,
+    output: &mut O,
+) -> Result<usize, EncodeError> {
     let Target::Call { pallet_index, call_index } = header.target else { return Ok(0) };
     if header.output_len == 0 {
         return Ok(0);
     }
-    encoder::copy_at(&[pallet_index, call_index], 0, output)
+    output.copy_at(&[pallet_index, call_index], 0)
 }
 
 #[cfg(test)]
@@ -925,7 +1052,9 @@ mod tests {
 
     use super::*;
     use crate::decode::census;
+    use crate::decode::encoding::ByteSliceRef;
     use crate::encoder::position;
+    use crate::registry::TypeDef;
     use crate::registry::variant::Variants;
 
     fn pinned_workspace() -> Vec<u8> {
@@ -954,6 +1083,7 @@ mod tests {
 
     /// Requires `encoder` to reject a push and report an invalid state without changing.
     fn rejects(mut encoder: EncoderCursor<'_>, value: &Scalar<'_>, output: &mut [u8]) {
+        encoder.trust = Trust::Unverified;
         let before = encoder;
         let output_before = Vec::from(&*output);
         assert_eq!(encoder.done(), Err(EncodeError::InvalidCursor));
@@ -989,10 +1119,14 @@ mod tests {
             beyond.position.frames[0].next_child = next_child;
             let header = beyond.header();
             let view = beyond.metadata.view();
-            let _: &Target =
-                ActiveRef { metadata: &view, position: &beyond.position, header: &header }
-                    .validate_state()
-                    .unwrap();
+            let _: &Target = ActiveRef {
+                metadata: &view,
+                position: &beyond.position,
+                header: &header,
+                trust: Trust::Unverified,
+            }
+            .validate_state()
+            .unwrap();
         }
         let mut past = encoder;
         past.position.frames[0].next_child = 33;
@@ -1017,6 +1151,7 @@ mod tests {
         assert_eq!(variant.push_variant(1, &mut option_output), Ok(1));
         let mut forged = variant;
         forged.position.frames[0].choice = 256;
+        forged.trust = Trust::Unverified;
         let before = forged;
         assert_eq!(
             forged.push_primitive(&Scalar::U8(1), &mut option_output),
@@ -1095,11 +1230,59 @@ mod tests {
         encoder.cursor_offset = offset;
         encoder.field_start = offset - 31;
         encoder.final_written = offset;
+        encoder.trust = Trust::Unverified;
         let before = encoder;
         assert_eq!(
             encoder.push_primitive(&Scalar::U8(0), &mut []),
             Err(EncodeError::InvalidCursor)
         );
         assert_eq!(encoder, before);
+    }
+
+    #[test]
+    fn forged_progress_rejects_storage_final_written_and_view_query_id_len() {
+        let mut work = pinned_workspace();
+        let metadata = Metadata::init(subtensor_metadata::METADATA, &mut work).unwrap();
+        let view = metadata.view();
+
+        // 1. StorageKey with field_index == 0 and final_written > 0.
+        let mut storage_first =
+            EncoderCursor::init_storage_key(&metadata, b"System", b"Account", 0).unwrap();
+        storage_first.final_written = 1;
+        storage_first.cursor_offset = 1;
+        let forged_first = storage_first.progress().unwrap();
+        assert_eq!(forged_first.done_in_place(&view), Err(EncodeError::InvalidCursor));
+        let mut resumed_first = EncoderCursor::resume(&metadata, 0, &forged_first).unwrap();
+        assert_eq!(resumed_first.push_composite(&mut []), Err(EncodeError::InvalidCursor));
+
+        // 2. StorageKey with field_index > 0 and final_written < PREFIX_BYTES.
+        let mut storage_second =
+            EncoderCursor::init_storage_key(&metadata, b"System", b"Account", 128).unwrap();
+        let mut storage_out = [0_u8; 128];
+        let _: usize = storage_second.push_encoded(&[0_u8; 32], &mut storage_out).unwrap();
+        assert_eq!(storage_second.field_index, 1);
+        storage_second.final_written = storage::PREFIX_BYTES - 1;
+        let forged_second = storage_second.progress().unwrap();
+        assert_eq!(forged_second.done_in_place(&view), Err(EncodeError::InvalidCursor));
+        assert_eq!(
+            forged_second.finalize_in_place(&view, &mut storage_out),
+            Err(EncodeError::InvalidCursor)
+        );
+
+        // 3. ViewFunctionParams with query_id.len != QUERY_ID_BYTES.
+        let mut view_fn = EncoderCursor::init_type(&metadata, TypeId::new(0), 64);
+        view_fn.target =
+            Target::ViewFunctionParams { query_id: ByteSliceRef { offset: 0, len: 16 } };
+        view_fn.field_count = 0;
+        view_fn.position.start(None);
+        view_fn.cursor_offset = 16;
+        view_fn.final_written = 16;
+        let forged_view = view_fn.progress().unwrap();
+        let mut view_out = [0_u8; 64];
+        assert_eq!(forged_view.done_in_place(&view), Err(EncodeError::InvalidCursor));
+        assert_eq!(
+            forged_view.finalize_in_place(&view, &mut view_out),
+            Err(EncodeError::InvalidCursor)
+        );
     }
 }

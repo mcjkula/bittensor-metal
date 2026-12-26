@@ -1,13 +1,13 @@
 //! Checks that an encoder's state outside the current field is one an encoder reaches.
 
-use crate::cast;
 use crate::decode::encoding::ByteSliceRef;
 use crate::decode::open::MetadataView;
-use crate::decode::pallet::StorageHasher;
+use crate::decode::pallet::{self, StorageHasher};
 use crate::encoder::EncodeError;
 use crate::encoder::cursor::Header;
 use crate::encoder::position::Position;
 use crate::encoder::source::{self, SourceKind, Target, TypeSource};
+use crate::{cast, storage};
 
 /// Checks the state outside the current field, and that what it locates is in the metadata,
 /// and returns the target.
@@ -31,7 +31,9 @@ pub(crate) fn outer<'header>(
                 && metadata.byte_slice(prefix).is_ok()
                 && metadata.byte_slice(name).is_ok()
         }
-        Target::ViewFunctionParams { query_id } => metadata.byte_slice(query_id).is_ok(),
+        Target::ViewFunctionParams { query_id } => {
+            query_id.len == pallet::QUERY_ID_BYTES && metadata.byte_slice(query_id).is_ok()
+        }
     };
     if !located {
         return Err(EncodeError::InvalidCursor);
@@ -130,8 +132,14 @@ const fn plain_offsets(header: &Header) -> bool {
 /// Returns whether the staged part of a storage key lies after the final output and its
 /// staging room.
 fn staged_offsets(position: &Position, header: &Header) -> bool {
-    let ordered =
-        header.final_written <= header.cursor_offset && header.field_start <= header.cursor_offset;
+    let written_ok = if header.field_index == 0 {
+        header.final_written == 0
+    } else {
+        header.final_written >= storage::PREFIX_BYTES
+    };
+    let ordered = written_ok
+        && header.final_written <= header.cursor_offset
+        && header.field_start <= header.cursor_offset;
     if !ordered {
         return false;
     }

@@ -18,10 +18,10 @@ mod layout;
 pub mod open;
 pub mod opened;
 pub mod pallet;
-mod reachability;
+pub(crate) mod reachability;
 pub(crate) mod resolve;
 mod resolver;
-mod table;
+pub(crate) mod table;
 
 /// Reasons metadata bytes are rejected after their header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

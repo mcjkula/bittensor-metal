@@ -65,6 +65,9 @@ fn proof_nodes_dyn<'bytes>(
     nodes: &dyn Lookup<'bytes>,
 ) -> Result<Option<&'bytes [u8]>, TrieError> {
     let key = Nibbles::of_key(key)?;
+    if *state_root == node::EMPTY_TRIE_ROOT {
+        return Ok(None);
+    }
     let mut hint: usize = 0;
     let mut encoded = nodes.lookup_from(state_root, &mut hint)?;
     let mut offset: usize = 0;
@@ -91,13 +94,13 @@ fn descend<'bytes>(
         Node::Empty => Ok(Descent::Absent),
         Node::Leaf { partial, value } => {
             let rest = key.len().checked_sub(offset).ok_or(TrieError::Malformed)?;
-            if !matches(key, offset, &partial)? || partial.len() != rest {
+            if partial.len() != rest || !key.matches_at(offset, &partial)? {
                 return Ok(Descent::Absent);
             }
             Ok(Descent::Found(value))
         }
         Node::NibbledBranch { partial, value, children } => {
-            if !matches(key, offset, &partial)? {
+            if !key.matches_at(offset, &partial)? {
                 return Ok(Descent::Absent);
             }
             let branch_end = offset.checked_add(partial.len()).ok_or(TrieError::Malformed)?;
@@ -115,21 +118,6 @@ fn descend<'bytes>(
             })
         }
     }
-}
-
-/// Returns whether the key nibbles from `offset` start with `partial`.
-fn matches(key: &Nibbles<'_>, offset: usize, partial: &Nibbles<'_>) -> Result<bool, TrieError> {
-    let Some(rest) = key.len().checked_sub(offset) else { return Ok(false) };
-    if partial.len() > rest {
-        return Ok(false);
-    }
-    for index in 0..partial.len() {
-        let at = offset.checked_add(index).ok_or(TrieError::Malformed)?;
-        if key.at(at)? != partial.at(index)? {
-            return Ok(false);
-        }
-    }
-    Ok(true)
 }
 
 /// Returns the bytes of a value, looking a hashed value up among the proof nodes.
@@ -195,5 +183,12 @@ mod tests {
         let complete: [&[u8]; 1] = [&absent_root];
         let absent_hash = node::hash(&absent_root);
         assert_eq!(proof_nodes(&absent_hash, &[0x00], &complete[..]), Ok(None));
+    }
+
+    #[test]
+    fn empty_trie_root_returns_absent_with_no_proof_nodes() {
+        let empty: [&[u8]; 0] = [];
+        assert_eq!(proof_nodes(&node::EMPTY_TRIE_ROOT, b"any_key", &empty[..]), Ok(None));
+        assert_eq!(proof_nodes(&node::EMPTY_TRIE_ROOT, &[], &empty[..]), Ok(None));
     }
 }

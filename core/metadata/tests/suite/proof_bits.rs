@@ -357,8 +357,8 @@ fn check_transaction(
     let row = metadata_proof::CURRENT.rows().next().unwrap();
     let base_extension = proof_support::field(&row, "extension");
     let mut bound = proof_support::with_digest(&proof_support::field(&row, "implicit"), digest);
-    bound[..4].copy_from_slice(&metadata.spec_version().to_le_bytes());
-    bound[4..8].copy_from_slice(&metadata.transaction_version().to_le_bytes());
+    *bound.first_chunk_mut::<4>().unwrap() = metadata.spec_version().to_le_bytes();
+    *bound[4..].first_chunk_mut::<4>().unwrap() = metadata.transaction_version().to_le_bytes();
     let call = [fixture.prefix.as_slice(), &vector.encoded].concat();
     let extension = [base_extension.as_slice(), &vector.encoded].concat();
     let implicit = [bound.as_slice(), &vector.encoded].concat();

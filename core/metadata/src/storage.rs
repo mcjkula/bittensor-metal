@@ -17,6 +17,9 @@ pub const PREFIX_BYTES: usize = 2 * hash::TWOX_128_BYTES;
 /// Bytes of the longest digest a storage hasher writes.
 pub const MAX_STORAGE_DIGEST_BYTES: usize = hash::BLAKE2_256_BYTES;
 
+/// Maximum storage key parts cached during pass 1 to avoid a second walk when copying output.
+const CACHED_KEY_PARTS: usize = 8;
+
 /// Reasons a hashed key part has no size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeySizeError {
@@ -151,13 +154,38 @@ pub fn decode_key_in_view(
 ) -> Result<Extent, KeyDecodeError> {
     let selected = metadata.storage_key_encoding(pallet_name, entry_name).map_err(looked_up)?;
     let Some(selected) = selected else { return Err(KeyDecodeError::UnknownStorageEntry) };
-    let required = decode_parts(metadata, &selected, key, None)?;
+    let mut cached = [(0_usize, 0_usize); CACHED_KEY_PARTS];
+    let required = decode_parts(metadata, &selected, key, None, Some(&mut cached))?;
     if let Some(bytes) = output.bytes.get_mut(..required.bytes)
         && let Some(lengths) = output.lengths.get_mut(..required.count)
     {
-        return decode_parts(metadata, &selected, key, Some(KeyParts { bytes, lengths }));
+        if required.count <= CACHED_KEY_PARTS {
+            copy_cached_parts(key, &cached, required.count, bytes, lengths)?;
+            return Ok(required);
+        }
+        return decode_parts(metadata, &selected, key, Some(KeyParts { bytes, lengths }), None);
     }
     Ok(required)
+}
+
+/// Copies up to [`CACHED_KEY_PARTS`] verified parts directly from `key` without a second walk.
+fn copy_cached_parts(
+    key: &[u8],
+    cached: &[(usize, usize); CACHED_KEY_PARTS],
+    count: usize,
+    bytes: &mut [u8],
+    lengths: &mut [usize],
+) -> Result<(), KeyDecodeError> {
+    let Some(spans) = cached.get(..count) else { return Err(KeyDecodeError::Malformed) };
+    let mut output_offset: usize = 0;
+    for (index, &(start, len)) in spans.iter().enumerate() {
+        let end = start.checked_add(len).ok_or(KeyDecodeError::Malformed)?;
+        let Some(encoded) = key.get(start..end) else { return Err(KeyDecodeError::Malformed) };
+        output_offset = copy_part(encoded, output_offset, bytes)?;
+        let Some(slot) = lengths.get_mut(index) else { return Err(KeyDecodeError::Malformed) };
+        *slot = len;
+    }
+    Ok(())
 }
 
 /// Verifies `key` when `parts` is `None`, otherwise copies its parts there.
@@ -166,6 +194,7 @@ fn decode_parts(
     selected: &StorageKeyEncoding,
     key: &[u8],
     mut parts: Option<KeyParts<'_>>,
+    mut cached: Option<&mut [(usize, usize); CACHED_KEY_PARTS]>,
 ) -> Result<Extent, KeyDecodeError> {
     let verify = parts.is_none();
     if verify {
@@ -201,13 +230,19 @@ fn decode_parts(
         if verify {
             let _: &[u8] = verify_digest(hasher, digest, encoded)?;
         }
+        let part_start = key_offset.saturating_add(hasher.digest_len());
+        if let Some(spans) = cached.as_deref_mut()
+            && let Some(slot) = spans.get_mut(index)
+        {
+            *slot = (part_start, size);
+        }
         if let Some(KeyParts { bytes, lengths }) = parts.as_mut() {
             let _: usize = copy_part(encoded, output_offset, bytes)?;
             let Some(slot) = lengths.get_mut(index) else { return Err(KeyDecodeError::Malformed) };
             *slot = size;
         }
         output_offset = output_offset.saturating_add(size);
-        key_offset = key_offset.saturating_add(hasher.digest_len()).saturating_add(size);
+        key_offset = part_start.saturating_add(size);
     }
     if verify && key_offset != key.len() {
         return Err(KeyDecodeError::MalformedStorageKey);
@@ -224,8 +259,7 @@ fn verify_prefix<'key>(
 ) -> Result<&'key [u8], KeyDecodeError> {
     let pallet = metadata.byte_slice(selected.prefix).map_err(looked_up)?;
     let entry = metadata.byte_slice(selected.name).map_err(looked_up)?;
-    let mut expected = [0_u8; PREFIX_BYTES];
-    let _: Option<usize> = write_hashed_key_prefix(pallet, entry, &mut expected);
+    let expected = hashed_key_prefix(pallet, entry);
     let Some((prefix, parts)) = key.split_at_checked(PREFIX_BYTES) else {
         return Err(KeyDecodeError::MalformedStorageKey);
     };

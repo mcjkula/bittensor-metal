@@ -4,12 +4,10 @@
 //! slice of byte arrays and each record converts to and from its array. Each record has a fixed
 //! size and field order so workspace tables sit at deterministic offsets.
 
-use scale::compact;
-
 use crate::cast;
 use crate::registry::field::Field;
 use crate::registry::wire::{self, ViewError};
-use crate::registry::{TypeDef, TypeId, TypeKind, name};
+use crate::registry::{TypeId, TypeKind, name};
 
 /// Bytes of a type's offset record.
 pub(crate) const TYPE_OFFSET_BYTES: usize = 12;
@@ -33,7 +31,7 @@ pub(crate) const NAME_OFFSET_BYTES: usize = 8;
 pub(crate) const WORD_BYTES: usize = 4;
 
 /// The offset a child record stores for an absent name.
-const NO_NAME: u32 = u32::MAX;
+pub(crate) const NO_NAME: u32 = u32::MAX;
 
 /// Every fixed-size state, at its stored index.
 const SIZINGS: &[SizeClass] = &[
@@ -135,28 +133,6 @@ pub(crate) struct TypeSummary {
 }
 
 impl TypeSummary {
-    /// The summary of `definition`, whose children start at `child_start`.
-    pub(crate) fn new(definition: &TypeDef<'_>, child_start: u32) -> Self {
-        let (data0, data1) = match *definition {
-            TypeDef::Composite(fields) => (fields.len(), child_start),
-            TypeDef::Variant(variants) => (variants.len(), 0),
-            TypeDef::Sequence(ty) | TypeDef::Compact(ty) => (ty.get(), 0),
-            TypeDef::Array { len, ty } => (len, ty.get()),
-            TypeDef::Tuple(items) => (items.len(), child_start),
-            TypeDef::Primitive(primitive) => (u32::from(primitive.code()), 0),
-            TypeDef::BitSequence(bits) => (bits.store_type.get(), bits.order_type.get()),
-        };
-        Self {
-            data0,
-            data1,
-            data2: 0,
-            kind: definition.kind(),
-            fixed_depth: 0,
-            fixed_state: SizeClass::Unvisited,
-            accessible: 0,
-        }
-    }
-
     /// Reads a record.
     pub(crate) fn decode(wire: &[u8; TYPE_SUMMARY_BYTES]) -> Result<Self, ViewError> {
         let [a0, a1, a2, a3, b0, b1, b2, b3, data2 @ .., kind, fixed_depth, state, accessible] =
@@ -241,13 +217,6 @@ pub(crate) struct TypeChild {
 }
 
 impl TypeChild {
-    /// The record of the field `field` of `metadata`.
-    pub(crate) fn field(metadata: &[u8], field: &Field<'_>) -> Result<Self, ViewError> {
-        let name_offset = encoded_name(metadata, field.name)?;
-        let type_name_offset = encoded_name(metadata, field.type_name)?;
-        Ok(Self { type_id: field.ty.get(), name_offset, type_name_offset })
-    }
-
     /// The record of the tuple item `ty`.
     pub(crate) const fn item(ty: TypeId) -> Self {
         Self { type_id: ty.get(), name_offset: NO_NAME, type_name_offset: NO_NAME }
@@ -392,26 +361,6 @@ impl DirectoryPallet {
     }
 }
 
-/// Returns the compact-length-prefixed offset a child record stores for `name`.
-fn encoded_name(metadata: &[u8], name: Option<&[u8]>) -> Result<u32, ViewError> {
-    let Some(name) = name else { return Ok(NO_NAME) };
-    let data_offset = wire::offset_in(metadata, name)?;
-    let prefix_len = compact::byte_len(cast::widen_usize_to_u128(name.len()));
-    let Some(offset) = data_offset.checked_sub(prefix_len) else {
-        return Err(ViewError::Malformed);
-    };
-    let Some(encoded) = metadata.get(offset..) else { return Err(ViewError::Malformed) };
-    let (decoded, _) = wire::bytes(encoded)?;
-    if decoded.len() != name.len() {
-        return Err(ViewError::Malformed);
-    }
-    let Ok(offset) = u32::try_from(offset) else { return Err(ViewError::Malformed) };
-    if offset == NO_NAME {
-        return Err(ViewError::Malformed);
-    }
-    Ok(offset)
-}
-
 /// Returns the name a child record stores at `offset`.
 fn decoded_name(metadata: &[u8], offset: u32) -> Result<Option<&[u8]>, ViewError> {
     if offset == NO_NAME {
@@ -455,7 +404,15 @@ mod tests {
 
     #[test]
     fn a_summary_with_an_unknown_kind_or_state_is_malformed() {
-        let summary = TypeSummary::new(&TypeDef::Primitive(Primitive::U8), 0);
+        let summary = TypeSummary {
+            data0: u32::from(Primitive::U8.code()),
+            data1: 0,
+            data2: 0,
+            kind: TypeKind::Primitive,
+            fixed_depth: 0,
+            fixed_state: SizeClass::Unvisited,
+            accessible: 0,
+        };
         let mut unknown_kind = summary.to_wire();
         unknown_kind[TYPE_SUMMARY_BYTES - 4] = 8;
         assert_eq!(TypeSummary::decode(&unknown_kind), Err(ViewError::Malformed));
@@ -470,10 +427,9 @@ mod tests {
     fn child_names_lie_inside_the_metadata() {
         let metadata = b"\x08bcdef";
         let field = Field { name: Some(&metadata[1..3]), ty: TypeId::new(2), type_name: None };
-        let child = TypeChild::field(metadata, &field).unwrap();
+        let child = TypeChild { type_id: 2, name_offset: 0, type_name_offset: NO_NAME };
         assert_eq!(child.to_field(metadata), Ok(field));
         assert_eq!(child.to_field(&metadata[..2]), Err(ViewError::Malformed));
-        assert_eq!(TypeChild::field(&metadata[2..], &field), Err(ViewError::Malformed));
         let item = TypeChild::item(TypeId::new(3));
         assert_eq!(
             item.to_field(&[]),
