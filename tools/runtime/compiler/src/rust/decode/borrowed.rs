@@ -70,7 +70,7 @@ impl Record {
     }
 
     /// Returns the native 64-bit Rust `(size, align)` of this borrowed record.
-    pub(crate) fn native_layout(&self) -> (u32, u32) {
+    pub(crate) fn native_layout(&self) -> Result<(u32, u32), RenderError> {
         let mut fields: Vec<(u32, u32)> = self
             .fields
             .iter()
@@ -88,10 +88,27 @@ impl Record {
         let mut size: u32 = 0;
         let mut align: u32 = 1;
         for (field_size, field_align) in fields {
-            size = size.next_multiple_of(field_align).saturating_add(field_size);
+            size = size
+                .checked_next_multiple_of(field_align)
+                .and_then(|aligned| aligned.checked_add(field_size))
+                .ok_or(RenderError::SizeOverflow)?;
             align = align.max(field_align);
         }
-        (size.next_multiple_of(align), align)
+        let padded = size.checked_next_multiple_of(align).ok_or(RenderError::SizeOverflow)?;
+        Ok((padded, align))
+    }
+
+    /// Reports whether any field aligns to 64-bit pointers and thus carries a niche.
+    pub(crate) fn has_pointer_align(&self) -> bool {
+        self.fields.iter().any(|(_, kind)| {
+            matches!(
+                kind,
+                Kind::Text
+                    | Kind::Bytes(_)
+                    | Kind::Items { module: _, tag: _ }
+                    | Kind::Scalar(Scalar::U64 | Scalar::I64)
+            )
+        })
     }
 
     /// Returns whether the record needs more than byte-sequence readers.
@@ -245,13 +262,13 @@ fn record(
     let ty = model.require(id).map_err(RenderError::Model)?;
     let TypeDef::Composite(fields) = ty.source.type_def else { return Ok(None) };
     let count = cast::widen_u32_to_usize(fields.len());
-    let matches_header = view.type_id == Some(id) && view.fields.len() == count;
+    let matches_header = view.type_id == Some(model.canonical_id(id)) && view.fields.len() == count;
     if ty.recursive || !matches_header || count == 0 {
         return Ok(None);
     }
-    let index = model.type_index(id).ok_or(RenderError::Malformed)?;
-    let Some(native) = names.get(cast::widen_u32_to_usize(index)) else { return Ok(None) };
+    let Some(native) = names.for_id(model, id) else { return Ok(None) };
     let mut decoded = Vec::new();
+    let mut seen = BTreeSet::new();
     // reason: the two records have the same number of fields in declaration order.
     for (source, foreign) in fields.iter().zip(&view.fields) {
         let source = source.map_err(|_fault| RenderError::Malformed)?;
@@ -260,6 +277,9 @@ fn record(
             return Ok(None);
         }
         let name = naming::field_name(raw_name)?;
+        if !seen.insert(name.clone()) {
+            return Err(RenderError::ImportCollision);
+        }
         let Some(kind) = field(model, target, sequences, source.ty, foreign)? else {
             return Ok(None);
         };

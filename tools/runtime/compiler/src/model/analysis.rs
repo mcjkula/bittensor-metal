@@ -6,9 +6,9 @@ use metadata::registry::variant::Variants;
 use metadata::registry::wire::ViewError;
 use metadata::registry::{Primitive, TypeDef, TypeId};
 
-use crate::cast;
 use crate::model::{self, ModelError};
 use crate::table::Table;
+use crate::{cast, growth};
 
 /// Largest compact encoding of a `u8`.
 const COMPACT_U8_BYTES: u32 = 2;
@@ -94,69 +94,248 @@ impl<'metadata> SizedTypes<'metadata> for Table<'_, 'metadata> {
     }
 }
 
-/// Appends the type ids a definition names, in field and variant order, to `children`.
+/// Appends the type ids a definition names, in field and variant order, to `children`, bounded
+/// by [`model::MAX_CHILDREN`].
 pub fn definition_children(
     definition: &TypeDef<'_>,
     children: &mut Vec<TypeId>,
 ) -> Result<(), ModelError> {
+    definition_children_bounded(definition, children, model::MAX_CHILDREN)
+}
+
+/// Appends the type ids a definition names, in field and variant order, to `children`, bounded
+/// by `limit`.
+pub(crate) fn definition_children_bounded(
+    definition: &TypeDef<'_>,
+    children: &mut Vec<TypeId>,
+    limit: usize,
+) -> Result<(), ModelError> {
     match *definition {
         TypeDef::Composite(fields) => {
             for field in &fields {
-                children.push(field.map_err(model::unreadable)?.ty);
+                let child = field.map_err(model::unreadable)?.ty;
+                growth::push(children, child, limit).map_err(ModelError::Growth)?;
             }
         }
         TypeDef::Variant(variants) => {
             for variant in variants.iter() {
                 for field in &variant.map_err(model::unreadable)?.fields {
-                    children.push(field.map_err(model::unreadable)?.ty);
+                    let child = field.map_err(model::unreadable)?.ty;
+                    growth::push(children, child, limit).map_err(ModelError::Growth)?;
                 }
             }
         }
         TypeDef::Sequence(child)
         | TypeDef::Compact(child)
         | TypeDef::Array { len: _, ty: child } => {
-            children.push(child);
+            growth::push(children, child, limit).map_err(ModelError::Growth)?;
         }
         TypeDef::Tuple(items) => {
             for item in &items {
-                children.push(item.map_err(model::unreadable)?);
+                let child = item.map_err(model::unreadable)?;
+                growth::push(children, child, limit).map_err(ModelError::Growth)?;
             }
         }
         TypeDef::BitSequence(bits) => {
-            children.push(bits.store_type);
-            children.push(bits.order_type);
+            growth::push(children, bits.store_type, limit).map_err(ModelError::Growth)?;
+            growth::push(children, bits.order_type, limit).map_err(ModelError::Growth)?;
         }
         TypeDef::Primitive(_) => {}
     }
     Ok(())
 }
 
-/// Returns whether the type at `root` reaches itself.
-///
-/// `children` holds the model indices of each type's children. `visited` holds one stamp per type and `work` room for every type; both
-/// are reused across roots, since each root stamps with its own generation.
+/// Reusable scratch buffers for finding every recursive vertex with Tarjan's algorithm.
+#[derive(Debug, Default)]
+pub struct RecursionWork {
+    /// 1-based discovery index per vertex (`0` means unvisited).
+    index: Vec<u32>,
+    /// Lowest discovery index reachable from each vertex on the active stack.
+    lowlink: Vec<u32>,
+    /// Whether each vertex currently sits on `stack`.
+    on_stack: Vec<bool>,
+    /// Active component stack.
+    stack: Vec<u32>,
+    /// Explicit DFS call frames as `(vertex, next_edge_index)`.
+    frames: Vec<(u32, usize)>,
+}
+
+impl RecursionWork {
+    /// Allocates capacity for `count` vertices so repeated walks allocate nothing.
+    pub fn with_vertices(count: usize) -> Result<Self, ModelError> {
+        Ok(Self {
+            index: growth::with_room(count, count).map_err(ModelError::Growth)?,
+            lowlink: growth::with_room(count, count).map_err(ModelError::Growth)?,
+            on_stack: growth::with_room(count, count).map_err(ModelError::Growth)?,
+            stack: growth::with_room(count, count).map_err(ModelError::Growth)?,
+            frames: growth::with_room(count, count).map_err(ModelError::Growth)?,
+        })
+    }
+
+    /// Resets all scratch buffers for a graph of `count` vertices.
+    fn reset(&mut self, count: usize) -> Result<(), ModelError> {
+        self.index.clear();
+        self.lowlink.clear();
+        self.on_stack.clear();
+        self.stack.clear();
+        self.frames.clear();
+        if self.index.capacity() < count {
+            self.index = growth::with_room(count, count).map_err(ModelError::Growth)?;
+        }
+        if self.lowlink.capacity() < count {
+            self.lowlink = growth::with_room(count, count).map_err(ModelError::Growth)?;
+        }
+        if self.on_stack.capacity() < count {
+            self.on_stack = growth::with_room(count, count).map_err(ModelError::Growth)?;
+        }
+        self.index.resize(count, 0);
+        self.lowlink.resize(count, 0);
+        self.on_stack.resize(count, false);
+        Ok(())
+    }
+
+    /// Marks `vertex` discovered and pushes its DFS frame.
+    fn discover(&mut self, vertex: u32, next_id: &mut u32, count: usize) -> Result<(), ModelError> {
+        let slot = cast::widen_u32_to_usize(vertex);
+        let id = *next_id;
+        *next_id = id.checked_add(1).ok_or(ModelError::Malformed)?;
+        *self.index.get_mut(slot).ok_or(ModelError::Malformed)? = id;
+        *self.lowlink.get_mut(slot).ok_or(ModelError::Malformed)? = id;
+        *self.on_stack.get_mut(slot).ok_or(ModelError::Malformed)? = true;
+        growth::push(&mut self.stack, vertex, count).map_err(ModelError::Growth)?;
+        growth::push(&mut self.frames, (vertex, 0), count).map_err(ModelError::Growth)
+    }
+
+    /// Pops one strongly connected component rooted at `root`, marking multi-node SCCs recursive.
+    fn finish_component(&mut self, root: u32, recursive: &mut [bool]) -> Result<(), ModelError> {
+        let first = self.stack.pop().ok_or(ModelError::Malformed)?;
+        *self.on_stack.get_mut(cast::widen_u32_to_usize(first)).ok_or(ModelError::Malformed)? =
+            false;
+        if first == root {
+            return Ok(());
+        }
+        *recursive.get_mut(cast::widen_u32_to_usize(first)).ok_or(ModelError::Malformed)? = true;
+        // Bound: each vertex leaves `stack` at most once across the entire walk.
+        while let Some(member) = self.stack.pop() {
+            let slot = cast::widen_u32_to_usize(member);
+            *self.on_stack.get_mut(slot).ok_or(ModelError::Malformed)? = false;
+            *recursive.get_mut(slot).ok_or(ModelError::Malformed)? = true;
+            if member == root {
+                return Ok(());
+            }
+        }
+        Err(ModelError::Malformed)
+    }
+}
+
+/// Marks every vertex in `children` that reaches itself via one or more edges.
+pub fn mark_recursive(
+    children: &[Vec<u32>],
+    recursive: &mut [bool],
+    work: &mut RecursionWork,
+) -> Result<(), ModelError> {
+    let count = children.len();
+    if recursive.len() != count {
+        return Err(ModelError::Malformed);
+    }
+    recursive.fill(false);
+    work.reset(count)?;
+    let mut next_id: u32 = 1;
+    for start in 0..count {
+        if *work.index.get(start).ok_or(ModelError::Malformed)? != 0 {
+            continue;
+        }
+        let start_vertex = u32::try_from(start).map_err(|_overflow| ModelError::Malformed)?;
+        work.discover(start_vertex, &mut next_id, count)?;
+        // Bound: each vertex is pushed to `frames` once and each edge is inspected once.
+        while let Some(&(vertex, edge_pos)) = work.frames.last() {
+            step_tarjan(children, recursive, work, &mut next_id, vertex, edge_pos)?;
+        }
+    }
+    Ok(())
+}
+
+/// Advances one iterative Tarjan DFS frame for `vertex` at `edge_pos`.
+fn step_tarjan(
+    children: &[Vec<u32>],
+    recursive: &mut [bool],
+    work: &mut RecursionWork,
+    next_id: &mut u32,
+    vertex: u32,
+    edge_pos: usize,
+) -> Result<(), ModelError> {
+    let slot = cast::widen_u32_to_usize(vertex);
+    let edges = children.get(slot).ok_or(ModelError::Malformed)?;
+    if let Some(&child) = edges.get(edge_pos) {
+        if let Some(frame) = work.frames.last_mut() {
+            frame.1 = edge_pos.saturating_add(1);
+        }
+        if child == vertex {
+            *recursive.get_mut(slot).ok_or(ModelError::Malformed)? = true;
+        }
+        let child_slot = cast::widen_u32_to_usize(child);
+        let child_index = *work.index.get(child_slot).ok_or(ModelError::Malformed)?;
+        if child_index == 0 {
+            work.discover(child, next_id, children.len())?;
+        } else if *work.on_stack.get(child_slot).ok_or(ModelError::Malformed)? {
+            let current = work.lowlink.get_mut(slot).ok_or(ModelError::Malformed)?;
+            *current = (*current).min(child_index);
+        }
+        return Ok(());
+    }
+    let _ = work.frames.pop();
+    let vertex_lowlink = *work.lowlink.get(slot).ok_or(ModelError::Malformed)?;
+    let vertex_index = *work.index.get(slot).ok_or(ModelError::Malformed)?;
+    if vertex_lowlink == vertex_index {
+        work.finish_component(vertex, recursive)?;
+    }
+    if let Some(&(parent, _)) = work.frames.last() {
+        let parent_slot = cast::widen_u32_to_usize(parent);
+        let parent_lowlink = work.lowlink.get_mut(parent_slot).ok_or(ModelError::Malformed)?;
+        *parent_lowlink = (*parent_lowlink).min(vertex_lowlink);
+    }
+    Ok(())
+}
+
+/// Returns whether `start` reaches itself through one or more edges of `children`, reusing the
+/// caller's `visited` stamps and `work` stack.
 pub fn type_recursive(
     children: &[Vec<u32>],
-    root: u32,
+    start: u32,
     visited: &mut [u32],
     work: &mut Vec<u32>,
 ) -> Result<bool, ModelError> {
-    let Some(generation) = root.checked_add(1) else { return Err(ModelError::Malformed) };
+    if visited.len() != children.len() {
+        return Err(ModelError::Malformed);
+    }
+    let stamp = start.checked_add(1).ok_or(ModelError::Malformed)?;
     work.clear();
-    work.push(root);
-    *visited.get_mut(cast::widen_u32_to_usize(root)).ok_or(ModelError::Malformed)? = generation;
-    // Bound: each type enters `work` at most once per generation.
-    while let Some(current) = work.pop() {
-        let edges = children.get(cast::widen_u32_to_usize(current)).ok_or(ModelError::Malformed)?;
-        for &child in edges {
-            if child == root {
+    let start_slot = cast::widen_u32_to_usize(start);
+    let initial = children.get(start_slot).ok_or(ModelError::Malformed)?;
+    for &child in initial {
+        if child == start {
+            return Ok(true);
+        }
+        let child_slot = cast::widen_u32_to_usize(child);
+        let mark = visited.get_mut(child_slot).ok_or(ModelError::Malformed)?;
+        if *mark != stamp {
+            *mark = stamp;
+            growth::push(work, child, children.len()).map_err(ModelError::Growth)?;
+        }
+    }
+    // Bound: each non-start vertex is marked with `stamp` and pushed to `work` at most once.
+    while let Some(node) = work.pop() {
+        let slot = cast::widen_u32_to_usize(node);
+        let next = children.get(slot).ok_or(ModelError::Malformed)?;
+        for &child in next {
+            if child == start {
                 return Ok(true);
             }
-            let stamp =
-                visited.get_mut(cast::widen_u32_to_usize(child)).ok_or(ModelError::Malformed)?;
-            if *stamp != generation {
-                *stamp = generation;
-                work.push(child);
+            let child_slot = cast::widen_u32_to_usize(child);
+            let mark = visited.get_mut(child_slot).ok_or(ModelError::Malformed)?;
+            if *mark != stamp {
+                *mark = stamp;
+                growth::push(work, child, children.len()).map_err(ModelError::Growth)?;
             }
         }
     }

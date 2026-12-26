@@ -112,13 +112,11 @@ pub(crate) fn lower(
     let Some(topics) = named_view(lower, topics, "topics") else { return Ok(None) };
     let topics_id = topics.type_id.ok_or(RenderError::Malformed)?;
     let outer = metadata.runtime_items().map_err(|_failure| RenderError::Malformed)?.outer.event;
-    if event.type_id != Some(outer) {
+    if event.type_id != Some(lower.model.canonical_id(outer)) {
         return Ok(None);
     }
     let Some(phase) = owned.scalar(&phase.name) else { return Ok(None) };
-    let Some(topics) =
-        Borrowed::lower(lower.model, lower.views, lower.sequences, &topics.name, topics_id)?
-    else {
+    let Some(topics) = Borrowed::lower(lower, &topics.name, topics_id)? else {
         return Ok(None);
     };
     let Some(pallets) = pallets(lower, event, outer, events)? else { return Ok(None) };
@@ -135,7 +133,7 @@ fn named_view<'source>(
     if field.name != name || field.array_len.is_some() {
         return None;
     }
-    lower.views.iter().find(|view| view.name == *ty)
+    lower.view(ty)
 }
 
 /// Finds every cursor whose counted item is this exact declaration.
@@ -153,8 +151,7 @@ fn parents(
         let id = cursor.type_id.ok_or(RenderError::Malformed)?;
         let ty = lower.model.require(id).map_err(RenderError::Model)?;
         let TypeDef::Sequence(child) = ty.source.type_def else { continue };
-        let owner =
-            lower.model.path_owner(child).map(|owner| owner.value.source.type_id).unwrap_or(child);
+        let owner = lower.model.canonical_id(child);
         if Some(owner) != record.type_id {
             continue;
         }

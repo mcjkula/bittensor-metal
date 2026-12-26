@@ -68,8 +68,7 @@ pub(crate) fn name(
 ) -> Result<DynamicName, LowerError> {
     let role = spelling::decoded_role(lowering, id)?;
     let definition = &spelling::require(lowering, id)?.source.type_def;
-    let owner_id =
-        lowering.model.path_owner(id).map(|owner| owner.value.source.type_id).unwrap_or(id);
+    let owner_id = lowering.model.canonical_id(id);
     let ty = if role == DecodedRole::Value {
         let clean = spelling::sanitize_coined(lowering, &base.pascal, definition);
         if lowering.prior.occupied(current, &clean, owner_id) {
@@ -124,8 +123,7 @@ pub(crate) fn nested_view_name(
     let pascal = spelling::spell(segment, Case::Pascal)?;
     let role = spelling::decoded_role(lowering, id)?;
     let definition = &spelling::require(lowering, id)?.source.type_def;
-    let owner_id =
-        lowering.model.path_owner(id).map(|owner| owner.value.source.type_id).unwrap_or(id);
+    let owner_id = lowering.model.canonical_id(id);
     let stem_bytes = names::banned_stem(pascal.as_bytes()).unwrap_or(pascal.as_bytes());
     let stem = core::str::from_utf8(stem_bytes).unwrap_or("");
     let candidate_pascal = format!("{}{stem}", view.base_pascal);

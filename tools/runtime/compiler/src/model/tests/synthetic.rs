@@ -29,6 +29,8 @@ pub(crate) struct Variant<'text> {
 pub(crate) enum Definition<'text> {
     /// An array of `len` elements of `ty`.
     Array { len: u32, ty: u32 },
+    /// A bit sequence of `store` elements in `order`.
+    BitSequence { store: u32, order: u32 },
     /// A compact of `ty`.
     Compact { ty: u32 },
     /// A struct of fields.
@@ -57,6 +59,8 @@ const TUPLE: u8 = 4;
 const PRIMITIVE: u8 = 5;
 /// Wire index of a compact definition.
 const COMPACT: u8 = 6;
+/// Wire index of a bit sequence definition.
+const BIT_SEQUENCE: u8 = 7;
 /// Longest compact encoding of a `u32`.
 const COMPACT_U32_BYTES: usize = 5;
 
@@ -72,10 +76,16 @@ pub(crate) const U16: u8 = 4;
 pub(crate) const U32: u8 = 5;
 /// Wire index of `u128`.
 pub(crate) const U128: u8 = 7;
+/// Wire index of `u256`.
+pub(crate) const U256: u8 = 8;
 /// Wire index of `i8`.
 pub(crate) const I8: u8 = 9;
 /// Wire index of `i32`.
 pub(crate) const I32: u8 = 11;
+/// Wire index of `i128`.
+pub(crate) const I128: u8 = 13;
+/// Wire index of `i256`.
+pub(crate) const I256: u8 = 14;
 
 fn push_compact(value: u32, output: &mut Vec<u8>) {
     let mut encoded = [0_u8; COMPACT_U32_BYTES];
@@ -151,6 +161,11 @@ pub(crate) fn encode(id: u32, path: &[&str], definition: &Definition<'_>) -> Vec
         Definition::Compact { ty } => {
             output.push(COMPACT);
             push_compact(ty, &mut output);
+        }
+        Definition::BitSequence { store, order } => {
+            output.push(BIT_SEQUENCE);
+            push_compact(store, &mut output);
+            push_compact(order, &mut output);
         }
     }
     push_compact(0, &mut output);

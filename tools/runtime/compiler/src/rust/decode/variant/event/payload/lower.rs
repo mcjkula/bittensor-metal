@@ -1,5 +1,9 @@
 //! Resolves SCALE members against their frozen C fields.
 
+extern crate alloc;
+
+use alloc::collections::BTreeSet;
+
 use metadata::depth::Depth;
 use metadata::registry::wire::ViewError;
 use metadata::registry::{Primitive, TypeDef, TypeId, TypeIds};
@@ -59,6 +63,7 @@ impl Lower<'_, '_> {
             return Ok(None);
         }
         let mut payload = Payload { fields: Vec::new(), size: Extent::ZERO, align: Extent::ONE };
+        let mut seen = BTreeSet::new();
         // reason: the C alternative has one member for each source field in order.
         for (index, (field, member)) in fields.iter().zip(source).enumerate() {
             let member = member.map_err(|_fault| RenderError::Malformed)?;
@@ -73,6 +78,9 @@ impl Lower<'_, '_> {
             let offset = payload.size.round(align)?;
             let padding = offset.subtract(payload.size)?;
             let name = naming::field_name(name.as_bytes())?;
+            if !seen.insert(name.clone()) {
+                return Err(RenderError::ImportCollision);
+            }
             let lowered = Field { name, encoding, padding };
             growth::push(&mut payload.fields, lowered, rust::MAX_ITEMS)
                 .map_err(RenderError::Growth)?;
@@ -151,7 +159,7 @@ impl Lower<'_, '_> {
     ) -> Result<Option<Encoding>, RenderError> {
         if let TypeDef::Compact(inner) = *definition
             && let Some(view) =
-                self.views.iter().find(|view| view.type_id == Some(id) && view.name == *name)
+                self.view(name).filter(|view| view.type_id == Some(self.model.canonical_id(id)))
         {
             if let Some(wide) = Inline::compact(self.model, view, inner)? {
                 return Ok(Some(Encoding::Inline(wide)));
@@ -159,12 +167,11 @@ impl Lower<'_, '_> {
             return Ok(compact::lower_view(self.type_prefix, self.layouts, view)?
                 .map(|compact| Encoding::CompactScalar(Box::new(compact))));
         }
-        if let Some(cursor) = Borrowed::lower(self.model, self.views, self.sequences, name, id)? {
+        if let Some(cursor) = Borrowed::lower(self, name, id)? {
             return Ok(Some(Encoding::Borrowed(Box::new(cursor))));
         }
         if let Some(outputs) = self.sequence_outputs
-            && let Some(cursor) =
-                Borrowed::lower_event_records(self.model, self.views, outputs, name, id, depth)?
+            && let Some(cursor) = Borrowed::lower_event_records(self, outputs, name, id, depth)?
         {
             return Ok(Some(Encoding::Borrowed(Box::new(cursor))));
         }
@@ -196,17 +203,14 @@ impl Lower<'_, '_> {
 
     /// Resolves the fieldless enum of a one-byte C tag record.
     fn tag(&self, name: &str, id: TypeId) -> Result<Option<Encoding>, RenderError> {
-        let Some(carrier) = self.views.iter().find(|view| view.name == name) else {
-            return Ok(None);
-        };
+        let Some(carrier) = self.view(name) else { return Ok(None) };
         let [kind] = carrier.fields.as_slice() else { return Ok(None) };
-        if carrier.type_id != Some(id) || !event::is_tag(kind) {
+        if carrier.type_id != Some(self.model.canonical_id(id)) || !event::is_tag(kind) {
             return Ok(None);
         }
         let source = tagged::source(self, id)?;
         let Some(variants) = variant::fieldless(self.model, id, &source)? else { return Ok(None) };
-        let index = self.model.type_index(id).ok_or(RenderError::Malformed)?;
-        let Some(path) = self.names.get(cast::widen_u32_to_usize(index)) else { return Ok(None) };
+        let Some(path) = self.names.for_id(self.model, id) else { return Ok(None) };
         let tag = Tag { path: path.clone(), source: carrier.source.clone(), variants };
         Ok(Some(Encoding::Tag(Box::new(tag))))
     }

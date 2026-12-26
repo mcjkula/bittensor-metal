@@ -280,16 +280,13 @@ fn encode(writer: &mut Source, layouts: &Layouts, index: usize) -> Result<(), Re
         &[" the pointer is admitted, and the caller guarantees the read."],
     )?;
     writer.text("    let inputs = unsafe { inputs.read() };\n")?;
-    export::write_safety(
-        writer,
-        &[" the output is separated from every input and the caller guarantees the write."],
-    )?;
-    writer
-        .text("    let target = unsafe { output.bytes(separated) }.map_err(Status::extent)?;\n")?;
-    writer.text("    let required = Input::ENCODED_BYTES;\n    let result = match inputs.encode_into(target) {\n        Ok(_) => Ok(()),\n        Err(")?;
+    writer.text("    let required = Input::ENCODED_BYTES;\n")?;
     let error = Reference::new(Root::Scale, &["output", "EncodeError"]);
     if layouts.get(index)?.checked {
         let checked_error = Reference::new(Root::Interface, &["check", "CheckedEncodeError"]);
+        writer.text(
+            "    let mut staged = [0; Input::ENCODED_BYTES];\n    match inputs.encode_into(&mut staged) {\n        Ok(_) => {}\n        Err(",
+        )?;
         writer.name(checked_error.clone())?;
         writer.text("::Bool | ")?;
         writer.name(checked_error.clone())?;
@@ -297,9 +294,28 @@ fn encode(writer: &mut Source, layouts: &Layouts, index: usize) -> Result<(), Re
         writer.name(checked_error)?;
         writer.text("::Output(")?;
         writer.name(error)?;
-        writer.text("::OutputTooSmall)) => Err(Status::OutputTooSmall),\n    };\n")
+        writer.text(
+            "::OutputTooSmall)) => return Err(Status::OutputTooSmall),\n    }\n    let result = if output.len < required {\n        Err(Status::OutputTooSmall)\n    } else {\n",
+        )?;
+        export::write_safety(
+            writer,
+            &[" the output is separated from every input and the caller guarantees the write."],
+        )?;
+        writer.text(
+            "        let target = unsafe { output.zeroed_prefix(required, separated) }.map_err(Status::extent)?;\n        match target.first_chunk_mut::<{ Input::ENCODED_BYTES }>() {\n            Some(slot) => {\n                *slot = staged;\n                Ok(())\n            }\n            None => Err(Status::OutputTooSmall),\n        }\n    };\n",
+        )
     } else {
+        writer.text(
+            "    let result = if output.len < required {\n        Err(Status::OutputTooSmall)\n    } else {\n",
+        )?;
+        export::write_safety(
+            writer,
+            &[" the output is separated from every input and the caller guarantees the write."],
+        )?;
+        writer.text(
+            "        let target = unsafe { output.zeroed_prefix(required, separated) }.map_err(Status::extent)?;\n        match inputs.encode_into(target) {\n            Ok(_) => Ok(()),\n            Err(",
+        )?;
         writer.name(error)?;
-        writer.text("::OutputTooSmall) => Err(Status::OutputTooSmall),\n    };\n")
+        writer.text("::OutputTooSmall) => Err(Status::OutputTooSmall),\n        }\n    };\n")
     }
 }

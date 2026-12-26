@@ -4,6 +4,7 @@ use crate::header::Target;
 use crate::header::function::Declaration;
 use crate::header::layout::{FieldType, Struct};
 use crate::model::operation::ImplicitVersion;
+use crate::names;
 use crate::rust::dynamic::{Dynamic, InputKind, native};
 use crate::rust::extrinsic::{self, Extrinsic, encode};
 use crate::rust::import::Root;
@@ -297,8 +298,9 @@ fn write_implicit(
             capacity = capacity.checked_add(4).ok_or(RenderError::SizeOverflow)?;
             continue;
         }
-        let Some(field) = declaration.fields.iter().find(|field| field.name == extension.name)
-        else {
+        let c_name_field =
+            names::c_field_identifier(extension.name.as_bytes()).map_err(RenderError::Name)?;
+        let Some(field) = declaration.fields.iter().find(|field| field.name == c_name_field) else {
             continue;
         };
         let FieldType::Named(c_name) = &field.ty else { return Err(RenderError::Malformed) };
@@ -309,7 +311,8 @@ fn write_implicit(
         if bound == 0 {
             continue;
         }
-        write_part(&mut writes, dynamic, &field.name, bound, root)?;
+        let rust_field = encode::extension_field_name(field)?;
+        write_part(&mut writes, dynamic, &rust_field, bound, root)?;
         capacity = capacity.checked_add(bound).ok_or(RenderError::SizeOverflow)?;
     }
     writer.line(format_args!(

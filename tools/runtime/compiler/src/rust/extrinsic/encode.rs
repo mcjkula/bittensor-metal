@@ -7,7 +7,6 @@ use alloc::collections::BTreeMap;
 use metadata::depth::{self, Depth};
 use metadata::registry::{Primitive, TypeDef, TypeId};
 
-use crate::growth;
 use crate::header::Target;
 use crate::header::function::{Declaration, Passing};
 use crate::header::layout::{Field, FieldType, PointerTarget, Scalar};
@@ -18,7 +17,8 @@ use crate::rust::dynamic::{
 use crate::rust::import::Root;
 use crate::rust::layout::{self, Layouts, abi};
 use crate::rust::source::Source;
-use crate::rust::{self, RenderError, export};
+use crate::rust::{self, RenderError, export, naming};
+use crate::{cast, growth};
 
 mod input;
 mod raw_address;
@@ -76,6 +76,8 @@ pub(crate) struct Encoder<'target, 'metadata> {
     carriers: Vec<Carrier>,
     /// The completed files of checked visitors.
     parts: Vec<Part>,
+    /// Memoized fixed subtree depths indexed by model type position.
+    fixed_depths: Vec<Option<u8>>,
     /// The generated call walkers.
     output: Source,
     /// Whether this call graph contains an input string.
@@ -108,7 +110,7 @@ pub(crate) fn render<'metadata>(
     fixed: &Layouts,
     dynamic: &Dynamic,
 ) -> Result<Traversal, RenderError> {
-    let declarations = abi::Declarations { target, fixed };
+    let mut declarations = abi::Declarations::new(target, fixed);
     let call = outer(target)?;
     let sizes = [
         declarations.declaration(call, dynamic::NARROW_POINTER)?.bytes,
@@ -120,6 +122,7 @@ pub(crate) fn render<'metadata>(
         names: BTreeMap::new(),
         carriers: Vec::new(),
         parts: Vec::new(),
+        fixed_depths: vec![None; model.types.len()],
         output: Source::EMPTY,
         string: false,
         character: false,
@@ -186,7 +189,7 @@ impl Encoder<'_, '_> {
         if let Some(index) = self.names.get(&carrier) {
             return Ok(*index);
         }
-        if !c_name.starts_with(&self.declarations.target.runtime_name.type_prefix) {
+        if !c_name.starts_with(&self.declarations.target().runtime_name.type_prefix) {
             return Err(RenderError::Malformed);
         }
         let index = self.carriers.len();
@@ -245,7 +248,8 @@ impl Encoder<'_, '_> {
     ) -> Result<(), RenderError> {
         let ty = self.model.require(id).map_err(RenderError::Model)?;
         if ty.fixed_size == Some(0) {
-            return self.bound(level.level().saturating_add(self.fixed_depth(id, level)?));
+            let extra = self.fixed_depth(id, level)?;
+            return self.bound(level.level().saturating_add(extra));
         }
         let remaining = remaining(level);
         if let FieldType::Pointer { target, many: false } = &field.ty {
@@ -348,18 +352,32 @@ impl Encoder<'_, '_> {
         match ty.source.type_def {
             TypeDef::Primitive(primitive) => Ok((primitive, 1)),
             TypeDef::Composite(fields) => {
-                let field = fields
-                    .iter()
+                let mut iterator = fields.iter();
+                let field = iterator
                     .next()
                     .ok_or(RenderError::Malformed)?
                     .map_err(|_failure| RenderError::Malformed)?;
+                if iterator.next().is_some() {
+                    return Err(RenderError::Malformed);
+                }
                 let (primitive, depths) = self.compact_atom(field.ty, level)?;
+                Ok((primitive, depths.checked_add(1).ok_or(RenderError::SizeOverflow)?))
+            }
+            TypeDef::Tuple(items) => {
+                let mut iterator = items.iter();
+                let item = iterator
+                    .next()
+                    .ok_or(RenderError::Malformed)?
+                    .map_err(|_failure| RenderError::Malformed)?;
+                if iterator.next().is_some() {
+                    return Err(RenderError::Malformed);
+                }
+                let (primitive, depths) = self.compact_atom(item, level)?;
                 Ok((primitive, depths.checked_add(1).ok_or(RenderError::SizeOverflow)?))
             }
             TypeDef::Variant(_)
             | TypeDef::Sequence(_)
             | TypeDef::Array { len: _, ty: _ }
-            | TypeDef::Tuple(_)
             | TypeDef::Compact(_)
             | TypeDef::BitSequence(_) => Err(RenderError::Malformed),
         }
@@ -460,7 +478,9 @@ impl Encoder<'_, '_> {
             self.bound(level.level().saturating_add(1))?;
             return self.unsafe_line(format_args!("    encoder.raw_bytes({pointer}, {len})?;"));
         }
-        let field = if field.array_len.is_none()
+        let field = if field.name.is_empty()
+            && field.source.is_none()
+            && field.array_len.is_none()
             && let FieldType::Fields(children) = &field.ty
         {
             let [value] = children.as_slice() else { return Err(RenderError::Malformed) };
@@ -489,8 +509,14 @@ impl Encoder<'_, '_> {
     }
 
     /// Returns the greatest depth of a fixed subtree omitted from the C carrier.
-    fn fixed_depth(&self, id: TypeId, level: Depth) -> Result<u8, RenderError> {
-        let ty = self.model.require(id).map_err(RenderError::Model)?;
+    fn fixed_depth(&mut self, id: TypeId, level: Depth) -> Result<u8, RenderError> {
+        let index = self.model.type_index(id).ok_or(RenderError::Malformed)?;
+        let slot = cast::widen_u32_to_usize(index);
+        if let Some(Some(cached)) = self.fixed_depths.get(slot).copied() {
+            level.require(cached).map_err(rust::too_deep)?;
+            return Ok(cached);
+        }
+        let ty = self.model.types.get(slot).ok_or(RenderError::Malformed)?;
         let ids = match ty.source.type_def {
             TypeDef::Composite(fields) => fields
                 .iter()
@@ -512,13 +538,16 @@ impl Encoder<'_, '_> {
         let mut depth: u8 = 0;
         for child in ids {
             let inner = self.fixed_depth(child, level.descend().map_err(rust::too_deep)?)?;
-            depth = depth.max(inner.saturating_add(1));
+            depth = depth.max(inner.checked_add(1).ok_or(RenderError::NestingTooDeep)?);
+        }
+        if let Some(entry) = self.fixed_depths.get_mut(slot) {
+            *entry = Some(depth);
         }
         Ok(depth)
     }
 
     /// Returns both sizes of a named C carrier.
-    fn sizes(&self, name: &str) -> Result<[u32; 2], RenderError> {
+    fn sizes(&mut self, name: &str) -> Result<[u32; 2], RenderError> {
         Ok([
             self.declarations.declaration(name, dynamic::NARROW_POINTER)?.bytes,
             self.declarations.declaration(name, dynamic::WIDE_POINTER)?.bytes,
@@ -626,9 +655,10 @@ fn extension_inputs(
         let InputKind::Extension([value, _]) = operation.kind else {
             return Err(RenderError::Malformed);
         };
+        let rust_field = extension_field_name(field)?;
         writer.line(format_args!(
-            "    /// The fields of `{}`.\n    {}: ",
-            operation.source, field.name
+            "    /// The fields of `{}`.\n    {rust_field}: ",
+            operation.source
         ))?;
         writer.name(native::reference(dynamic, root, Root::Local)?)?;
         writer.text(",\n")?;
@@ -637,7 +667,7 @@ fn extension_inputs(
             group.push(abi::Layout { bytes, align })?;
         }
         if value != 0 {
-            let part = (field.name.as_str(), value, root);
+            let part = (rust_field, value, root);
             growth::push(&mut parts, part, rust::MAX_ITEMS).map_err(RenderError::Growth)?;
             capacity = capacity.checked_add(value).ok_or(RenderError::SizeOverflow)?;
         }
@@ -669,6 +699,14 @@ fn extension_inputs(
         ))?;
     }
     writer.text("    Ok(EXTENSION_BYTES.saturating_sub(rest.len()))\n}\n")
+}
+
+/// Derives the Rust field name on `TransactionExtensions` for one extension field.
+pub(crate) fn extension_field_name(field: &Field) -> Result<String, RenderError> {
+    match &field.source {
+        Some(source) => naming::field_name(source.as_bytes()),
+        None => naming::field_name(field.name.as_bytes()),
+    }
 }
 
 /// Finds the input and the C carrier of the named extension.

@@ -519,6 +519,36 @@ fn a_variant_without_a_unique_native_spelling_reports_its_owner() {
     }
 }
 
+#[test]
+fn runtime_api_input_exports_initialize_only_required_prefix_bytes() {
+    let (_, files) = rendered();
+    let mut checked_count: usize = 0;
+    for file in &files {
+        if !file.path.starts_with("c/src/runtime_apis/") {
+            continue;
+        }
+        assert!(
+            !file.text.contains("output.bytes(separated)"),
+            "{} creates a mutable slice over uninitialized caller memory",
+            file.path
+        );
+        if file.text.contains("Input::ENCODED_BYTES") {
+            assert!(
+                file.text.contains("output.zeroed_prefix(required, separated)"),
+                "{} must initialize only the required prefix bytes",
+                file.path
+            );
+            assert!(
+                file.text.contains("if output.len < required"),
+                "{} must check output length before touching output",
+                file.path
+            );
+            checked_count = checked_count.saturating_add(1);
+        }
+    }
+    assert!(checked_count > 0);
+}
+
 /// Checks the naming diagnostic against a mutation of the pinned metadata.
 fn rejects_variant_name(bytes: &[u8], expected: &RenderError) {
     let mut workspace = Vec::new();

@@ -144,11 +144,12 @@ impl Sharing<'_, '_> {
         operations: &[OperationNames],
     ) -> Result<(), LowerError> {
         let roots = operations.len().saturating_add(nodes.len()).saturating_add(1);
+        let mut met = Vec::new();
         for root in 0..roots {
             let stamp = root.saturating_add(1);
             let mut visitor = Self::visit(&mut self.node_stamps, &mut self.queue, names, stamp);
             seed(&mut visitor, root, nodes, operations, self.model);
-            let mut met = Vec::new();
+            met.clear();
             let mut read: usize = 0;
             // Bound: each declaration is queued at most once per walk.
             while let Some(node_index) = visitor.queued(read) {
@@ -158,7 +159,7 @@ impl Sharing<'_, '_> {
                     .map_err(LowerError::Growth)?;
                 visitor.fields(&node.fields);
             }
-            for (node_index, index) in met {
+            for &(node_index, index) in &met {
                 self.meet(node_index, index, stamp)?;
             }
         }

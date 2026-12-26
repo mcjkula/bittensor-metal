@@ -4,7 +4,7 @@ use metadata::depth::Depth;
 
 use crate::header::layout::Scalar;
 use crate::rust::dynamic::native::{self, Statement};
-use crate::rust::dynamic::{Encoding, Form};
+use crate::rust::dynamic::{Dynamic, Encoding, Form};
 use crate::rust::import::{Reference, Root};
 use crate::rust::layout::{self, Element, Layouts};
 use crate::rust::source::Source;
@@ -116,6 +116,97 @@ fn measure(
         }
     }
     writer.text(")?;\n")
+}
+
+/// Reports whether `encoding` contains any `bool` or `char` scalar requiring validation before
+/// writing directly without first measuring `encoded_len`.
+pub(crate) fn needs_check(
+    dynamic: &Dynamic,
+    encoding: &Encoding,
+    depth: Depth,
+) -> Result<bool, RenderError> {
+    item_needs_check(dynamic, encoding.form(), depth)
+}
+
+/// Reports whether `form` contains a checked scalar directly or nested in a composite/sequence.
+fn item_needs_check(dynamic: &Dynamic, form: &Form, depth: Depth) -> Result<bool, RenderError> {
+    let inner_depth = depth.descend().map_err(rust::too_deep)?;
+    match form {
+        Form::Fixed(element) | Form::Array { element, len: _ } => {
+            Ok(native::checked(element).is_some())
+        }
+        Form::Elements(inner) | Form::Items(inner) => item_needs_check(dynamic, inner, inner_depth),
+        Form::Composite(index) => {
+            let composite = dynamic.composite(*index)?;
+            for member in composite.all_members() {
+                if item_needs_check(dynamic, member.encoding.form(), inner_depth)? {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        }
+        Form::Utf8 | Form::Compact { element: _, access: _ } | Form::Era => Ok(false),
+    }
+}
+
+/// Writes pre-write validation statements for an extension member that contains checked scalars.
+pub(crate) fn check_member(
+    writer: &mut Source,
+    dynamic: &Dynamic,
+    encoding: &Encoding,
+    at: &Statement,
+) -> Result<(), RenderError> {
+    let form = match encoding {
+        Encoding::Value(form) => return check_item(writer, dynamic, form, at, Depth::ROOT),
+        Encoding::Optional(form) => form,
+    };
+    let indent = at.indent();
+    let expression = &at.expression;
+    let value = at.variable("value");
+    writer.line(format_args!("{indent}if let Some({value}) = {expression} {{\n"))?;
+    let arm = at.inner(value);
+    check_item(writer, dynamic, form, &arm, Depth::ROOT)?;
+    writer.line(format_args!("{indent}}}\n"))
+}
+
+/// Writes pre-write validation statements for `form` at `at`.
+fn check_item(
+    writer: &mut Source,
+    dynamic: &Dynamic,
+    form: &Form,
+    at: &Statement,
+    depth: Depth,
+) -> Result<(), RenderError> {
+    let inner_depth = depth.descend().map_err(rust::too_deep)?;
+    let indent = at.indent();
+    let expression = &at.expression;
+    match form {
+        Form::Fixed(_) | Form::Array { element: _, len: _ } => check(writer, form, at),
+        Form::Elements(inner) => {
+            let item = at.variable("value");
+            writer.line(format_args!("{indent}for {item} in {expression} {{\n"))?;
+            check_item(writer, dynamic, inner, &at.inner(format!("*{item}")), inner_depth)?;
+            writer.line(format_args!("{indent}}}\n"))
+        }
+        Form::Items(inner) => {
+            let index = at.variable("index");
+            let item = at.variable("item");
+            writer.line(format_args!(
+                "{indent}for {index} in 0..{expression}.count() {{\n{indent}    let {item} = {expression}.item({index}, &mut "
+            ))?;
+            writer.name(native::input(Root::Local, "Exclusive"))?;
+            writer.text(")?;\n")?;
+            check_item(writer, dynamic, inner, &at.inner(item), inner_depth)?;
+            writer.line(format_args!("{indent}}}\n"))
+        }
+        Form::Composite(index) => {
+            let _ = dynamic.composite(*index)?;
+            writer.line(format_args!("{indent}let _: usize = {expression}.encoded_len(&mut "))?;
+            writer.name(native::input(Root::Local, "Exclusive"))?;
+            writer.text(")?;\n")
+        }
+        Form::Utf8 | Form::Compact { element: _, access: _ } | Form::Era => Ok(()),
+    }
 }
 
 /// Writes the statements that check the `bool` or `char` values `encoding` at `at` holds.

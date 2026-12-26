@@ -4,7 +4,7 @@
 //! them becomes a layout named for its position.
 extern crate alloc;
 
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 
 use metadata::depth::Depth;
 
@@ -86,12 +86,23 @@ pub struct Layouts {
     items: Vec<Layout>,
     /// The index of each layout by the name of the C struct it mirrors.
     by_c_name: BTreeMap<String, usize>,
+    /// The declared item paths, detecting anonymous nested-struct collisions.
+    by_path: BTreeSet<ItemPath>,
 }
 
 impl Layouts {
+    /// An empty layout table.
+    pub const EMPTY: Self =
+        Self { items: Vec::new(), by_c_name: BTreeMap::new(), by_path: BTreeSet::new() };
+
     /// Returns the layouts, each after the layouts it holds.
     pub fn items(&self) -> &[Layout] {
         &self.items
+    }
+
+    /// Returns the number of declared layouts.
+    pub(crate) fn len(&self) -> usize {
+        self.items.len()
     }
 
     /// Returns whether each layout is held by a layout of `roots`, or is one, by index.
@@ -155,6 +166,17 @@ impl Layouts {
         }
     }
 
+    /// Rolls back layouts declared at or after `len`, keeping all indices synchronized.
+    pub(crate) fn truncate(&mut self, len: usize) {
+        // Bound: removes at most `self.items.len() - len` items.
+        while self.items.len() > len {
+            if let Some(removed) = self.items.pop() {
+                let _: bool = self.by_path.remove(&removed.path);
+            }
+        }
+        self.by_c_name.retain(|_, index| *index < len);
+    }
+
     /// Lowers the C `fields` of a struct declared at `owner` into layout fields, each with the
     /// upstream type `members` gives it, declaring a positional layout for each anonymous struct
     /// among them, in the module of `owner`.
@@ -166,12 +188,16 @@ impl Layouts {
         members: &BTreeMap<String, Member>,
     ) -> Result<Vec<LayoutField>, RenderError> {
         let mut output = Vec::new();
+        let mut seen_fields = BTreeSet::new();
         for field in fields {
             let source = match &field.source {
                 Some(source) => source.clone(),
                 None => field.name.clone(),
             };
             let name = naming::field_name(source.as_bytes())?;
+            if !seen_fields.insert(name.clone()) {
+                return Err(RenderError::ImportCollision);
+            }
             let member = members.get(&source).ok_or(RenderError::Malformed)?;
             let element = match &field.ty {
                 FieldType::Scalar(scalar) => Element::Scalar(*scalar),
@@ -185,6 +211,9 @@ impl Layouts {
                         module: owner.module.clone(),
                         name: format!("{}{suffix}", owner.name),
                     };
+                    if path == *owner || self.by_path.contains(&path) {
+                        return Err(RenderError::ImportCollision);
+                    }
                     let position = format!("the field `{source}` of {owner_source}");
                     let place = Place { path, source: position, c_name: String::new() };
                     Element::Layout(self.declare(place, nested, None, &member.members)?)
@@ -232,13 +261,27 @@ impl Layouts {
         if encoded_bytes.is_some_and(|expected| expected != encoded) {
             return Err(RenderError::SizeMismatch { source });
         }
-        let layout =
-            Layout { path, source, c_name, fields, encoded_bytes: encoded, size, align, checked };
-        let index = self.items.len();
-        if !layout.c_name.is_empty() {
-            let _: Option<usize> = self.by_c_name.insert(layout.c_name.clone(), index);
+        if self.by_path.contains(&path) {
+            return Err(RenderError::ImportCollision);
         }
+        let layout = Layout {
+            path: path.clone(),
+            source,
+            c_name,
+            fields,
+            encoded_bytes: encoded,
+            size,
+            align,
+            checked,
+        };
+        let index = self.items.len();
         growth::push(&mut self.items, layout, rust::MAX_ITEMS).map_err(RenderError::Growth)?;
+        let _: bool = self.by_path.insert(path);
+        if let Some(inserted) = self.items.get(index)
+            && !inserted.c_name.is_empty()
+        {
+            let _: Option<usize> = self.by_c_name.insert(inserted.c_name.clone(), index);
+        }
         Ok(index)
     }
 }
@@ -297,7 +340,8 @@ pub fn lower(
     names: &TypeNames,
     model: &Model<'_>,
 ) -> Result<Layouts, RenderError> {
-    let mut layouts = Layouts { items: Vec::new(), by_c_name: BTreeMap::new() };
+    let mut layouts =
+        Layouts { items: Vec::new(), by_c_name: BTreeMap::new(), by_path: BTreeSet::new() };
     for declaration in &target.fixed_types {
         let Some(index) = declaration.type_index.map(cast::widen_u32_to_usize) else { continue };
         let Some(path) = names.get(index) else { continue };

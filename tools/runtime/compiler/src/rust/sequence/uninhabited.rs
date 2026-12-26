@@ -24,7 +24,7 @@ pub(crate) fn lower(
     cursor: &View,
 ) -> Result<Option<Item>, RenderError> {
     let Some(name) = &cursor.item_value_type else { return Ok(None) };
-    let declarations = Declarations { target, fixed: layouts };
+    let mut declarations = Declarations::new(target, layouts);
     let narrow = declarations.declaration(name, dynamic::NARROW_POINTER)?;
     let wide = declarations.declaration(name, dynamic::WIDE_POINTER)?;
     if narrow.align != wide.align {

@@ -11,8 +11,8 @@ use metadata::registry::static_registry::Records;
 use metadata::registry::variant::Variants;
 use metadata::registry::{TypeDef, TypeId};
 
-use crate::growth;
-use crate::model::{Model, analysis};
+use crate::growth::{self, GrowError};
+use crate::model::{self, Model, analysis};
 use crate::rust::source::{self, Package};
 use crate::rust::{self, RenderError, constant};
 
@@ -197,8 +197,12 @@ pub(crate) fn reachable(
     while let Some(id) = pending.pop() {
         if ids.insert(id) {
             let ty = model.type_by_id(id).ok_or(RenderError::Malformed)?;
-            analysis::definition_children(&ty.source.type_def, &mut pending)
-                .map_err(RenderError::Model)?;
+            analysis::definition_children_bounded(
+                &ty.source.type_def,
+                &mut pending,
+                model::MAX_PENDING_TYPES,
+            )
+            .map_err(RenderError::Model)?;
         }
     }
     Ok(ids)
@@ -283,9 +287,18 @@ impl Wire {
         let Ok(start) = u32::try_from(self.bytes.len()) else {
             return Err(RenderError::SizeOverflow);
         };
-        for &byte in source {
-            growth::push(&mut self.bytes, byte, self.limit).map_err(RenderError::Growth)?;
+        let next = self
+            .bytes
+            .len()
+            .checked_add(source.len())
+            .ok_or(RenderError::Growth(GrowError::LimitReached))?;
+        if next > self.limit {
+            return Err(RenderError::Growth(GrowError::LimitReached));
         }
+        let Ok(()) = self.bytes.try_reserve(source.len()) else {
+            return Err(RenderError::Growth(GrowError::OutOfMemory));
+        };
+        self.bytes.extend_from_slice(source);
         let Ok(end) = u32::try_from(self.bytes.len()) else {
             return Err(RenderError::SizeOverflow);
         };

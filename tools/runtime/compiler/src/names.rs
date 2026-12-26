@@ -191,8 +191,16 @@ pub struct RuntimeName {
 impl RuntimeName {
     /// Returns the names of the runtime whose `spec_name` is `spec_name`.
     pub fn derive(spec_name: &[u8]) -> Result<Self, NameError> {
-        let separated: Vec<u8> =
-            spec_name.iter().map(|&byte| if byte == b'-' { b'_' } else { byte }).collect();
+        if spec_name.len() > MAX_IDENTIFIER_BYTES {
+            return Err(NameError::Growth(GrowError::LimitReached));
+        }
+        let mut separated =
+            growth::with_room(spec_name.len(), MAX_IDENTIFIER_BYTES).map_err(NameError::Growth)?;
+        for &byte in spec_name {
+            let mapped = if byte == b'-' { b'_' } else { byte };
+            growth::push(&mut separated, mapped, MAX_IDENTIFIER_BYTES)
+                .map_err(NameError::Growth)?;
+        }
         let snake = identifier(&separated, Case::Snake)?;
         let pascal = identifier(&separated, Case::Pascal)?;
         let upper = identifier(&separated, Case::Upper)?;
@@ -360,6 +368,10 @@ impl Spelling<'_> {
 /// Writes `source` as an identifier in `case` into `writer`, replacing its previous contents.
 pub fn identifier_into(source: &[u8], case: Case, writer: &mut String) -> Result<(), NameError> {
     writer.clear();
+    let Some(end) = source.iter().rposition(|&byte| byte != b'_') else {
+        return Err(NameError::Empty);
+    };
+    let source = source.get(..=end).ok_or(NameError::Empty)?;
     let first_non_underscore = source.iter().copied().find(|&byte| byte != b'_');
     let Some(first) = first_non_underscore else { return Err(NameError::Empty) };
     let mut spelling = Spelling { output: writer, case, word_start: true };
@@ -451,6 +463,7 @@ pub fn rust_types(types: &[TypeName<'_>]) -> Result<Vec<String>, RustNameError> 
                         .is_err()
                     && once.checked_sub(shared) == Some(1);
                 match (free, ty.kind) {
+                    (false, DefinitionKind::Plain) if stem.is_empty() => String::from("Item"),
                     (true, _) | (false, DefinitionKind::Plain) => stem.clone(),
                     (false, DefinitionKind::Composite) => format!("{stem}Fields"),
                     (false, DefinitionKind::Variant) => format!("{stem}Kind"),
@@ -724,5 +737,21 @@ mod tests {
         let _: Option<TypeName<'_>> = full.pop();
         assert_eq!(rust_types(&full).map(|names| names.len()), Ok(MAX_TYPE_NAMES));
         assert_eq!(rust_types(&types), Err(RustNameError::Growth(GrowError::LimitReached)));
+    }
+
+    #[test]
+    fn runtime_name_rejects_oversized_spec_name() {
+        let oversized = [b'a'; MAX_IDENTIFIER_BYTES + 1];
+        assert_eq!(
+            RuntimeName::derive(&oversized),
+            Err(NameError::Growth(GrowError::LimitReached))
+        );
+    }
+
+    #[test]
+    fn identifier_trims_trailing_underscores_and_bare_plain_banned_word_uses_item() {
+        assert_eq!(identifier(b"alpha__", Case::Snake), Ok(String::from("alpha")));
+        let types = [named(&[b"m", b"Value"], DefinitionKind::Plain)];
+        assert_eq!(rust_types(&types), Ok(vec![String::from("Item")]));
     }
 }

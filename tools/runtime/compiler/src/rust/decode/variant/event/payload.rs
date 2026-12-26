@@ -1,5 +1,9 @@
 //! Fixed fields of an event payload and the initialized bytes between them.
 
+extern crate alloc;
+
+use alloc::collections::BTreeMap;
+
 use metadata::registry::{Primitive, TypeDef};
 
 use crate::growth;
@@ -25,8 +29,6 @@ use crate::rust::{self, RenderError, decode, export, package, structure};
 mod lower;
 
 /// Pointer alignment on 64-bit targets, which guarantees a borrowed reference carries a niche.
-const POINTER_ALIGN_BYTES: u32 = 8;
-
 /// One field of the C payload and the prefix reader that supplies its value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Field {
@@ -100,7 +102,7 @@ impl Encoding {
             Self::Record(record) => record.native_layout(layouts),
             Self::Borrowed(_) => Ok((24, 8)),
             Self::Text => Ok((16, 8)),
-            Self::BorrowedRecord(record) => Ok(record.native_layout()),
+            Self::BorrowedRecord(record) => record.native_layout(),
             Self::Optional(index) => {
                 let layout = layouts.get(*index)?;
                 let size =
@@ -116,7 +118,7 @@ impl Encoding {
             Self::Borrowed(_) | Self::Text | Self::Tag(_) | Self::Optional(_) | Self::Tagged(_) => {
                 true
             }
-            Self::BorrowedRecord(record) => record.native_layout().1 == POINTER_ALIGN_BYTES,
+            Self::BorrowedRecord(record) => record.has_pointer_align(),
             Self::Record(record) => record.is_borrowed(),
             Self::Fixed(_)
             | Self::FixedPadded(_)
@@ -407,10 +409,11 @@ impl Field {
         layouts: &Layouts,
         indent: &str,
     ) -> Result<(), RenderError> {
-        if self.name.len() == 1 {
+        let binding = decode::payload_binding(&self.name);
+        if binding.len() == 1 {
             variant::event::distinct::write_field_expectation(writer, indent)?;
         }
-        writer.line(format_args!("{indent}let ({}, rest) = ", self.name))?;
+        writer.line(format_args!("{indent}let ({binding}, rest) = "))?;
         match &self.encoding {
             Encoding::Fixed(Element::Scalar(scalar)) => {
                 decode::write_scalar(writer, Root::Local, *scalar)?
@@ -589,10 +592,14 @@ impl Payload {
         let mut size: u32 = 0;
         let mut align: u32 = 1;
         for (field_size, field_align) in fields {
-            size = size.next_multiple_of(field_align).saturating_add(field_size);
+            size = size
+                .checked_next_multiple_of(field_align)
+                .and_then(|aligned| aligned.checked_add(field_size))
+                .ok_or(RenderError::SizeOverflow)?;
             align = align.max(field_align);
         }
-        Ok((size.next_multiple_of(align), align))
+        let padded = size.checked_next_multiple_of(align).ok_or(RenderError::SizeOverflow)?;
+        Ok((padded, align))
     }
 
     /// Reports whether any field carries a non-null niche.
@@ -716,6 +723,8 @@ pub(crate) struct Lower<'source, 'metadata> {
     pub model: &'source Model<'metadata>,
     /// The frozen declarations of dynamic C outputs.
     pub views: &'source [Struct],
+    /// The dynamic C outputs indexed by C typedef name.
+    pub views_by_name: &'source BTreeMap<&'source str, &'source Struct>,
     /// The named fixed field readers.
     pub layouts: &'source Layouts,
     /// The generated names of scale-info types.
@@ -734,12 +743,17 @@ pub(crate) struct Lower<'source, 'metadata> {
     pub sequence_outputs: Option<&'source Outputs>,
 }
 
-impl<'metadata> Lower<'_, 'metadata> {
+impl<'source, 'metadata> Lower<'source, 'metadata> {
+    /// Looks up a dynamic C view declaration by its C typedef name.
+    pub(crate) fn view(&self, name: &str) -> Option<&'source Struct> {
+        self.views_by_name.get(name).copied()
+    }
+
     /// Resolves borrowed fields against the cursors admitted so far.
-    pub(crate) const fn with_sequences<'source>(
-        &'source self,
-        sequences: &'source [Sequence],
-    ) -> Lower<'source, 'metadata> {
+    pub(crate) const fn with_sequences<'next>(
+        &'next self,
+        sequences: &'next [Sequence],
+    ) -> Lower<'next, 'metadata> {
         let mut lower = *self;
         lower.sequences = sequences;
         lower
@@ -749,4 +763,38 @@ impl<'metadata> Lower<'_, 'metadata> {
 /// Names the frozen pointer and extent carrier.
 fn slice() -> Reference {
     Reference::new(Root::CInterface, &["slice", "Slice"])
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+
+    pub(crate) fn oversized_test_payload(cardinality: u32) -> Payload {
+        Payload {
+            fields: vec![
+                Field {
+                    name: String::from("wide"),
+                    encoding: Encoding::Inline(Inline {
+                        scalar: Scalar::U8,
+                        cardinality,
+                        compact: false,
+                    }),
+                    padding: Extent::ZERO,
+                },
+                Field {
+                    name: String::from("aligned"),
+                    encoding: Encoding::Fixed(Element::Scalar(Scalar::U64)),
+                    padding: Extent::ZERO,
+                },
+            ],
+            size: Extent::ZERO,
+            align: Extent::ONE,
+        }
+    }
+
+    #[test]
+    fn native_layout_returns_size_overflow_instead_of_panicking() {
+        let payload = oversized_test_payload(u32::MAX - 1);
+        assert_eq!(payload.native_layout(&Layouts::EMPTY), Err(RenderError::SizeOverflow));
+    }
 }

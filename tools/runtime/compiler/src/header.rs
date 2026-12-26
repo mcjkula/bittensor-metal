@@ -178,7 +178,7 @@ pub fn lower_target<'metadata>(model: &Model<'metadata>) -> Result<Target<'metad
         runtime_name: &runtime_name,
         model,
         type_names: &type_names,
-        prior: Prior { fixed: &fixed_types, dynamic: &dynamic_types, reserved: &reserved },
+        prior: Prior::new(&fixed_types, &dynamic_types, &reserved),
     };
     let view_types = dynamic::view_types(&view_lowering, &mut operations)?;
     let declarations = declarations::final_section(

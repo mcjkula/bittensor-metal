@@ -44,7 +44,7 @@ pub(crate) fn write_input(
     let model = encoder.model.operations.get(index).ok_or(RenderError::Malformed)?;
     let input = encoder
         .declarations
-        .target
+        .target()
         .operations
         .get(index)
         .and_then(|names| names.input.as_ref())

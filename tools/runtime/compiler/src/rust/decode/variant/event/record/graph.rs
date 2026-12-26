@@ -96,6 +96,10 @@ fn append(
     let padding = start.subtract(parent.size)?;
     parent.size = start.add(group.size.round(group.align)?)?;
     let mut module = record.item.module.clone();
+    let owner_segment = naming::module_name(record.item.name.as_bytes())?;
+    if module.last() != Some(&owner_segment) {
+        growth::push(&mut module, owner_segment, rust::MAX_ITEMS).map_err(RenderError::Growth)?;
+    }
     growth::push(&mut module, naming::module_name(field.as_bytes())?, rust::MAX_ITEMS)
         .map_err(RenderError::Growth)?;
     let item = ItemPath { module, name: String::from(name) };

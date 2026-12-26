@@ -4,6 +4,10 @@
 //! distinct, and the operations agree with the types they read and the outer call they are
 //! dispatched through.
 
+extern crate alloc;
+
+use alloc::collections::BTreeSet;
+
 use metadata::decode::QueryError;
 use metadata::query;
 use metadata::registry::bits::BitSequenceFormat;
@@ -19,6 +23,9 @@ use crate::cast;
 use crate::model::operation::{CallIndex, Operation, OperationDefinition, Parameter};
 use crate::model::{self, Model, ModelError, analysis};
 use crate::table::Table;
+
+/// Number of possible `u8` variant discriminants.
+const VARIANT_SLOTS: usize = 256;
 
 /// The extrinsic version every generated signing operation encodes.
 const SIGNED_EXTRINSIC_VERSION: u8 = 4;
@@ -260,17 +267,16 @@ fn require_types(table: &Table<'_, '_>, ids: &[TypeId]) -> Result<(), AdmissionE
 /// Requires the fields of `owner` to be all named or all unnamed, and their names distinct.
 fn admit_fields(owner: TypeId, fields: &Fields<'_>) -> Result<(), AdmissionError> {
     let mut first_named = None;
-    for (position, field) in fields.iter().enumerate() {
+    let mut seen = BTreeSet::new();
+    for field in fields.iter() {
         let field = field.map_err(|source| unreadable(owner, source))?;
         let named = field.name.is_some();
         if *first_named.get_or_insert(named) != named {
             return Err(AdmissionError::InvalidFieldNaming { ty: owner });
         }
         let Some(name) = field.name else { continue };
-        for previous in fields.iter().take(position) {
-            if previous.map_err(|source| unreadable(owner, source))?.name == Some(name) {
-                return Err(AdmissionError::DuplicateFieldName { ty: owner });
-            }
+        if !seen.insert(name) {
+            return Err(AdmissionError::DuplicateFieldName { ty: owner });
         }
     }
     Ok(())
@@ -279,20 +285,19 @@ fn admit_fields(owner: TypeId, fields: &Fields<'_>) -> Result<(), AdmissionError
 /// Requires the tags and names of the variants of `owner` to be distinct, and the fields of each
 /// variant to be admitted.
 fn admit_variants(owner: TypeId, variants: &Variants<'_>) -> Result<(), AdmissionError> {
-    for (position, variant) in variants.iter().enumerate() {
+    let mut seen_indices = [false; VARIANT_SLOTS];
+    let mut seen_names = BTreeSet::new();
+    for variant in variants.iter() {
         let variant = variant.map_err(|source| unreadable(owner, source))?;
-        for previous in variants.iter().take(position) {
-            if previous.map_err(|source| unreadable(owner, source))?.index == variant.index {
-                return Err(AdmissionError::DuplicateVariantIndex {
-                    ty: owner,
-                    index: variant.index,
-                });
-            }
+        let slot = seen_indices
+            .get_mut(usize::from(variant.index))
+            .ok_or(AdmissionError::DuplicateVariantIndex { ty: owner, index: variant.index })?;
+        if *slot {
+            return Err(AdmissionError::DuplicateVariantIndex { ty: owner, index: variant.index });
         }
-        for previous in variants.iter().take(position) {
-            if previous.map_err(|source| unreadable(owner, source))?.name == variant.name {
-                return Err(AdmissionError::DuplicateVariantName { ty: owner });
-            }
+        *slot = true;
+        if !seen_names.insert(variant.name) {
+            return Err(AdmissionError::DuplicateVariantName { ty: owner });
         }
         admit_fields(owner, &variant.fields)?;
     }

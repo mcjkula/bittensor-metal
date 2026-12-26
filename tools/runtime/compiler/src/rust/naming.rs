@@ -5,7 +5,8 @@ use metadata::registry::{Primitive, TypeDef};
 
 use crate::growth;
 use crate::model::Model;
-use crate::names::{self, Case, DefinitionKind, TypeName};
+use crate::model::paths::{self, RustNamesError};
+use crate::names::{self, Case};
 use crate::rust::import::{Reference, Root};
 use crate::rust::{self, RenderError};
 
@@ -54,40 +55,12 @@ impl TypeNames {
     /// scale-info module is declared in that module itself, as NAME-9 keeps a module from
     /// repeating its parent.
     pub fn derive(model: &Model<'_>) -> Result<Self, RenderError> {
-        let mut owners = Vec::new();
-        let mut paths: Vec<Vec<&[u8]>> = Vec::new();
-        for (index, ty) in model.types.iter().enumerate() {
-            if !ty.has_path() {
-                continue;
-            }
-            let (name, modules) = ty.path.split_last().ok_or(RenderError::Malformed)?;
-            let mut path = Vec::new();
-            for &segment in modules {
-                if !names::is_banned_module(
-                    &names::identifier(segment, Case::Snake).map_err(RenderError::Name)?,
-                ) {
-                    growth::push(&mut path, segment, rust::MAX_ITEMS)
-                        .map_err(RenderError::Growth)?;
-                }
-            }
-            growth::push(&mut path, *name, rust::MAX_ITEMS).map_err(RenderError::Growth)?;
-            growth::push(&mut owners, (index, kind(&ty.source.type_def)), rust::MAX_ITEMS)
-                .map_err(RenderError::Growth)?;
-            growth::push(&mut paths, path, rust::MAX_ITEMS).map_err(RenderError::Growth)?;
-        }
-        let mut requests = Vec::new();
-        // reason: one path per owner, pushed together above.
-        for (&(_, kind), path) in owners.iter().zip(&paths) {
-            growth::push(&mut requests, TypeName { path, kind }, rust::MAX_ITEMS)
-                .map_err(RenderError::Growth)?;
-        }
-        let spelled = names::rust_types(&requests).map_err(RenderError::RustName)?;
+        let owned = paths::derive_rust_names(model, rust::MAX_ITEMS).map_err(rust_name_error)?;
         let mut places = vec![None; model.types.len()];
         let mut segment_modules = Vec::new();
         let mut own_modules = Vec::new();
-        // reason: `rust_types` returns one name per request, in order.
-        for ((&(index, _), path), name) in owners.iter().zip(&paths).zip(spelled) {
-            let (_, modules) = path.split_last().ok_or(RenderError::Malformed)?;
+        for entry in owned {
+            let (_, modules) = entry.path.split_last().ok_or(RenderError::Malformed)?;
             let mut module = vec![String::from(REGISTRY)];
             for &segment in modules {
                 let segment_name = module_name(segment)?;
@@ -99,14 +72,14 @@ impl TypeNames {
                 growth::push(&mut segment_modules, module.clone(), rust::MAX_ITEMS)
                     .map_err(RenderError::Growth)?;
             }
-            let own = module_name(name.as_bytes())?;
+            let own = module_name(entry.name.as_bytes())?;
             if module.last() != Some(&own) {
                 growth::push(&mut module, own, rust::MAX_ITEMS).map_err(RenderError::Growth)?;
                 growth::push(&mut own_modules, module.clone(), rust::MAX_ITEMS)
                     .map_err(RenderError::Growth)?;
             }
-            let place = places.get_mut(index).ok_or(RenderError::Malformed)?;
-            *place = Some(ItemPath { module, name });
+            let place = places.get_mut(entry.index).ok_or(RenderError::Malformed)?;
+            *place = Some(ItemPath { module, name: entry.name });
         }
         check_modules(&mut own_modules, &mut segment_modules)?;
         Ok(Self { places })
@@ -115,6 +88,26 @@ impl TypeNames {
     /// Returns the place of the type at model index `index`, if it owns a path.
     pub fn get(&self, index: usize) -> Option<&ItemPath> {
         self.places.get(index).and_then(Option::as_ref)
+    }
+
+    /// Returns the place of `id`'s path owner, if it owns or aliases a path.
+    pub(crate) fn for_id(
+        &self,
+        model: &Model<'_>,
+        id: metadata::registry::TypeId,
+    ) -> Option<&ItemPath> {
+        let owner = model.path_owner(id)?;
+        self.get(crate::cast::widen_u32_to_usize(owner.index))
+    }
+}
+
+/// Maps shared Rust-name derivation errors into render errors.
+fn rust_name_error(failure: RustNamesError) -> RenderError {
+    match failure {
+        RustNamesError::Growth(error) => RenderError::Growth(error),
+        RustNamesError::Malformed => RenderError::Malformed,
+        RustNamesError::Name(error) => RenderError::Name(error),
+        RustNamesError::RustName(error) => RenderError::RustName(error),
     }
 }
 
@@ -135,20 +128,6 @@ fn check_modules(
         previous = Some(module);
     }
     Ok(())
-}
-
-/// Returns the definition kind that names the replacement of a banned word.
-const fn kind(definition: &TypeDef<'_>) -> DefinitionKind {
-    match definition {
-        TypeDef::Composite(_) => DefinitionKind::Composite,
-        TypeDef::Variant(_) => DefinitionKind::Variant,
-        TypeDef::Sequence(_)
-        | TypeDef::Array { len: _, ty: _ }
-        | TypeDef::Tuple(_)
-        | TypeDef::Primitive(_)
-        | TypeDef::Compact(_)
-        | TypeDef::BitSequence(_) => DefinitionKind::Plain,
-    }
 }
 
 /// Returns `name` when it is not a Rust keyword.
@@ -191,40 +170,51 @@ pub(crate) fn variant_name(
     variant: &Variant<'_>,
     variants: &Variants<'_>,
 ) -> Result<String, RenderError> {
-    let name = unreserved(spell(variant.name, Case::Pascal)?)?;
-    let derived = if let Some(derived) = fieldless_variant_name(owner, variant) {
-        String::from(derived)
-    } else if let Some(derived) = transaction_variant_name(model, owner_path, variant)? {
-        String::from(derived)
-    } else if system_origin(model, owner, variant)? {
-        String::from("SystemOrigin")
-    } else if message_payload(model, owner, variant)? {
-        String::from("Message")
-    } else if !reserved_variant(&name) {
-        if let Some(normalized) = error_variant_name(owner, owner_path, &name) {
-            normalized
-        } else {
-            return Ok(name);
-        }
-    } else if byte_payload(model, variant)? {
-        String::from("Bytes")
-    } else {
-        return Err(RenderError::Keyword { name: format!("{owner}::{name}") });
-    };
+    let (name, derived, renamed) = derive_variant_name(model, owner, owner_path, variant)?;
     for sibling in variants {
         let sibling = sibling.map_err(|_failure| RenderError::Malformed)?;
         if sibling.index == variant.index {
             continue;
         }
-        let sibling_name = spell(sibling.name, Case::Pascal)?;
-        let byte_sibling = derived == "Bytes" && reserved_variant(&sibling_name);
-        let fixed_sibling = fieldless_variant_name(owner, &sibling) == Some(derived.as_str());
-        let same_name = sibling_name == derived || fixed_sibling;
-        if same_name || (byte_sibling && byte_payload(model, &sibling)?) {
-            return Err(RenderError::VariantNameCollision { name: format!("{owner}::{name}") });
+        let (sibling_name, sibling_derived, sibling_renamed) =
+            derive_variant_name(model, owner, owner_path, &sibling)?;
+        if sibling_derived == derived {
+            let reported = if !renamed && sibling_renamed { sibling_name } else { name };
+            return Err(RenderError::VariantNameCollision { name: format!("{owner}::{reported}") });
         }
     }
     Ok(derived)
+}
+
+/// Derives one variant's unreserved upstream name, final native spelling, and whether a rename
+/// rule rewrote it.
+fn derive_variant_name(
+    model: &Model<'_>,
+    owner: &str,
+    owner_path: &[&[u8]],
+    variant: &Variant<'_>,
+) -> Result<(String, String, bool), RenderError> {
+    let name = unreserved(spell(variant.name, Case::Pascal)?)?;
+    let (derived, renamed) = if let Some(derived) = fieldless_variant_name(owner, variant) {
+        (String::from(derived), true)
+    } else if let Some(derived) = transaction_variant_name(model, owner_path, variant)? {
+        (String::from(derived), true)
+    } else if system_origin(model, owner, variant)? {
+        (String::from("SystemOrigin"), true)
+    } else if message_payload(model, owner, variant)? {
+        (String::from("Message"), true)
+    } else if !reserved_variant(&name) {
+        if let Some(normalized) = error_variant_name(owner, owner_path, &name) {
+            (normalized, true)
+        } else {
+            (name.clone(), false)
+        }
+    } else if byte_payload(model, variant)? {
+        (String::from("Bytes"), true)
+    } else {
+        return Err(RenderError::Keyword { name: format!("{owner}::{name}") });
+    };
+    Ok((name, derived, renamed))
 }
 
 /// Normalizes an upstream variant name on an `*Error` enum so it obeys ERR-4 (`error-variant-name`).
@@ -399,4 +389,79 @@ pub fn spell(source: &[u8], case: Case) -> Result<String, RenderError> {
 /// Returns the text of upstream bytes for a doc comment, one character per byte.
 pub fn text(bytes: &[u8]) -> String {
     bytes.iter().copied().map(char::from).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use metadata::registry::TypeDef;
+
+    use crate::model::tests::synthetic::{self, Definition};
+    use crate::model::{Identity, Model};
+    use crate::rust::RenderError;
+    use crate::rust::naming::variant_name;
+
+    #[test]
+    fn variant_name_detects_collisions_across_renamed_and_normalized_siblings() {
+        let renamed_variants =
+            [synthetic::variant("BadAccount", 0, &[]), synthetic::variant("WrongAccount", 1, &[])];
+        let plain_variants =
+            [synthetic::variant("alpha_beta", 0, &[]), synthetic::variant("AlphaBeta", 1, &[])];
+        let wires = [
+            synthetic::encode(
+                0,
+                &["pallet", "Error"],
+                &Definition::Variant { variants: &renamed_variants },
+            ),
+            synthetic::encode(
+                1,
+                &["pallet", "Status"],
+                &Definition::Variant { variants: &plain_variants },
+            ),
+        ];
+        let types = vec![synthetic::read(&wires[0], 2, None), synthetic::read(&wires[1], 2, None)];
+        let model = Model {
+            identity: Identity {
+                runtime_name: b"names",
+                metadata_hash: [0; 32],
+                spec_version: 1,
+                transaction_version: 1,
+            },
+            operations: Vec::new(),
+            types,
+            position: synthetic::identity(2),
+            outer_call: synthetic::id(1),
+        };
+        let TypeDef::Variant(error_variants) = model.types[0].source.type_def else {
+            panic!("expected variant definition");
+        };
+        let first_error = error_variants.iter().next().unwrap().unwrap();
+        assert_eq!(
+            variant_name(
+                &model,
+                "pallet.Error",
+                &[b"pallet", b"Error"],
+                &first_error,
+                &error_variants,
+            ),
+            Err(RenderError::VariantNameCollision {
+                name: String::from("pallet.Error::BadAccount")
+            })
+        );
+        let TypeDef::Variant(status_variants) = model.types[1].source.type_def else {
+            panic!("expected variant definition");
+        };
+        let first_status = status_variants.iter().next().unwrap().unwrap();
+        assert_eq!(
+            variant_name(
+                &model,
+                "pallet.Status",
+                &[b"pallet", b"Status"],
+                &first_status,
+                &status_variants,
+            ),
+            Err(RenderError::VariantNameCollision {
+                name: String::from("pallet.Status::AlphaBeta"),
+            })
+        );
+    }
 }

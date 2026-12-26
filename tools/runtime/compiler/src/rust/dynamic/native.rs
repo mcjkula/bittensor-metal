@@ -704,6 +704,9 @@ fn extension_part(
     writer.name(input(Root::Local, "EncodeError"))?;
     writer.text("> {\n        let capacity = output.len();\n        let mut rest = output.as_mut_slice();\n")?;
     let at = Statement { expression, indent: 2 };
+    if form::needs_check(dynamic, &member.encoding, Depth::ROOT)? {
+        form::check_member(writer, dynamic, &member.encoding, &at)?;
+    }
     form::write_member(writer, &member.encoding, &at)?;
     writer.text("        Ok(capacity.saturating_sub(rest.len()))\n    }\n")
 }

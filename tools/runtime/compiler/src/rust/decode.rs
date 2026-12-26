@@ -76,13 +76,7 @@ pub fn write_method(
     }
     writer.text("        Ok((Self { ")?;
     for field in &layout.fields {
-        let name = &field.name;
-        let binding = binding(name);
-        if binding == *name {
-            writer.line(format_args!("{name}, "))?;
-        } else {
-            writer.line(format_args!("{name}: {binding}, "))?;
-        }
+        writer.line(format_args!("{}, ", field_initializer(&field.name)))?;
     }
     writer.text("}, rest))\n    }\n")
 }
@@ -94,9 +88,7 @@ fn write_field(
     layout: &Layout,
     field: &LayoutField,
 ) -> Result<(), RenderError> {
-    let name = &field.name;
-    let binding =
-        if name.len() == 1 || name == "rest" { format!("decoded_{name}") } else { name.clone() };
+    let binding = local_binding(&field.name);
     writer.line(format_args!("        let ({binding}, rest) = "))?;
     match field.len {
         None => {
@@ -121,9 +113,27 @@ fn write_field(
     }
 }
 
-/// Returns the local name of a decoded field.
-fn binding(name: &str) -> String {
+/// Returns the local variable name of a decoded field, avoiding `rest` and single-char bindings.
+pub(crate) fn local_binding(name: &str) -> String {
     if name.len() == 1 || name == "rest" { format!("decoded_{name}") } else { String::from(name) }
+}
+
+/// Returns a struct or variant field initializer using [`local_binding`].
+pub(crate) fn field_initializer(name: &str) -> String {
+    let binding = local_binding(name);
+    if binding == name { String::from(name) } else { format!("{name}: {binding}") }
+}
+
+/// Returns the local binding name for an event payload field that already carries a 1-char lint
+/// expectation, still avoiding collisions with the `rest` input binding.
+pub(crate) fn payload_binding(name: &str) -> String {
+    if name == "rest" { format!("decoded_{name}") } else { String::from(name) }
+}
+
+/// Returns a struct or variant field initializer using [`payload_binding`].
+pub(crate) fn payload_initializer(name: &str) -> String {
+    let binding = payload_binding(name);
+    if binding == name { String::from(name) } else { format!("{name}: {binding}") }
 }
 
 /// Writes an expression naming the reader of `element`, within `current`.

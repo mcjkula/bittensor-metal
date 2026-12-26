@@ -95,8 +95,10 @@ pub fn lower(
             c_name: input.ty.clone(),
         };
         let members = member::parameters(model, parameters)?;
+        let checkpoint = layouts.len();
         let layout = layouts.declare(place, &input.fields, Some(last.encoded.end), &members)?;
         if layouts.get(layout)?.checked {
+            layouts.truncate(checkpoint);
             continue;
         }
         let key = MapKey {

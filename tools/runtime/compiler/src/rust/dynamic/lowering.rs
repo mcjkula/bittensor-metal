@@ -3,7 +3,7 @@
 
 extern crate alloc;
 
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 
 use metadata::depth::Depth;
 use metadata::registry::field::Fields;
@@ -151,10 +151,14 @@ impl Lowering<'_, '_> {
             return Ok(None);
         }
         let mut members = Vec::new();
+        let mut seen = BTreeSet::new();
         // reason: one upstream field per C field, checked above.
         for (field, (source, id)) in fields.iter().zip(upstream) {
             let Some(encoding) = self.field(field, *id)? else { return Ok(None) };
             let name = naming::field_name(source.as_bytes())?;
+            if !seen.insert(name.clone()) {
+                return Err(RenderError::ImportCollision);
+            }
             let ty = member::spelled(self.model, *id, Depth::ROOT)?;
             let member = Member { name, source: source.clone(), ty, encoding };
             growth::push(&mut members, member, rust::MAX_ITEMS).map_err(RenderError::Growth)?;
@@ -265,8 +269,7 @@ impl Lowering<'_, '_> {
             }
             TypeDef::Sequence(child) => Ok(self.sequence(declaration, child)?.map(Encoding::Value)),
             TypeDef::Composite(_) | TypeDef::Tuple(_) | TypeDef::Variant(_) => {
-                let index = self.model.type_index(id).ok_or(RenderError::Malformed)?;
-                let owned = self.names.get(cast::widen_u32_to_usize(index)).cloned();
+                let owned = self.names.for_id(self.model, id).cloned();
                 let owned_path = owned.is_some();
                 let path = match owned {
                     Some(path) => path,
@@ -410,8 +413,13 @@ impl Lowering<'_, '_> {
             c_name,
         };
         let members = member::fields(self.model, id, Depth::ROOT)?;
+        let checkpoint = self.layouts.len();
         let index = self.layouts.declare(place, fields, Some(bytes), &members)?;
-        self.inline_form(index)
+        let form = self.inline_form(index)?;
+        if form.is_none() {
+            self.layouts.truncate(checkpoint);
+        }
+        Ok(form)
     }
 
     /// Returns the inline layout if the dynamic encoder supports its validation.

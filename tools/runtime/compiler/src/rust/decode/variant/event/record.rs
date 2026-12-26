@@ -3,7 +3,6 @@
 use metadata::depth::Depth;
 use metadata::registry::{TypeDef, TypeId};
 
-use crate::cast;
 use crate::rust::decode::variant::event::geometry::Extent;
 use crate::rust::decode::variant::event::payload::{Lower, Payload};
 use crate::rust::decode::variant::event::{distinct, tagged};
@@ -58,15 +57,12 @@ impl Record {
         position: Option<&ItemPath>,
     ) -> Result<Option<Self>, RenderError> {
         let ty = lower.model.require(id).map_err(RenderError::Model)?;
-        let Some(carrier) = lower.views.iter().find(|view| view.name == name) else {
-            return Ok(None);
-        };
-        if ty.recursive || carrier.type_id != Some(id) {
+        let Some(carrier) = lower.view(name) else { return Ok(None) };
+        if ty.recursive || carrier.type_id != Some(lower.model.canonical_id(id)) {
             return Ok(None);
         }
-        let index = lower.model.type_index(id).ok_or(RenderError::Malformed)?;
         let positional;
-        let candidate = match lower.names.get(cast::widen_u32_to_usize(index)) {
+        let candidate = match lower.names.for_id(lower.model, id) {
             Some(item) => Some(item),
             None => position,
         };
@@ -77,7 +73,8 @@ impl Record {
             &positional
         } else {
             let stem = name.strip_prefix(lower.type_prefix).ok_or(RenderError::Malformed)?;
-            let stem = stem.trim_end_matches("Value").trim_end_matches("View");
+            let stem = stem.strip_suffix("Value").unwrap_or(stem);
+            let stem = stem.strip_suffix("View").unwrap_or(stem);
             positional = ItemPath {
                 module: vec![
                     String::from(naming::REGISTRY),
@@ -199,7 +196,7 @@ impl Record {
         for field in &self.payload.fields {
             field.write_read(writer, layouts, "        ")?;
         }
-        let fields = distinct::field_names(&self.payload);
+        let fields = distinct::field_initializers(&self.payload);
         writer.line(format_args!("        Ok((Self {{ {fields} }}, rest))\n    }}\n}}\n"))
     }
 

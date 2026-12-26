@@ -1,5 +1,9 @@
 //! Decoded records composed of compact records and their optional values.
 
+extern crate alloc;
+
+use alloc::collections::BTreeSet;
+
 use metadata::depth::Depth;
 use metadata::registry::{TypeDef, TypeId};
 
@@ -148,7 +152,7 @@ impl Lowering<'_, '_, '_> {
         depth: Depth,
     ) -> Result<Option<Form>, RenderError> {
         let ty = self.model.require(id).map_err(RenderError::Model)?;
-        if !ty.inhabited || ty.recursive || view.type_id != Some(id) {
+        if !ty.inhabited || ty.recursive || view.type_id != Some(self.model.canonical_id(id)) {
             return Ok(None);
         }
         if self.compact(records, id, &view.name)? {
@@ -171,6 +175,7 @@ impl Lowering<'_, '_, '_> {
             return Ok(None);
         }
         let mut fields = Vec::new();
+        let mut seen = BTreeSet::new();
         // reason: the views have the same count of fields in metadata order.
         for (meta, field) in members.iter().zip(&view.fields) {
             let meta = meta.map_err(|_fault| RenderError::Malformed)?;
@@ -182,14 +187,16 @@ impl Lowering<'_, '_, '_> {
                 return Ok(None);
             }
             let rust_name = naming::field_name(name)?;
+            if !seen.insert(rust_name.clone()) {
+                return Err(RenderError::ImportCollision);
+            }
             let Some(child) = self.view(child) else { return Ok(None) };
             let Some(form) = self.form(records, meta.ty, child, lower)? else { return Ok(None) };
             growth::push(&mut fields, (rust_name, form), rust::MAX_ITEMS)
                 .map_err(RenderError::Growth)?;
         }
         let foreign = self.foreign(view)?;
-        let index = self.model.type_index(id).ok_or(RenderError::Malformed)?;
-        let native = match self.names.get(cast::widen_u32_to_usize(index)) {
+        let native = match self.names.for_id(self.model, id) {
             Some(path) => path.clone(),
             None => foreign.clone(),
         };
@@ -320,7 +327,8 @@ fn write_reader(
     writer.name(Reference::new(Root::Local, &["fixed", "complete"]))?;
     writer.text("(input, |rest| {\n")?;
     for (name, field) in &product.fields {
-        writer.line(format_args!("        let ({name}, rest) = "))?;
+        let binding = record::decode::local_binding(name);
+        writer.line(format_args!("        let ({binding}, rest) = "))?;
         type_name(writer, records, field, Root::Local, Representation::Native)?;
         writer.text("::read(rest)?;\n")?;
     }
@@ -328,7 +336,8 @@ fn write_reader(
     writer.name(record::reference(&product.native, Root::Local))?;
     writer.text(" { ")?;
     for (name, _) in &product.fields {
-        writer.line(format_args!("{name}, "))?;
+        let init = record::decode::field_initializer(name);
+        writer.line(format_args!("{init}, "))?;
     }
     writer.text("}, rest))\n    })\n}\n")
 }

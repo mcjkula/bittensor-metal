@@ -1,5 +1,9 @@
 //! C size, alignment and field offsets of generated C declarations.
 
+extern crate alloc;
+
+use alloc::collections::BTreeMap;
+
 use crate::header::Target;
 use crate::header::layout::{Field, FieldType, Struct};
 use crate::rust::layout::{Element, Layouts};
@@ -34,35 +38,53 @@ impl Layout {
 /// The C declarations and fixed layouts used by the encoder.
 pub(crate) struct Declarations<'target, 'metadata> {
     /// The generated C header declarations.
-    pub target: &'target Target<'metadata>,
+    target: &'target Target<'metadata>,
     /// The already lowered fixed declarations.
-    pub fixed: &'target Layouts,
+    fixed: &'target Layouts,
+    /// All dynamic, fixed, and view declarations indexed by C name.
+    by_name: BTreeMap<&'target str, &'target Struct>,
+    /// Memoized C layouts keyed by `(c_name, pointer_width)`.
+    cache: BTreeMap<(&'target str, u32), Layout>,
 }
 
-impl Declarations<'_, '_> {
-    /// Finds an input declaration by its C name.
-    pub(crate) fn named(&self, name: &str) -> Result<&Struct, RenderError> {
+impl<'target, 'metadata> Declarations<'target, 'metadata> {
+    /// Builds an indexed and memoized layout resolver for `target` and `fixed`.
+    pub(crate) fn new(target: &'target Target<'metadata>, fixed: &'target Layouts) -> Self {
+        let mut by_name = BTreeMap::new();
+        for item in target.dynamic_types.iter().chain(&target.fixed_types).chain(&target.view_types)
+        {
+            let _ = by_name.entry(item.name.as_str()).or_insert(item);
+        }
+        Self { target, fixed, by_name, cache: BTreeMap::new() }
+    }
+
+    /// Returns the generated C header declarations.
+    pub(crate) const fn target(&self) -> &'target Target<'metadata> {
         self.target
-            .dynamic_types
-            .iter()
-            .chain(&self.target.fixed_types)
-            .chain(&self.target.view_types)
-            .find(|item| item.name == name)
-            .ok_or(RenderError::Malformed)
+    }
+
+    /// Finds an input declaration by its C name.
+    pub(crate) fn named(&self, name: &str) -> Result<&'target Struct, RenderError> {
+        self.by_name.get(name).copied().ok_or(RenderError::Malformed)
     }
 
     /// Returns the layout of the declaration of `name`.
-    pub(crate) fn declaration(&self, name: &str, width: u32) -> Result<Layout, RenderError> {
+    pub(crate) fn declaration(&mut self, name: &str, width: u32) -> Result<Layout, RenderError> {
         if let Some(index) = self.fixed.index(name) {
             let item = self.fixed.get(index)?;
             return Ok(Layout { bytes: item.size, align: item.align });
         }
-        let fields = &self.named(name)?.fields;
-        self.fields(fields, width)
+        if let Some(&cached) = self.cache.get(&(name, width)) {
+            return Ok(cached);
+        }
+        let item = self.named(name)?;
+        let layout = self.fields(&item.fields, width)?;
+        let _ = self.cache.insert((item.name.as_str(), width), layout);
+        Ok(layout)
     }
 
     /// Returns the layout of a struct that contains `fields`.
-    pub(crate) fn fields(&self, fields: &[Field], width: u32) -> Result<Layout, RenderError> {
+    pub(crate) fn fields(&mut self, fields: &[Field], width: u32) -> Result<Layout, RenderError> {
         let mut layout = Layout::EMPTY;
         for field in fields {
             layout.push(self.field(field, width)?)?;
@@ -71,7 +93,7 @@ impl Declarations<'_, '_> {
     }
 
     /// Returns the layout of `field` including any C array around its elements.
-    pub(crate) fn field(&self, field: &Field, width: u32) -> Result<Layout, RenderError> {
+    pub(crate) fn field(&mut self, field: &Field, width: u32) -> Result<Layout, RenderError> {
         let mut layout = self.element(&field.ty, width)?;
         layout.bytes = layout
             .bytes
@@ -81,7 +103,7 @@ impl Declarations<'_, '_> {
     }
 
     /// Returns each field's offset for 32-bit and 64-bit C.
-    pub(crate) fn offsets(&self, fields: &[Field]) -> Result<Vec<[u32; 2]>, RenderError> {
+    pub(crate) fn offsets(&mut self, fields: &[Field]) -> Result<Vec<[u32; 2]>, RenderError> {
         let mut ends: [u32; 2] = [0; 2];
         let mut offsets = Vec::new();
         for field in fields {
@@ -97,7 +119,7 @@ impl Declarations<'_, '_> {
     }
 
     /// Returns the layout of one occurrence of a C field type.
-    fn element(&self, ty: &FieldType, width: u32) -> Result<Layout, RenderError> {
+    fn element(&mut self, ty: &FieldType, width: u32) -> Result<Layout, RenderError> {
         match ty {
             FieldType::Named(name) => self.declaration(name, width),
             FieldType::Fields(fields) => self.fields(fields, width),

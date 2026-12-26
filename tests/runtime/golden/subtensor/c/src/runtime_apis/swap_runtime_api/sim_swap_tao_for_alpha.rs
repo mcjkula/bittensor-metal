@@ -65,12 +65,17 @@ unsafe fn encode_inputs(
     .map_err(Status::ranges)?;
     // SAFETY: the pointer is admitted, and the caller guarantees the read.
     let inputs = unsafe { inputs.read() };
-    // SAFETY: the output is separated from every input and the caller guarantees the write.
-    let target = unsafe { output.bytes(separated) }.map_err(Status::extent)?;
     let required = Input::ENCODED_BYTES;
-    let result = match inputs.encode_into(target) {
-        Ok(_) => Ok(()),
-        Err(EncodeError::OutputTooSmall) => Err(Status::OutputTooSmall),
+    let result = if output.len < required {
+        Err(Status::OutputTooSmall)
+    } else {
+        // SAFETY: the output is separated from every input and the caller guarantees the write.
+        let target =
+            unsafe { output.zeroed_prefix(required, separated) }.map_err(Status::extent)?;
+        match inputs.encode_into(target) {
+            Ok(_) => Ok(()),
+            Err(EncodeError::OutputTooSmall) => Err(Status::OutputTooSmall),
+        }
     };
     // SAFETY: the slot is admitted and the caller guarantees the write.
     unsafe { output_written.write_unaligned(required) };

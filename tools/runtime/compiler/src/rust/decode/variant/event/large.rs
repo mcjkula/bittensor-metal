@@ -254,7 +254,7 @@ fn read_{}(rest: &[u8]) -> Result<(",
         " {{ {} }}), rest))
 }}
 ",
-        distinct::field_names(payload)
+        distinct::field_initializers(payload)
     ))
 }
 

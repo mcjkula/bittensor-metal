@@ -132,20 +132,16 @@ fn lower_output(
         | OperationKind::RuntimeApi => runtime_input::module_path(operation)?,
     };
     let ty = context.model.require(id).map_err(RenderError::Model)?;
-    let index = context.model.type_index(id).ok_or(RenderError::Malformed)?;
-    let position = if context.names.get(crate::cast::widen_u32_to_usize(index)).is_some() {
+    let position = if context.names.for_id(context.model, id).is_some() {
         None
     } else if family == OperationKind::Storage && ty.path.is_empty() {
         let name = crate::names::identifier(operation.name.operation, crate::names::Case::Pascal)
             .map_err(RenderError::Name)?;
         Some(ItemPath { module: module.clone(), name })
     } else if !ty.path.is_empty() {
-        let stem = decoder
-            .ty
-            .strip_prefix(context.type_prefix)
-            .ok_or(RenderError::Malformed)?
-            .trim_end_matches("View")
-            .trim_end_matches("Value");
+        let stem = decoder.ty.strip_prefix(context.type_prefix).ok_or(RenderError::Malformed)?;
+        let stem = stem.strip_suffix("View").unwrap_or(stem);
+        let stem = stem.strip_suffix("Value").unwrap_or(stem);
         let leaf = ty.path.last().ok_or(RenderError::Malformed)?;
         let name = naming::spell(leaf, crate::names::Case::Pascal)?;
         Some(ItemPath {

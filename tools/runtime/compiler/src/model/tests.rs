@@ -7,7 +7,7 @@ use metadata::registry::TypeDef;
 use metadata::registry::bits::BitSequenceDef;
 
 use crate::growth::GrowError;
-use crate::model::analysis::{self, MaximumError, MaximumSize};
+use crate::model::analysis::{self, MaximumError, MaximumSize, RecursionWork};
 use crate::model::operation::{Operation, OperationDefinition, OperationName, Parameter};
 use crate::model::tests::synthetic::{Definition, Field, Variant};
 use crate::model::{
@@ -24,13 +24,14 @@ static HEAP: CountingSystem = CountingSystem;
 #[test]
 fn recursion_walk_reuses_its_work_without_allocating() {
     let children = [vec![2, 3], vec![2, 4], vec![5], vec![4], vec![5], vec![]];
-    let mut visited = vec![0; children.len()];
-    let mut work = Vec::with_capacity(children.len());
-    assert_eq!(analysis::type_recursive(&children, 0, &mut visited, &mut work), Ok(false));
+    let mut recursive = vec![false; children.len()];
+    let mut work = RecursionWork::with_vertices(children.len()).unwrap();
+    analysis::mark_recursive(&children, &mut recursive, &mut work).unwrap();
+    assert_eq!(recursive, [false; 6]);
     let before = CountingSystem::counts();
-    let walked = analysis::type_recursive(&children, 1, &mut visited, &mut work);
+    analysis::mark_recursive(&children, &mut recursive, &mut work).unwrap();
     let after = CountingSystem::counts();
-    assert_eq!(walked, Ok(false));
+    assert_eq!(recursive, [false; 6]);
     assert_eq!(after.since(before), AllocationCounts::ZERO);
 }
 
@@ -276,6 +277,61 @@ fn recursive_alternatives_do_not_hide_an_inhabited_unit_alternative() {
     let only_loop = types_of(&looped, &[None]);
     let looping = Table { types: &only_loop, position: &position };
     assert_eq!(inhabited::has_value(&looping, synthetic::id(0), Depth::ROOT), Ok(false));
+
+    // Mutually recursive pair: `A = B | Unit`, `B = A | B`, both inhabited when sharing one memo.
+    let to_a: &[Field<'_>] = &[synthetic::field(Some("a"), 0)];
+    let to_b: &[Field<'_>] = &[synthetic::field(Some("b"), 1)];
+    let a_variants: &[Variant<'_>] =
+        &[synthetic::variant("ViaB", 0, to_b), synthetic::variant("Unit", 1, &[])];
+    let b_variants: &[Variant<'_>] =
+        &[synthetic::variant("ViaA", 0, to_a), synthetic::variant("SelfB", 1, to_b)];
+    let mutual_wires = [
+        synthetic::encode(0, &[], &Definition::Variant { variants: a_variants }),
+        synthetic::encode(1, &[], &Definition::Variant { variants: b_variants }),
+    ];
+    let mutual_types = types_of(&mutual_wires, &[None, None]);
+    let mutual_pos = synthetic::identity(2);
+    let mutual_table = Table { types: &mutual_types, position: &mutual_pos };
+    let mut memo = inhabited::Memo::with_types(2).unwrap();
+    assert_eq!(
+        inhabited::has_value_with_memo(&mutual_table, synthetic::id(0), Depth::ROOT, &mut memo),
+        Ok(true)
+    );
+    assert_eq!(
+        inhabited::has_value_with_memo(&mutual_table, synthetic::id(1), Depth::ROOT, &mut memo),
+        Ok(true)
+    );
+
+    // Three-node cycle where `C = B | A` depends on both outer `A` and middle `B` before `B`
+    // resolves as inhabited via `Unit`, then `A` revisits `C` in its second field.
+    let pair_bc: &[Field<'_>] = &[synthetic::field(Some("b"), 1), synthetic::field(Some("c"), 2)];
+    let to_c: &[Field<'_>] = &[synthetic::field(Some("c"), 2)];
+    let a3_variants: &[Variant<'_>] =
+        &[synthetic::variant("Pair", 0, pair_bc), synthetic::variant("Unit", 1, &[])];
+    let b3_variants: &[Variant<'_>] =
+        &[synthetic::variant("ViaC", 0, to_c), synthetic::variant("Unit", 1, &[])];
+    let c3_variants: &[Variant<'_>] =
+        &[synthetic::variant("ViaB", 0, to_b), synthetic::variant("ViaA", 1, to_a)];
+    let triple_wires = [
+        synthetic::encode(0, &[], &Definition::Variant { variants: a3_variants }),
+        synthetic::encode(1, &[], &Definition::Variant { variants: b3_variants }),
+        synthetic::encode(2, &[], &Definition::Variant { variants: c3_variants }),
+    ];
+    let triple_types = types_of(&triple_wires, &[None, None, None]);
+    let triple_pos = synthetic::identity(3);
+    let triple_table = Table { types: &triple_types, position: &triple_pos };
+    let mut triple_memo = inhabited::Memo::with_types(3).unwrap();
+    for id in 0..3 {
+        assert_eq!(
+            inhabited::has_value_with_memo(
+                &triple_table,
+                synthetic::id(id),
+                Depth::ROOT,
+                &mut triple_memo,
+            ),
+            Ok(true)
+        );
+    }
 }
 
 /// Compares the composites `0` and `1`, where `1` has the fields `right` and type `3` is the
@@ -460,4 +516,128 @@ fn child_indices_refuse_a_type_with_more_children_than_their_limit() {
             if refused { Some(DeriveError::Growth(GrowError::LimitReached)) } else { None };
         assert_eq!(children.err(), expected);
     }
+}
+
+#[test]
+fn bit_sequence_equality_distinguishes_bit_order() {
+    let empty: &[Field<'_>] = &[];
+    let wires = [
+        synthetic::encode(0, &[], &Definition::Primitive { index: synthetic::U8 }),
+        synthetic::encode(
+            1,
+            &["bitvec", "order", "Lsb0"],
+            &Definition::Composite { fields: empty },
+        ),
+        synthetic::encode(
+            2,
+            &["bitvec", "order", "Msb0"],
+            &Definition::Composite { fields: empty },
+        ),
+        synthetic::encode(3, &["BitVec"], &Definition::BitSequence { store: 0, order: 1 }),
+        synthetic::encode(4, &["BitVec"], &Definition::BitSequence { store: 0, order: 1 }),
+        synthetic::encode(5, &["BitVec"], &Definition::BitSequence { store: 0, order: 2 }),
+    ];
+    let types = types_of(&wires, &[Some(1), Some(0), Some(0), None, None, None]);
+    let position = synthetic::identity(6);
+    let table = Table { types: &types, position: &position };
+    assert_eq!(equality::equal_definitions(&table, &types[3], &types[4], Depth::ROOT), Ok(true));
+    assert_eq!(equality::equal_definitions(&table, &types[3], &types[5], Depth::ROOT), Ok(false));
+}
+
+/// Depth of the doubling DAG used to guard against exponential traversals.
+const DAG_LEVELS: u32 = 40;
+
+#[test]
+fn doubling_dag_analyses_run_in_polynomial_time() {
+    let mut wires = Vec::new();
+    let mut fixed = Vec::new();
+    wires.push(synthetic::encode(0, &[], &Definition::Primitive { index: synthetic::U8 }));
+    fixed.push(Some(1));
+    for level in 1..=DAG_LEVELS {
+        let pair = [level - 1, level - 1];
+        wires.push(synthetic::encode(level, &[], &Definition::Tuple { items: &pair }));
+        fixed.push(None);
+    }
+    let mirror_base = DAG_LEVELS + 1;
+    wires.push(synthetic::encode(
+        mirror_base,
+        &[],
+        &Definition::Primitive { index: synthetic::U8 },
+    ));
+    fixed.push(Some(1));
+    for level in 1..=DAG_LEVELS {
+        let pair = [mirror_base + level - 1, mirror_base + level - 1];
+        wires.push(synthetic::encode(
+            mirror_base + level,
+            &[],
+            &Definition::Tuple { items: &pair },
+        ));
+        fixed.push(None);
+    }
+    let str_id = mirror_base + DAG_LEVELS + 1;
+    let empty_str_array = str_id + 1;
+    wires.push(synthetic::encode(str_id, &[], &Definition::Primitive { index: synthetic::STR }));
+    fixed.push(None);
+    wires.push(synthetic::encode(empty_str_array, &[], &Definition::Array { len: 0, ty: str_id }));
+    fixed.push(Some(0));
+    let count = u32::try_from(wires.len()).unwrap();
+    let types = types_of(&wires, &fixed);
+    let position = synthetic::identity(count);
+    let table = Table { types: &types, position: &position };
+    let root = synthetic::id(DAG_LEVELS);
+    let mirror = synthetic::id(mirror_base + DAG_LEVELS);
+    assert_eq!(inhabited::has_value(&table, root, Depth::ROOT), Ok(true));
+    assert_eq!(
+        equality::equal_definitions(
+            &table,
+            &types[usize::try_from(DAG_LEVELS).unwrap()],
+            &types[usize::try_from(mirror_base + DAG_LEVELS).unwrap()],
+            Depth::ROOT,
+        ),
+        Ok(true)
+    );
+    let mut memo = vec![None; types.len()];
+    assert_eq!(
+        analysis::max_encoded_size(&table, root, Depth::ROOT, &mut memo),
+        Err(MaximumError::Overflow)
+    );
+    let model = Model {
+        identity: Identity {
+            runtime_name: b"dag",
+            metadata_hash: [0; 32],
+            spec_version: 1,
+            transaction_version: 1,
+        },
+        operations: Vec::new(),
+        types,
+        position,
+        outer_call: mirror,
+    };
+    assert_eq!(model.type_borrows_encoded(root), Ok(false));
+    assert_eq!(model.type_borrows_encoded(synthetic::id(empty_str_array)), Ok(false));
+}
+
+#[test]
+fn mark_recursive_handles_doubling_dag_and_cycles() {
+    let total = usize::try_from(DAG_LEVELS + 4).unwrap();
+    let mut graph = vec![Vec::new(); total];
+    for level in 1..=DAG_LEVELS {
+        graph[usize::try_from(level).unwrap()] = vec![level - 1, level - 1];
+    }
+    let self_loop = DAG_LEVELS + 1;
+    let cycle_a = DAG_LEVELS + 2;
+    let cycle_b = DAG_LEVELS + 3;
+    graph[usize::try_from(self_loop).unwrap()] = vec![self_loop];
+    graph[usize::try_from(cycle_a).unwrap()] = vec![cycle_b];
+    graph[usize::try_from(cycle_b).unwrap()] = vec![cycle_a];
+    let mut recursive = vec![false; graph.len()];
+    let mut work = RecursionWork::with_vertices(graph.len()).unwrap();
+    analysis::mark_recursive(&graph, &mut recursive, &mut work).unwrap();
+    let loop_slot = usize::try_from(self_loop).unwrap();
+    for &flag in &recursive[..loop_slot] {
+        assert!(!flag);
+    }
+    assert!(recursive[loop_slot]);
+    assert!(recursive[usize::try_from(cycle_a).unwrap()]);
+    assert!(recursive[usize::try_from(cycle_b).unwrap()]);
 }

@@ -2,7 +2,7 @@
 
 extern crate alloc;
 
-use alloc::collections::BTreeSet;
+use alloc::collections::{BTreeMap, BTreeSet};
 
 use metadata::registry::{TypeDef, TypeId};
 
@@ -203,7 +203,8 @@ pub(crate) fn lower(
     dynamic: &Dynamic,
     lowered: &BTreeSet<String>,
 ) -> Result<Records, RenderError> {
-    let context = Lowering { model, target, layouts, names, compact, dynamic };
+    let views_by_name = target.view_types.iter().map(|view| (view.name.as_str(), view)).collect();
+    let context = Lowering { model, target, views_by_name, layouts, names, compact, dynamic };
     let mut result = Records { records: Vec::new(), outputs: Vec::new() };
     // reason: target operations preserve the model's order and count.
     for (operation, named) in model.operations.iter().zip(&target.operations) {
@@ -246,6 +247,7 @@ pub(crate) fn lower(
 struct Lowering<'lower, 'metadata, 'target> {
     model: &'lower Model<'metadata>,
     target: &'lower Target<'target>,
+    views_by_name: BTreeMap<&'lower str, &'lower Struct>,
     layouts: &'lower Layouts,
     names: &'lower TypeNames,
     compact: &'lower record::Records,
@@ -296,6 +298,7 @@ impl Lowering<'_, '_, '_> {
             return Ok(None);
         }
         let mut decoded = Vec::new();
+        let mut seen = BTreeSet::new();
         // reason: the C struct and SCALE composite have the same number of fields.
         for (source, c_field) in fields.iter().zip(&view.fields) {
             let source = source.map_err(|_fault| RenderError::Malformed)?;
@@ -304,7 +307,11 @@ impl Lowering<'_, '_, '_> {
                 return Ok(None);
             }
             let Some(encoding) = self.encoding(source.ty, c_field)? else { return Ok(None) };
-            let field = Field { name: naming::field_name(name)?, encoding, offset: 0, padding: 0 };
+            let field_name = naming::field_name(name)?;
+            if !seen.insert(field_name.clone()) {
+                return Err(RenderError::ImportCollision);
+            }
+            let field = Field { name: field_name, encoding, offset: 0, padding: 0 };
             growth::push(&mut decoded, field, rust::MAX_ITEMS).map_err(RenderError::Growth)?;
         }
         Ok(Some(decoded))
@@ -416,13 +423,14 @@ impl Lowering<'_, '_, '_> {
 
     /// Returns a declaration derived for this exact metadata type.
     fn view(&self, id: TypeId, name: &str) -> Option<&Struct> {
-        self.target.view_types.iter().find(|ty| ty.type_id == Some(id) && ty.name == name)
+        let canonical = self.model.canonical_id(id);
+        self.views_by_name.get(name).copied().filter(|ty| ty.type_id == Some(canonical))
     }
 
     /// Returns the owning registry path when the type has one.
     fn path(&self, id: TypeId) -> Result<Option<&ItemPath>, RenderError> {
-        let index = self.model.type_index(id).ok_or(RenderError::Malformed)?;
-        Ok(self.names.get(cast::widen_u32_to_usize(index)))
+        let _ = self.model.type_index(id).ok_or(RenderError::Malformed)?;
+        Ok(self.names.for_id(self.model, id))
     }
 }
 

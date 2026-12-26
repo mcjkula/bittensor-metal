@@ -3,7 +3,7 @@
 
 extern crate alloc;
 
-use alloc::collections::BTreeSet;
+use alloc::collections::{BTreeMap, BTreeSet};
 
 use metadata::decode::FixedSizeError;
 use metadata::decode::open::Metadata;
@@ -302,9 +302,11 @@ pub fn lower<'metadata>(
         owned,
         borrowed_records,
     } = lower_outputs(model, target, &names, &mut layouts, &dynamic, &mut lowered)?;
+    let views_by_name = index_views(&target.view_types);
     let context = decode::variant::event::Lower {
         model,
         views: &target.view_types,
+        views_by_name: &views_by_name,
         layouts: &layouts,
         names: &names,
         inputs: &dynamic.composites,
@@ -354,6 +356,13 @@ pub fn lower<'metadata>(
         sequence_records: records,
     };
     interface.verify_exports(target, &lowered)
+}
+
+/// Indexes view declarations by C typedef name.
+fn index_views(
+    views: &[crate::header::layout::Struct],
+) -> BTreeMap<&str, &crate::header::layout::Struct> {
+    views.iter().map(|view| (view.name.as_str(), view)).collect()
 }
 
 /// Collects reachable wire type ids and renders the shared static registry.

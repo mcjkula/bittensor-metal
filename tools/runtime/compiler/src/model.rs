@@ -10,7 +10,7 @@ use metadata::registry::{PortableType, Primitive, TypeDef, TypeId};
 
 use crate::cast;
 use crate::growth::{self, GrowError};
-use crate::model::analysis::{MaximumError, MaximumSize};
+use crate::model::analysis::{MaximumError, MaximumSize, RecursionWork};
 use crate::model::construction::ConstructionError;
 use crate::model::operation::Operation;
 use crate::table::Table;
@@ -78,6 +78,50 @@ pub struct Identity<'metadata> {
     pub spec_version: u32,
     /// The runtime's transaction version.
     pub transaction_version: u32,
+}
+
+/// Steps completed before `borrows_at_depth` allocates memo storage.
+const BORROW_MEMO_START_STEPS: usize = 32;
+
+/// Cached borrow-analysis result for one model type.
+#[derive(Debug, Clone, Copy)]
+struct Borrowed {
+    /// Whether decoding the type borrows its input bytes.
+    borrows: bool,
+    /// The deepest child edge traversal performed.
+    visited_depth: u8,
+}
+
+/// Lazy memo table for [`Model::borrows_at_depth`].
+#[derive(Debug)]
+struct BorrowMemo {
+    /// Steps entered so far.
+    steps: usize,
+    /// Cached outcomes indexed by model type position.
+    entries: Vec<Option<Borrowed>>,
+}
+
+impl BorrowMemo {
+    /// An empty memo with no allocated storage.
+    const EMPTY: Self = Self { steps: 0, entries: Vec::new() };
+
+    /// Stores `result` for model `slot` once the walk passes the zero-allocation threshold.
+    fn record(
+        &mut self,
+        slot: usize,
+        type_count: usize,
+        result: Borrowed,
+    ) -> Result<(), ModelError> {
+        if self.steps < BORROW_MEMO_START_STEPS {
+            return Ok(());
+        }
+        if self.entries.is_empty() {
+            self.entries = growth::with_room(type_count, type_count).map_err(ModelError::Growth)?;
+            self.entries.resize(type_count, None);
+        }
+        *self.entries.get_mut(slot).ok_or(ModelError::Malformed)? = Some(result);
+        Ok(())
+    }
 }
 
 /// Who owns the spelling of a scale-info path.
@@ -184,15 +228,34 @@ impl<'metadata> Model<'metadata> {
         let index = self.type_index(id)?;
         let ty = self.types.get(cast::widen_u32_to_usize(index))?;
         match ty.path_ownership {
-            PathOwnership::Owner => Some(TypeEntry { index, value: ty }),
-            PathOwnership::Anonymous => None,
+            PathOwnership::Owner if !ty.path.is_empty() => Some(TypeEntry { index, value: ty }),
+            PathOwnership::Owner | PathOwnership::Anonymous => None,
             PathOwnership::Alias => {
-                let (found, candidate) = self.types.iter().enumerate().find(|(_, candidate)| {
-                    matches!(candidate.path_ownership, PathOwnership::Owner)
-                        && candidate.path == ty.path
-                })?;
+                let (found, candidate) = self
+                    .types
+                    .iter()
+                    .enumerate()
+                    .find(|(_, candidate)| candidate.has_path() && candidate.path == ty.path)?;
                 Some(TypeEntry { index: u32::try_from(found).ok()?, value: candidate })
             }
+        }
+    }
+
+    /// Returns the canonical type of `id`: its path owner when it aliases one, otherwise itself.
+    pub fn canonical_type(&self, id: TypeId) -> Option<TypeEntry<'_, 'metadata>> {
+        if let Some(owner) = self.path_owner(id) {
+            return Some(owner);
+        }
+        let index = self.type_index(id)?;
+        let value = self.types.get(cast::widen_u32_to_usize(index))?;
+        Some(TypeEntry { index, value })
+    }
+
+    /// Returns the canonical type id of `id`: its path owner's id when it aliases one, else `id`.
+    pub fn canonical_id(&self, id: TypeId) -> TypeId {
+        match self.path_owner(id) {
+            Some(owner) => owner.value.source.type_id,
+            None => id,
         }
     }
 
@@ -208,7 +271,8 @@ impl<'metadata> Model<'metadata> {
 
     /// Returns whether a decoded value of `id` borrows its encoded bytes.
     pub fn type_borrows_encoded(&self, id: TypeId) -> Result<bool, ModelError> {
-        self.borrows_at_depth(id, Depth::ROOT)
+        let mut memo = BorrowMemo::EMPTY;
+        Ok(self.borrows_at_depth(id, Depth::ROOT, &mut memo)?.borrows)
     }
 
     /// Returns how a decoded value of `id` reaches its caller.
@@ -231,47 +295,108 @@ impl<'metadata> Model<'metadata> {
     }
 
     /// Returns whether a decoded value of `id` borrows its encoded bytes, within `depth`.
-    fn borrows_at_depth(&self, id: TypeId, depth: Depth) -> Result<bool, ModelError> {
-        let ty = self.require(id)?;
-        if ty.recursive {
-            return Ok(true);
+    fn borrows_at_depth(
+        &self,
+        id: TypeId,
+        depth: Depth,
+        memo: &mut BorrowMemo,
+    ) -> Result<Borrowed, ModelError> {
+        let index = self.type_index(id).ok_or(ModelError::Malformed)?;
+        let slot = cast::widen_u32_to_usize(index);
+        if let Some(Some(cached)) = memo.entries.get(slot).copied()
+            && depth.require(cached.visited_depth).is_ok()
+        {
+            return Ok(cached);
         }
-        match ty.source.type_def {
-            TypeDef::Primitive(primitive) => Ok(primitive == Primitive::Str),
-            TypeDef::Sequence(_) | TypeDef::BitSequence(_) => Ok(true),
-            TypeDef::Compact(child) | TypeDef::Array { len: _, ty: child } => {
-                self.borrows_at_depth(child, depth.descend().map_err(too_deep)?)
+        let ty = self.types.get(slot).ok_or(ModelError::Malformed)?;
+        if ty.recursive {
+            return Ok(Borrowed { borrows: true, visited_depth: 0 });
+        }
+        memo.steps = memo.steps.saturating_add(1);
+        let result = match ty.source.type_def {
+            TypeDef::Primitive(primitive) => {
+                Borrowed { borrows: primitive == Primitive::Str, visited_depth: 0 }
             }
-            TypeDef::Composite(fields) => self.fields_borrow(&fields, depth),
+            TypeDef::Sequence(_) | TypeDef::BitSequence(_) => {
+                Borrowed { borrows: true, visited_depth: 0 }
+            }
+            TypeDef::Array { len: 0, ty: _ } => Borrowed { borrows: false, visited_depth: 0 },
+            TypeDef::Compact(child) | TypeDef::Array { len: _, ty: child } => lift_borrowed(
+                self.borrows_at_depth(child, depth.descend().map_err(too_deep)?, memo)?,
+            )?,
+            TypeDef::Composite(fields) => self.fields_borrow(&fields, depth, memo)?,
             TypeDef::Tuple(items) => {
+                let mut visited_depth: u8 = 0;
+                let mut borrows = false;
                 for item in &items {
                     let item = item.map_err(unreadable)?;
-                    if self.borrows_at_depth(item, depth.descend().map_err(too_deep)?)? {
-                        return Ok(true);
+                    let child = lift_borrowed(self.borrows_at_depth(
+                        item,
+                        depth.descend().map_err(too_deep)?,
+                        memo,
+                    )?)?;
+                    visited_depth = visited_depth.max(child.visited_depth);
+                    if child.borrows {
+                        borrows = true;
+                        break;
                     }
                 }
-                Ok(false)
+                Borrowed { borrows, visited_depth }
             }
             TypeDef::Variant(variants) => {
+                let mut visited_depth: u8 = 0;
+                let mut borrows = false;
                 for variant in variants.iter() {
-                    if self.fields_borrow(&variant.map_err(unreadable)?.fields, depth)? {
-                        return Ok(true);
+                    let child =
+                        self.fields_borrow(&variant.map_err(unreadable)?.fields, depth, memo)?;
+                    visited_depth = visited_depth.max(child.visited_depth);
+                    if child.borrows {
+                        borrows = true;
+                        break;
                     }
                 }
-                Ok(false)
+                Borrowed { borrows, visited_depth }
             }
-        }
+        };
+        memo.record(slot, self.types.len(), result)?;
+        Ok(result)
     }
 
     /// Returns whether a field of `fields`, one level below `depth`, borrows encoded bytes.
-    fn fields_borrow(&self, fields: &Fields<'_>, depth: Depth) -> Result<bool, ModelError> {
+    fn fields_borrow(
+        &self,
+        fields: &Fields<'_>,
+        depth: Depth,
+        memo: &mut BorrowMemo,
+    ) -> Result<Borrowed, ModelError> {
+        let mut visited_depth: u8 = 0;
         for field in fields {
             let field = field.map_err(unreadable)?;
-            if self.borrows_at_depth(field.ty, depth.descend().map_err(too_deep)?)? {
-                return Ok(true);
+            let child = lift_borrowed(self.borrows_at_depth(
+                field.ty,
+                depth.descend().map_err(too_deep)?,
+                memo,
+            )?)?;
+            visited_depth = visited_depth.max(child.visited_depth);
+            if child.borrows {
+                return Ok(Borrowed { borrows: true, visited_depth });
             }
         }
-        Ok(false)
+        Ok(Borrowed { borrows: false, visited_depth })
+    }
+}
+
+/// Adds one edge level to a child's visited depth.
+fn lift_borrowed(child: Borrowed) -> Result<Borrowed, ModelError> {
+    let visited_depth = child.visited_depth.checked_add(1).ok_or(ModelError::NestingTooDeep)?;
+    Ok(Borrowed { borrows: child.borrows, visited_depth })
+}
+
+/// Maps a model error during child collection to its derive error, preserving growth failures.
+const fn derive_model_error(failure: ModelError) -> DeriveError {
+    match failure {
+        ModelError::Growth(error) => DeriveError::Growth(error),
+        ModelError::Malformed | ModelError::NestingTooDeep => DeriveError::Model(failure),
     }
 }
 
@@ -356,7 +481,7 @@ fn reachable(
         *slot = true;
         children.clear();
         let definition = metadata.resolve_definition(id).map_err(DeriveError::Query)?;
-        analysis::definition_children(&definition, &mut children).map_err(DeriveError::Model)?;
+        analysis::definition_children(&definition, &mut children).map_err(derive_model_error)?;
         for &child in &children {
             growth::push(&mut pending, child, MAX_PENDING_TYPES).map_err(DeriveError::Growth)?;
         }
@@ -400,7 +525,7 @@ fn child_indices(
     let mut ids = Vec::new();
     for ty in types {
         ids.clear();
-        analysis::definition_children(&ty.source.type_def, &mut ids).map_err(DeriveError::Model)?;
+        analysis::definition_children(&ty.source.type_def, &mut ids).map_err(derive_model_error)?;
         let mut indices =
             growth::with_room(ids.len(), MAX_CHILDREN).map_err(DeriveError::Growth)?;
         for &id in &ids {
@@ -444,14 +569,14 @@ fn mark_input_reach(
 
 /// Marks every type that reaches itself.
 fn mark_recursion(types: &mut [Type<'_>], children: &[Vec<u32>]) -> Result<(), DeriveError> {
-    let mut visited: Vec<u32> =
+    let mut recursive: Vec<bool> =
         growth::with_room(types.len(), types.len()).map_err(DeriveError::Growth)?;
-    visited.resize(types.len(), 0);
-    let mut work = growth::with_room(types.len(), types.len()).map_err(DeriveError::Growth)?;
-    for (index, ty) in types.iter_mut().enumerate() {
-        let root = u32::try_from(index).map_err(|_overflow| DeriveError::Malformed)?;
-        ty.recursive = analysis::type_recursive(children, root, &mut visited, &mut work)
-            .map_err(DeriveError::Model)?;
+    recursive.resize(types.len(), false);
+    let mut work = RecursionWork::with_vertices(types.len()).map_err(derive_model_error)?;
+    analysis::mark_recursive(children, &mut recursive, &mut work).map_err(derive_model_error)?;
+    // reason: `recursive` holds one flag per type.
+    for (ty, flag) in types.iter_mut().zip(recursive) {
+        ty.recursive = flag;
     }
     Ok(())
 }
@@ -478,10 +603,12 @@ fn mark_maximum_sizes(types: &mut [Type<'_>], position: &[Option<u32>]) -> Resul
 /// Marks every type that has a value.
 fn mark_inhabited(types: &mut [Type<'_>], position: &[Option<u32>]) -> Result<(), DeriveError> {
     let mut inhabited = growth::with_room(types.len(), types.len()).map_err(DeriveError::Growth)?;
+    let mut memo = inhabited::Memo::with_types(types.len()).map_err(derive_model_error)?;
     let table = Table { types, position };
     for ty in table.types {
-        let value = inhabited::has_value(&table, ty.source.type_id, Depth::ROOT)
-            .map_err(DeriveError::Model)?;
+        let value =
+            inhabited::has_value_with_memo(&table, ty.source.type_id, Depth::ROOT, &mut memo)
+                .map_err(derive_model_error)?;
         growth::push(&mut inhabited, value, types.len()).map_err(DeriveError::Growth)?;
     }
     // reason: `inhabited` holds one entry per type.

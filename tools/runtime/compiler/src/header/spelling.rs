@@ -1,4 +1,8 @@
 //! The names the C target derives from scale-info paths and operation names.
+extern crate alloc;
+
+use alloc::collections::BTreeSet;
+
 use metadata::depth::DepthError;
 use metadata::registry::field::Fields;
 use metadata::registry::wire::ViewError;
@@ -7,8 +11,9 @@ use metadata::registry::{TypeDef, TypeId};
 use crate::header::layout::Struct;
 use crate::header::{self, LowerError};
 use crate::model::operation::{OperationKind, OperationName};
+use crate::model::paths::{self, RustNamesError};
 use crate::model::{DecodedRole, Model, ModelError, Type};
-use crate::names::{self, Case, DefinitionKind, FieldName, RuntimeName, TypeName};
+use crate::names::{self, Case, FieldName, RuntimeName};
 use crate::{cast, growth};
 
 /// One field of a scale-info definition: its name and its type.
@@ -21,26 +26,32 @@ pub(crate) struct Member<'metadata> {
 }
 
 /// Existing declarations lowered before views, whose names a new view must not take.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(crate) struct Prior<'prior> {
-    /// Fixed-size declarations already lowered.
-    pub fixed: &'prior [Struct],
-    /// Dynamic input declarations already lowered.
-    pub dynamic: &'prior [Struct],
+    /// Names of fixed and dynamic input declarations already lowered.
+    names: BTreeSet<&'prior str>,
     /// Canonical C names reserved for path-owning types, sorted by name.
-    pub reserved: &'prior [(String, TypeId)],
+    reserved: &'prior [(String, TypeId)],
 }
 
-impl Prior<'_> {
+impl<'prior> Prior<'prior> {
     /// Empty prior declarations, used before views are lowered.
-    pub(crate) const EMPTY: Self = Self { fixed: &[], dynamic: &[], reserved: &[] };
+    pub(crate) const EMPTY: Self = Self { names: BTreeSet::new(), reserved: &[] };
+
+    /// Builds an indexed view of prior fixed, dynamic, and reserved path names.
+    pub(crate) fn new(
+        fixed: &'prior [Struct],
+        dynamic: &'prior [Struct],
+        reserved: &'prior [(String, TypeId)],
+    ) -> Self {
+        let names = fixed.iter().chain(dynamic).map(|existing| existing.name.as_str()).collect();
+        Self { names, reserved }
+    }
 
     /// Returns whether `name` is already held by a prior declaration, a reserved path-owning type
     /// other than `owner_id`, or another declaration in `current` than `owner_id`.
     pub(crate) fn occupied(&self, current: &[Struct], name: &str, owner_id: TypeId) -> bool {
-        let in_prior = self.fixed.iter().any(|existing| existing.name == name)
-            || self.dynamic.iter().any(|existing| existing.name == name);
-        in_prior
+        self.names.contains(name)
             || self.reserved_for_other(name, owner_id)
             || current
                 .iter()
@@ -49,9 +60,7 @@ impl Prior<'_> {
 
     /// Returns whether `name` is held by any prior, reserved, or current declaration.
     pub(crate) fn any(&self, current: &[Struct], name: &str) -> bool {
-        let in_prior = self.fixed.iter().any(|existing| existing.name == name)
-            || self.dynamic.iter().any(|existing| existing.name == name);
-        in_prior
+        self.names.contains(name)
             || self.reserved.binary_search_by(|(candidate, _)| candidate.as_str().cmp(name)).is_ok()
             || current.iter().any(|existing| existing.name == name)
     }
@@ -97,7 +106,7 @@ pub(crate) fn reserved_path_names(
 }
 
 /// The runtime and the model one lowering reads.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(crate) struct Lowering<'lowering, 'metadata> {
     /// The names the runtime's declarations start with.
     pub runtime_name: &'lowering RuntimeName,
@@ -111,54 +120,23 @@ pub(crate) struct Lowering<'lowering, 'metadata> {
 
 /// Derives the Rust name of every path-owning type in `model`, indexed by model position.
 pub(crate) fn derive_type_names(model: &Model<'_>) -> Result<Vec<Option<String>>, LowerError> {
-    let mut owners = Vec::new();
-    let mut paths: Vec<Vec<&[u8]>> = Vec::new();
-    for (index, ty) in model.types.iter().enumerate() {
-        if !ty.has_path() {
-            continue;
-        }
-        let (name, modules) = ty.path.split_last().ok_or(LowerError::Malformed)?;
-        let mut path = Vec::new();
-        for &segment in modules {
-            if !names::is_banned_module(&spell(segment, Case::Snake)?) {
-                growth::push(&mut path, segment, header::MAX_DECLARATIONS)
-                    .map_err(LowerError::Growth)?;
-            }
-        }
-        growth::push(&mut path, *name, header::MAX_DECLARATIONS).map_err(LowerError::Growth)?;
-        let kind = definition_kind(&ty.source.type_def);
-        growth::push(&mut owners, (index, kind), header::MAX_DECLARATIONS)
-            .map_err(LowerError::Growth)?;
-        growth::push(&mut paths, path, header::MAX_DECLARATIONS).map_err(LowerError::Growth)?;
-    }
-    let mut requests = Vec::new();
-    // reason: one path per owner, pushed together above.
-    for (&(_, kind), path) in owners.iter().zip(&paths) {
-        growth::push(&mut requests, TypeName { path, kind }, header::MAX_DECLARATIONS)
-            .map_err(LowerError::Growth)?;
-    }
-    let spelled =
-        names::rust_types(&requests).map_err(|error| LowerError::RustName(Box::new(error)))?;
+    let owned =
+        paths::derive_rust_names(model, header::MAX_DECLARATIONS).map_err(rust_name_error)?;
     let mut output = vec![None; model.types.len()];
-    // reason: `rust_types` returns one name per request, in order.
-    for (&(index, _), name) in owners.iter().zip(spelled) {
-        let slot = output.get_mut(index).ok_or(LowerError::Malformed)?;
-        *slot = Some(name);
+    for entry in owned {
+        let slot = output.get_mut(entry.index).ok_or(LowerError::Malformed)?;
+        *slot = Some(entry.name);
     }
     Ok(output)
 }
 
-/// Returns the definition kind of `definition`.
-const fn definition_kind(definition: &TypeDef<'_>) -> DefinitionKind {
-    match definition {
-        TypeDef::Composite(_) => DefinitionKind::Composite,
-        TypeDef::Variant(_) => DefinitionKind::Variant,
-        TypeDef::Sequence(_)
-        | TypeDef::Array { len: _, ty: _ }
-        | TypeDef::Tuple(_)
-        | TypeDef::Primitive(_)
-        | TypeDef::Compact(_)
-        | TypeDef::BitSequence(_) => DefinitionKind::Plain,
+/// Maps shared Rust-name derivation errors into header lowering errors.
+fn rust_name_error(failure: RustNamesError) -> LowerError {
+    match failure {
+        RustNamesError::Growth(error) => LowerError::Growth(error),
+        RustNamesError::Malformed => LowerError::Malformed,
+        RustNamesError::Name(error) => LowerError::Name(error),
+        RustNamesError::RustName(error) => LowerError::RustName(Box::new(error)),
     }
 }
 

@@ -57,7 +57,7 @@ impl Tuple {
             if position != 0 {
                 stem.push('_');
             }
-            stem.push_str(&layout.path.name);
+            append_stem(&mut stem, lower.layouts, layout);
             growth::push(&mut elements, index, rust::MAX_ITEMS).map_err(RenderError::Growth)?;
         }
         if !size.is_multiple_of(align) {
@@ -80,12 +80,51 @@ impl Tuple {
         package: &mut Package,
         layouts: &rust::layout::Layouts,
     ) -> Result<(), RenderError> {
+        let mut rendered = Source::EMPTY;
+        self.write_body(&mut rendered, layouts)?;
         package::registry_docs(package, &self.path.module, "a fixed SCALE tuple")?;
         let module = package.module(&self.path.module)?;
         if !module.locals.insert(self.path.name.clone()) {
+            if module.items != rendered {
+                return Err(RenderError::ModuleCollision { module: self.path.module.join("::") });
+            }
             return Ok(());
         }
-        let writer = &mut module.items;
+        module.items.append(&rendered)
+    }
+
+    /// Adds all fixed fields to the set of required decoders.
+    pub(crate) fn layouts(&self, indices: &mut Vec<usize>) -> Result<(), RenderError> {
+        for &index in &self.elements {
+            growth::push(indices, index, rust::MAX_ITEMS).map_err(RenderError::Growth)?;
+        }
+        Ok(())
+    }
+
+    /// Returns the pinned C width and alignment.
+    pub(crate) const fn layout(&self) -> (Extent, Extent) {
+        (Extent::same(self.size), Extent::same(self.align))
+    }
+
+    /// Returns the number of bytes copied by value.
+    pub(crate) const fn byte_len(&self) -> u32 {
+        self.size
+    }
+
+    /// Names the same padding-free record in the native and C packages.
+    pub(crate) fn write_type(&self, writer: &mut Source, root: Root) -> Result<(), RenderError> {
+        let mut path = self.path.module.clone();
+        path.push(self.path.name.clone());
+        let reference = rust::import::Reference { root: Root::Local, path };
+        writer.name(if root == Root::Interface { export::interface(reference) } else { reference })
+    }
+
+    /// Writes the tuple struct and its prefix reader into `writer`.
+    fn write_body(
+        &self,
+        writer: &mut Source,
+        layouts: &rust::layout::Layouts,
+    ) -> Result<(), RenderError> {
         writer.text("/// Consecutive fixed SCALE values.\n#[derive(Debug, Clone, Copy, PartialEq, Eq)]\n#[repr(C)]\npub struct Tuple {\n")?;
         for (position, &index) in self.elements.iter().enumerate() {
             let reference = structure::reference(layouts, index)?;
@@ -117,32 +156,22 @@ impl Tuple {
         }
         writer.text(" }, rest))\n    }\n}\n")
     }
+}
 
-    /// Adds all fixed fields to the set of required decoders.
-    pub(crate) fn layouts(&self, indices: &mut Vec<usize>) -> Result<(), RenderError> {
-        for &index in &self.elements {
-            growth::push(indices, index, rust::MAX_ITEMS).map_err(RenderError::Growth)?;
+/// Appends the module-qualified stem of one tuple element when another layout shares its leaf name.
+fn append_stem(stem: &mut String, layouts: &rust::layout::Layouts, layout: &rust::layout::Layout) {
+    let duplicate_leaf = layouts.items().iter().any(|other| {
+        other.path.name == layout.path.name && other.path.module != layout.path.module
+    });
+    if duplicate_leaf {
+        for segment in &layout.path.module {
+            if segment != naming::REGISTRY {
+                stem.push_str(segment);
+                stem.push('_');
+            }
         }
-        Ok(())
     }
-
-    /// Returns the pinned C width and alignment.
-    pub(crate) const fn layout(&self) -> (Extent, Extent) {
-        (Extent::same(self.size), Extent::same(self.align))
-    }
-
-    /// Returns the number of bytes copied by value.
-    pub(crate) const fn byte_len(&self) -> u32 {
-        self.size
-    }
-
-    /// Names the same padding-free record in the native and C packages.
-    pub(crate) fn write_type(&self, writer: &mut Source, root: Root) -> Result<(), RenderError> {
-        let mut path = self.path.module.clone();
-        path.push(self.path.name.clone());
-        let reference = rust::import::Reference { root: Root::Local, path };
-        writer.name(if root == Root::Interface { export::interface(reference) } else { reference })
-    }
+    stem.push_str(&layout.path.name);
 }
 
 /// Returns the fixed layout of a positional C field if it is padding-free.

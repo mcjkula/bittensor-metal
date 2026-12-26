@@ -1,9 +1,13 @@
 //! Sequence views lowered from the C cursor declarations and their scale-info definitions.
 
+extern crate alloc;
+
+use alloc::collections::BTreeMap;
+
 use metadata::registry::TypeDef;
 
 use crate::header::Target;
-use crate::header::function::Declaration;
+use crate::header::function::{Declaration, Function};
 use crate::header::layout::{Scalar, Struct, View};
 use crate::model::{Model, Type};
 use crate::names::{self, DefinitionKind, TypeName};
@@ -116,6 +120,33 @@ impl Item {
     }
 }
 
+/// Indexed C declarations used while lowering sequence item layouts.
+struct Declarations<'target> {
+    /// Function declarations indexed by C symbol name.
+    functions: BTreeMap<&'target str, &'target Function>,
+    /// Struct declarations indexed by C typedef name.
+    structs: BTreeMap<&'target str, &'target Struct>,
+}
+
+impl<'target> Declarations<'target> {
+    /// Builds name indices over `declarations`.
+    fn new(declarations: &'target [Declaration]) -> Self {
+        let mut functions = BTreeMap::new();
+        let mut structs = BTreeMap::new();
+        for declaration in declarations {
+            match declaration {
+                Declaration::Function(function) => {
+                    let _: Option<&Function> = functions.insert(function.name.as_str(), function);
+                }
+                Declaration::Struct(record) => {
+                    let _: Option<&Struct> = structs.insert(record.name.as_str(), record);
+                }
+            }
+        }
+        Self { functions, structs }
+    }
+}
+
 /// Lowers the cursors of `target` whose items have an admitted layout in `model`.
 pub fn lower(
     model: &Model<'_>,
@@ -123,6 +154,7 @@ pub fn lower(
     layouts: &mut Layouts,
     outputs: Option<&output::Outputs>,
 ) -> Result<Vec<Sequence>, RenderError> {
+    let declarations = Declarations::new(&target.declarations);
     let mut sequences = Vec::new();
     for view in &target.view_types {
         let Some(cursor) = &view.view else { continue };
@@ -142,7 +174,8 @@ pub fn lower(
             | TypeDef::Variant(_) => continue,
         };
         let child = model.type_by_id(child).ok_or(RenderError::Malformed)?;
-        let Some(item) = lower_item(model, target, layouts, cursor, child, outputs)? else {
+        let Some(item) = lower_item(model, target, &declarations, layouts, cursor, child, outputs)?
+        else {
             continue;
         };
         let sequence = sequence(target, view, cursor, index, length, item)?;
@@ -181,6 +214,7 @@ fn sequence(
 fn lower_item(
     model: &Model<'_>,
     target: &Target<'_>,
+    declarations: &Declarations<'_>,
     layouts: &mut Layouts,
     cursor: &View,
     child: &Type<'_>,
@@ -205,7 +239,7 @@ fn lower_item(
     if bytes == 0 {
         return Ok(None);
     }
-    let element = item_layout(model, target, layouts, cursor, child, bytes)?;
+    let element = item_layout(model, target, declarations, layouts, cursor, child, bytes)?;
     Ok(Some(Item::Fixed(element)))
 }
 
@@ -213,21 +247,15 @@ fn lower_item(
 fn item_layout(
     model: &Model<'_>,
     target: &Target<'_>,
+    declarations: &Declarations<'_>,
     layouts: &mut Layouts,
     cursor: &View,
     child: &Type<'_>,
     bytes: u32,
 ) -> Result<Element, RenderError> {
-    let item = target
-        .declarations
-        .iter()
-        .filter_map(|declaration| match declaration {
-            Declaration::Function(function) if function.name == cursor.next_function => {
-                function.parameters.iter().find(|parameter| parameter.name == "out_item")
-            }
-            Declaration::Function(_) | Declaration::Struct(_) => None,
-        })
-        .next();
+    let item = declarations.functions.get(cursor.next_function.as_str()).and_then(|function| {
+        function.parameters.iter().find(|parameter| parameter.name == "out_item")
+    });
     let item = item.ok_or(RenderError::Malformed)?.type_name.as_str();
     if let Some(index) = layouts.index(item) {
         return Ok(Element::Layout(index));
@@ -238,17 +266,7 @@ fn item_layout(
     {
         return Ok(Element::Scalar(scalar));
     }
-    let declaration = target
-        .declarations
-        .iter()
-        .filter_map(|declaration| match declaration {
-            Declaration::Struct(declaration) if declaration.name == item => {
-                Some(declaration.as_ref())
-            }
-            Declaration::Function(_) | Declaration::Struct(_) => None,
-        })
-        .next();
-    let declaration = declaration.ok_or(RenderError::Malformed)?;
+    let declaration = declarations.structs.get(item).copied().ok_or(RenderError::Malformed)?;
     let tail = cursor
         .base_snake
         .strip_prefix(target.runtime_name.file_stem.as_str())
@@ -274,7 +292,7 @@ fn carrier_name(target: &Target<'_>, cursor: &View) -> Result<String, RenderErro
         .base_pascal
         .strip_prefix(&target.runtime_name.type_prefix)
         .ok_or(RenderError::Malformed)?;
-    let position = stem.trim_end_matches("Value");
+    let position = stem.strip_suffix("Value").unwrap_or(stem);
     let name = if position.is_empty() { stem } else { position };
     let request = TypeName { path: &[name.as_bytes()], kind: DefinitionKind::Composite };
     names::rust_types(&[request])

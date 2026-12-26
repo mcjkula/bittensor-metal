@@ -2,8 +2,8 @@
 
 extern crate alloc;
 
-use alloc::collections::BTreeMap;
 use alloc::collections::btree_map::Entry;
+use alloc::collections::{BTreeMap, BTreeSet};
 
 use metadata::depth::Depth;
 use metadata::registry::{Primitive, TypeDef, TypeId};
@@ -247,8 +247,7 @@ fn admit_type(
     if fields.len() < 2 {
         return Ok(None);
     }
-    let index = model.type_index(id).ok_or(RenderError::Malformed)?;
-    let Some(native) = names.get(cast::widen_u32_to_usize(index)) else { return Ok(None) };
+    let Some(native) = names.for_id(model, id) else { return Ok(None) };
     let Some(mirror) = target.view_types.iter().find(|view| view.name == c_name) else {
         return Ok(None);
     };
@@ -256,12 +255,16 @@ fn admit_type(
         return Ok(None);
     }
     let mut decoded = Vec::new();
+    let mut seen = BTreeSet::new();
     // reason: the C record and metadata have the same field count, checked above.
     for (source, foreign) in fields.iter().zip(&mirror.fields) {
         let source = source.map_err(|_fault| RenderError::Malformed)?;
         let Some(field) = lower_field(model, target, layouts, &source, foreign)? else {
             return Ok(None);
         };
+        if !seen.insert(field.name.clone()) {
+            return Err(RenderError::ImportCollision);
+        }
         growth::push(&mut decoded, field, rust::MAX_ITEMS).map_err(RenderError::Growth)?;
     }
     let short_name =
@@ -393,13 +396,15 @@ fn write_reader(writer: &mut Source, record: &Record) -> Result<(), RenderError>
     writer.name(decode::error(Root::Local))?;
     writer.text("> {\n        let rest = encoded;\n")?;
     for field in &record.fields {
-        writer.line(format_args!("        let ({}, rest) = ", field.name))?;
+        let binding = decode::local_binding(&field.name);
+        writer.line(format_args!("        let ({binding}, rest) = "))?;
         writer.name(field.compact.reference(Root::Local))?;
         writer.text("::decode(rest)?;\n")?;
     }
     writer.text("        Ok((Self { ")?;
     for field in &record.fields {
-        writer.line(format_args!("{}: {}.value, ", field.name, field.name))?;
+        let binding = decode::local_binding(&field.name);
+        writer.line(format_args!("{}: {binding}.value, ", field.name))?;
     }
     writer.text("}, rest))\n    }\n}\n")
 }

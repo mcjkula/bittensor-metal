@@ -48,7 +48,7 @@ pub(crate) fn lower(
     let Some(name) = &cursor.item_value_type else { return Err(RenderError::Malformed) };
     let declaration =
         target.view_types.iter().find(|view| view.name == *name).ok_or(RenderError::Malformed)?;
-    if child.recursive || declaration.type_id != Some(child.source.type_id) {
+    if child.recursive || declaration.type_id != Some(model.canonical_id(child.source.type_id)) {
         return Ok(None);
     }
     match child.source.type_def {

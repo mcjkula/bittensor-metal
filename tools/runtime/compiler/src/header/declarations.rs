@@ -14,7 +14,7 @@ use crate::names::Case;
 use crate::{cast, growth};
 
 /// Bytes of a call's pallet and call indices.
-const CALL_INDEX_BYTES: usize = 2;
+const CALL_INDEX_BYTES: u32 = 2;
 
 /// Words of an extrinsic cursor's `size_t` storage.
 const CURSOR_SIZE_WORDS: u32 = 3;
@@ -251,9 +251,9 @@ pub(crate) fn call_encoded_size(
         let Some(fixed) = spelling::require(lowering, parameter.ty)?.fixed_size else {
             return Ok(None);
         };
-        size = size.checked_add(cast::widen_u32_to_usize(fixed)).ok_or(LowerError::SizeOverflow)?;
+        size = size.checked_add(fixed).ok_or(LowerError::SizeOverflow)?;
     }
-    Ok(Some(size))
+    Ok(Some(cast::widen_u32_to_usize(size)))
 }
 
 /// Returns the largest encoding of the call `operation` when every parameter has one.
@@ -266,10 +266,9 @@ pub(crate) fn call_max_encoded_size(
         let Some(maximum) = spelling::require(lowering, parameter.ty)?.max_size else {
             return Ok(None);
         };
-        size =
-            size.checked_add(cast::widen_u32_to_usize(maximum)).ok_or(LowerError::SizeOverflow)?;
+        size = size.checked_add(maximum).ok_or(LowerError::SizeOverflow)?;
     }
-    Ok(Some(size))
+    Ok(Some(cast::widen_u32_to_usize(size)))
 }
 
 /// Returns the macro of the encoded bytes of the call `name`, or of its largest encoding.
@@ -393,7 +392,7 @@ pub(crate) fn final_section(
         }
         let input = names.input.as_ref().ok_or(LowerError::Malformed)?;
         let field = Field {
-            name: spelling::spell(operation.name.operation, Case::Snake)?,
+            name: spelling::field_identifier(operation.name.operation)?,
             ty: FieldType::Named(input.ty.clone()),
             array_len: None,
             source: Some(spelling::text(operation.name.operation)),
@@ -420,7 +419,7 @@ fn extrinsic_functions(
 ) -> Result<(), LowerError> {
     extrinsic_cursor(extrinsic, writer)?;
     let call_type = spelling::require(lowering, lowering.model.outer_call)?;
-    let call_name = if call_type.has_path() {
+    let call_name = if lowering.model.path_owner(lowering.model.outer_call).is_some() {
         spelling::type_name(lowering, lowering.model.outer_call)?
     } else {
         dynamic_types
@@ -624,7 +623,9 @@ fn view_functions(
         let child_type = spelling::require(lowering, child)?;
         let item_name = match (child_type.fixed_size, header::fixed::direct_scalar(child_type)) {
             (None, _) => cursor.item_value_type.clone().ok_or(LowerError::Malformed)?,
-            (Some(_), _) if child_type.has_path() => spelling::type_name(lowering, child)?,
+            (Some(_), _) if lowering.model.path_owner(child).is_some() => {
+                spelling::type_name(lowering, child)?
+            }
             (Some(_), Some(scalar)) => String::from(scalar.c_name()),
             (Some(_), None) => {
                 if carries_data {

@@ -172,8 +172,14 @@ impl Imports {
             let entry = modules.entry((reference.root, Vec::from(module)));
             let _: bool = entry.or_insert(BTreeSet::new()).insert(format!("{item} as _"));
         }
-        let keys: Vec<(Root, Vec<String>)> = modules.keys().cloned().collect();
+        let mut keys: Vec<(Root, Vec<String>)> = modules.keys().cloned().collect();
+        keys.sort_unstable_by(|left, right| {
+            right.1.len().cmp(&left.1.len()).then_with(|| right.cmp(left))
+        });
         for (root, module) in keys {
+            if !modules.contains_key(&(root, module.clone())) {
+                continue;
+            }
             let Some((child, parent)) = module.split_last() else { continue };
             let parent_key = (root, Vec::from(parent));
             let merged =
@@ -201,6 +207,7 @@ impl Imports {
             }
             list.extend(items.iter().map(String::as_str));
             let text = match list.as_slice() {
+                ["self"] => path,
                 [single] => format!("{path}::{single}"),
                 several => format!("{path}::{{{}}}", several.join(", ")),
             };
@@ -281,4 +288,29 @@ fn imported(entry: &Reference, depth: usize) -> Result<(Root, &[String]), Render
     }
     let end = entry.path.len().checked_sub(depth).ok_or(RenderError::ImportCollision)?;
     Ok((entry.root, entry.path.get(..end).ok_or(RenderError::Malformed)?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn three_level_nested_imports_never_emit_bare_self() {
+        let caller = [String::from("caller")];
+        let mut references = BTreeSet::new();
+        let _: bool = references.insert(Reference::new(Root::Local, &["alpha", "call_one"]));
+        let _: bool =
+            references.insert(Reference::new(Root::Local, &["alpha", "beta", "call_two"]));
+        let _: bool = references.insert(Reference::new(Root::Local, &["alpha", "beta", "Record"]));
+        let imports =
+            Imports::resolve_in(&caller, &references, &BTreeSet::new(), &BTreeSet::new()).unwrap();
+        let declarations = imports.declarations().unwrap();
+        assert_eq!(
+            declarations,
+            vec![
+                (Root::Local, String::from("crate::alpha")),
+                (Root::Local, String::from("crate::alpha::beta::{self, Record}")),
+            ]
+        );
+    }
 }

@@ -148,7 +148,11 @@ fn length_name(field: &LayoutField) -> Result<String, RenderError> {
         Element::Scalar(Scalar::U8 | Scalar::Bool) => "BYTES",
         Element::Scalar(_) | Element::Layout(_) => "LEN",
     };
-    Ok(format!("{}_{suffix}", naming::spell(field.name.as_bytes(), Case::Upper)?))
+    let name = format!("{}_{suffix}", naming::spell(field.name.as_bytes(), Case::Upper)?);
+    if name == "ENCODED_BYTES" {
+        return Err(RenderError::ImportCollision);
+    }
+    Ok(name)
 }
 
 /// Writes the assertions of the size and alignment of `layout` against its C declaration.

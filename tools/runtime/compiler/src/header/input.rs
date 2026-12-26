@@ -36,7 +36,7 @@ pub(crate) fn append_input_declaration(
     id: TypeId,
     ordinal: usize,
 ) -> Result<DynamicName, LowerError> {
-    let ty = spelling::require(lowering, id)?;
+    let _ = spelling::require(lowering, id)?;
     for operation in &lowering.model.operations {
         if !has_input_declaration(operation.kind()) {
             continue;
@@ -48,7 +48,7 @@ pub(crate) fn append_input_declaration(
             continue;
         };
         let parameter_name = spelling::parameter_name(parameter.name, index);
-        let name = if ty.has_path() {
+        let name = if lowering.model.path_owner(id).is_some() {
             spelling::type_name(lowering, id)?
         } else {
             let base = format!(
@@ -84,7 +84,8 @@ pub(crate) fn is_call_variant(
     id: TypeId,
     variant: &Variant<'_>,
 ) -> Result<bool, LowerError> {
-    if !spelling::require(lowering, id)?.has_path() {
+    let _ = spelling::require(lowering, id)?;
+    if lowering.model.path_owner(id).is_none() {
         return Ok(false);
     }
     let TypeDef::Variant(pallets) =
@@ -92,10 +93,13 @@ pub(crate) fn is_call_variant(
     else {
         return Ok(false);
     };
+    let canonical = lowering.model.canonical_id(id);
     for pallet in &pallets {
         let pallet = pallet.map_err(|_failure| LowerError::Malformed)?;
         let [field] = spelling::members(&pallet.fields)?[..] else { continue };
-        if field.ty == id && has_call(lowering, pallet.index, variant)? {
+        if lowering.model.canonical_id(field.ty) == canonical
+            && has_call(lowering, pallet.index, variant)?
+        {
             return Ok(true);
         }
     }
@@ -164,7 +168,8 @@ pub(crate) fn parameter_fields(
 /// dynamic type with a path that an input reaches.
 pub(crate) fn types(lowering: &Lowering<'_, '_>) -> Result<Vec<Struct>, LowerError> {
     let mut declarations = Vec::new();
-    if !spelling::require(lowering, lowering.model.outer_call)?.has_path() {
+    let _ = spelling::require(lowering, lowering.model.outer_call)?;
+    if lowering.model.path_owner(lowering.model.outer_call).is_none() {
         let name = format!("{}ExtrinsicCallInput", lowering.runtime_name.type_prefix);
         let _: DynamicName = dynamic::append(
             lowering,

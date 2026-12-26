@@ -230,7 +230,7 @@ fn read_payload(
         field.write_read(writer, layouts, indent)?;
     }
     let name = &variant.name;
-    let fields = field_names(payload);
+    let fields = field_initializers(payload);
     writer.line(format_args!("{indent}Ok(({ty}::{name} {{ {fields} }}, rest))\n"))
 }
 
@@ -285,6 +285,13 @@ pub(crate) fn write_field_expectation(
 pub(crate) fn field_names(payload: &Payload) -> String {
     let names: Vec<&str> = payload.fields.iter().map(Field::name).collect();
     names.join(", ")
+}
+
+/// Returns the field initializers for payload readers in SCALE order.
+pub(crate) fn field_initializers(payload: &Payload) -> String {
+    let fields: Vec<String> =
+        payload.fields.iter().map(|field| decode::payload_initializer(field.name())).collect();
+    fields.join(", ")
 }
 
 /// Writes the fixed C carrier with initialized storage for every alternative.

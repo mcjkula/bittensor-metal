@@ -113,10 +113,7 @@ pub(crate) fn append(
     source: &str,
     role: Role,
 ) -> Result<DynamicName, LowerError> {
-    let id = match lowering.model.path_owner(source_id) {
-        Some(owner) => owner.value.source.type_id,
-        None => source_id,
-    };
+    let id = lowering.model.canonical_id(source_id);
     if let Some(existing) = declarations.iter_mut().find(|existing| existing.name == name.ty) {
         if existing.type_id != Some(id) {
             let first = existing.type_id.ok_or(LowerError::Malformed)?;
@@ -193,13 +190,7 @@ fn definition(
     }
     let mut resolved = None;
     match ty.source.type_def {
-        TypeDef::Primitive(primitive) => {
-            if primitive != Primitive::Str {
-                return Err(LowerError::Malformed);
-            }
-            let bytes = plain_field("bytes", FieldType::Slice, None);
-            growth::push(&mut fields, bytes, header::MAX_FIELDS).map_err(LowerError::Growth)?;
-        }
+        TypeDef::Primitive(primitive) => push_primitive_field(primitive, &mut fields)?,
         TypeDef::Compact(child) => {
             let place = Place { ty: child, name: b"value", owner };
             push_member(lowering, declarations, &place, &mut fields)?;
@@ -252,6 +243,22 @@ fn definition(
         }
     }
     Ok((fields, resolved))
+}
+
+/// Appends the sole field of a dynamic string or wide-integer carrier.
+fn push_primitive_field(primitive: Primitive, fields: &mut Vec<Field>) -> Result<(), LowerError> {
+    let field = if primitive == Primitive::Str {
+        plain_field("bytes", FieldType::Slice, None)
+    } else {
+        let bytes = fixed::wide_bytes(primitive).ok_or(LowerError::Malformed)?;
+        Field {
+            name: String::from("value"),
+            ty: FieldType::Scalar(Scalar::U8),
+            array_len: Some(bytes),
+            source: Some(String::from("value")),
+        }
+    };
+    growth::push(fields, field, header::MAX_FIELDS).map_err(LowerError::Growth)
 }
 
 /// Appends the field `place` names, when its type carries data.
@@ -525,10 +532,10 @@ pub(crate) fn view_types(
         if output.fixed_size.is_some() {
             continue;
         }
-        let (name, source) = if output.has_path() {
+        let (name, source) = if let Some(owner) = lowering.model.path_owner(output_id) {
             (
                 view::path_view_name(lowering, output_id, &declarations)?,
-                spelling::rendered_path(&output.path),
+                spelling::rendered_path(&owner.value.path),
             )
         } else {
             let base = ViewStem {

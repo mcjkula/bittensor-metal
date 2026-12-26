@@ -119,11 +119,7 @@ pub(crate) fn lower(lower: &Lower<'_, '_>, target: &Target<'_>) -> Result<Vec<Ev
         }
         let id = operation.output().ok_or(RenderError::Malformed)?;
         let output = named.output.as_ref().ok_or(RenderError::Malformed)?;
-        let carrier = target
-            .view_types
-            .iter()
-            .find(|view| view.name == output.ty)
-            .ok_or(RenderError::Malformed)?;
+        let carrier = lower.view(&output.ty).ok_or(RenderError::Malformed)?;
         let Some((payload, variants)) = fields(lower, id, carrier)? else { continue };
         let event = Event {
             id,
@@ -263,8 +259,7 @@ fn write_shared(
     if !padding.is_zero() {
         writer.line(format_args!("padding: [0; {padding}], "))?;
     }
-    let names: Vec<_> = payload.fields.iter().map(payload::Field::name).collect();
-    writer.line(format_args!("{} }}, rest))\n}}\n", names.join(", ")))
+    writer.line(format_args!("{} }}, rest))\n}}\n", distinct::field_initializers(payload)))
 }
 
 /// Returns the pallet module and documents its scope.

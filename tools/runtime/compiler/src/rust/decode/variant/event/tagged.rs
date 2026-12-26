@@ -1,8 +1,9 @@
 //! Named SCALE variants nested inside the fields of an event.
 
 use metadata::depth::Depth;
-use metadata::registry::{Primitive, TypeDef, TypeId};
+use metadata::registry::{TypeDef, TypeId};
 
+use crate::growth;
 use crate::header::layout::{FieldType, Struct};
 use crate::rust::decode::variant::Variant;
 use crate::rust::decode::variant::event::distinct::{self, Alternatives};
@@ -14,7 +15,6 @@ use crate::rust::layout::Layouts;
 use crate::rust::naming::{self, ItemPath};
 use crate::rust::source::{Package, Visibility};
 use crate::rust::{self, RenderError, package};
-use crate::{cast, growth};
 
 /// The decoded alternatives and C layout of one nested variant.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,15 +34,12 @@ impl Tagged {
         id: TypeId,
         depth: Depth,
     ) -> Result<Option<Self>, RenderError> {
-        let Some(carrier) = lower.views.iter().find(|view| view.name == name) else {
-            return Ok(None);
-        };
-        if carrier.type_id != Some(id) {
+        let Some(carrier) = lower.view(name) else { return Ok(None) };
+        if carrier.type_id != Some(lower.model.canonical_id(id)) {
             return Ok(None);
         }
         let ty = lower.model.require(id).map_err(RenderError::Model)?;
-        let index = lower.model.type_index(id).ok_or(RenderError::Malformed)?;
-        let mut path = if let Some(path) = lower.names.get(cast::widen_u32_to_usize(index)) {
+        let mut path = if let Some(path) = lower.names.for_id(lower.model, id) {
             path.clone()
         } else {
             let Some(path) = structural_path(&ty.path, lower.type_prefix, name)? else {
@@ -102,9 +99,10 @@ impl Tagged {
         let total = if self.payloads.len() <= 1 || niche_elides_tag {
             max_size
         } else {
-            max_size.saturating_add(max_align)
+            max_size.checked_add(max_align).ok_or(RenderError::SizeOverflow)?
         };
-        Ok((total.next_multiple_of(max_align), max_align))
+        let padded = total.checked_next_multiple_of(max_align).ok_or(RenderError::SizeOverflow)?;
+        Ok((padded, max_align))
     }
 
     /// Reports whether an alternative borrows the input.
@@ -213,7 +211,8 @@ fn structural_path(
         _ => return Ok(None),
     };
     let stem = c_name.strip_prefix(prefix).ok_or(RenderError::Malformed)?;
-    let position = stem.trim_end_matches("Value").trim_end_matches("View");
+    let position = stem.strip_suffix("Value").unwrap_or(stem);
+    let position = position.strip_suffix("View").unwrap_or(position);
     let module = vec![
         String::from(naming::REGISTRY),
         String::from("variants"),
@@ -281,32 +280,36 @@ fn empty_payload(
     lower: &Lower<'_, '_>,
     variant: &metadata::registry::variant::Variant<'_>,
 ) -> Result<bool, RenderError> {
-    if variant.fields.is_empty() {
-        return Ok(true);
-    }
-    if variant.fields.len() != 1 {
-        return Ok(false);
-    }
-    let field = variant
-        .fields
-        .iter()
-        .next()
-        .ok_or(RenderError::Malformed)?
-        .map_err(|_failure| RenderError::Malformed)?;
-    let ty = lower.model.require(field.ty).map_err(RenderError::Model)?;
-    let empty = match ty.source.type_def {
-        TypeDef::Tuple(fields) => fields.is_empty(),
-        TypeDef::Array { len: 0, ty } => {
-            lower.model.require(ty).map_err(RenderError::Model)?.source.type_def
-                == TypeDef::Primitive(Primitive::U8)
+    for field in &variant.fields {
+        let field = field.map_err(|_failure| RenderError::Malformed)?;
+        if lower.model.type_carries_data(field.ty).map_err(RenderError::Model)? {
+            return Ok(false);
         }
-        TypeDef::Array { len: _, ty: _ }
-        | TypeDef::BitSequence(_)
-        | TypeDef::Compact(_)
-        | TypeDef::Composite(_)
-        | TypeDef::Primitive(_)
-        | TypeDef::Sequence(_)
-        | TypeDef::Variant(_) => false,
-    };
-    Ok(field.name.is_none() && empty)
+    }
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::rust::RenderError;
+    use crate::rust::decode::variant::Variant;
+    use crate::rust::decode::variant::event::payload::tests::oversized_test_payload;
+    use crate::rust::decode::variant::event::tagged::Tagged;
+    use crate::rust::layout::Layouts;
+    use crate::rust::naming::ItemPath;
+
+    #[test]
+    fn native_layout_returns_size_overflow_instead_of_panicking() {
+        let tagged = Tagged {
+            path: ItemPath { module: vec![String::from("m")], name: String::from("Overflow") },
+            source: String::from("m.Overflow"),
+            mirror: String::from("OverflowRecord"),
+            variants: vec![
+                Variant { name: String::from("Empty"), source: String::from("Empty"), index: 0 },
+                Variant { name: String::from("Huge"), source: String::from("Huge"), index: 1 },
+            ],
+            payloads: vec![None, Some(oversized_test_payload(u32::MAX - 11))],
+        };
+        assert_eq!(tagged.native_layout(&Layouts::EMPTY), Err(RenderError::SizeOverflow));
+    }
 }

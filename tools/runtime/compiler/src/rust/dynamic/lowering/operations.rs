@@ -74,10 +74,12 @@ pub(crate) fn lower(
         let source = operation_source(operation, &kind);
         lowering.extension = matches!(kind, InputKind::Extension(_));
         let start = lowering.composites.len();
+        let layouts_start = lowering.layouts.len();
         let root = if let Some(root) = lowering.input(operation, names, &module, &source, &kind)? {
             InputRoot::Composite(root)
         } else {
             lowering.composites.truncate(start);
+            lowering.layouts.truncate(layouts_start);
             lowering.lowered.retain(|_, lowered| lowered.is_none_or(|composite| composite < start));
             match kind {
                 InputKind::Call(_) => InputRoot::CheckedCall(index),

@@ -865,3 +865,55 @@ fn generated_c_names_flatten_d34_rust_names_and_resolve_value_collisions() {
         "BittensorMetalFormsPalletKindKind"
     );
 }
+
+#[test]
+fn wide_integer_sequence_inputs_lower_to_byte_array_carriers() {
+    let unit = [synthetic::variant("Unit", 0, &[])];
+    let specs = [
+        primitive(synthetic::U128, Some(16)),
+        primitive(synthetic::I128, Some(16)),
+        primitive(synthetic::U256, Some(32)),
+        primitive(synthetic::I256, Some(32)),
+        Spec { path: &[], definition: Definition::Sequence { ty: 0 }, fixed: None },
+        Spec { path: &[], definition: Definition::Sequence { ty: 1 }, fixed: None },
+        Spec { path: &[], definition: Definition::Sequence { ty: 2 }, fixed: None },
+        Spec { path: &[], definition: Definition::Sequence { ty: 3 }, fixed: None },
+        Spec { path: &["Outer"], definition: Definition::Variant { variants: &unit }, fixed: None },
+    ];
+    let wires = wires(&specs);
+    let mut types = types(&wires, &specs);
+    for ty in &mut types {
+        ty.inhabited = true;
+        ty.reachable_from_input = true;
+    }
+    for ty in types.iter_mut().take(8) {
+        ty.path_ownership = PathOwnership::Anonymous;
+    }
+    let operation = runtime_api(
+        b"Wide",
+        b"submit",
+        vec![
+            parameter("unsigned_128", 4),
+            parameter("signed_128", 5),
+            parameter("unsigned_256", 6),
+            parameter("signed_256", 7),
+        ],
+        0,
+    );
+    let target = header::lower(&model("forms", types, 8, vec![operation])).unwrap();
+    let fields = &target.operations[0].input.as_ref().unwrap().fields;
+    assert_eq!(fields.len(), 4);
+    for (seq_id, expected_bytes) in [(4_u32, 16_u32), (5, 16), (6, 32), (7, 32)] {
+        let seq = declaration_of(&target.dynamic_types, seq_id);
+        let FieldType::Pointer { target: PointerTarget::Named(item_name), many: true } =
+            &seq.fields[0].ty
+        else {
+            panic!("expected sequence pointer to wide integer carrier");
+        };
+        let item = target.dynamic_types.iter().find(|entry| entry.name == *item_name).unwrap();
+        assert_eq!(item.fields.len(), 1);
+        assert_eq!(item.fields[0].name, "value");
+        assert_eq!(item.fields[0].ty, FieldType::Scalar(Scalar::U8));
+        assert_eq!(item.fields[0].array_len, Some(expected_bytes));
+    }
+}

@@ -10,22 +10,20 @@ use crate::rust::{RenderError, naming};
 
 /// Reports whether the C declaration contains the slice of a decoded SCALE string.
 pub(crate) fn lower(lower: &Lower<'_, '_>, c_name: &str, id: TypeId) -> Result<bool, RenderError> {
-    let Some(carrier) = lower.views.iter().find(|view| view.name == c_name) else {
-        return Ok(false);
-    };
+    let Some(carrier) = lower.view(c_name) else { return Ok(false) };
     let [field] = carrier.fields.as_slice() else { return Ok(false) };
     let ty = lower.model.require(id).map_err(RenderError::Model)?;
     if ty.source.type_def == TypeDef::Primitive(Primitive::Str) {
         let bytes = field.name == "bytes" && field.array_len.is_none();
-        return Ok(bytes && carrier.type_id == Some(id) && field.ty == FieldType::Slice);
+        return Ok(bytes
+            && carrier.type_id == Some(lower.model.canonical_id(id))
+            && field.ty == FieldType::Slice);
     }
     if !naming::cow_string(lower.model, id)? {
         return Ok(false);
     }
     let FieldType::Named(child) = &field.ty else { return Ok(false) };
-    let Some(inner) = lower.views.iter().find(|view| view.name == *child) else {
-        return Ok(false);
-    };
+    let Some(inner) = lower.view(child) else { return Ok(false) };
     let [bytes] = inner.fields.as_slice() else { return Ok(false) };
     let nested = field.name == "value" && field.array_len.is_none();
     Ok(nested && bytes.array_len.is_none() && bytes.ty == FieldType::Slice)

@@ -7,7 +7,7 @@ use crate::growth;
 use crate::header::layout::{Field, FieldType};
 use crate::rust::extrinsic::encode::{self, Encoder};
 use crate::rust::source::Source;
-use crate::rust::{self, RenderError, export, literal};
+use crate::rust::{self, RenderError, export, literal, naming};
 
 /// Maximum arms of a dispatch function under the `PlainStyle` function budget.
 const TAGS_PER_MATCH: u8 = 12;
@@ -146,9 +146,9 @@ fn payloads(
             .map(|item| item.map(|item| item.ty))
             .collect::<Result<Vec<_>, _>>()
             .map_err(|_failure| RenderError::Malformed)?;
-        let selected = alternatives.iter().find(|field| {
-            field.source.as_deref().is_some_and(|source| source.as_bytes() == variant.name)
-        });
+        let expected = naming::text(variant.name);
+        let selected =
+            alternatives.iter().find(|field| field.source.as_deref() == Some(expected.as_str()));
         let selected = selected.map(encode::record).transpose()?.unwrap_or(&[]);
         let previous = core::mem::replace(&mut encoder.output, Source::EMPTY);
         encoder.members(&ids, selected, "input", Depth::ROOT)?;

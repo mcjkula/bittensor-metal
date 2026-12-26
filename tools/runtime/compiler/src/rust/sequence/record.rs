@@ -41,6 +41,7 @@ fn append_cursors(
     lower: &Lower<'_, '_>,
     owned: &decode::owned::Records,
     sequences: &mut Vec<Sequence>,
+    seen: &mut BTreeSet<String>,
     lowered: &mut BTreeSet<String>,
 ) -> Result<(), RenderError> {
     // Bound: each pass admits at least one previously unlowered view cursor, so at most
@@ -49,15 +50,14 @@ fn append_cursors(
         let mut progress = false;
         for carrier in lower.views {
             let Some(view) = carrier.view.as_ref() else { continue };
-            if lowered.contains(&view.next_function)
-                || sequences.iter().any(|sequence| sequence.c_name == carrier.name)
-            {
+            if lowered.contains(&view.next_function) || seen.contains(&carrier.name) {
                 continue;
             }
             if let Some(sequence) =
                 lower_cursor(target, &lower.with_sequences(sequences), owned, carrier, view)?
             {
                 let _: bool = lowered.insert(sequence.function.clone());
+                let _: bool = seen.insert(sequence.c_name.clone());
                 growth::push(sequences, sequence, rust::MAX_ITEMS).map_err(RenderError::Growth)?;
                 progress = true;
             }
@@ -90,24 +90,18 @@ fn lower_cursor(
         | TypeDef::Tuple(_)
         | TypeDef::Variant(_) => return Ok(None),
     };
-    if ty.recursive || lower.sequences.iter().any(|sequence| sequence.c_name == carrier.name) {
+    if ty.recursive {
         return Ok(None);
     }
     let Some(item) = view.item_value_type.as_deref() else { return Ok(None) };
-    let index_of_item = lower.model.type_index(id).ok_or(RenderError::Malformed)?;
-    let owned = lower
-        .names
-        .get(cast::widen_u32_to_usize(index_of_item))
-        .and_then(|path| owned.item(item, path));
+    let owned = lower.names.for_id(lower.model, id).and_then(|path| owned.item(item, path));
     let position = item_position(lower, item, id)?;
     let item = if let Some(owned) = owned {
         Item::Owned(Box::new(owned))
     } else if let Some(record) = Record::lower_at(lower, item, id, Depth::ROOT, position.as_ref())?
     {
         Item::Record(Box::new(record))
-    } else if let Some(cursor) =
-        Borrowed::lower(lower.model, lower.views, lower.sequences, item, id)?
-    {
+    } else if let Some(cursor) = Borrowed::lower(lower, item, id)? {
         Item::Nested(Box::new(cursor))
     } else {
         let Some(tagged) = Tagged::lower(lower, item, id, Depth::ROOT)? else { return Ok(None) };
@@ -125,8 +119,7 @@ fn item_position(
     item: &str,
     id: TypeId,
 ) -> Result<Option<ItemPath>, RenderError> {
-    let index = lower.model.type_index(id).ok_or(RenderError::Malformed)?;
-    if lower.names.get(cast::widen_u32_to_usize(index)).is_some() {
+    if lower.names.for_id(lower.model, id).is_some() {
         return Ok(None);
     }
     let ty = lower.model.require(id).map_err(RenderError::Model)?;
@@ -134,7 +127,8 @@ fn item_position(
         return Ok(None);
     }
     let stem = item.strip_prefix(lower.type_prefix).ok_or(RenderError::Malformed)?;
-    let stem = stem.trim_end_matches("View").trim_end_matches("Value");
+    let stem = stem.strip_suffix("View").unwrap_or(stem);
+    let stem = stem.strip_suffix("Value").unwrap_or(stem);
     let leaf = ty.path.last().ok_or(RenderError::Malformed)?;
     let name = naming::spell(leaf, crate::names::Case::Pascal)?;
     Ok(Some(ItemPath {
@@ -232,11 +226,13 @@ pub(crate) fn append(
     sequences: &mut Vec<Sequence>,
     lowered: &mut BTreeSet<String>,
 ) -> Result<Vec<Output>, RenderError> {
-    append_cursors(target, lower, owned, sequences, lowered)?;
+    let mut seen: BTreeSet<String> =
+        sequences.iter().map(|sequence| sequence.c_name.clone()).collect();
+    append_cursors(target, lower, owned, sequences, &mut seen, lowered)?;
     let matched = lower_outputs(target, &lower.with_sequences(sequences), dynamic, lowered)?;
     let mut outputs = Vec::new();
     for (sequence, output) in matched {
-        if !sequences.iter().any(|previous| previous.c_name == sequence.c_name) {
+        if seen.insert(sequence.c_name.clone()) {
             let _: bool = lowered.insert(sequence.function.clone());
             growth::push(sequences, sequence, rust::MAX_ITEMS).map_err(RenderError::Growth)?;
         }

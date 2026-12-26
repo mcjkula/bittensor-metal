@@ -21,7 +21,7 @@ enum Mark {
 }
 
 /// Returns the bytes of an integer wider than eight bytes, which C holds as a byte array.
-fn wide_bytes(primitive: Primitive) -> Option<u32> {
+pub(crate) fn wide_bytes(primitive: Primitive) -> Option<u32> {
     match primitive {
         Primitive::U128 | Primitive::I128 | Primitive::U256 | Primitive::I256 => {
             primitive.encoded_len().and_then(|size| u32::try_from(size).ok())

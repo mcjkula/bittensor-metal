@@ -3,10 +3,10 @@
 use metadata::depth::Depth;
 use metadata::registry::{TypeDef, TypeId};
 
-use crate::header::layout::{FieldType, Struct};
-use crate::model::Model;
+use crate::header::layout::FieldType;
+use crate::rust::decode::variant::event::payload::Lower;
 use crate::rust::import::{Reference, Root};
-use crate::rust::sequence::{self, Item, Sequence, output};
+use crate::rust::sequence::{self, Item, output};
 use crate::rust::source::{Package, Source};
 use crate::rust::{self, RenderError};
 
@@ -33,14 +33,12 @@ enum Reader {
 impl Borrowed {
     /// Finds the existing counted cursor for this exact C and metadata field.
     pub(crate) fn lower(
-        model: &Model<'_>,
-        views: &[Struct],
-        sequences: &[Sequence],
+        lower: &Lower<'_, '_>,
         name: &str,
         id: TypeId,
     ) -> Result<Option<Self>, RenderError> {
-        let mut ty = model.require(id).map_err(RenderError::Model)?;
-        let Some(mut view) = views.iter().find(|view| view.name == name) else { return Ok(None) };
+        let mut ty = lower.model.require(id).map_err(RenderError::Model)?;
+        let Some(mut view) = lower.view(name) else { return Ok(None) };
         let mut depth = Depth::ROOT;
         // Bound: each pass descends one nesting level until MAX_TYPE_NESTING or a cursor.
         while !output::is_cursor(view) {
@@ -50,14 +48,13 @@ impl Borrowed {
                 return Ok(None);
             }
             let Some(inner) = output::single_field(ty)? else { return Ok(None) };
-            let Some(nested) = views.iter().find(|candidate| candidate.name == *nested_name) else {
-                return Ok(None);
-            };
+            let Some(nested) = lower.view(nested_name) else { return Ok(None) };
             depth = depth.descend().map_err(rust::too_deep)?;
-            ty = model.require(inner).map_err(RenderError::Model)?;
+            ty = lower.model.require(inner).map_err(RenderError::Model)?;
             view = nested;
         }
-        let Some(sequence) = sequences.iter().find(|sequence| sequence.c_name == view.name) else {
+        let Some(sequence) = lower.sequences.iter().find(|sequence| sequence.c_name == view.name)
+        else {
             return Ok(None);
         };
         if !matches!(
@@ -73,8 +70,9 @@ impl Borrowed {
         ) {
             return Ok(None);
         }
+        let expected = lower.model.canonical_type(ty.source.type_id).map(|entry| entry.index);
         if !matches!(ty.source.type_def, TypeDef::Sequence(_) | TypeDef::Array { len: _, ty: _ })
-            || view.type_index != model.type_index(ty.source.type_id)
+            || view.type_index != expected
         {
             return Ok(None);
         }
@@ -87,25 +85,24 @@ impl Borrowed {
 
     /// Finds a compatible registry for an `EventRecord` sequence and derives its own cursor tag.
     pub(crate) fn lower_event_records(
-        model: &Model<'_>,
-        views: &[Struct],
+        lower: &Lower<'_, '_>,
         outputs: &output::Outputs,
         name: &str,
         id: TypeId,
         depth: Depth,
     ) -> Result<Option<Self>, RenderError> {
-        let ty = model.require(id).map_err(RenderError::Model)?;
+        let ty = lower.model.require(id).map_err(RenderError::Model)?;
         let TypeDef::Sequence(item) = ty.source.type_def else { return Ok(None) };
-        let child = model.require(item).map_err(RenderError::Model)?;
+        let child = lower.model.require(item).map_err(RenderError::Model)?;
         if child.path.as_slice() != [b"frame_system".as_slice(), b"EventRecord"] {
             return Ok(None);
         }
-        let index = model.type_index(id).ok_or(RenderError::Malformed)?;
-        let Some(view) = views.iter().find(|view| view.name == name) else { return Ok(None) };
+        let index = lower.model.canonical_type(id).ok_or(RenderError::Malformed)?.index;
+        let Some(view) = lower.view(name) else { return Ok(None) };
         if !output::is_cursor(view) || view.type_index != Some(index) {
             return Ok(None);
         }
-        let Some(root) = outputs.sequence_registry(model, item) else { return Ok(None) };
+        let Some(root) = outputs.sequence_registry(lower.model, item) else { return Ok(None) };
         let reader = Reader::Registry { root, depth };
         Ok(Some(Self { c_name: String::from(name), reader, tag: sequence::tag(index)? }))
     }

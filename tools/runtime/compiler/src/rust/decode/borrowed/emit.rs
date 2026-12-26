@@ -179,11 +179,13 @@ fn write_bytes_readers(writer: &mut Source, record: &Record) -> Result<(), Rende
     writer.name(Reference::new(Root::Scale, &["sequence", "SequenceError"]))?;
     writer.text("> {\n        let rest = encoded;\n")?;
     for (field, _) in &record.fields {
-        writer.line(format_args!("        let ({field}, rest) = "))?;
+        let binding = decode::local_binding(field);
+        writer.line(format_args!("        let ({binding}, rest) = "))?;
         writer.name(Reference::new(Root::Local, &[RESULTS, "read_bytes"]))?;
         writer.text("(rest)?;\n")?;
     }
-    let fields: Vec<_> = record.fields.iter().map(|(field, _)| field.as_str()).collect();
+    let fields: Vec<_> =
+        record.fields.iter().map(|(field, _)| decode::field_initializer(field)).collect();
     writer.line(format_args!("        Ok((Self {{ {} }}, rest))\n    }}\n}}\n", fields.join(", ")))
 }
 
