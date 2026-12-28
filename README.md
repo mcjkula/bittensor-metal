@@ -5,12 +5,13 @@
 <h1 align="center">Bittensor Metal</h1>
 
 <p align="center">
-  Zero-allocation, <code>no_std</code> Bittensor protocol library in Rust with a C11/C++17 ABI.
+  Zero-allocation C/C++ and Rust library for Bittensor.
 </p>
 
 ---
 
-Bittensor Metal implements the Subtensor wire protocol, Metadata V15/V16,
+Bittensor Metal ships as a C11/C++17 library and as `no_std` Rust crates.
+Written in Rust, it covers the Subtensor wire format, Metadata V15/V16,
 RFC-0078 proofs, and classical/post-quantum cryptography with **one** external
 dependency (`zeroize`), **zero** heap allocations, **zero** `unsafe` in protocol
 crates, and **zero** surviving panic paths at link time.
@@ -25,6 +26,22 @@ code retained when unused).
 
 Encode `SubtensorModule::add_stake` directly into a stack buffer with static
 dispatch and no runtime metadata resolver:
+
+**C11**
+
+```c
+#include "bittensor_metal_node_subtensor.h"
+#include <string.h>
+
+BittensorMetalNodeSubtensorSubtensorModuleAddStakeArguments args = {0};
+memcpy(args.hotkey.value, hotkey_bytes, sizeof args.hotkey.value);
+args.netuid.value = 1u;
+args.amount_staked.value = UINT64_C(1000000000);
+
+uint8_t wire[BITTENSOR_METAL_NODE_SUBTENSOR_SUBTENSOR_MODULE_ADD_STAKE_ENCODED_BYTES];
+BittensorMetalStatus status =
+    bittensor_metal_node_subtensor_call_subtensor_module_add_stake_encode(&args, wire);
+```
 
 **Rust**
 
@@ -42,22 +59,6 @@ let call = add_stake::Arguments {
 
 let mut wire = [0_u8; add_stake::Arguments::ENCODED_BYTES];
 call.encode_into(&mut wire)?;
-```
-
-**C11**
-
-```c
-#include "bittensor_metal_node_subtensor.h"
-#include <string.h>
-
-BittensorMetalNodeSubtensorSubtensorModuleAddStakeArguments args = {0};
-memcpy(args.hotkey.value, hotkey_bytes, sizeof args.hotkey.value);
-args.netuid.value = 1u;
-args.amount_staked.value = UINT64_C(1000000000);
-
-uint8_t wire[BITTENSOR_METAL_NODE_SUBTENSOR_SUBTENSOR_MODULE_ADD_STAKE_ENCODED_BYTES];
-BittensorMetalStatus status =
-    bittensor_metal_node_subtensor_call_subtensor_module_add_stake_encode(&args, wire);
 ```
 
 See [`docs/examples/`](docs/examples) for complete compiled examples, including
