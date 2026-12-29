@@ -5,39 +5,43 @@ state, filesystem, network, clock, or RNG.
 
 ## Memory and panic guarantees
 
-- **Zero `unsafe` in protocol crates:** all ten protocol crates (`scale`,
-  `crypto`, `timelock`, `shield`, `metadata`, `runtime`, `subtensor`, `evm`,
-  `rpc`, `weight_types`) set `#![forbid(unsafe_code)]`.
-- **Safe C boundary:** `core/c` validates nullness, alignment, checked length
-  arithmetic, and pairwise non-overlap before forming any `&mut`, accepts
-  uninitialized outputs/scratch (`MaybeUninit`-safe), and writes out-parameters
-  with `write_unaligned` only after fallible work succeeds. All `unsafe` crates
-  (`timing`, `c`, `constant_time_c`, dev-only `allocators`) are verified under
-  Miri (`tools/verify.sh miri`).
+- **Zero `unsafe` in protocol crates:** all ten protocol crates
+  (`bittensor-scale`, `bittensor-crypto`, `bittensor-timelock`,
+  `bittensor-shield`, `bittensor-metadata`, `bittensor-runtime`,
+  `bittensor-subtensor`, `bittensor-evm`, `bittensor-rpc`, `bittensor-weights`)
+  and the generated `bittensor-node-subtensor` crate set `#![forbid(unsafe_code)]`.
+- **Safe C boundary:** `bittensor-c` (`core/c`) validates nullness, alignment,
+  checked length arithmetic, and pairwise non-overlap before forming any `&mut`,
+  accepts uninitialized outputs/scratch (`MaybeUninit`-safe), and writes
+  out-parameters with `write_unaligned` only after fallible work succeeds. All
+  workspace `unsafe` crates (`bittensor-timing`, `bittensor-c`,
+  `constant_time_c`, dev-only `allocators`) are verified under Miri
+  (`tools/verify.sh miri`).
 - **Link-time panic trap:** both `dev` and `release` enable
-  `overflow-checks = true` and `panic = "abort"`. `link_root` and
-  `runtime_interface_link_root` define a `#[panic_handler]` referencing the
-  undefined symbol `bittensor_metal_panic_path_survived_optimization`, so any
+  `overflow-checks = true` and `panic = "abort"`. `bittensor-link-root` and
+  generated `bittensor-node-subtensor-link-root` define a `#[panic_handler]`
+  referencing the undefined symbol `bt_panic_path_survived_optimization`, so any
   surviving panic path breaks the link on every target.
 - **Bounded traversal:** SCALE/Metadata nesting caps at depth 64 (root = 0);
   JSON caps at 8 open containers.
-- **Handle lifetimes & consumption:** keep `Metadata` and its backing bytes at
+- **Handle lifetimes & consumption:** keep `BtMetadata` and its backing bytes at
   a stable address while borrowed. Retained signing transitions transfer
-  ownership; terminal success marks handles and copied cursors `CONSUMED`.
-  Reusing or overwriting backing memory ends the prior lifetime—discard all
-  dependent handles and cursors first (Metal does not track generations across
-  reuse).
+  ownership; terminal success marks handles and copied cursors
+  `BT_STATUS_CONSUMED`. Reusing or overwriting backing memory ends the prior
+  lifetime—discard all dependent handles and cursors first (Metal does not track
+  generations across reuse).
 - **Reentrancy:** calls are reentrant and thread-safe when writable buffers are
   disjoint and borrowed inputs stay immutable.
 
 ## Secrets and constant-time discipline
 
 Callers supply all private keys, seeds, nonces, and signing entropy and remain
-responsible for storing and wiping their own buffers. Metal wipes internal
-secret locals, `Drop`-guarded secret carriers, secret scratch buffers, and
-bounded stack frames (`timing::wipe_stack`, checked against Cortex-M33 call
-depths by `tools/verify.sh freestanding-link`). Secret carriers redact
-`fmt::Debug`.
+responsible for storing and wiping their own buffers. Every secret type and
+secret-holding scratch type implements `Zeroize`, `Drop`, and `ZeroizeOnDrop`,
+and redacts `fmt::Debug` (public-input verification scratches implement
+`Zeroize`). Metal also wipes internal secret locals and bounded stack frames
+(`bittensor_timing::wipe_stack`, checked against Cortex-M33 call depths by
+`tools/verify.sh freestanding-link`).
 
 | Component | Timing model | Notes |
 |---|---|---|
@@ -46,14 +50,19 @@ depths by `tools/verify.sh freestanding-link`). Secret carriers redact
 | ML-KEM-768 | Constant-time | Fixed-loop noise and polynomial arithmetic; matrix rejection sampling depends only on public `rho`. Implicit rejection uses branchless selection. |
 | ML-DSA-65 (FIPS 204) | Constant-time secret ops | Caller-owned scratch wiped on return and `Drop`; verification enforces Subtensor XOF bounds (`<= 894` B `RejNTTPoly`, `<= 221` B `SampleInBall`). |
 | Falcon-512 / 1024 | Constant-time pure integer | Pure-integer CT IEEE-754 `fpr` (`0` FPU instructions, no `libm`); caller scratch wiped on return and `Drop`; mandatory post-sign verify self-check. |
-| XChaCha20-Poly1305 / AES-GCM / BLS12-381 | Constant-time secret ops | Tag verified with `timing::eql` before writing plaintext. |
+| XChaCha20-Poly1305 / AES-GCM / BLS12-381 | Constant-time secret ops | Tag verified with `bittensor_timing::eql` before writing plaintext. |
 | BIP-39 mnemonic conversion | **Variable-time** | Word lookup and variable word lengths branch on secret words; pass a pre-derived mini-secret if a CT boundary is needed. |
 | Readable `VersionedOrder` | **Variable-time** | Decimal formatting can leak digit counts before publication. |
 
-- **AArch64 `dit` + `sb`:** compiled out on other targets; required at compile
-  time on `aarch64`. Metal sets `DIT`, emits `SB`, holds an `#[inline(never)]`
-  boundary so result arithmetic cannot migrate past restoration, and restores
-  prior state on return/error/nesting.
+- **AArch64 `dit` + `sb`:** `bittensor-timing` selects hardware `DIT` and `SB`
+  at compile time when both target features `+dit` and `+sb` are enabled
+  (default on Apple Silicon, or `-C target-feature=+dit,+sb` on Linux arm64)
+  and selects the portable compiler timing barrier when compiled without them
+  (stock Linux arm64, Graviton2, Raspberry Pi 4/5), on non-AArch64 targets, or
+  under Miri. A binary compiled with `+dit,+sb` executes those instructions
+  unconditionally; when active, it sets `DIT`, emits `SB`, holds an
+  `#[inline(never)]` boundary so result arithmetic cannot migrate past
+  restoration, and restores prior state on return, error, or nesting.
 - **sr25519 soft derivation note:** sibling soft keys share a deterministic
   nonce seed derived from the parent nonce; signing still binds context,
   message, public key, and fresh caller entropy.

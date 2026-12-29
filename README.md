@@ -18,8 +18,8 @@ crates, and **zero** surviving panic paths at link time.
 
 It compiles for Linux, macOS, Windows, big-endian `s390x`, RISC-V, and
 Cortex-M33 microcontrollers (e.g. Raspberry Pi Pico 2 / RP2350), where a full
-classical signing closure links in **137 KB** (`75 KB` for key derivation alone,
-`214 KB` for the complete classical union, with `0 B` of ML-DSA-65 or Falcon
+classical signing closure links in **154 KB** (`78 KB` for key derivation alone,
+`228 KB` for the complete classical union, with `0 B` of ML-DSA-65 or Falcon
 code retained when unused).
 
 ## At a glance
@@ -30,35 +30,33 @@ dispatch and no runtime metadata resolver:
 **C11**
 
 ```c
-#include "bittensor_metal_node_subtensor.h"
+#include "bittensor_subtensor.h"
 #include <string.h>
 
-BittensorMetalNodeSubtensorSubtensorModuleAddStakeArguments args = {0};
-memcpy(args.hotkey.value, hotkey_bytes, sizeof args.hotkey.value);
+BtSubtensorAddStakeArgs args;
+memset(&args, 0, sizeof args);
+memcpy(args.hotkey.bytes, hotkey_bytes, sizeof args.hotkey.bytes);
 args.netuid.value = 1u;
 args.amount_staked.value = UINT64_C(1000000000);
 
-uint8_t wire[BITTENSOR_METAL_NODE_SUBTENSOR_SUBTENSOR_MODULE_ADD_STAKE_ENCODED_BYTES];
-BittensorMetalStatus status =
-    bittensor_metal_node_subtensor_call_subtensor_module_add_stake_encode(&args, wire);
+uint8_t wire[BT_SUBTENSOR_ADD_STAKE_BYTES];
+BtStatus status = bt_subtensor_call_add_stake_encode(&args, wire);
 ```
 
 **Rust**
 
 ```rust
-use runtime_interface::calls::subtensor_module::add_stake;
-use runtime_interface::registry::sp_core::crypto::account_id32::AccountId32;
-use runtime_interface::registry::subtensor_runtime_common::currency::tao_balance::TaoBalance;
-use runtime_interface::registry::subtensor_runtime_common::net_uid::NetUid;
+use bittensor_node_subtensor::calls::subtensor_module::AddStake;
+use bittensor_node_subtensor::types::{AccountId32, NetUid, TaoBalance};
 
-let call = add_stake::Arguments {
-    hotkey: AccountId32 { value: hotkey_bytes },
-    netuid: NetUid { value: 1 },
-    amount_staked: TaoBalance { value: 1_000_000_000 },
+let call = AddStake {
+    hotkey: AccountId32(hotkey_bytes),
+    netuid: NetUid::new(1),
+    amount_staked: TaoBalance(1_000_000_000),
 };
 
-let mut wire = [0_u8; add_stake::Arguments::ENCODED_BYTES];
-call.encode_into(&mut wire)?;
+let mut wire = [0_u8; AddStake::ENCODED_BYTES];
+let written = call.encode_into(&mut wire)?;
 ```
 
 See [`docs/examples/`](docs/examples) for complete compiled examples, including
@@ -67,23 +65,28 @@ dynamic Metadata V16 call encoding and value-cursor traversal.
 ## Architecture
 
 Ten `no_std`, `#![forbid(unsafe_code)]` crates form the protocol core. Every
-output buffer, scratch buffer, workspace, and cursor is caller-owned.
+output buffer, scratch buffer, workspace, and cursor is caller-owned. Every
+error enum implements `Display` and `core::error::Error` with `source()` and
+`From`; every secret type and secret-holding scratch type implements `Zeroize`,
+`Drop`, and `ZeroizeOnDrop` (public-input verification scratches implement
+`Zeroize`).
 
 | Crate | Scope |
 |---|---|
-| [`scale`](core/scale) | SCALE compact integers, primitives, byte strings, and text |
-| [`crypto`](core/crypto) | Substrate hashes, HKDF, BIP-39, SURI, ed25519, sr25519, secp256k1/ECDSA, ML-DSA-65, Falcon-512/1024, and derived accounts |
-| [`timelock`](core/timelock) | drand IBE (BLS12-381) and Subtensor timelocked weights |
-| [`shield`](core/shield) | MEV Shield ML-KEM-768 and XChaCha20-Poly1305 encryption and transaction binding |
-| [`metadata`](core/metadata) | Metadata V15/V16 decoding, cursors, typed encoding, RFC-0078 proofs, and storage proofs |
-| [`runtime`](core/runtime) | Substrate extrinsic encoding/decoding, signing payloads, and eras |
-| [`subtensor`](core/subtensor) | Weights, signing transactions, authorization profiles, receiving addresses, call preimages, versioned orders, and EVM aliases |
-| [`evm`](core/evm) | H160 conversion, account association, and Legacy / EIP-2930 / 1559 / 7702 transactions |
-| [`rpc`](core/rpc) | JSON-RPC framing and `btauth/1` request signing |
-| [`weight_types`](core/weight_types) | Shared `Uid` and `WeightValue` carriers |
+| [`bittensor-scale`](core/scale) | SCALE compact integers, primitives, byte strings, and text |
+| [`bittensor-crypto`](core/crypto) | Substrate hashes, HKDF, BIP-39, SURI, ed25519, sr25519, secp256k1/ECDSA, ML-DSA-65, Falcon-512/1024, and derived accounts |
+| [`bittensor-timelock`](core/timelock) | drand IBE (BLS12-381) and Subtensor timelocked weights |
+| [`bittensor-shield`](core/shield) | MEV Shield ML-KEM-768 and XChaCha20-Poly1305 encryption and transaction binding |
+| [`bittensor-metadata`](core/metadata) | Metadata V15/V16 decoding, cursors, typed encoding, RFC-0078 proofs, and storage proofs |
+| [`bittensor-runtime`](core/runtime) | Substrate extrinsic encoding/decoding, signing payloads, and eras (`era`, `cursor`, `encoding`, `extensions`, `extrinsic`, `message`, `sign`, `signed`) |
+| [`bittensor-subtensor`](core/subtensor) | Weights, signing transactions, authorization profiles, receiving addresses, call preimages, versioned orders, and EVM aliases |
+| [`bittensor-evm`](core/evm) | H160 conversion, account association, and Legacy / EIP-2930 / 1559 / 7702 transactions |
+| [`bittensor-rpc`](core/rpc) | JSON-RPC framing and `btauth/1` request signing |
+| [`bittensor-weights`](core/weight_types) | Shared `Uid` and `Weight` carriers |
 
-- **C ABI**: [`include/bittensor_metal.h`](include/bittensor_metal.h) + [`core/c`](core/c) + [`core/link_root`](core/link_root)
-- **Runtime compiler**: [`tools/runtime/compiler`](tools/runtime/compiler) turns any validated Metadata V16 file into a typed C header and zero-copy Rust packages (`interface/`, `c/`, `link_root/`)
+- **Timing primitives**: [`core/timing`](core/timing) (`bittensor-timing`)
+- **C ABI**: [`include/bittensor.h`](include/bittensor.h) + [`core/c`](core/c) (`bittensor-c`) + [`core/link_root`](core/link_root) (`bittensor-link-root`)
+- **Runtime compiler**: [`tools/runtime/compiler`](tools/runtime/compiler) (`bittensor-runtime-compiler`) and [`tools/runtime/compile`](tools/runtime/compile) (`bittensor-runtime-compile`) turn any validated Metadata V16 file into a typed C header (`bittensor_<stem>.h`) and standalone `no_std` Rust packages (`interface/`, `c/`, `link_root/`)
 
 ## Build
 
@@ -93,11 +96,18 @@ Requires Rust 1.100.0 (`rust-toolchain.toml`).
 # Build and install static/shared libraries, header, and CMake/pkg-config files
 tools/verify.sh release-artifacts --prefix dist
 
+# Host libraries only (skips Cortex-M33 archives)
+tools/verify.sh release-artifacts --host-only --prefix dist
+
+# Install the generated Subtensor C libraries, headers, and CMake/pkg-config files
+tools/verify.sh runtime-artifacts --host-only --prefix dist
+
 # Compile and run the C11 and C++17 examples
 tools/verify.sh docs-examples
 
 # Generate typed Rust and C interfaces from a Metadata V16 file
-cargo run --locked --release -p runtime_compile -- metadata/subtensor.scale dist/runtime/subtensor
+cargo run --locked --release -p bittensor-runtime-compile -- \
+  --metal-path ../../../core metadata/subtensor.scale dist/runtime/subtensor
 ```
 
 ## Targets
@@ -113,7 +123,7 @@ cargo run --locked --release -p runtime_compile -- metadata/subtensor.scale dist
 
 ## Documentation
 
-- [Getting started](docs/GETTING_STARTED.md) — installation, CMake, pkg-config, cross-compilation
+- [Getting started](docs/GETTING_STARTED.md) — Rust crates, installation, CMake, pkg-config, cross-compilation
 - [C interface](docs/C_API.md) — ABI conventions, buffer ownership, error codes
 - [Runtime generation](docs/RUNTIME.md) — Metadata V16 compiler and generated interfaces
 - [Performance](docs/PERFORMANCE.md) — host benchmarks and Cortex-M33 footprints

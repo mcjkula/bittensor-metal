@@ -3,34 +3,41 @@
 ## Toolchain
 
 Use Rust 1.100.0 (`rust-toolchain.toml`, components `clippy`, `rust-analyzer`,
-`rust-src`, `rustfmt`, target `thumbv7em-none-eabi`).
+`rust-src`, `rustfmt`, target `thumbv7em-none-eabi`). This project follows
+PlainStyle.
 
 ```sh
+plainstyle check
+plainstyle laws check
+plainstyle gate
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
-`.clang-format` is editor configuration for `include/bittensor_metal.h`.
+`.clang-format` is editor configuration for `include/bittensor.h`.
 
 ## Workspace layout
 
-Ten `no_std`, `#![forbid(unsafe_code)]` protocol crates form the core (`scale`,
-`crypto`, `timelock`, `shield`, `metadata`, `runtime`, `subtensor`, `evm`,
-`rpc`, `weight_types`), with `zeroize` (no default features) as the sole
-external dependency.
+Ten `no_std`, `#![forbid(unsafe_code)]` protocol crates form the core
+(`bittensor-scale`, `bittensor-crypto`, `bittensor-timelock`,
+`bittensor-shield`, `bittensor-metadata`, `bittensor-runtime`,
+`bittensor-subtensor`, `bittensor-evm`, `bittensor-rpc`, `bittensor-weights`)
+under `core/`, with `zeroize` (no default features) as the sole external
+dependency.
 
-Only five workspace crates contain `unsafe`:
+Only five crates contain `unsafe`:
 
-- `core/timing` — constant-time barriers, AArch64 `dit`/`sb`, volatile stack wipe
-- `core/c` — handwritten C ABI exports
-- `tests/runtime/golden/subtensor/c` (`runtime_interface_c`) — generated C exports
-- `tools/release/constant_time_c` — constant-time measurement entry points
-- `tests/allocators` — dev-only allocator helpers
+- `core/timing` (`bittensor-timing`) — constant-time barriers, AArch64 `dit`/`sb`, volatile stack wipe
+- `core/c` (`bittensor-c`) — handwritten C ABI exports
+- `tests/runtime/golden/subtensor/c` (`bittensor-node-subtensor-c`) — generated C exports (standalone package)
+- `tools/release/constant_time_c` (`constant_time_c`) — constant-time measurement entry points
+- `tests/allocators` (`allocators`) — dev-only allocator helpers
 
-Static archives build from `core/link_root` (base) and
-`runtime_interface_link_root` (generated), whose `#[panic_handler]` calls the
-undefined symbol `bittensor_metal_panic_path_survived_optimization` so any
-surviving panic path fails the link.
+Static archives build from `core/link_root` (`bittensor-link-root`) and
+generated `link_root/` (`bittensor-node-subtensor-link-root`), whose
+`#[panic_handler]` calls the undefined symbol
+`bt_panic_path_survived_optimization` so any surviving panic path fails the
+link.
 
 ## Verification
 
@@ -56,6 +63,7 @@ no arguments for the full suite):
 Quick smoke run during development:
 
 ```sh
+plainstyle gate
 tools/verify.sh conformance header-binding header-portability c-api-negative docs-examples
 tools/verify.sh miri
 ```
@@ -64,8 +72,8 @@ tools/verify.sh miri
 
 - Keep protocol logic in its owning Rust crate; `core/c` only validates FFI
   boundaries and delegates.
-- Keep `include/bittensor_metal.h`, `core/c`, tests, examples, and docs in sync
-  in the same change.
+- Keep `include/bittensor.h`, `core/c`, tests, examples, and docs in sync in
+  the same change.
 - Use upstream Substrate, Subtensor, scale-info, and cryptographic names.
 - Add upstream test vectors for any wire or cryptographic change.
 - Never silently drop or default malformed external input; return a typed error.

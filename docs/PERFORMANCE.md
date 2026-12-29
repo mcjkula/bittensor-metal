@@ -5,8 +5,10 @@ All measurements use Rust 1.100.0 `--release --locked` (`opt-level = 3`,
 
 ## Cortex-M33 linked footprint
 
-Measured with GNU Arm 15.3.1 on `thumbv8m.main-none-eabihf` (`-C target-cpu=cortex-m33`).
-Totals include `.text`, `.rodata`, compiler support, and alignment; caller
+Measured with GNU Arm 15.3.1 on `thumbv8m.main-none-eabihf` and
+`thumbv8m.main-none-eabi` (`-C target-cpu=cortex-m33`; both ABIs produce
+byte-identical linked sizes across all seven classical closures). Totals report
+allocated section bytes (`.text`, `.rodata`, and 8 B `.ARM.exidx`); caller
 buffers and stack are separate.
 
 ### Classical signing closures
@@ -16,13 +18,13 @@ classical closures retain **0 B** of ML-DSA-65 or Falcon code or tables.
 
 | Profile | `.text` | `.rodata` | Total |
 |---|---:|---:|---:|
-| Keys (`keys`) | 45,344 B | 29,400 B | **74,744 B** |
-| ProofValue / RAW orders (`order_raw`) | 99,922 B | 20,371 B | **120,293 B** |
-| Ordinary signing + traversal (`ordinary`) | 116,694 B | 20,617 B | **137,311 B** |
-| Signing + call preimages (`preimage`) | 121,086 B | 20,681 B | **141,767 B** |
-| MEV Shield (`shield`) | 148,206 B | 21,265 B | **169,471 B** |
-| Supplied 77 roots (`baseline77`) | 176,634 B | 35,696 B | **212,330 B** |
-| Complete 93-root union (`union`) | 177,982 B | 35,760 B | **213,742 B** |
+| Keys (`keys`, 8 roots) | 48,714 B | 29,416 B | **78,138 B** |
+| ProofValue / RAW orders (`order_raw`, 24 roots) | 117,250 B | 20,363 B | **137,621 B** |
+| Ordinary signing + traversal (`ordinary`, 27 roots) | 133,634 B | 20,562 B | **154,204 B** |
+| Signing + call preimages (`preimage`, 34 roots) | 135,666 B | 20,586 B | **156,260 B** |
+| MEV Shield (`shield`, 53 roots) | 162,690 B | 21,186 B | **183,884 B** |
+| Supplied 69 roots (`baseline77`) | 190,634 B | 35,640 B | **226,282 B** |
+| Complete 85-root union (`union`) | 192,042 B | 35,704 B | **227,754 B** |
 
 Retained M33 workspace / transient scratch for the fixture transactions:
 
@@ -30,7 +32,7 @@ Retained M33 workspace / transient scratch for the fixture transactions:
 |---|---:|---:|
 | Ordinary signing | 736 + 168 B | 160 B |
 | Call preimages | 772 + 436 B | 160 B |
-| MEV Shield | 784 + 168 + 3,146 B | 160 B (init) / 3,202 B (seal) |
+| MEV Shield | 784 + 168 + 3,146 B | 160 B (signing init) / 3,200 B (seal) |
 | RAW `VersionedOrder` | 284 + 96 B | — |
 
 ### Post-quantum isolated footprints
@@ -40,9 +42,9 @@ IEEE-754 arithmetic, no `libm`).
 
 | Operation | `.text` | `.rodata` | Total | Caller scratch |
 |---|---:|---:|---:|---:|
-| ML-DSA-65 keygen | 14,220 B | 1,132 B | **15,352 B** | 7,168 B |
-| ML-DSA-65 sign | 16,982 B | 1,128 B | **18,110 B** | 9,216 B |
-| ML-DSA-65 verify | 16,000 B | 1,128 B | **17,128 B** | 8,192 B |
+| ML-DSA-65 keygen | 14,220 B | 1,132 B | **15,352 B** | 6,144 B |
+| ML-DSA-65 sign | 16,982 B | 1,128 B | **18,110 B** | 8,192 B |
+| ML-DSA-65 verify | 16,000 B | 1,128 B | **17,128 B** | 7,168 B |
 | Falcon-512 verify | 9,286 B | 4,328 B | **13,614 B** | 2,048 B |
 | Falcon-512 sign | 46,008 B | 20,688 B | **66,696 B** | 40,960 B |
 | Falcon-512 keygen | 56,158 B | 28,304 B | **84,462 B** | 26,624 B |
@@ -53,7 +55,11 @@ IEEE-754 arithmetic, no `libm`).
 ### QEMU instruction and stack budget
 
 Measured across the tracked Cortex-M33 QEMU suite (`tests/freestanding/qemu/budget-baseline.tsv`):
-total suite instructions **2.21B**, peak observed stack **7,560 B**.
+
+| Program | Hard-float instructions | Soft-float instructions | Peak observed stack |
+|---|---:|---:|---:|
+| Full KAT suite (`kat_full`) | 2,261,611,732 | 2,266,410,032 | **13,904 B** (`bt_subtensor_mldsa65_sign`) |
+| Retained signing suite (`retained`) | 200,777,227 | 200,777,227 | **7,416 B** |
 
 ## Recorded captures
 
