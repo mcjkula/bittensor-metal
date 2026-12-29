@@ -3,11 +3,11 @@
 
 use core::ptr::{self, NonNull};
 
-use crypto::ss58;
-use metadata::proof::parts;
-use runtime::extrinsic::message::{self, TransactionMessageError};
-use shield::transaction;
-use subtensor::signing_transaction::MortalHeader;
+use bittensor_crypto::ss58;
+use bittensor_metadata::proof::parts;
+use bittensor_runtime::message::{self, TransactionMessageError};
+use bittensor_shield::transaction;
+use bittensor_subtensor::signing_transaction::MortalHeader;
 
 use crate::admission;
 use crate::crypto::account_ids::AccountId32;
@@ -115,7 +115,7 @@ const fn outer_call_names(_shield: &AdmittedShield) -> MetadataCall {
 /// `carrier`, when not null and aligned, addresses a Shield transaction the init export wrote,
 /// whose buffers stay; `output_account`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_inner_account(
+pub unsafe extern "C" fn bt_shield_transaction_inner_account(
     carrier: Option<NonNull<ShieldTransaction>>,
     output_account: Option<NonNull<AccountId32>>,
 ) -> Status {
@@ -123,11 +123,11 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_inner_account(
     Status::from_result(unsafe { inner_account(carrier, output_account) })
 }
 
-/// [`bittensor_metal_shield_transaction_inner_account`] with `?`.
+/// [`bt_shield_transaction_inner_account`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_inner_account`].
+/// As [`bt_shield_transaction_inner_account`].
 unsafe fn inner_account(
     carrier: Option<NonNull<ShieldTransaction>>,
     output_account: Option<NonNull<AccountId32>>,
@@ -146,7 +146,7 @@ unsafe fn inner_account(
 ///
 /// `carrier` addresses a live Shield transaction and `pointer` is an admitted writable account.
 // reason: stack-frame barrier keeping `AdmittedShield` and `admit_review_slices` off
-// consumed-handle rejections of `bittensor_metal_shield_transaction_inner_account` on Cortex-M33.
+// consumed-handle rejections of `bt_shield_transaction_inner_account` on Cortex-M33.
 #[inline(never)]
 unsafe fn copy_inner_account(
     carrier: Option<NonNull<ShieldTransaction>>,
@@ -169,9 +169,9 @@ unsafe fn copy_inner_account(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_inner_account`].
+/// As [`bt_shield_transaction_inner_account`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_account(
+pub unsafe extern "C" fn bt_shield_transaction_outer_account(
     carrier: Option<NonNull<ShieldTransaction>>,
     output_account: Option<NonNull<AccountId32>>,
 ) -> Status {
@@ -185,9 +185,9 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_account(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_inner_account`], for `output_call`.
+/// As [`bt_shield_transaction_inner_account`], for `output_call`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_call(
+pub unsafe extern "C" fn bt_shield_transaction_outer_call(
     carrier: Option<NonNull<ShieldTransaction>>,
     output_call: Option<NonNull<MetadataCall>>,
 ) -> Status {
@@ -199,9 +199,9 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_call(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_inner_account`], for `output_header`.
+/// As [`bt_shield_transaction_inner_account`], for `output_header`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_encoded_header(
+pub unsafe extern "C" fn bt_shield_transaction_outer_encoded_header(
     carrier: Option<NonNull<ShieldTransaction>>,
     output_header: Option<NonNull<Slice>>,
 ) -> Status {
@@ -215,9 +215,9 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_encoded_header
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_inner_account`], for `output_hash`.
+/// As [`bt_shield_transaction_inner_account`], for `output_hash`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_block_hash(
+pub unsafe extern "C" fn bt_shield_transaction_outer_block_hash(
     carrier: Option<NonNull<ShieldTransaction>>,
     output_hash: Option<NonNull<H256>>,
 ) -> Status {
@@ -229,9 +229,9 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_block_hash(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_inner_account`], for `output_hash`.
+/// As [`bt_shield_transaction_inner_account`], for `output_hash`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_parent_hash(
+pub unsafe extern "C" fn bt_shield_transaction_outer_parent_hash(
     carrier: Option<NonNull<ShieldTransaction>>,
     output_hash: Option<NonNull<H256>>,
 ) -> Status {
@@ -243,9 +243,9 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_parent_hash(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_inner_account`], for `output_hash`.
+/// As [`bt_shield_transaction_inner_account`], for `output_hash`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_state_root(
+pub unsafe extern "C" fn bt_shield_transaction_outer_state_root(
     carrier: Option<NonNull<ShieldTransaction>>,
     output_hash: Option<NonNull<H256>>,
 ) -> Status {
@@ -257,9 +257,9 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_state_root(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_inner_account`], for `output_hash`.
+/// As [`bt_shield_transaction_inner_account`], for `output_hash`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_extrinsics_root(
+pub unsafe extern "C" fn bt_shield_transaction_outer_extrinsics_root(
     carrier: Option<NonNull<ShieldTransaction>>,
     output_hash: Option<NonNull<H256>>,
 ) -> Status {
@@ -271,9 +271,9 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_extrinsics_roo
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_inner_account`], for `output_value`.
+/// As [`bt_shield_transaction_inner_account`], for `output_value`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_number(
+pub unsafe extern "C" fn bt_shield_transaction_outer_number(
     carrier: Option<NonNull<ShieldTransaction>>,
     output_value: Option<NonNull<u64>>,
 ) -> Status {
@@ -285,9 +285,9 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_number(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_inner_account`], for `output_value`.
+/// As [`bt_shield_transaction_inner_account`], for `output_value`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_period(
+pub unsafe extern "C" fn bt_shield_transaction_outer_period(
     carrier: Option<NonNull<ShieldTransaction>>,
     output_value: Option<NonNull<u64>>,
 ) -> Status {
@@ -299,9 +299,9 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_period(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_inner_account`], for `output_value`.
+/// As [`bt_shield_transaction_inner_account`], for `output_value`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_death_exclusive(
+pub unsafe extern "C" fn bt_shield_transaction_outer_death_exclusive(
     carrier: Option<NonNull<ShieldTransaction>>,
     output_value: Option<NonNull<u64>>,
 ) -> Status {
@@ -313,9 +313,9 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_death_exclusiv
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_inner_account`], for `output_key`.
+/// As [`bt_shield_transaction_inner_account`], for `output_key`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_next_key(
+pub unsafe extern "C" fn bt_shield_transaction_next_key(
     carrier: Option<NonNull<ShieldTransaction>>,
     output_key: Option<NonNull<Slice>>,
 ) -> Status {
@@ -327,9 +327,9 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_next_key(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_inner_account`], for `output_value`.
+/// As [`bt_shield_transaction_inner_account`], for `output_value`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_next_key_expires_at(
+pub unsafe extern "C" fn bt_shield_transaction_next_key_expires_at(
     carrier: Option<NonNull<ShieldTransaction>>,
     output_value: Option<NonNull<u64>>,
 ) -> Status {
@@ -343,9 +343,9 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_next_key_expires_at(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_inner_account`], for `output_count`.
+/// As [`bt_shield_transaction_inner_account`], for `output_count`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_extension_count(
+pub unsafe extern "C" fn bt_shield_transaction_outer_extension_count(
     carrier: Option<NonNull<ShieldTransaction>>,
     output_count: Option<NonNull<usize>>,
 ) -> Status {
@@ -353,11 +353,11 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_extension_coun
     Status::from_result(unsafe { outer_extension_count(carrier, output_count) })
 }
 
-/// [`bittensor_metal_shield_transaction_outer_extension_count`] with `?`.
+/// [`bt_shield_transaction_outer_extension_count`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_outer_extension_count`].
+/// As [`bt_shield_transaction_outer_extension_count`].
 unsafe fn outer_extension_count(
     carrier: Option<NonNull<ShieldTransaction>>,
     output_count: Option<NonNull<usize>>,
@@ -374,9 +374,9 @@ unsafe fn outer_extension_count(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_inner_account`], for `output_extension`.
+/// As [`bt_shield_transaction_inner_account`], for `output_extension`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_extension(
+pub unsafe extern "C" fn bt_shield_transaction_outer_extension(
     carrier: Option<NonNull<ShieldTransaction>>,
     index: usize,
     output_extension: Option<NonNull<ProofTransactionExtension>>,
@@ -385,11 +385,11 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_extension(
     Status::from_result(unsafe { outer_extension(carrier, index, output_extension) })
 }
 
-/// [`bittensor_metal_shield_transaction_outer_extension`] with `?`.
+/// [`bt_shield_transaction_outer_extension`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_outer_extension`].
+/// As [`bt_shield_transaction_outer_extension`].
 unsafe fn outer_extension(
     carrier: Option<NonNull<ShieldTransaction>>,
     index: usize,
@@ -408,7 +408,7 @@ unsafe fn outer_extension(
 ///
 /// The transaction's buffers stay readable and `pointer` is admitted, aligned and separated.
 // reason: stack-frame barrier keeping TransactionExtension out of
-// bittensor_metal_shield_transaction_outer_extension during admit_review_one on Cortex-M33.
+// bt_shield_transaction_outer_extension during admit_review_one on Cortex-M33.
 #[inline(never)]
 unsafe fn write_outer_extension(
     shield: &AdmittedShield,
@@ -439,10 +439,10 @@ unsafe fn write_outer_extension(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_inner_account`]; `output`, when its pointer is not null,
+/// As [`bt_shield_transaction_inner_account`]; `output`, when its pointer is not null,
 /// is writable for its length, and `output_written`, when not null, valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_inner_signing_message_encode(
+pub unsafe extern "C" fn bt_shield_transaction_inner_signing_message_encode(
     carrier: Option<NonNull<ShieldTransaction>>,
     output: MutSlice,
     output_written: Option<NonNull<usize>>,
@@ -451,11 +451,11 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_inner_signing_messag
     Status::from_result(unsafe { inner_signing_message_encode(carrier, output, output_written) })
 }
 
-/// [`bittensor_metal_shield_transaction_inner_signing_message_encode`] with `?`.
+/// [`bt_shield_transaction_inner_signing_message_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_inner_signing_message_encode`].
+/// As [`bt_shield_transaction_inner_signing_message_encode`].
 unsafe fn inner_signing_message_encode(
     carrier: Option<NonNull<ShieldTransaction>>,
     output: MutSlice,
@@ -494,7 +494,7 @@ unsafe fn inner_signing_message_encode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_inner_account`], for `output_hash`.
+/// As [`bt_shield_transaction_inner_account`], for `output_hash`.
 unsafe fn outer_hash(
     carrier: Option<NonNull<ShieldTransaction>>,
     output_hash: Option<NonNull<H256>>,
@@ -531,7 +531,7 @@ unsafe fn outer_hash(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_inner_account`], for `output_value`.
+/// As [`bt_shield_transaction_inner_account`], for `output_value`.
 unsafe fn outer_number(
     carrier: Option<NonNull<ShieldTransaction>>,
     output_value: Option<NonNull<u64>>,

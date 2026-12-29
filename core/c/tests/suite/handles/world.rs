@@ -77,43 +77,6 @@ impl World {
         unsafe { outputs.write_bytes(MARKER, len) };
     }
 
-    /// Returns the address of the arena byte at `offset`.
-    fn at(&self, offset: usize) -> *mut u8 {
-        self.blocks.as_ptr().cast_mut().cast::<u8>().wrapping_add(offset)
-    }
-
-    /// Returns the offset of a reservation of `len` bytes, with a slot of room after it.
-    fn reserve(&mut self, len: usize) -> usize {
-        let offset = self.next;
-        self.reservations.push((offset, len));
-        let end = offset.checked_add(len).and_then(|end| end.checked_add(SLOT)).unwrap();
-        self.next = end.checked_next_multiple_of(BLOCK).unwrap();
-        let limit = self.blocks.len().checked_mul(BLOCK).unwrap();
-        assert!(self.next.checked_add(SLOT).unwrap() <= limit, "the arena fits the test");
-        offset
-    }
-
-    /// Returns the address of a reservation of `len` bytes.
-    pub(crate) fn place(&mut self, len: usize) -> *mut u8 {
-        let offset = self.reserve(len);
-        self.at(offset)
-    }
-
-    /// Returns `len` zeroed bytes of the arena.
-    pub(crate) fn zeroed(&mut self, len: usize) -> *mut u8 {
-        let address = self.place(len);
-        // SAFETY: the reservation lies in the arena.
-        unsafe { address.write_bytes(0, len) };
-        address
-    }
-
-    /// Returns the address of a copy of `value` in the arena.
-    pub(crate) fn hold<T>(&mut self, value: T) -> *mut u8 {
-        let address = self.place(size_of::<T>());
-        self.store(address, value);
-        address
-    }
-
     /// Writes `value` at `address`, which lies in the arena.
     pub(crate) fn store<T>(&self, address: *mut u8, value: T) {
         self.contain(address, size_of::<T>());
@@ -145,26 +108,6 @@ impl World {
     /// Returns a copy of the `len` bytes at `address`, which lie in the arena.
     pub(crate) fn bytes(&self, address: *mut u8, len: usize) -> Vec<u8> {
         Vec::from(self.byte_slice(address, len))
-    }
-
-    /// Borrows the initialized bytes of the arena at `address` for inspection.
-    fn byte_slice(&self, address: *mut u8, len: usize) -> &[u8] {
-        self.contain(address, len);
-        // SAFETY: the arena is one initialized allocation and the range lies within it.
-        unsafe { slice::from_raw_parts(address, len) }
-    }
-
-    /// Asserts that the `len` bytes at `address` lie in the arena.
-    fn contain(&self, address: *mut u8, len: usize) {
-        let start = address.addr().checked_sub(self.at(0).addr()).unwrap();
-        let end = start.checked_add(len).unwrap();
-        assert!(end <= self.blocks.len().checked_mul(BLOCK).unwrap(), "the bytes lie in the arena");
-    }
-
-    /// Records `carrier` at `address`.
-    pub(crate) fn add(&mut self, carrier: Carrier, address: *mut u8) {
-        let offset = address.addr().checked_sub(self.at(0).addr()).unwrap();
-        self.carriers.push((carrier, offset));
     }
 
     /// Returns the address of `carrier`.
@@ -215,6 +158,63 @@ impl World {
     /// Whether the arena equals `snapshot`.
     pub(crate) fn equals(&self, snapshot: &[u8]) -> bool {
         self.byte_slice(self.at(0), size_of_val(self.blocks.as_slice())) == snapshot
+    }
+
+    /// Returns the address of a reservation of `len` bytes.
+    pub(crate) fn place(&mut self, len: usize) -> *mut u8 {
+        let offset = self.reserve(len);
+        self.at(offset)
+    }
+
+    /// Returns `len` zeroed bytes of the arena.
+    pub(crate) fn zeroed(&mut self, len: usize) -> *mut u8 {
+        let address = self.place(len);
+        // SAFETY: the reservation lies in the arena.
+        unsafe { address.write_bytes(0, len) };
+        address
+    }
+
+    /// Returns the address of a copy of `value` in the arena.
+    pub(crate) fn hold<T>(&mut self, value: T) -> *mut u8 {
+        let address = self.place(size_of::<T>());
+        self.store(address, value);
+        address
+    }
+
+    /// Records `carrier` at `address`.
+    pub(crate) fn add(&mut self, carrier: Carrier, address: *mut u8) {
+        let offset = address.addr().checked_sub(self.at(0).addr()).unwrap();
+        self.carriers.push((carrier, offset));
+    }
+
+    /// Returns the address of the arena byte at `offset`.
+    fn at(&self, offset: usize) -> *mut u8 {
+        self.blocks.as_ptr().cast_mut().cast::<u8>().wrapping_add(offset)
+    }
+
+    /// Returns the offset of a reservation of `len` bytes, with a slot of room after it.
+    fn reserve(&mut self, len: usize) -> usize {
+        let offset = self.next;
+        self.reservations.push((offset, len));
+        let end = offset.checked_add(len).and_then(|end| end.checked_add(SLOT)).unwrap();
+        self.next = end.checked_next_multiple_of(BLOCK).unwrap();
+        let limit = self.blocks.len().checked_mul(BLOCK).unwrap();
+        assert!(self.next.checked_add(SLOT).unwrap() <= limit, "the arena fits the test");
+        offset
+    }
+
+    /// Borrows the initialized bytes of the arena at `address` for inspection.
+    fn byte_slice(&self, address: *mut u8, len: usize) -> &[u8] {
+        self.contain(address, len);
+        // SAFETY: the arena is one initialized allocation and the range lies within it.
+        unsafe { slice::from_raw_parts(address, len) }
+    }
+
+    /// Asserts that the `len` bytes at `address` lie in the arena.
+    fn contain(&self, address: *mut u8, len: usize) {
+        let start = address.addr().checked_sub(self.at(0).addr()).unwrap();
+        let end = start.checked_add(len).unwrap();
+        assert!(end <= self.blocks.len().checked_mul(BLOCK).unwrap(), "the bytes lie in the arena");
     }
 }
 

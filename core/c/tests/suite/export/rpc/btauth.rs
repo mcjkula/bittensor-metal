@@ -1,9 +1,9 @@
-//! The null and overlap cases of the exports in `c::rpc::btauth`.
+//! The null and overlap cases of the exports in `bittensor_c::rpc::btauth`.
 
 use core::ptr::NonNull;
 
-use c::rpc::btauth::{self, BtauthRequest};
-use c::status::Status;
+use bittensor_c::rpc::btauth::{self, BtauthRequest};
+use bittensor_c::status::Status;
 
 use crate::support::valid::{self, Frame};
 use crate::support::{self, Case, Observation};
@@ -19,7 +19,7 @@ const RECEIVER: &[u8] = b"5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty";
 /// The nonce, in nanoseconds.
 const NONCE_NS: u64 = 1_752_076_800_000_000_000;
 
-/// Calls `bittensor_metal_rpc_btauth_payload_ed25519_encode` in `case` on a valid frame: a request
+/// Calls `bt_rpc_btauth_payload_ed25519_encode` in `case` on a valid frame: a request
 /// to `/generate` from `SENDER` to `RECEIVER`, with an output that holds the payload without a
 /// receiver.
 fn valid_rpc_btauth_payload_ed25519_encode(case: Case) -> Observation {
@@ -45,7 +45,7 @@ fn valid_rpc_btauth_payload_ed25519_encode(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            btauth::bittensor_metal_rpc_btauth_payload_ed25519_encode(
+            btauth::bt_rpc_btauth_payload_ed25519_encode(
                 Some(NonNull::from(&request)),
                 arguments.get(6),
                 arguments.get(7),
@@ -62,7 +62,7 @@ fn rpc_btauth_payload_ed25519_encode_returns_output_too_small_on_a_valid_frame()
     );
 }
 
-/// Calls `bittensor_metal_rpc_btauth_payload_ed25519_encode` in `case`.
+/// Calls `bt_rpc_btauth_payload_ed25519_encode` in `case`.
 fn rpc_btauth_payload_ed25519_encode(case: Case) -> Observation {
     valid_rpc_btauth_payload_ed25519_encode(case)
 }
@@ -134,7 +134,7 @@ fn rpc_btauth_payload_ed25519_encode_cases() {
     );
 }
 
-/// Calls `bittensor_metal_rpc_btauth_payload_sr25519_encode` in `case` on a valid frame: a request
+/// Calls `bt_rpc_btauth_payload_sr25519_encode` in `case` on a valid frame: a request
 /// to `/generate` from `SENDER` to `RECEIVER`, with an output that holds the payload without a
 /// receiver.
 fn valid_rpc_btauth_payload_sr25519_encode(case: Case) -> Observation {
@@ -160,7 +160,7 @@ fn valid_rpc_btauth_payload_sr25519_encode(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            btauth::bittensor_metal_rpc_btauth_payload_sr25519_encode(
+            btauth::bt_rpc_btauth_payload_sr25519_encode(
                 Some(NonNull::from(&request)),
                 arguments.get(6),
                 arguments.get(7),
@@ -177,7 +177,7 @@ fn rpc_btauth_payload_sr25519_encode_returns_output_too_small_on_a_valid_frame()
     );
 }
 
-/// Calls `bittensor_metal_rpc_btauth_payload_sr25519_encode` in `case`.
+/// Calls `bt_rpc_btauth_payload_sr25519_encode` in `case`.
 fn rpc_btauth_payload_sr25519_encode(case: Case) -> Observation {
     valid_rpc_btauth_payload_sr25519_encode(case)
 }

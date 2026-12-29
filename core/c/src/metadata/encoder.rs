@@ -6,12 +6,12 @@
 
 use core::ptr::NonNull;
 
-use metadata::decode::{QueryError, open};
-use metadata::encoder::EncodeError;
-use metadata::encoder::cursor::progress::Prepared;
-use metadata::registry::TypeId;
-use metadata::registry::path::Path;
-use metadata::value;
+use bittensor_metadata::decode::{QueryError, open};
+use bittensor_metadata::encoder::EncodeError;
+use bittensor_metadata::encoder::cursor::progress::Prepared;
+use bittensor_metadata::registry::TypeId;
+use bittensor_metadata::registry::path::Path;
+use bittensor_metadata::value;
 
 use crate::admission;
 use crate::metadata::cursor::{ValueEncoderCursor, ValueEncoding};
@@ -26,7 +26,7 @@ use crate::status::Status;
 
 mod push;
 
-/// The header's `BittensorMetalBitSequenceInput`.
+/// The header's `BtBitSequenceInput`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct BitSequenceInput {
@@ -39,7 +39,7 @@ pub struct BitSequenceInput {
 const _: () = assert!(
     size_of::<BitSequenceInput>() == size_of::<usize>() + size_of::<Slice>()
         && align_of::<BitSequenceInput>() == align_of::<usize>(),
-    "BittensorMetalBitSequenceInput layout",
+    "BtBitSequenceInput layout",
 );
 
 /// Prepares one named encoder target from a metadata view and name pair.
@@ -55,6 +55,7 @@ pub(crate) const fn encode_status(failure: EncodeError) -> Status {
         EncodeError::UnknownViewFunction => Status::RuntimeUnknownViewFunction,
         EncodeError::UnknownType => Status::RuntimeUnknownType,
         EncodeError::NestingTooDeep => Status::MetadataNestingTooDeep,
+        EncodeError::OutputTooSmall { required: _ } => Status::OutputTooSmall,
         EncodeError::InvalidField
         | EncodeError::InvalidValue
         | EncodeError::ExpectedFieldBoundary
@@ -68,11 +69,11 @@ pub(crate) const fn encode_status(failure: EncodeError) -> Status {
 ///
 /// # Safety
 ///
-/// `metadata`, when not null, is a handle `bittensor_metal_metadata_init` wrote; `out`, when not
+/// `metadata`, when not null, is a handle `bt_metadata_init` wrote; `out`, when not
 /// empty, describes writable bytes that stay lent to the encoder while it is used; `out_cursor`,
 /// when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_type_init(
+pub unsafe extern "C" fn bt_metadata_value_encoder_cursor_type_init(
     metadata: Option<NonNull<Metadata>>,
     type_id: u32,
     output: MutSlice,
@@ -86,10 +87,10 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_type_init
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encoder_cursor_type_init`]; `call`, when not null,
+/// As [`bt_metadata_value_encoder_cursor_type_init`]; `call`, when not null,
 /// addresses a pair of slices that describe readable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_call_init(
+pub unsafe extern "C" fn bt_metadata_value_encoder_cursor_call_init(
     metadata: Option<NonNull<Metadata>>,
     call: Option<NonNull<MetadataCall>>,
     output: MutSlice,
@@ -105,9 +106,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_call_init
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encoder_cursor_call_init`], with `entry` for `call`.
+/// As [`bt_metadata_value_encoder_cursor_call_init`], with `entry` for `call`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_storage_key_init(
+pub unsafe extern "C" fn bt_metadata_value_encoder_cursor_storage_key_init(
     metadata: Option<NonNull<Metadata>>,
     entry: Option<NonNull<MetadataStorageEntry>>,
     output: MutSlice,
@@ -123,9 +124,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_storage_k
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encoder_cursor_call_init`], with `method` for `call`.
+/// As [`bt_metadata_value_encoder_cursor_call_init`], with `method` for `call`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_runtime_api_input_init(
+pub unsafe extern "C" fn bt_metadata_value_encoder_cursor_runtime_api_input_init(
     metadata: Option<NonNull<Metadata>>,
     method: Option<NonNull<MetadataRuntimeApiMethod>>,
     output: MutSlice,
@@ -141,9 +142,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_runtime_a
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encoder_cursor_call_init`], with `function` for `call`.
+/// As [`bt_metadata_value_encoder_cursor_call_init`], with `function` for `call`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_view_function_input_init(
+pub unsafe extern "C" fn bt_metadata_value_encoder_cursor_view_function_input_init(
     metadata: Option<NonNull<Metadata>>,
     function: Option<NonNull<MetadataViewFunction>>,
     output: MutSlice,
@@ -169,7 +170,7 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_view_func
 /// `cursor`, when not null and aligned, is an encoder an init export wrote, whose handle and
 /// output are unchanged; the out-parameters, when not null, are valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_encode(
+pub unsafe extern "C" fn bt_metadata_value_encode(
     cursor: Option<NonNull<ValueEncoderCursor>>,
     out_written: Option<NonNull<usize>>,
     out_error_field: Option<NonNull<u32>>,
@@ -183,9 +184,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_encode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encode`].
+/// As [`bt_metadata_value_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_composite_push(
+pub unsafe extern "C" fn bt_metadata_value_encoder_cursor_composite_push(
     cursor: Option<NonNull<ValueEncoderCursor>>,
     out_written: Option<NonNull<usize>>,
 ) -> Status {
@@ -197,9 +198,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_composite
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encode`].
+/// As [`bt_metadata_value_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_variant_push(
+pub unsafe extern "C" fn bt_metadata_value_encoder_cursor_variant_push(
     cursor: Option<NonNull<ValueEncoderCursor>>,
     variant_index: u8,
     out_written: Option<NonNull<usize>>,
@@ -214,9 +215,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_variant_p
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encode`].
+/// As [`bt_metadata_value_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_sequence_push(
+pub unsafe extern "C" fn bt_metadata_value_encoder_cursor_sequence_push(
     cursor: Option<NonNull<ValueEncoderCursor>>,
     length: usize,
     out_written: Option<NonNull<usize>>,
@@ -229,9 +230,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_sequence_
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encode`].
+/// As [`bt_metadata_value_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_array_push(
+pub unsafe extern "C" fn bt_metadata_value_encoder_cursor_array_push(
     cursor: Option<NonNull<ValueEncoderCursor>>,
     out_written: Option<NonNull<usize>>,
 ) -> Status {
@@ -243,9 +244,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_array_pus
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encode`].
+/// As [`bt_metadata_value_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_tuple_push(
+pub unsafe extern "C" fn bt_metadata_value_encoder_cursor_tuple_push(
     cursor: Option<NonNull<ValueEncoderCursor>>,
     out_written: Option<NonNull<usize>>,
 ) -> Status {
@@ -257,10 +258,10 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_tuple_pus
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encode`]; `value`, when not null and aligned, is readable,
+/// As [`bt_metadata_value_encode`]; `value`, when not null and aligned, is readable,
 /// and its string, for a string primitive, describes readable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_primitive_push(
+pub unsafe extern "C" fn bt_metadata_value_encoder_cursor_primitive_push(
     cursor: Option<NonNull<ValueEncoderCursor>>,
     primitive: u8,
     value: Option<NonNull<Primitive>>,
@@ -274,9 +275,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_primitive
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encode`]; `little_endian`, when not null, is readable.
+/// As [`bt_metadata_value_encode`]; `little_endian`, when not null, is readable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_compact_push(
+pub unsafe extern "C" fn bt_metadata_value_encoder_cursor_compact_push(
     cursor: Option<NonNull<ValueEncoderCursor>>,
     compact_kind: u8,
     little_endian: Option<NonNull<[u8; value::BYTES_128]>>,
@@ -290,10 +291,10 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_compact_p
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encode`]; `bit_sequence`, when not null and aligned, is
+/// As [`bt_metadata_value_encode`]; `bit_sequence`, when not null and aligned, is
 /// readable and its bytes describe readable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_bit_sequence_push(
+pub unsafe extern "C" fn bt_metadata_value_encoder_cursor_bit_sequence_push(
     cursor: Option<NonNull<ValueEncoderCursor>>,
     bit_sequence: Option<NonNull<BitSequenceInput>>,
     out_written: Option<NonNull<usize>>,
@@ -306,9 +307,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_bit_seque
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encode`]; `encoded` describes readable bytes.
+/// As [`bt_metadata_value_encode`]; `encoded` describes readable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_encoded_push(
+pub unsafe extern "C" fn bt_metadata_value_encoder_cursor_encoded_push(
     cursor: Option<NonNull<ValueEncoderCursor>>,
     encoded: Slice,
     out_written: Option<NonNull<usize>>,
@@ -323,9 +324,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_encoded_p
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encoder_cursor_encoded_push`], with `raw` for `encoded`.
+/// As [`bt_metadata_value_encoder_cursor_encoded_push`], with `raw` for `encoded`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_bytes_push(
+pub unsafe extern "C" fn bt_metadata_value_encoder_cursor_bytes_push(
     cursor: Option<NonNull<ValueEncoderCursor>>,
     raw: Slice,
     out_written: Option<NonNull<usize>>,
@@ -341,7 +342,7 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_encoder_cursor_bytes_pus
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encoder_cursor_type_init`].
+/// As [`bt_metadata_value_encoder_cursor_type_init`].
 // reason: keeps 16 bytes of `[Extent; 2]` off `type_init`'s frame on Cortex-M33 (PR2).
 #[inline(never)]
 unsafe fn admit_type_init(
@@ -358,7 +359,7 @@ unsafe fn admit_type_init(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encoder_cursor_type_init`].
+/// As [`bt_metadata_value_encoder_cursor_type_init`].
 unsafe fn type_init(
     carrier: Option<NonNull<Metadata>>,
     type_id: u32,
@@ -383,7 +384,7 @@ unsafe fn type_init(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encoder_cursor_call_init`].
+/// As [`bt_metadata_value_encoder_cursor_call_init`].
 /// Admitted inputs of a named encoder init call.
 struct AdmittedNamedEncoder<'call> {
     /// The admitted metadata handle.
@@ -429,7 +430,7 @@ unsafe fn admit_named_init<'call>(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encoder_cursor_call_init`].
+/// As [`bt_metadata_value_encoder_cursor_call_init`].
 unsafe fn named_init(
     carrier: Option<NonNull<Metadata>>,
     pair: Option<NonNull<Names>>,
@@ -470,12 +471,12 @@ pub(crate) fn carrier_of(
 }
 
 /// Admits the encoder carrier and finalize outputs out of line so `[Extent; 2]` does not remain
-/// on `bittensor_metal_metadata_value_encode`'s stack frame across `finalize_in_place`.
+/// on `bt_metadata_value_encode`'s stack frame across `finalize_in_place`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encode`].
-// reason: keeps `[Extent; 2]` off `bittensor_metal_metadata_value_encode`'s stack frame during
+/// As [`bt_metadata_value_encode`].
+// reason: keeps `[Extent; 2]` off `bt_metadata_value_encode`'s stack frame during
 // `finalize_in_place` on Cortex-M33 (PR2).
 #[inline(never)]
 unsafe fn admit_finalize(
@@ -492,7 +493,7 @@ unsafe fn admit_finalize(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encode`].
+/// As [`bt_metadata_value_encode`].
 unsafe fn finalize(
     cursor: Option<NonNull<ValueEncoderCursor>>,
     out_written: Option<NonNull<usize>>,
@@ -517,7 +518,7 @@ mod tests {
     use alloc::vec::Vec;
     use core::mem;
 
-    use metadata::value::Resolver as _;
+    use bittensor_metadata::value::Resolver as _;
 
     use super::*;
     use crate::metadata::tests::{self, Carrier, Draws, Opened};
@@ -609,7 +610,7 @@ mod tests {
         let room = room(output);
         // SAFETY: every buffer outlives the call; the handle is one init wrote.
         unsafe {
-            bittensor_metal_metadata_value_encoder_cursor_type_init(
+            bt_metadata_value_encoder_cursor_type_init(
                 opened.handle(),
                 type_id,
                 room,
@@ -632,7 +633,7 @@ mod tests {
         let room = room(output);
         // SAFETY: as above.
         unsafe {
-            bittensor_metal_metadata_value_encoder_cursor_storage_key_init(
+            bt_metadata_value_encoder_cursor_storage_key_init(
                 opened.handle(),
                 Some(NonNull::from(&pair)),
                 room,
@@ -645,7 +646,7 @@ mod tests {
     fn primitive(cursor: &mut Carrier, kind: u8, held: &Primitive, written: &mut usize) -> Status {
         // SAFETY: every buffer outlives the call.
         unsafe {
-            bittensor_metal_metadata_value_encoder_cursor_primitive_push(
+            bt_metadata_value_encoder_cursor_primitive_push(
                 cursor.as_ptr(),
                 kind,
                 Some(NonNull::from(held)),
@@ -658,7 +659,7 @@ mod tests {
     fn composite(cursor: &mut Carrier, written: &mut usize) -> Status {
         // SAFETY: every buffer outlives the call.
         unsafe {
-            bittensor_metal_metadata_value_encoder_cursor_composite_push(
+            bt_metadata_value_encoder_cursor_composite_push(
                 cursor.as_ptr(),
                 Some(NonNull::from(written)),
             )
@@ -669,7 +670,7 @@ mod tests {
     fn bytes(cursor: &mut Carrier, raw: Slice, written: &mut usize) -> Status {
         // SAFETY: every buffer outlives the call.
         unsafe {
-            bittensor_metal_metadata_value_encoder_cursor_bytes_push(
+            bt_metadata_value_encoder_cursor_bytes_push(
                 cursor.as_ptr(),
                 raw,
                 Some(NonNull::from(written)),
@@ -681,7 +682,7 @@ mod tests {
     fn encoded(cursor: &mut Carrier, value: Slice, written: &mut usize) -> Status {
         // SAFETY: every buffer outlives the call.
         unsafe {
-            bittensor_metal_metadata_value_encoder_cursor_encoded_push(
+            bt_metadata_value_encoder_cursor_encoded_push(
                 cursor.as_ptr(),
                 value,
                 Some(NonNull::from(written)),
@@ -693,7 +694,7 @@ mod tests {
     fn encode(cursor: &mut Carrier, written: &mut usize, field: &mut u32) -> Status {
         // SAFETY: every buffer outlives the call.
         unsafe {
-            bittensor_metal_metadata_value_encode(
+            bt_metadata_value_encode(
                 cursor.as_ptr(),
                 Some(NonNull::from(written)),
                 Some(NonNull::from(field)),
@@ -917,7 +918,7 @@ mod tests {
         let room = room(output);
         // SAFETY: every buffer outlives the call; the handle is one init wrote.
         unsafe {
-            bittensor_metal_metadata_value_encoder_cursor_call_init(
+            bt_metadata_value_encoder_cursor_call_init(
                 opened.handle(),
                 Some(NonNull::from(&pair)),
                 room,
@@ -940,7 +941,7 @@ mod tests {
         let room = room(output);
         // SAFETY: as above.
         unsafe {
-            bittensor_metal_metadata_value_encoder_cursor_view_function_input_init(
+            bt_metadata_value_encoder_cursor_view_function_input_init(
                 opened.handle(),
                 Some(NonNull::from(&pair)),
                 room,
@@ -1050,7 +1051,7 @@ mod tests {
         assert_eq!(composite(&mut cursor, &mut written), Status::Ok);
         // SAFETY: the array push takes the carrier and a length.
         let array = unsafe {
-            bittensor_metal_metadata_value_encoder_cursor_array_push(
+            bt_metadata_value_encoder_cursor_array_push(
                 cursor.as_ptr(),
                 Some(NonNull::from(&mut written)),
             )
@@ -1080,7 +1081,7 @@ mod tests {
         assert_eq!(composite(&mut initial, &mut written), Status::Ok);
         // SAFETY: as above.
         let array = unsafe {
-            bittensor_metal_metadata_value_encoder_cursor_array_push(
+            bt_metadata_value_encoder_cursor_array_push(
                 initial.as_ptr(),
                 Some(NonNull::from(&mut written)),
             )
@@ -1171,7 +1172,9 @@ mod tests {
             .find(|&id| {
                 matches!(
                     metadata.type_def(TypeId::new(id)),
-                    Ok(metadata::registry::TypeDef::Primitive(metadata::registry::Primitive::U8))
+                    Ok(bittensor_metadata::registry::TypeDef::Primitive(
+                        bittensor_metadata::registry::Primitive::U8,
+                    ))
                 )
             })
             .unwrap();
@@ -1186,7 +1189,7 @@ mod tests {
         // SAFETY: `cursor` holds an initialized encoder and `raw_primitive` initializes its `u8`
         // member for `PRIMITIVE_U8`.
         let status = unsafe {
-            bittensor_metal_metadata_value_encoder_cursor_primitive_push(
+            bt_metadata_value_encoder_cursor_primitive_push(
                 cursor.as_ptr(),
                 node::PRIMITIVE_U8,
                 NonNull::new(raw_primitive.as_mut_ptr()),
@@ -1209,7 +1212,7 @@ mod tests {
             MetadataCall { pallet_name: tests::lent(b"System"), call_name: tests::lent(b"remark") };
         // SAFETY: `raw_call_out` holds 32 writable bytes separated from `call_cursor`.
         let init_status = unsafe {
-            bittensor_metal_metadata_value_encoder_cursor_call_init(
+            bt_metadata_value_encoder_cursor_call_init(
                 opened.handle(),
                 Some(NonNull::from(&pair)),
                 MutSlice { ptr: raw_call_out.as_mut_ptr().cast(), len: raw_call_out.len() },
@@ -1220,7 +1223,7 @@ mod tests {
         let mut written = UNTOUCHED;
         // SAFETY: `call_cursor` is initialized and separated from `written`.
         let seq_status = unsafe {
-            bittensor_metal_metadata_value_encoder_cursor_sequence_push(
+            bt_metadata_value_encoder_cursor_sequence_push(
                 call_cursor.as_ptr(),
                 2,
                 Some(NonNull::from(&mut written)),
@@ -1255,7 +1258,7 @@ mod tests {
         };
         // SAFETY: `raw_key_out` holds 128 writable bytes separated from `key_cursor`.
         let key_init = unsafe {
-            bittensor_metal_metadata_value_encoder_cursor_storage_key_init(
+            bt_metadata_value_encoder_cursor_storage_key_init(
                 opened.handle(),
                 Some(NonNull::from(&entry)),
                 MutSlice { ptr: raw_key_out.as_mut_ptr().cast(), len: raw_key_out.len() },
@@ -1267,7 +1270,7 @@ mod tests {
         assert_eq!(composite(&mut key_cursor, &mut written), Status::Ok);
         // SAFETY: `key_cursor` is initialized and separated from `written`.
         let arr_status = unsafe {
-            bittensor_metal_metadata_value_encoder_cursor_array_push(
+            bt_metadata_value_encoder_cursor_array_push(
                 key_cursor.as_ptr(),
                 Some(NonNull::from(&mut written)),
             )

@@ -3,9 +3,9 @@
 
 use core::ptr::NonNull;
 
-use metadata::proof::generate::{Generator, TransactionParts};
-use metadata::proof::{GenerateError, merkle};
-use metadata::registry::TypeId;
+use bittensor_metadata::proof::generate::{Generator, TransactionParts};
+use bittensor_metadata::proof::{GenerateError, merkle};
+use bittensor_metadata::registry::TypeId;
 
 use crate::admission;
 use crate::metadata::handle::{AdmittedMetadata, Metadata};
@@ -14,7 +14,7 @@ use crate::range::{Extent, Separated};
 use crate::slice::{self, MutSlice, Scratch, Slice};
 use crate::status::Status;
 
-/// The header's `BittensorMetalMetadataProofInput`.
+/// The header's `BtMetadataProofInput`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct MetadataProofInput {
@@ -30,7 +30,7 @@ pub struct MetadataProofInput {
     pub token_symbol: Slice,
 }
 
-/// The header's `BittensorMetalMetadataProofTypeInput`.
+/// The header's `BtMetadataProofTypeInput`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct MetadataProofTypeInput {
@@ -103,10 +103,10 @@ impl ProofOutputs {
 ///
 /// # Safety
 ///
-/// `metadata`, when not null and aligned, is a handle `bittensor_metal_metadata_init` wrote,
+/// `metadata`, when not null and aligned, is a handle `bt_metadata_init` wrote,
 /// whose bytes are unchanged; `out_required`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_encode_scratch_size(
+pub unsafe extern "C" fn bt_metadata_proof_encode_scratch_size(
     metadata: Option<NonNull<Metadata>>,
     out_required: Option<NonNull<usize>>,
 ) -> Status {
@@ -119,10 +119,10 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_encode_scratch_size(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_encode_scratch_size`]; `token_symbol` lends readable
+/// As [`bt_metadata_proof_encode_scratch_size`]; `token_symbol` lends readable
 /// bytes and `scratch` bytes for writing.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_hash(
+pub unsafe extern "C" fn bt_metadata_hash(
     metadata: Option<NonNull<Metadata>>,
     decimals: u8,
     token_symbol: Slice,
@@ -141,16 +141,16 @@ pub unsafe extern "C" fn bittensor_metal_metadata_hash(
 /// it took to `out_scratch_required`.
 ///
 /// A short scratch writes the scratch and the output it needs and gives
-/// `BITTENSOR_METAL_STATUS_INSUFFICIENT_SCRATCH`; a short output writes the output it needs and
-/// gives `BITTENSOR_METAL_STATUS_OUTPUT_TOO_SMALL`.
+/// `BT_STATUS_INSUFFICIENT_SCRATCH`; a short output writes the output it needs and
+/// gives `BT_STATUS_OUTPUT_TOO_SMALL`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_hash`]; `input`, when not null and aligned, is readable along
+/// As [`bt_metadata_hash`]; `input`, when not null and aligned, is readable along
 /// with its slices, `out` lends bytes for writing, and the out-parameters, when not null, are
 /// valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_encode(
+pub unsafe extern "C" fn bt_metadata_proof_encode(
     metadata: Option<NonNull<Metadata>>,
     input: Option<NonNull<MetadataProofInput>>,
     scratch: Scratch,
@@ -176,13 +176,13 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_encode(
 }
 
 /// Writes the envelope of the RFC-0078 proof of the value in `input` to `output`, as
-/// [`bittensor_metal_metadata_proof_encode`] writes a transaction's proof.
+/// [`bt_metadata_proof_encode`] writes a transaction's proof.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_encode`].
+/// As [`bt_metadata_proof_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_value_encode(
+pub unsafe extern "C" fn bt_metadata_proof_value_encode(
     metadata: Option<NonNull<Metadata>>,
     input: Option<NonNull<MetadataProofTypeInput>>,
     scratch: Scratch,
@@ -211,7 +211,7 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_value_encode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_encode_scratch_size`].
+/// As [`bt_metadata_proof_encode_scratch_size`].
 unsafe fn scratch_size(
     carrier: Option<NonNull<Metadata>>,
     out_required: Option<NonNull<usize>>,
@@ -232,7 +232,7 @@ unsafe fn scratch_size(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_hash`].
+/// As [`bt_metadata_hash`].
 unsafe fn hash(
     carrier: Option<NonNull<Metadata>>,
     decimals: u8,
@@ -278,7 +278,7 @@ unsafe fn write_digest(
     roots: &merkle::DigestInput,
     output: NonNull<[u8; open::DIGEST_BYTES]>,
 ) -> Result<(), Status> {
-    let info = metadata::proof::wire::DigestFields {
+    let info = bittensor_metadata::proof::wire::DigestFields {
         spec_version: bound.opened().spec_version,
         spec_name,
         base58_prefix: bound.opened().ss58_prefix,
@@ -328,7 +328,7 @@ unsafe fn build_hash_inputs<'call>(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_encode`].
+/// As [`bt_metadata_proof_encode`].
 unsafe fn transaction_proof(
     carrier: Option<NonNull<Metadata>>,
     input_ptr: Option<NonNull<MetadataProofInput>>,
@@ -370,7 +370,7 @@ unsafe fn transaction_proof(
 ///
 /// `bound`'s buffers stay readable and `admitted_outputs` are admitted and separated.
 // reason: stack-frame barrier keeping the 350-byte Generator frame out of early-rejection calls
-// of bittensor_metal_metadata_proof_encode on Cortex-M33.
+// of bt_metadata_proof_encode on Cortex-M33.
 #[inline(never)]
 unsafe fn write_transaction_proof(
     bound: &AdmittedMetadata,
@@ -392,7 +392,7 @@ unsafe fn write_transaction_proof(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_value_encode`].
+/// As [`bt_metadata_proof_value_encode`].
 unsafe fn value_proof(
     carrier: Option<NonNull<Metadata>>,
     input_ptr: Option<NonNull<MetadataProofTypeInput>>,
@@ -432,7 +432,7 @@ unsafe fn value_proof(
 ///
 /// `bound`'s buffers stay readable and `admitted_outputs` are admitted and separated.
 // reason: stack-frame barrier keeping the 350-byte Generator frame out of early-rejection calls
-// of bittensor_metal_metadata_proof_value_encode on Cortex-M33.
+// of bt_metadata_proof_value_encode on Cortex-M33.
 #[inline(never)]
 unsafe fn write_value_proof(
     bound: &AdmittedMetadata,
@@ -540,8 +540,8 @@ mod tests {
     use core::{ptr, slice};
     use std::sync;
 
-    use crypto::hash;
-    use metadata::proof::parts::Parts;
+    use bittensor_crypto::hash;
+    use bittensor_metadata::proof::parts::Parts;
     use vectors::table::Row;
     use vectors::{bit_sequence, metadata_proof};
 
@@ -826,7 +826,7 @@ mod tests {
                 // SAFETY: the handle is one init wrote, the inputs outlive the call, and every
                 // output is null or lies in memory the test owns.
                 unsafe {
-                    bittensor_metal_metadata_proof_encode(
+                    bt_metadata_proof_encode(
                         opened.handle(),
                         Some(NonNull::from(&proof_input)),
                         scratch,
@@ -846,7 +846,7 @@ mod tests {
                 };
                 // SAFETY: as for a transaction.
                 unsafe {
-                    bittensor_metal_metadata_proof_value_encode(
+                    bt_metadata_proof_value_encode(
                         opened.handle(),
                         Some(NonNull::from(&proof_input)),
                         scratch,
@@ -913,7 +913,7 @@ mod tests {
         let mut required = UNTOUCHED;
         // SAFETY: the handle is one init wrote, and the output is valid for a write.
         let status = unsafe {
-            bittensor_metal_metadata_proof_encode_scratch_size(
+            bt_metadata_proof_encode_scratch_size(
                 opened.handle(),
                 Some(NonNull::from(&mut required)),
             )
@@ -932,7 +932,7 @@ mod tests {
         // SAFETY: the handle is one init wrote, the symbol outlives the call, and the outputs are
         // valid for writes.
         let status = unsafe {
-            bittensor_metal_metadata_hash(
+            bt_metadata_hash(
                 opened.handle(),
                 tests::DECIMALS,
                 tests::lent(symbol),
@@ -986,13 +986,11 @@ mod tests {
         let invalid = hashed(opened, INVALID_SYMBOL, tree.scratch);
         assert_eq!(invalid, (Status::InvalidArgument, [tests::MARKER; open::DIGEST_BYTES]));
         // SAFETY: the handle is one init wrote; a null output is refused before any write.
-        let missing =
-            unsafe { bittensor_metal_metadata_proof_encode_scratch_size(opened.handle(), None) };
+        let missing = unsafe { bt_metadata_proof_encode_scratch_size(opened.handle(), None) };
         assert_eq!(missing, Status::InvalidArgument);
         // SAFETY: as above; an output inside the handle is refused before any write.
-        let inside = unsafe {
-            bittensor_metal_metadata_proof_encode_scratch_size(opened.handle(), opened.at(0))
-        };
+        let inside =
+            unsafe { bt_metadata_proof_encode_scratch_size(opened.handle(), opened.at(0)) };
         assert_eq!(inside, Status::OverlappingRanges);
     }
 
@@ -1006,7 +1004,7 @@ mod tests {
             // SAFETY: the handle is one init wrote and the outputs lie in memory the test owns;
             // the overlap is refused before any write.
             let status = unsafe {
-                bittensor_metal_metadata_hash(
+                bt_metadata_hash(
                     opened.handle(),
                     tests::DECIMALS,
                     tests::lent(tests::TOKEN_SYMBOL),
@@ -1316,7 +1314,7 @@ mod tests {
         // SAFETY: the cursor is one an init export wrote over bytes the test keeps, and the
         // outputs are valid for writes.
         let status = unsafe {
-            value::bittensor_metal_metadata_value_cursor_next(
+            value::bt_value_cursor_next(
                 cursor.as_ptr(),
                 node.as_ptr(),
                 Some(NonNull::from(&mut present)),
@@ -1400,7 +1398,7 @@ mod tests {
             // SAFETY: the cursor is one an init export wrote over bytes the test keeps, and the
             // outputs are valid for writes.
             let status = unsafe {
-                value::bittensor_metal_metadata_value_cursor_next_many(
+                value::bt_value_cursor_next_many(
                     copied.as_ptr(),
                     nodes,
                     Some(NonNull::from(&mut written)),
@@ -1430,7 +1428,7 @@ mod tests {
         // SAFETY: the handle is one init wrote, the value outlives the cursor's use, and the
         // output is valid for a write.
         let status = unsafe {
-            value::bittensor_metal_metadata_value_cursor_type_init(
+            value::bt_metadata_value_cursor_type_init(
                 opened.handle(),
                 type_id,
                 tests::lent(encoded),
@@ -1454,7 +1452,7 @@ mod tests {
         let nodes = CursorNodeMutSlice { ptr: tests::raw(batch.as_ptr::<CursorNode>()), len: 1 };
         // SAFETY: as for one node.
         let stepped = unsafe {
-            value::bittensor_metal_metadata_value_cursor_next_many(
+            value::bt_value_cursor_next_many(
                 cursor.as_ptr(),
                 nodes,
                 Some(NonNull::from(&mut written)),
@@ -1472,7 +1470,7 @@ mod tests {
         // SAFETY: the handle is one init wrote, the output stays lent to the encoder, and the
         // cursor is valid for a write.
         let status = unsafe {
-            encoder::bittensor_metal_metadata_value_encoder_cursor_type_init(
+            encoder::bt_metadata_value_encoder_cursor_type_init(
                 opened.handle(),
                 type_id,
                 room,
@@ -1489,7 +1487,7 @@ mod tests {
         // SAFETY: the cursor is one an init export wrote, its output is still lent, the input
         // outlives the call, and the size output is valid for a write.
         let status = unsafe {
-            encoder::bittensor_metal_metadata_value_encoder_cursor_bit_sequence_push(
+            encoder::bt_metadata_value_encoder_cursor_bit_sequence_push(
                 cursor.as_ptr(),
                 Some(NonNull::from(input)),
                 Some(NonNull::from(&mut written)),
@@ -1509,7 +1507,7 @@ mod tests {
         let (mut written, mut error_field) = (UNTOUCHED, u32::MAX);
         // SAFETY: as for the push; the outputs are valid for writes.
         let status = unsafe {
-            encoder::bittensor_metal_metadata_value_encode(
+            encoder::bt_metadata_value_encode(
                 cursor.as_ptr(),
                 Some(NonNull::from(&mut written)),
                 Some(NonNull::from(&mut error_field)),
@@ -1542,7 +1540,7 @@ mod tests {
         // SAFETY: the cursor is one init wrote; the node output, one byte past an aligned start,
         // is refused before any write.
         let status = unsafe {
-            value::bittensor_metal_metadata_value_cursor_next(
+            value::bt_value_cursor_next(
                 cursor.as_ptr(),
                 unaligned.at(1),
                 Some(NonNull::from(&mut present)),
@@ -1562,19 +1560,13 @@ mod tests {
         let mut returned = [tests::MARKER; open::DIGEST_BYTES];
         // SAFETY: the handle is one init wrote; the output is valid for a write.
         let digested = unsafe {
-            open::bittensor_metal_metadata_proof_value_digest(
-                value.handle(),
-                Some(NonNull::from(&mut returned)),
-            )
+            open::bt_metadata_proof_value_digest(value.handle(), Some(NonNull::from(&mut returned)))
         };
         assert_eq!((digested, returned.as_slice()), (Status::Ok, digest));
         let mut proven = Carrier::of::<ValueCursor>(0);
         // SAFETY: as above.
         let started = unsafe {
-            proof_value::bittensor_metal_metadata_proof_value_cursor_init(
-                value.handle(),
-                proven.as_ptr(),
-            )
+            proof_value::bt_metadata_proof_value_cursor_init(value.handle(), proven.as_ptr())
         };
         assert_eq!(started, Status::Ok);
         check_cursor(&mut proven, set, vector, &value.encoded()[set.prefix.len()..]);
@@ -1686,7 +1678,7 @@ mod tests {
             let mut cursor = Carrier::of::<ValueCursor>(0);
             // SAFETY: the handle is one init wrote; the cursor is valid for a write.
             let status = unsafe {
-                proof_transaction::bittensor_metal_metadata_proof_transaction_value_cursor_call_init(
+                proof_transaction::bt_metadata_proof_transaction_value_cursor_call_init(
                     handle,
                     cursor.as_ptr(),
                 )
@@ -1695,11 +1687,11 @@ mod tests {
             check_cursor(&mut cursor, set, vector, &call[set.prefix.len()..]);
             let starts: [(ExtensionStart, &[u8]); 2] = [
                 (
-                    proof_transaction::bittensor_metal_metadata_proof_transaction_value_cursor_extension_init,
+                    proof_transaction::bt_metadata_proof_transaction_value_cursor_extension_init,
                     &extension[base_extension.len()..],
                 ),
                 (
-                    proof_transaction::bittensor_metal_metadata_proof_transaction_value_cursor_implicit_init,
+                    proof_transaction::bt_metadata_proof_transaction_value_cursor_implicit_init,
                     &implicit[base_implicit.len()..],
                 ),
             ];
@@ -1725,7 +1717,7 @@ mod tests {
         let (mut required, mut handle) = (0_usize, None);
         // SAFETY: every buffer outlives the call.
         let status = unsafe {
-            open::bittensor_metal_metadata_proof_transaction_init(
+            open::bt_metadata_proof_transaction_init(
                 tests::lent(proof),
                 tests::lent(call),
                 tests::lent(extension),

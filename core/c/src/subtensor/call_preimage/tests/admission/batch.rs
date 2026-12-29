@@ -2,22 +2,23 @@
 
 use core::ptr::{self, NonNull};
 
+use crate::metadata;
+use crate::metadata::cursor::ValueCursor;
 use crate::metadata::node::{CursorNode, CursorNodeMutSlice};
 use crate::metadata::tests::Carrier;
 use crate::status::Status;
-use crate::subtensor::call_preimage::{self, CallPreimageValueCursor};
 
 /// Bytes in an aligned slot, large enough for the cursor or any output.
-const SLOT_BYTES: usize = size_of::<CallPreimageValueCursor>();
+const SLOT_BYTES: usize = size_of::<ValueCursor>();
 const _: () = assert!(
     size_of::<CursorNode>() <= SLOT_BYTES
-        && align_of::<CallPreimageValueCursor>() <= align_of::<u64>()
+        && align_of::<ValueCursor>() <= align_of::<u64>()
         && align_of::<CursorNode>() <= align_of::<u64>()
 );
 
 /// Result sentinels outside the cursor hold in every rejected test.
-fn assert_unchanged(arena: &Carrier, cursor_at: usize, initial: &CallPreimageValueCursor) {
-    assert_eq!(arena.read::<CallPreimageValueCursor>(cursor_at), *initial);
+fn assert_unchanged(arena: &Carrier, cursor_at: usize, initial: &ValueCursor) {
+    assert_eq!(arena.read::<ValueCursor>(cursor_at), *initial);
     let head = arena.bytes().get(..cursor_at).unwrap();
     let tail = arena.bytes().get(cursor_at.saturating_add(SLOT_BYTES)..).unwrap();
     assert!(
@@ -28,7 +29,7 @@ fn assert_unchanged(arena: &Carrier, cursor_at: usize, initial: &CallPreimageVal
 }
 
 /// Moves one argument onto a peer, or makes just that argument null.
-fn check_many_at(initial: &CallPreimageValueCursor, moved: usize, peer: Option<usize>) {
+fn check_many_at(initial: &ValueCursor, moved: usize, peer: Option<usize>) {
     let mut arena =
         Carrier::filled(4 * SLOT_BYTES, crate::subtensor::signing_transaction::tests::MARKER);
     let cursor_at = if moved == 0 { peer.unwrap_or(0) * SLOT_BYTES } else { 0 };
@@ -43,7 +44,7 @@ fn check_many_at(initial: &CallPreimageValueCursor, moved: usize, peer: Option<u
     };
     // SAFETY: the seed owns a valid walk. All presented buffers hold the required storage.
     let status = unsafe {
-        call_preimage::bittensor_metal_subtensor_call_preimage_value_cursor_next_many(
+        metadata::value::bt_value_cursor_next_many(
             cursor.map(NonNull::cast),
             scratch,
             written.map(NonNull::cast),
@@ -56,7 +57,7 @@ fn check_many_at(initial: &CallPreimageValueCursor, moved: usize, peer: Option<u
 }
 
 /// Exercises all four pointers and all twelve ordered overlap pairs.
-pub(crate) fn check_many(initial: &CallPreimageValueCursor) {
+pub(crate) fn check_many(initial: &ValueCursor) {
     for moved in 0..4 {
         check_many_at(initial, moved, None);
         for peer in 0..4 {
@@ -72,7 +73,7 @@ pub(crate) fn check_many(initial: &CallPreimageValueCursor) {
     let scratch = CursorNodeMutSlice { ptr: &raw mut item, len: 1 };
     // SAFETY: the cursor's owner is live and every output is writable and disjoint.
     let status = unsafe {
-        call_preimage::bittensor_metal_subtensor_call_preimage_value_cursor_next_many(
+        metadata::value::bt_value_cursor_next_many(
             Some(NonNull::from(&mut cursor)),
             scratch,
             Some(NonNull::from(&mut written)),
@@ -85,15 +86,15 @@ pub(crate) fn check_many(initial: &CallPreimageValueCursor) {
 }
 
 /// Exercises both arguments while the last visited node has children to skip.
-pub(crate) fn check_skip(initial: &CallPreimageValueCursor) {
+pub(crate) fn check_skip(initial: &ValueCursor) {
     let mut arena =
         Carrier::filled(2 * SLOT_BYTES, crate::subtensor::signing_transaction::tests::MARKER);
     arena.put(0, *initial);
     arena.put(SLOT_BYTES, *initial);
-    let cursor = arena.as_ptr::<CallPreimageValueCursor>();
+    let cursor = arena.as_ptr::<ValueCursor>();
     let skipped = arena.at::<u8>(SLOT_BYTES);
     let flag_in_cursor = arena.at::<u8>(0);
-    let cursor_at_flag = arena.at::<CallPreimageValueCursor>(SLOT_BYTES);
+    let cursor_at_flag = arena.at::<ValueCursor>(SLOT_BYTES);
     for (source, flag, expected) in [
         (None, skipped, Status::InvalidArgument),
         (cursor, None, Status::InvalidArgument),
@@ -101,15 +102,13 @@ pub(crate) fn check_skip(initial: &CallPreimageValueCursor) {
         (cursor_at_flag, skipped, Status::OverlappingRanges),
     ] {
         // SAFETY: each admitted cursor fits its slot and has a live owner.
-        let status = unsafe {
-            call_preimage::bittensor_metal_subtensor_call_preimage_value_cursor_skip(source, flag)
-        };
+        let status = unsafe { metadata::value::bt_value_cursor_skip(source, flag) };
         assert_eq!(status, expected);
-        assert_eq!(arena.read::<CallPreimageValueCursor>(0), *initial);
-        assert_eq!(arena.read::<CallPreimageValueCursor>(SLOT_BYTES), *initial);
+        assert_eq!(arena.read::<ValueCursor>(0), *initial);
+        assert_eq!(arena.read::<ValueCursor>(SLOT_BYTES), *initial);
         let bytes = arena.bytes();
-        let gap = &bytes[size_of::<CallPreimageValueCursor>()..SLOT_BYTES];
-        let tail = &bytes[SLOT_BYTES.saturating_add(size_of::<CallPreimageValueCursor>())..];
+        let gap = &bytes[size_of::<ValueCursor>()..SLOT_BYTES];
+        let tail = &bytes[SLOT_BYTES.saturating_add(size_of::<ValueCursor>())..];
         assert!(
             gap.iter()
                 .chain(tail)
@@ -120,7 +119,7 @@ pub(crate) fn check_skip(initial: &CallPreimageValueCursor) {
     let mut live_skipped = crate::subtensor::signing_transaction::tests::MARKER;
     // SAFETY: the initialized cursor and the separate flag remain live.
     let status = unsafe {
-        call_preimage::bittensor_metal_subtensor_call_preimage_value_cursor_skip(
+        metadata::value::bt_value_cursor_skip(
             Some(NonNull::from(&mut live_cursor)),
             Some(NonNull::from(&mut live_skipped)),
         )

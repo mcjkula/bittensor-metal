@@ -3,44 +3,20 @@
 
 use core::ptr::{self, NonNull};
 
-use metadata::cursor::progress::Progress;
-use metadata::decode::QueryError;
-use metadata::proof::parts;
-use metadata::registry::TypeId;
-use metadata::registry::path::Path;
+use bittensor_metadata::cursor::progress::Progress;
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::proof::parts;
+use bittensor_metadata::registry::TypeId;
+use bittensor_metadata::registry::path::Path;
 
-use crate::metadata::cursor::TypePathWalk;
-use crate::metadata::node::{CursorNode, CursorNodeMutSlice, UninitCursorNode};
-use crate::metadata::path;
+use crate::metadata::cursor::{self, TypePathCursor, TypePathWalk, ValueCursor};
+use crate::metadata::path::{self, PathStep};
 use crate::metadata::walk::{self, StepAction};
 use crate::range::{Extent, Separated};
 use crate::shield::handle::{self, AdmittedShield};
 use crate::shield::{ShieldEncryptedTransaction, ShieldTransaction};
-use crate::slice::{self, MutSlice, Slice};
+use crate::slice::{self, MutSlice};
 use crate::status::Status;
-use crate::{admission, runtime};
-
-/// Bytes of `BittensorMetalShieldTransactionValueCursor`.
-pub const SHIELD_TRANSACTION_VALUE_CURSOR_BYTES: usize = 600;
-
-/// Bytes of `BittensorMetalShieldTransactionTypePathCursor`.
-pub const SHIELD_TRANSACTION_TYPE_PATH_CURSOR_BYTES: usize = 24;
-
-/// Alignment of both Shield transaction cursor carriers.
-const CURSOR_ALIGNMENT: usize = 8;
-
-/// Words of a value cursor carrier.
-const VALUE_CURSOR_WORDS: usize = SHIELD_TRANSACTION_VALUE_CURSOR_BYTES / size_of::<*const ()>();
-
-/// Words of a type path cursor carrier.
-const TYPE_PATH_CURSOR_WORDS: usize =
-    SHIELD_TRANSACTION_TYPE_PATH_CURSOR_BYTES / size_of::<*const ()>();
-
-/// The tag of a value cursor over a Shield transaction.
-const VALUE_TAG: u32 = 0x5356_4354;
-
-/// The tag of a type path cursor over a Shield transaction.
-const TYPE_PATH_TAG: u32 = 0x5354_5043;
 
 /// Value source selector for the outer call.
 const CALL: u32 = 0;
@@ -54,23 +30,7 @@ const IMPLICIT: u32 = 2;
 /// Bytes after a value walk's fields, up to the alignment.
 const VALUE_TAIL: usize = if size_of::<usize>() == size_of::<u64>() { 4 } else { 0 };
 
-/// The header's `BittensorMetalShieldTransactionValueCursor`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[repr(C, align(8))]
-pub struct ShieldTransactionValueCursor {
-    /// The storage, in words that keep the provenance of the addresses they hold.
-    storage: [*const (); VALUE_CURSOR_WORDS],
-}
-
-/// The header's `BittensorMetalShieldTransactionTypePathCursor`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[repr(C, align(8))]
-pub struct ShieldTransactionTypePathCursor {
-    /// The storage, in words that keep the provenance of the address they hold.
-    storage: [*const (); TYPE_PATH_CURSOR_WORDS],
-}
-
-/// A value cursor over a Shield transaction stored inside a cursor carrier.
+/// A value cursor over a Shield transaction stored inside a [`ValueCursor`] carrier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 struct ShieldValueWalk {
@@ -95,28 +55,21 @@ struct ShieldValueWalk {
 }
 
 const _: () = assert!(
-    size_of::<ShieldTransactionValueCursor>() == SHIELD_TRANSACTION_VALUE_CURSOR_BYTES
-        && align_of::<ShieldTransactionValueCursor>() == CURSOR_ALIGNMENT
-        && size_of::<ShieldTransactionTypePathCursor>()
-            == SHIELD_TRANSACTION_TYPE_PATH_CURSOR_BYTES
-        && align_of::<ShieldTransactionTypePathCursor>() == CURSOR_ALIGNMENT
-        && size_of::<ShieldValueWalk>()
-            == 4 * size_of::<u32>() + 3 * size_of::<usize>() + size_of::<Progress>() + VALUE_TAIL
-        && size_of::<ShieldValueWalk>() <= SHIELD_TRANSACTION_VALUE_CURSOR_BYTES
-        && align_of::<ShieldValueWalk>() <= align_of::<ShieldTransactionValueCursor>()
-        && size_of::<TypePathWalk>() <= SHIELD_TRANSACTION_TYPE_PATH_CURSOR_BYTES
-        && align_of::<TypePathWalk>() <= align_of::<ShieldTransactionTypePathCursor>(),
-    "the Shield cursors have the header's layout",
+    size_of::<ShieldValueWalk>()
+        == 4 * size_of::<u32>() + 3 * size_of::<usize>() + size_of::<Progress>() + VALUE_TAIL
+        && size_of::<ShieldValueWalk>() <= cursor::VALUE_CURSOR_BYTES
+        && align_of::<ShieldValueWalk>() <= align_of::<ValueCursor>(),
+    "a Shield value walk fits BtValueCursor",
 );
 
 impl ShieldValueWalk {
-    /// Initializes the walk directly in `out` without staging a full walk on the stack.
+    /// Initializes the walk directly in `output` without staging a full walk on the stack.
     ///
     /// # Safety
     ///
-    /// `out` is aligned, writable and separated from every other buffer of the call.
+    /// `output` is aligned, writable and separated from every other buffer of the call.
     unsafe fn write_start(
-        output: NonNull<ShieldTransactionValueCursor>,
+        output: NonNull<ValueCursor>,
         owner: *const u8,
         source: u32,
         index: u32,
@@ -124,13 +77,13 @@ impl ShieldValueWalk {
         type_id: TypeId,
     ) {
         let _: usize = owner.expose_provenance();
-        // SAFETY: the caller guarantees `out` is aligned and writable for the full carrier.
+        // SAFETY: the caller guarantees `output` is aligned and writable for the full carrier.
         unsafe { output.write_bytes(0, 1) };
         let mut walk_ptr = output.cast::<Self>();
-        // SAFETY: every byte of `out` is initialized to zero, which is valid for every field,
-        // and the walk fits `ShieldTransactionValueCursor` at its alignment (asserted).
+        // SAFETY: every byte of `output` is initialized to zero, which is valid for every field,
+        // and the walk fits `ValueCursor` at its alignment (asserted).
         let walk = unsafe { walk_ptr.as_mut() };
-        walk.tag = VALUE_TAG;
+        walk.tag = cursor::SHIELD_VALUE_TAG;
         walk.owner = owner;
         walk.index = index;
         walk.source = source;
@@ -157,10 +110,10 @@ impl ShieldValueWalk {
 /// `carrier`, when not null and aligned, addresses a Shield transaction the init export wrote,
 /// whose buffers stay; `out_cursor`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_extension_value_cursor_init(
+pub unsafe extern "C" fn bt_shield_transaction_outer_extension_value_cursor_init(
     carrier: Option<NonNull<ShieldTransaction>>,
     extension_index: usize,
-    out_cursor: Option<NonNull<ShieldTransactionValueCursor>>,
+    out_cursor: Option<NonNull<ValueCursor>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
     Status::from_result(unsafe { extension_init(carrier, extension_index, out_cursor, EXTENSION) })
@@ -170,12 +123,12 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_extension_valu
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_outer_extension_value_cursor_init`].
+/// As [`bt_shield_transaction_outer_extension_value_cursor_init`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_implicit_value_cursor_init(
+pub unsafe extern "C" fn bt_shield_transaction_outer_implicit_value_cursor_init(
     carrier: Option<NonNull<ShieldTransaction>>,
     extension_index: usize,
-    out_cursor: Option<NonNull<ShieldTransactionValueCursor>>,
+    out_cursor: Option<NonNull<ValueCursor>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
     Status::from_result(unsafe { extension_init(carrier, extension_index, out_cursor, IMPLICIT) })
@@ -186,24 +139,24 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_implicit_value
 /// # Safety
 ///
 /// `carrier`, when not null and aligned, addresses an encrypted Shield transaction, whose
-/// buffers stay; `out_cursor`, when not null, is valid for a write.
+/// buffers stay; `output_cursor`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_encrypted_transaction_outer_call_value_cursor_init(
+pub unsafe extern "C" fn bt_shield_encrypted_transaction_outer_call_value_cursor_init(
     carrier: Option<NonNull<ShieldEncryptedTransaction>>,
-    output_cursor: Option<NonNull<ShieldTransactionValueCursor>>,
+    output_cursor: Option<NonNull<ValueCursor>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
     Status::from_result(unsafe { encrypted_outer_call_value_cursor_init(carrier, output_cursor) })
 }
 
-/// [`bittensor_metal_shield_encrypted_transaction_outer_call_value_cursor_init`] with `?`.
+/// [`bt_shield_encrypted_transaction_outer_call_value_cursor_init`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_encrypted_transaction_outer_call_value_cursor_init`].
+/// As [`bt_shield_encrypted_transaction_outer_call_value_cursor_init`].
 unsafe fn encrypted_outer_call_value_cursor_init(
     carrier: Option<NonNull<ShieldEncryptedTransaction>>,
-    output_cursor: Option<NonNull<ShieldTransactionValueCursor>>,
+    output_cursor: Option<NonNull<ValueCursor>>,
 ) -> Result<(), Status> {
     let output = slice::aligned(output_cursor).map_err(Status::pointer)?;
     // SAFETY: the caller guarantees an encrypted Shield transaction.
@@ -221,24 +174,24 @@ unsafe fn encrypted_outer_call_value_cursor_init(
 /// `carrier`, when not null and aligned, addresses a Shield transaction the init export wrote,
 /// whose buffers stay; `output_cursor`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_outer_type_path_cursor_type_init(
+pub unsafe extern "C" fn bt_shield_transaction_outer_type_path_cursor_type_init(
     carrier: Option<NonNull<ShieldTransaction>>,
     type_id: u32,
-    output_cursor: Option<NonNull<ShieldTransactionTypePathCursor>>,
+    output_cursor: Option<NonNull<TypePathCursor>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
     Status::from_result(unsafe { outer_type_path_cursor_init(carrier, type_id, output_cursor) })
 }
 
-/// [`bittensor_metal_shield_transaction_outer_type_path_cursor_type_init`] with `?`.
+/// [`bt_shield_transaction_outer_type_path_cursor_type_init`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_outer_type_path_cursor_type_init`].
+/// As [`bt_shield_transaction_outer_type_path_cursor_type_init`].
 unsafe fn outer_type_path_cursor_init(
     carrier: Option<NonNull<ShieldTransaction>>,
     type_id: u32,
-    output_cursor: Option<NonNull<ShieldTransactionTypePathCursor>>,
+    output_cursor: Option<NonNull<TypePathCursor>>,
 ) -> Result<(), Status> {
     let output = slice::aligned(output_cursor).map_err(Status::pointer)?;
     // SAFETY: the caller guarantees a Shield transaction the init export wrote.
@@ -249,17 +202,17 @@ unsafe fn outer_type_path_cursor_init(
     unsafe { path_init(&shield, type_id, output) }
 }
 
-/// As [`bittensor_metal_shield_transaction_outer_type_path_cursor_type_init`], over an encrypted
+/// As [`bt_shield_transaction_outer_type_path_cursor_type_init`], over an encrypted
 /// transaction.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_encrypted_transaction_outer_call_value_cursor_init`].
+/// As [`bt_shield_encrypted_transaction_outer_call_value_cursor_init`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_encrypted_transaction_outer_call_type_path_cursor_type_init(
+pub unsafe extern "C" fn bt_shield_encrypted_transaction_outer_call_type_path_cursor_type_init(
     carrier: Option<NonNull<ShieldEncryptedTransaction>>,
     type_id: u32,
-    output_cursor: Option<NonNull<ShieldTransactionTypePathCursor>>,
+    output_cursor: Option<NonNull<TypePathCursor>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
     Status::from_result(unsafe {
@@ -267,15 +220,15 @@ pub unsafe extern "C" fn bittensor_metal_shield_encrypted_transaction_outer_call
     })
 }
 
-/// [`bittensor_metal_shield_encrypted_transaction_outer_call_type_path_cursor_type_init`] with `?`.
+/// [`bt_shield_encrypted_transaction_outer_call_type_path_cursor_type_init`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_encrypted_transaction_outer_call_type_path_cursor_type_init`].
+/// As [`bt_shield_encrypted_transaction_outer_call_type_path_cursor_type_init`].
 unsafe fn encrypted_outer_call_type_path_cursor_init(
     carrier: Option<NonNull<ShieldEncryptedTransaction>>,
     type_id: u32,
-    output_cursor: Option<NonNull<ShieldTransactionTypePathCursor>>,
+    output_cursor: Option<NonNull<TypePathCursor>>,
 ) -> Result<(), Status> {
     let output = slice::aligned(output_cursor).map_err(Status::pointer)?;
     // SAFETY: the caller guarantees an encrypted Shield transaction.
@@ -286,153 +239,38 @@ unsafe fn encrypted_outer_call_type_path_cursor_init(
     unsafe { path_init(&shield, type_id, output) }
 }
 
-/// Writes the next segment of a type path cursor to `output_segment`, and whether there was one to
-/// `output_has_value`.
+/// Steps a type path walk over a Shield transaction's outer proof.
 ///
 /// # Safety
 ///
-/// `cursor`, when not null and aligned, is a cursor an init export wrote, whose transaction is
-/// unchanged; the out-parameters, when not null, are valid for a write.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_type_path_cursor_next(
-    cursor: Option<NonNull<ShieldTransactionTypePathCursor>>,
-    output_segment: Option<NonNull<Slice>>,
-    output_has_value: Option<NonNull<u8>>,
-) -> Status {
-    // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe { type_path_cursor_next(cursor, output_segment, output_has_value) })
-}
-
-/// [`bittensor_metal_shield_transaction_type_path_cursor_next`] with `?`.
-///
-/// # Safety
-///
-/// As [`bittensor_metal_shield_transaction_type_path_cursor_next`].
-unsafe fn type_path_cursor_next(
-    cursor: Option<NonNull<ShieldTransactionTypePathCursor>>,
-    output_segment: Option<NonNull<Slice>>,
-    output_has_value: Option<NonNull<u8>>,
-) -> Result<(), Status> {
-    let mut carrier = slice::aligned(cursor).map_err(Status::pointer)?.cast::<TypePathWalk>();
-    // SAFETY: the carrier is admitted aligned and readable; every field of the walk takes
-    // every bit pattern.
-    let state = unsafe { carrier.as_ref() };
-    let segment_output = slice::aligned(output_segment).map_err(Status::pointer)?;
-    let has_value = admission::admitted(output_has_value)?;
-    if state.tag() != TYPE_PATH_TAG {
-        return Err(Status::InvalidArgument);
-    }
-    let writable = [
-        Extent::pointee(cursor),
-        Extent::pointee(output_segment),
-        Extent::pointee(output_has_value),
-    ];
-    let owner = NonNull::new(state.owner().cast_mut());
+/// `owner`, when not null and aligned, addresses a Shield transaction the init export wrote, whose
+/// buffers stay as it left them.
+// reason: stack-frame barrier keeping Shield type-path frame isolated from sibling cursor owners on Cortex-M33.
+#[inline(never)]
+pub(crate) unsafe fn type_path_step(
+    owner: Option<NonNull<u8>>,
+    state: &TypePathWalk,
+    writable: &[Extent; path::STEP_WRITABLE],
+) -> Result<PathStep, Status> {
     // SAFETY: the caller guarantees the walk's transaction is one the init export wrote.
-    let (shield, _) = unsafe { handle::admit_review(owner, writable, []) }?;
+    let (shield, _) = unsafe { handle::admit_review(owner, *writable, []) }?;
     // SAFETY: the signing transaction, its proof transaction and the outer values stay as
     // init left them.
     let _ = unsafe { shield.outer_bounds(shield.outer_extension_count()?) }?;
     // SAFETY: as above.
     let leaf_view = unsafe { shield.signing().leaf_view() }?;
-    let step =
-        path::stepped_with(&leaf_view, state, Status::InvalidArgument, Status::MetadataMalformed)?;
-    let (published, flag) = match step.segment {
-        Some(text) => (text, runtime::TRUE),
-        None => (Slice { ptr: ptr::null(), len: 0 }, runtime::FALSE),
-    };
-    // SAFETY: the out-parameters are admitted and separated from every buffer.
-    unsafe { admission::put(segment_output, published) };
-    // SAFETY: as above.
-    unsafe { admission::put(has_value, flag) };
-    // SAFETY: the carrier is admitted aligned, separated from every buffer and writable.
-    unsafe { carrier.as_mut() }.advance(step.index);
-    Ok(())
-}
-
-/// Writes the next node of a value cursor to `out_node`, and whether there was one to
-/// `out_has_value`.
-///
-/// # Safety
-///
-/// `cursor`, when not null and aligned, is a cursor an init export wrote, whose transaction is
-/// unchanged; the out-parameters, when not null, are valid for a write.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_value_cursor_next(
-    cursor: Option<NonNull<ShieldTransactionValueCursor>>,
-    out_node: Option<NonNull<CursorNode>>,
-    out_has_value: Option<NonNull<u8>>,
-) -> Status {
-    // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe {
-        walk::cursor_next(
-            cursor.map(NonNull::cast),
-            SHIELD_TRANSACTION_VALUE_CURSOR_BYTES,
-            out_node,
-            out_has_value,
-            step_shield,
-        )
-    })
-}
-
-/// Writes up to the scratch's nodes of a value cursor to `scratch_nodes`, their number to
-/// `out_written`, and whether the walk is done to `out_done`.
-///
-/// # Safety
-///
-/// As [`bittensor_metal_shield_transaction_value_cursor_next`]; the scratch, when its pointer is
-/// not null, is writable for its length.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_value_cursor_next_many(
-    cursor: Option<NonNull<ShieldTransactionValueCursor>>,
-    scratch_nodes: CursorNodeMutSlice,
-    out_written: Option<NonNull<usize>>,
-    out_done: Option<NonNull<u8>>,
-) -> Status {
-    // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe {
-        walk::cursor_next_many(
-            cursor.map(NonNull::cast),
-            SHIELD_TRANSACTION_VALUE_CURSOR_BYTES,
-            scratch_nodes,
-            out_written,
-            out_done,
-            step_shield_many,
-        )
-    })
-}
-
-/// Skips the children of a value cursor's last node, and writes whether it had any to
-/// `out_skipped`.
-///
-/// # Safety
-///
-/// As [`bittensor_metal_shield_transaction_value_cursor_next`].
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_value_cursor_skip(
-    cursor: Option<NonNull<ShieldTransactionValueCursor>>,
-    out_skipped: Option<NonNull<u8>>,
-) -> Status {
-    // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe {
-        walk::cursor_skip(
-            cursor.map(NonNull::cast),
-            SHIELD_TRANSACTION_VALUE_CURSOR_BYTES,
-            out_skipped,
-            step_shield,
-        )
-    })
+    path::stepped_leaf(&leaf_view, state, Status::InvalidArgument, Status::MetadataMalformed)
 }
 
 /// Starts a value cursor over an outer extension or implicit value.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_outer_extension_value_cursor_init`].
+/// As [`bt_shield_transaction_outer_extension_value_cursor_init`].
 unsafe fn extension_init(
     carrier: Option<NonNull<ShieldTransaction>>,
     extension_index: usize,
-    out_cursor: Option<NonNull<ShieldTransactionValueCursor>>,
+    out_cursor: Option<NonNull<ValueCursor>>,
     source: u32,
 ) -> Result<(), Status> {
     let output = slice::aligned(out_cursor).map_err(Status::pointer)?;
@@ -449,12 +287,12 @@ unsafe fn extension_init(
 ///
 /// # Safety
 ///
-/// The transaction's buffers stay as init left them, and `out` is aligned, writable and
+/// The transaction's buffers stay as init left them, and `output` is aligned, writable and
 /// separated from every buffer.
 unsafe fn path_init(
     shield: &AdmittedShield,
     type_id: u32,
-    output: NonNull<ShieldTransactionTypePathCursor>,
+    output: NonNull<TypePathCursor>,
 ) -> Result<(), Status> {
     // SAFETY: the caller's guarantee passes on.
     let _ = unsafe { shield.outer_bounds(shield.outer_extension_count()?) }?;
@@ -465,15 +303,15 @@ unsafe fn path_init(
         .map_err(|failure| query_path_status(failure, Status::MetadataProofIncomplete))?;
     let walk = TypePathWalk::new(
         shield.address().as_ptr().cast_const(),
-        TYPE_PATH_TAG,
+        cursor::SHIELD_TYPE_PATH_TAG,
         TypeId::new(type_id),
     );
     // SAFETY: the caller guarantees the carrier is aligned, writable and separated.
     unsafe {
         output.write_bytes(0, 1);
     }
-    // SAFETY: `ShieldTransactionTypePathCursor` holds `TypePathWalk` at alignment 8 and `out` is
-    // aligned and writable.
+    // SAFETY: `TypePathCursor` holds `TypePathWalk` at alignment 8 and `output` is aligned and
+    // writable.
     unsafe {
         output.cast::<TypePathWalk>().write(walk);
     }
@@ -529,11 +367,11 @@ unsafe fn resolve_source<'call>(
     .map_err(|_unread| Status::InvalidArgument)
 }
 
-/// Writes the walk at the start of the value `source` at `index` names directly into `out`.
+/// Writes the walk at the start of the value `source` at `index` names directly into `output`.
 ///
 /// # Safety
 ///
-/// The transaction's buffers stay as init and encrypt left them, and `out` is aligned, writable
+/// The transaction's buffers stay as init and encrypt left them, and `output` is aligned, writable
 /// and separated from every buffer.
 // reason: stack-frame barrier keeping outer_extension_at locals out of extension_init during
 // admit_review_slices on Cortex-M33.
@@ -542,7 +380,7 @@ unsafe fn write_start(
     shield: &AdmittedShield,
     source: u32,
     index: u32,
-    output: NonNull<ShieldTransactionValueCursor>,
+    output: NonNull<ValueCursor>,
 ) -> Result<(), Status> {
     // SAFETY: the transaction's buffers stay as init and encrypt left them.
     let (type_id, value) = unsafe { resolve_source(shield, source, index) }?;
@@ -557,14 +395,14 @@ unsafe fn write_start(
 ///
 /// # Safety
 ///
-/// `carrier` is aligned for [`ShieldTransactionValueCursor`] and readable; `writable` lists every
-/// writable buffer.
-unsafe fn step_shield(
-    carrier: NonNull<u8>,
+/// `carrier` is aligned for [`ValueCursor`] and readable; `writable` lists every writable buffer.
+// reason: stack-frame barrier keeping Shield step frame isolated from sibling cursor owners on Cortex-M33.
+#[inline(never)]
+pub(crate) unsafe fn step_shield(
+    carrier: NonNull<ValueCursor>,
     writable: &[Extent],
     action: StepAction,
 ) -> Result<bool, Status> {
-    let carrier = carrier.cast::<ShieldTransactionValueCursor>();
     // SAFETY: the caller's guarantees pass on.
     let (shield, _) = unsafe { admit_walk(carrier, writable) }?;
     let mut walk_ptr = carrier.cast::<ShieldValueWalk>();
@@ -577,7 +415,7 @@ unsafe fn step_shield(
     }
     // SAFETY: as above.
     let leaf_view = unsafe { shield.signing().leaf_view() }?;
-    let output = action.take(&mut state.progress, &leaf_view, value).map_err(walk::status)?;
+    let output = action.take_leaf(&mut state.progress, &leaf_view, value)?;
     state.clear_tail();
     Ok(output)
 }
@@ -587,16 +425,15 @@ unsafe fn step_shield(
 /// # Safety
 ///
 /// As [`step_shield`].
-unsafe fn step_shield_many(
-    carrier: NonNull<u8>,
+// reason: stack-frame barrier keeping Shield batch frame isolated from sibling cursor owners on Cortex-M33.
+#[inline(never)]
+pub(crate) unsafe fn step_shield_many(
+    carrier: NonNull<ValueCursor>,
     writable: &[Extent],
     nodes: MutSlice,
 ) -> Result<(usize, bool), Status> {
-    let carrier = carrier.cast::<ShieldTransactionValueCursor>();
     // SAFETY: the caller's guarantees pass on.
     let (shield, separated) = unsafe { admit_walk(carrier, writable) }?;
-    // SAFETY: `staging` validated alignment and extent; `separated` proves exclusive access.
-    let slots = unsafe { UninitCursorNode::slice_from_staging(nodes, separated) }?;
     let mut walk_ptr = carrier.cast::<ShieldValueWalk>();
     // SAFETY: the carrier is admitted aligned, writable and exclusively lent for this call.
     let state = unsafe { walk_ptr.as_mut() };
@@ -607,19 +444,11 @@ unsafe fn step_shield_many(
     }
     // SAFETY: as above.
     let leaf_view = unsafe { shield.signing().leaf_view() }?;
-    let batch = state
-        .progress
-        .next_nodes(
-            &leaf_view,
-            value,
-            |node, slot| {
-                slot.replace(&node);
-            },
-            slots,
-        )
-        .map_err(walk::status)?;
+    // SAFETY: `nodes` is staged and `separated` proves exclusive access.
+    let outcome =
+        unsafe { walk::next_many_leaf(&mut state.progress, &leaf_view, value, nodes, separated) }?;
     state.clear_tail();
-    Ok((batch.written, batch.done))
+    Ok(outcome)
 }
 
 /// Admits the transaction the state of a value cursor carrier holds with the writable buffers
@@ -632,13 +461,13 @@ unsafe fn step_shield_many(
 // reason: 1 slice implementation replaces 3 const-generic copies on Cortex-M33.
 #[inline(never)]
 unsafe fn admit_walk(
-    carrier: NonNull<ShieldTransactionValueCursor>,
+    carrier: NonNull<ValueCursor>,
     writable: &[Extent],
 ) -> Result<(AdmittedShield, Separated), Status> {
     // SAFETY: the carrier is admitted aligned and readable; every field of the state takes
     // every bit pattern, and no other reference to it is live.
     let state = unsafe { carrier.cast::<ShieldValueWalk>().as_ref() };
-    if state.tag != VALUE_TAG {
+    if state.tag != cursor::SHIELD_VALUE_TAG {
         return Err(Status::InvalidArgument);
     }
     // SAFETY: the caller's guarantees pass on.

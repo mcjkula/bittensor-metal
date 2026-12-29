@@ -7,7 +7,7 @@ use core::slice;
 use crate::range::{Extent, ExtentError, Range, RangeError, Separated};
 use crate::status::Status;
 
-/// Read-only bytes the caller lends for one call (`BittensorMetalSlice`).
+/// Read-only bytes the caller lends for one call (`BtSlice`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct Slice {
@@ -22,7 +22,7 @@ const _: () = assert!(
     "a slice crosses as a pointer and a length",
 );
 
-/// Writable bytes the caller lends for one call (`BittensorMetalMutSlice`).
+/// Writable bytes the caller lends for one call (`BtMutSlice`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct MutSlice {
@@ -38,7 +38,7 @@ const _: () = assert!(
     "a mutable slice crosses as a pointer and a length",
 );
 
-/// Writable bytes a caller lends as working memory (`BittensorMetalScratch`).
+/// Writable bytes a caller lends as working memory (`BtScratch`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct Scratch {
@@ -83,7 +83,7 @@ impl Scratch {
     }
 }
 
-/// The header's `BittensorMetalSliceSlice`.
+/// The header's `BtSliceSlice`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct SliceSlice {
@@ -93,7 +93,7 @@ pub struct SliceSlice {
     pub len: usize,
 }
 
-/// The header's `BittensorMetalSizeMutSlice`.
+/// The header's `BtSizeMutSlice`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct SizeMutSlice {
@@ -103,7 +103,7 @@ pub struct SizeMutSlice {
     pub len: usize,
 }
 
-/// The header's `BittensorMetalByteSequenceExtent`.
+/// The header's `BtByteSequenceExtent`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct ByteSequenceExtent {

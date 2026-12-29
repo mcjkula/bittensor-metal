@@ -1,3 +1,3 @@
-//! Reached null and overlap admission tests for `c::subtensor::signing_transaction`.
+//! Reached null and overlap admission tests for `bittensor_c::subtensor::signing_transaction`.
 
 mod admission;

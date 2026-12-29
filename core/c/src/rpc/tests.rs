@@ -6,7 +6,7 @@ use core::slice;
 
 use crate::crypto::ecdsa::H256;
 use crate::crypto::sr25519::Sr25519Signature;
-use crate::evm::{H160, OptionalH160};
+use crate::evm::OptionalH160;
 use crate::metadata::query::MetadataRuntimeApiMethod;
 use crate::rpc::btauth::{self, BtauthRequest};
 use crate::rpc::evm::{self, BlockNumberOrHash, BlockSelector, EvmCall};
@@ -15,7 +15,6 @@ use crate::rpc::request::*;
 use crate::rpc::response::{self, Notification, Response, RpcError};
 use crate::rpc::results::*;
 use crate::rpc::sequences::*;
-use crate::scale::U256;
 use crate::slice::{ByteSequenceExtent, MutSlice, SizeMutSlice, Slice, SliceSlice};
 use crate::status::Status;
 
@@ -275,7 +274,7 @@ fn block_hash_at_number(output: MutSlice, out_written: Option<NonNull<usize>>) -
     let number = 42_u64;
     // SAFETY: every carrier lends a live test buffer.
     unsafe {
-        bittensor_metal_rpc_chain_get_block_hash_request_encode(
+        bt_rpc_chain_get_block_hash_request_encode(
             Some(NonNull::from(&number)),
             1,
             output,
@@ -287,39 +286,34 @@ fn block_hash_at_number(output: MutSlice, out_written: Option<NonNull<usize>>) -
 /// `chain_getBlockHash` at the best block.
 fn block_hash_latest(output: MutSlice, out_written: Option<NonNull<usize>>) -> Status {
     // SAFETY: every carrier lends a live test buffer.
-    unsafe { bittensor_metal_rpc_chain_get_block_hash_request_encode(None, 1, output, out_written) }
+    unsafe { bt_rpc_chain_get_block_hash_request_encode(None, 1, output, out_written) }
 }
 
 /// `chain_getFinalizedHead`.
 fn finalized_head(output: MutSlice, out_written: Option<NonNull<usize>>) -> Status {
     // SAFETY: every carrier lends a live test buffer.
-    unsafe { bittensor_metal_rpc_chain_get_finalized_head_request_encode(2, output, out_written) }
+    unsafe { bt_rpc_chain_get_finalized_head_request_encode(2, output, out_written) }
 }
 
 /// `chain_getHeader` at `HASH`.
 fn header_at(output: MutSlice, out_written: Option<NonNull<usize>>) -> Status {
     // SAFETY: every carrier lends a live test buffer.
     unsafe {
-        bittensor_metal_rpc_chain_get_header_request_encode(
-            Some(NonNull::from(&HASH)),
-            3,
-            output,
-            out_written,
-        )
+        bt_rpc_chain_get_header_request_encode(Some(NonNull::from(&HASH)), 3, output, out_written)
     }
 }
 
 /// `chain_getBlock` at the best block.
 fn block_latest(output: MutSlice, out_written: Option<NonNull<usize>>) -> Status {
     // SAFETY: every carrier lends a live test buffer.
-    unsafe { bittensor_metal_rpc_chain_get_block_request_encode(None, 4, output, out_written) }
+    unsafe { bt_rpc_chain_get_block_request_encode(None, 4, output, out_written) }
 }
 
 /// `state_getKeysPaged` at `HASH`.
 fn keys_paged_at(output: MutSlice, out_written: Option<NonNull<usize>>) -> Status {
     // SAFETY: every carrier lends a live test buffer.
     unsafe {
-        bittensor_metal_rpc_state_get_keys_paged_request_encode(
+        bt_rpc_state_get_keys_paged_request_encode(
             lend(&KEY_BYTES),
             2,
             None,
@@ -337,7 +331,7 @@ fn storage_at(output: MutSlice, out_written: Option<NonNull<usize>>) -> Status {
     let sequence = SliceSlice { ptr: keys.as_ptr(), len: keys.len() };
     // SAFETY: every carrier lends a live test buffer.
     unsafe {
-        bittensor_metal_rpc_state_query_storage_at_request_encode(
+        bt_rpc_state_query_storage_at_request_encode(
             sequence,
             Some(NonNull::from(&HASH)),
             9,
@@ -352,22 +346,14 @@ fn read_proof_latest(output: MutSlice, out_written: Option<NonNull<usize>>) -> S
     let keys = [lend(&KEY_BYTES[..2]), lend(&KEY_BYTES[2..])];
     let sequence = SliceSlice { ptr: keys.as_ptr(), len: keys.len() };
     // SAFETY: every carrier lends a live test buffer.
-    unsafe {
-        bittensor_metal_rpc_state_get_read_proof_request_encode(
-            sequence,
-            None,
-            10,
-            output,
-            out_written,
-        )
-    }
+    unsafe { bt_rpc_state_get_read_proof_request_encode(sequence, None, 10, output, out_written) }
 }
 
 /// `payment_queryInfo` at `HASH`.
 fn query_info_at(output: MutSlice, out_written: Option<NonNull<usize>>) -> Status {
     // SAFETY: every carrier lends a live test buffer.
     unsafe {
-        bittensor_metal_rpc_payment_query_info_request_encode(
+        bt_rpc_payment_query_info_request_encode(
             lend(&[1, 2]),
             Some(NonNull::from(&HASH)),
             10,
@@ -385,17 +371,13 @@ fn hex_owns_optional_prefix_transport_encoding() {
     let mut written = 0_usize;
     // SAFETY: every carrier lends a live test buffer.
     status = unsafe {
-        hex::bittensor_metal_rpc_hex_encode(
-            lend(&value),
-            room(&mut encoded),
-            Some(NonNull::from(&mut written)),
-        )
+        hex::bt_rpc_hex_encode(lend(&value), room(&mut encoded), Some(NonNull::from(&mut written)))
     };
     assert_eq!((status, &encoded), (Status::Ok, b"00ff"));
     let mut decoded = [MARKER; 2];
     // SAFETY: as above.
     status = unsafe {
-        hex::bittensor_metal_rpc_hex_decode(
+        hex::bt_rpc_hex_decode(
             lend(b"0x00ff"),
             room(&mut decoded),
             Some(NonNull::from(&mut written)),
@@ -406,25 +388,17 @@ fn hex_owns_optional_prefix_transport_encoding() {
     written = MARKER_WORD;
     // SAFETY: as above.
     status = unsafe {
-        hex::bittensor_metal_rpc_hex_encode(
-            lend(&value),
-            room(&mut short),
-            Some(NonNull::from(&mut written)),
-        )
+        hex::bt_rpc_hex_encode(lend(&value), room(&mut short), Some(NonNull::from(&mut written)))
     };
     assert_eq!((status, written, short), (Status::OutputTooSmall, 4, [MARKER; 3]));
     // SAFETY: as above.
     status = unsafe {
-        hex::bittensor_metal_rpc_hex_decode(
-            lend(b"0x0"),
-            room(&mut short),
-            Some(NonNull::from(&mut written)),
-        )
+        hex::bt_rpc_hex_decode(lend(b"0x0"), room(&mut short), Some(NonNull::from(&mut written)))
     };
     assert_eq!((status, written), (Status::RpcResultMalformed, 4));
     // SAFETY: as above.
     status = unsafe {
-        hex::bittensor_metal_rpc_hex_decode(
+        hex::bt_rpc_hex_decode(
             lend(b"00gg00gg"),
             room(&mut short),
             Some(NonNull::from(&mut written)),
@@ -440,7 +414,7 @@ fn full_request_id_domain_round_trips() {
     let mut written = 0_usize;
     // SAFETY: every carrier lends a live test buffer.
     status = unsafe {
-        bittensor_metal_rpc_state_get_runtime_version_request_encode(
+        bt_rpc_state_get_runtime_version_request_encode(
             None,
             u64::MAX,
             room(&mut request),
@@ -456,7 +430,7 @@ fn full_request_id_domain_round_trips() {
     let mut decoded = Response { json: lend(b""), kind: MARKER, error_code: 1 };
     // SAFETY: as above.
     status = unsafe {
-        response::bittensor_metal_rpc_response_decode(
+        response::bt_rpc_response_decode(
             lend(response),
             u64::MAX,
             Some(NonNull::from(&mut decoded)),
@@ -473,7 +447,7 @@ fn each_exact_high_frequency_request() {
     let mut written = 0_usize;
     // SAFETY: every carrier lends a live test buffer.
     status = unsafe {
-        bittensor_metal_rpc_state_get_storage_request_encode(
+        bt_rpc_state_get_storage_request_encode(
             lend(&[0xAA, 0xBB]),
             None,
             1,
@@ -490,7 +464,7 @@ fn each_exact_high_frequency_request() {
     );
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_author_submit_extrinsic_request_encode(
+        bt_rpc_author_submit_extrinsic_request_encode(
             lend(&[1, 2]),
             2,
             room(&mut output),
@@ -551,7 +525,7 @@ fn method_carriers_reject_before_writing() {
     let lent = room(&mut output);
     // SAFETY: every carrier lends a live test buffer or a pointer the export rejects unread.
     status = unsafe {
-        bittensor_metal_rpc_system_account_next_index_request_encode(
+        bt_rpc_system_account_next_index_request_encode(
             within(lent, 224, 1),
             1,
             lent,
@@ -566,7 +540,7 @@ fn method_carriers_reject_before_writing() {
     let whole = MutSlice { ptr: overlap.0.as_mut_ptr(), len: 64 };
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_chain_get_header_request_encode(
+        bt_rpc_chain_get_header_request_encode(
             Some(overlap.pointer()),
             1,
             whole,
@@ -578,7 +552,7 @@ fn method_carriers_reject_before_writing() {
     let invalid_start = Slice { ptr: ptr::null(), len: 1 };
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_state_get_keys_paged_request_encode(
+        bt_rpc_state_get_keys_paged_request_encode(
             lend(b""),
             1,
             Some(NonNull::from(&invalid_start)),
@@ -591,7 +565,7 @@ fn method_carriers_reject_before_writing() {
     assert_eq!((status, output, written), (Status::InvalidArgument, [MARKER; 256], MARKER_WORD));
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_chain_get_block_hash_request_encode(
+        bt_rpc_chain_get_block_hash_request_encode(
             near_end(3),
             1,
             room(&mut output),
@@ -612,7 +586,7 @@ fn shared_out_parameters_reject_before_writing() {
     let number_bytes = MutSlice { ptr: number.0.as_mut_ptr(), len: 8 };
     // SAFETY: every carrier lends a live test buffer or a pointer the export rejects unread.
     status = unsafe {
-        bittensor_metal_rpc_chain_get_block_hash_request_encode(
+        bt_rpc_chain_get_block_hash_request_encode(
             Some(number.pointer()),
             1,
             number_bytes,
@@ -625,7 +599,7 @@ fn shared_out_parameters_reject_before_writing() {
     let shared_at = shared.pointer::<u8>();
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_chain_get_header_request_encode(
+        bt_rpc_chain_get_header_request_encode(
             Some(shared_at.cast()),
             1,
             room(&mut output),
@@ -653,7 +627,7 @@ fn btauth_receiver_rejects_before_writing() {
     };
     // SAFETY: every carrier lends a live test buffer or a pointer the export rejects unread.
     status = unsafe {
-        btauth::bittensor_metal_rpc_btauth_payload_sr25519_encode(
+        btauth::bt_rpc_btauth_payload_sr25519_encode(
             Some(NonNull::from(&bad_request)),
             room(&mut output),
             Some(NonNull::from(&mut written)),
@@ -674,7 +648,7 @@ fn btauth_receiver_rejects_before_writing() {
     };
     // SAFETY: as above.
     status = unsafe {
-        btauth::bittensor_metal_rpc_btauth_payload_sr25519_encode(
+        btauth::bt_rpc_btauth_payload_sr25519_encode(
             Some(NonNull::from(&overlap_request)),
             room(&mut output),
             shifted(receiver_at, size_of::<usize>()),
@@ -695,7 +669,7 @@ fn request_failure_leaves_outputs() {
     let mut written = MARKER_WORD;
     // SAFETY: every carrier lends a live test buffer or a pointer the export rejects unread.
     status = unsafe {
-        bittensor_metal_rpc_state_get_runtime_version_request_encode(
+        bt_rpc_state_get_runtime_version_request_encode(
             None,
             1,
             room(&mut short),
@@ -708,7 +682,7 @@ fn request_failure_leaves_outputs() {
     written = MARKER_WORD;
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_state_call_request_encode(
+        bt_rpc_state_call_request_encode(
             None,
             lend(b""),
             None,
@@ -722,7 +696,7 @@ fn request_failure_leaves_outputs() {
     let payload = Slice { ptr: ptr::without_provenance(usize::MAX - length), len: length };
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_author_submit_extrinsic_request_encode(
+        bt_rpc_author_submit_extrinsic_request_encode(
             payload,
             1,
             NO_ROOM,
@@ -746,7 +720,7 @@ fn method_failure_leaves_outputs() {
     let method_bytes = MutSlice { ptr: method.0.as_mut_ptr(), len: 128 };
     // SAFETY: every carrier lends a live test buffer.
     status = unsafe {
-        bittensor_metal_rpc_state_call_request_encode(
+        bt_rpc_state_call_request_encode(
             Some(method.pointer()),
             lend(b""),
             None,
@@ -761,7 +735,7 @@ fn method_failure_leaves_outputs() {
     let invalid_utf8 = MetadataRuntimeApiMethod { api_name: lend(&[0xFF]), method_name: lend(b"") };
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_state_call_request_encode(
+        bt_rpc_state_call_request_encode(
             Some(NonNull::from(&invalid_utf8)),
             lend(b""),
             None,
@@ -779,7 +753,7 @@ fn method_failure_leaves_outputs() {
         MetadataRuntimeApiMethod { api_name: within(whole, 96, 5), method_name: lend(b"") };
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_state_call_request_encode(
+        bt_rpc_state_call_request_encode(
             Some(NonNull::from(&inside)),
             lend(b""),
             None,
@@ -796,10 +770,8 @@ fn method_failure_leaves_outputs() {
 
 #[test]
 fn key_arrays_admit_alignment_before_elements() {
-    let encodes: [KeysEncode; 2] = [
-        bittensor_metal_rpc_state_query_storage_at_request_encode,
-        bittensor_metal_rpc_state_get_read_proof_request_encode,
-    ];
+    let encodes: [KeysEncode; 2] =
+        [bt_rpc_state_query_storage_at_request_encode, bt_rpc_state_get_read_proof_request_encode];
     for encode in encodes {
         expect_keys_admitted(encode);
         expect_keys_separated(encode);
@@ -814,11 +786,7 @@ fn response_failure_leaves_outputs() {
     let truncated = br#"{"jsonrpc":"2.0","id":1,"result":"0x00","late":"#;
     // SAFETY: every carrier lends a live test buffer.
     status = unsafe {
-        response::bittensor_metal_rpc_response_decode(
-            lend(truncated),
-            1,
-            Some(NonNull::from(&mut response)),
-        )
+        response::bt_rpc_response_decode(lend(truncated), 1, Some(NonNull::from(&mut response)))
     };
     assert_eq!(status, Status::RpcJsonMalformed);
     assert_eq!(
@@ -828,11 +796,7 @@ fn response_failure_leaves_outputs() {
     let valid = br#"{"jsonrpc":"2.0","id":1,"result":"0x0001"}"#;
     // SAFETY: as above.
     status = unsafe {
-        response::bittensor_metal_rpc_response_decode(
-            lend(valid),
-            1,
-            Some(NonNull::from(&mut response)),
-        )
+        response::bt_rpc_response_decode(lend(valid), 1, Some(NonNull::from(&mut response)))
     };
     assert_eq!(status, Status::Ok);
     assert_eq!(
@@ -842,11 +806,7 @@ fn response_failure_leaves_outputs() {
     let error = br#"{"jsonrpc":"2.0","id":1,"error":{"code":-1,"message":"metal"}}"#;
     // SAFETY: as above.
     status = unsafe {
-        response::bittensor_metal_rpc_response_decode(
-            lend(error),
-            1,
-            Some(NonNull::from(&mut response)),
-        )
+        response::bt_rpc_response_decode(lend(error), 1, Some(NonNull::from(&mut response)))
     };
     assert_eq!(status, Status::Ok);
     assert_eq!(
@@ -863,18 +823,14 @@ fn hex_result_failure_leaves_outputs() {
     let mut written = MARKER_WORD;
     // SAFETY: every carrier lends a live test buffer.
     status = unsafe {
-        bittensor_metal_rpc_state_call_result_decode(
-            json,
-            room(&mut short),
-            Some(NonNull::from(&mut written)),
-        )
+        bt_rpc_state_call_result_decode(json, room(&mut short), Some(NonNull::from(&mut written)))
     };
     assert_eq!((status, written, short), (Status::OutputTooSmall, 2, [MARKER]));
     let mut storage = OptionalStorageValueExtent { byte_count: MARKER_WORD, present: MARKER };
     let found = OptionalStorageValueExtent { byte_count: 2, present: 1 };
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_state_get_storage_result_decode(
+        bt_rpc_state_get_storage_result_decode(
             json,
             room(&mut short),
             Some(NonNull::from(&mut storage)),
@@ -887,7 +843,7 @@ fn hex_result_failure_leaves_outputs() {
     written = MARKER_WORD;
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_state_call_result_decode(
+        bt_rpc_state_call_result_decode(
             malformed,
             room(&mut decoded),
             Some(NonNull::from(&mut written)),
@@ -896,7 +852,7 @@ fn hex_result_failure_leaves_outputs() {
     assert_eq!((status, decoded, written), (Status::RpcResultMalformed, [MARKER; 2], MARKER_WORD));
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_state_get_storage_result_decode(
+        bt_rpc_state_get_storage_result_decode(
             malformed,
             room(&mut decoded),
             Some(NonNull::from(&mut storage)),
@@ -912,10 +868,7 @@ fn error_result_borrows_the_exact_message() {
     let mut decoded = RpcError { code: 0x5A, message: Slice { ptr: ptr::null(), len: 0xA5 } };
     // SAFETY: every carrier lends a live test buffer.
     status = unsafe {
-        response::bittensor_metal_rpc_error_result_decode(
-            lend(json),
-            Some(NonNull::from(&mut decoded)),
-        )
+        response::bt_rpc_error_result_decode(lend(json), Some(NonNull::from(&mut decoded)))
     };
     assert_eq!(
         (status, decoded.code, text(decoded.message)),
@@ -925,10 +878,7 @@ fn error_result_borrows_the_exact_message() {
     let incomplete = lend(br#"{"code":-32601}"#);
     // SAFETY: as above.
     status = unsafe {
-        response::bittensor_metal_rpc_error_result_decode(
-            incomplete,
-            Some(NonNull::from(&mut decoded)),
-        )
+        response::bt_rpc_error_result_decode(incomplete, Some(NonNull::from(&mut decoded)))
     };
     assert_eq!(
         (status, decoded.code, decoded.message.len),
@@ -943,7 +893,7 @@ fn storage_result_keeps_optional_presence() {
     let mut storage = OptionalStorageValueExtent { byte_count: MARKER_WORD, present: MARKER };
     // SAFETY: every carrier lends a live test buffer.
     status = unsafe {
-        bittensor_metal_rpc_state_get_storage_result_decode(
+        bt_rpc_state_get_storage_result_decode(
             lend(HEX_JSON),
             room(&mut output),
             Some(NonNull::from(&mut storage)),
@@ -955,7 +905,7 @@ fn storage_result_keeps_optional_presence() {
     storage = OptionalStorageValueExtent { byte_count: MARKER_WORD, present: MARKER };
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_state_get_storage_result_decode(
+        bt_rpc_state_get_storage_result_decode(
             lend(b"null"),
             room(&mut output),
             Some(NonNull::from(&mut storage)),
@@ -973,47 +923,32 @@ fn hash_results_keep_exact_hashes() {
     let mut hash = H256 { bytes: [0; 32] };
     // SAFETY: every carrier lends a live test buffer.
     status = unsafe {
-        bittensor_metal_rpc_author_submit_extrinsic_result_decode(
-            hash_json,
-            Some(NonNull::from(&mut hash)),
-        )
+        bt_rpc_author_submit_extrinsic_result_decode(hash_json, Some(NonNull::from(&mut hash)))
     };
     assert_eq!((status, hash.bytes), (Status::Ok, [0xAB; 32]));
     hash = H256 { bytes: [0; 32] };
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_chain_get_finalized_head_result_decode(
-            hash_json,
-            Some(NonNull::from(&mut hash)),
-        )
+        bt_rpc_chain_get_finalized_head_result_decode(hash_json, Some(NonNull::from(&mut hash)))
     };
     assert_eq!((status, hash.bytes), (Status::Ok, [0xAB; 32]));
     let mut index = 0_u64;
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_system_account_next_index_result_decode(
-            lend(b"42"),
-            Some(NonNull::from(&mut index)),
-        )
+        bt_rpc_system_account_next_index_result_decode(lend(b"42"), Some(NonNull::from(&mut index)))
     };
     assert_eq!((status, index), (Status::Ok, 42));
     let mut optional = OptionalH256 { value: H256 { bytes: [MARKER; 32] }, present: MARKER };
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_chain_get_block_hash_result_decode(
-            lend(b"null"),
-            Some(NonNull::from(&mut optional)),
-        )
+        bt_rpc_chain_get_block_hash_result_decode(lend(b"null"), Some(NonNull::from(&mut optional)))
     };
     assert_eq!((status, optional.value.bytes, optional.present), (Status::Ok, [0; 32], 0));
     optional = OptionalH256 { value: H256 { bytes: [MARKER; 32] }, present: MARKER };
     let zero = lend(br#""0x0000000000000000000000000000000000000000000000000000000000000000""#);
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_chain_get_block_hash_result_decode(
-            zero,
-            Some(NonNull::from(&mut optional)),
-        )
+        bt_rpc_chain_get_block_hash_result_decode(zero, Some(NonNull::from(&mut optional)))
     };
     assert_eq!((status, optional.value.bytes, optional.present), (Status::Ok, [0; 32], 1));
 }
@@ -1027,7 +962,7 @@ fn header_reports_its_extent_when_short() {
     let mut digest = [MARKER];
     // SAFETY: every carrier lends a live test buffer.
     let status = unsafe {
-        bittensor_metal_rpc_chain_get_header_result_decode(
+        bt_rpc_chain_get_header_result_decode(
             lend(HEADER_ONE_LOG),
             room(&mut digest),
             NO_LENGTHS,
@@ -1043,7 +978,7 @@ fn absent_header_and_block_zero_every_byte() {
     let mut header = Backing::<{ size_of::<OptionalHeader>() }>::marked();
     // SAFETY: every carrier lends a live test buffer.
     status = unsafe {
-        bittensor_metal_rpc_chain_get_header_result_decode(
+        bt_rpc_chain_get_header_result_decode(
             lend(b"null"),
             NO_ROOM,
             NO_LENGTHS,
@@ -1054,7 +989,7 @@ fn absent_header_and_block_zero_every_byte() {
     let mut block = Backing::<{ size_of::<OptionalBlock>() }>::marked();
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_chain_get_block_result_decode(
+        bt_rpc_chain_get_block_result_decode(
             lend(b"null"),
             NO_ROOM,
             NO_LENGTHS,
@@ -1078,7 +1013,7 @@ fn block_reports_its_extents_when_short() {
     let mut digest_lengths = [MARKER_WORD];
     // SAFETY: every carrier lends a live test buffer.
     let status = unsafe {
-        bittensor_metal_rpc_chain_get_block_result_decode(
+        bt_rpc_chain_get_block_result_decode(
             lend(json),
             room(&mut digest),
             lengths(&mut digest_lengths),
@@ -1099,7 +1034,7 @@ fn keys_report_their_extent_when_short() {
     let mut output = [MARKER];
     // SAFETY: every carrier lends a live test buffer.
     let status = unsafe {
-        bittensor_metal_rpc_state_get_keys_paged_result_decode(
+        bt_rpc_state_get_keys_paged_result_decode(
             lend(br#"["0x01"]"#),
             room(&mut output),
             NO_LENGTHS,
@@ -1116,10 +1051,7 @@ fn runtime_version_failure_leaves_its_output() {
     let mut version = Backing::<{ size_of::<RuntimeVersion>() }>::marked();
     // SAFETY: every carrier lends a live test buffer.
     let status = unsafe {
-        bittensor_metal_rpc_state_get_runtime_version_result_decode(
-            lend(json),
-            Some(version.pointer()),
-        )
+        bt_rpc_state_get_runtime_version_result_decode(lend(json), Some(version.pointer()))
     };
     assert_eq!((status, version), (Status::RpcResultMalformed, Backing::marked()));
 }
@@ -1137,7 +1069,7 @@ fn storage_changes_report_their_extent_when_short() {
     let no_changes = StorageChangeMutSlice { ptr: ptr::null_mut(), len: 0 };
     // SAFETY: every carrier lends a live test buffer.
     let status = unsafe {
-        bittensor_metal_rpc_state_query_storage_at_result_decode(
+        bt_rpc_state_query_storage_at_result_decode(
             lend(json),
             block_slots,
             no_changes,
@@ -1161,7 +1093,7 @@ fn read_proof_reports_its_extent_when_short() {
     let mut output = [MARKER];
     // SAFETY: every carrier lends a live test buffer.
     let status = unsafe {
-        bittensor_metal_rpc_state_get_read_proof_result_decode(
+        bt_rpc_state_get_read_proof_result_decode(
             lend(json),
             room(&mut output),
             NO_LENGTHS,
@@ -1176,12 +1108,12 @@ fn block_selector_alignment_rejects_atomically() {
     let mut status: Status;
     let mut block = Backing::<{ size_of::<BlockNumberOrHash>() + 8 }>::marked();
     let unaligned = shifted(block.pointer::<u8>(), 1);
-    let address = H160 { bytes: [0x11; 20] };
+    let address = crate::evm::H160 { bytes: [0x11; 20] };
     let mut output = [MARKER; 256];
     let mut written = MARKER_WORD;
     // SAFETY: every carrier lends a live test buffer or one the export rejects unread.
     status = unsafe {
-        evm::bittensor_metal_rpc_eth_get_transaction_count_request_encode(
+        evm::bt_rpc_eth_get_transaction_count_request_encode(
             Some(NonNull::from(&address)),
             unaligned,
             1,
@@ -1190,18 +1122,16 @@ fn block_selector_alignment_rejects_atomically() {
         )
     };
     assert_eq!((status, output, written), (Status::MisalignedBuffer, [MARKER; 256], MARKER_WORD));
-    let absent = OptionalH160 { value: H160 { bytes: [0; 20] }, present: 0 };
+    let absent = OptionalH160 { value: crate::evm::H160 { bytes: [0; 20] }, present: 0 };
     let call = EvmCall {
         from: absent,
         to: absent,
-        value_le: U256 { bytes: [0; 32] },
+        value_le: crate::scale::U256 { bytes: [0; 32] },
         data: Slice { ptr: ptr::null(), len: 0 },
         value_present: 0,
     };
-    let encodes: [CallEncode; 2] = [
-        evm::bittensor_metal_rpc_eth_call_request_encode,
-        evm::bittensor_metal_rpc_eth_estimate_gas_request_encode,
-    ];
+    let encodes: [CallEncode; 2] =
+        [evm::bt_rpc_eth_call_request_encode, evm::bt_rpc_eth_estimate_gas_request_encode];
     for encode in encodes {
         let call_at = Some(NonNull::from(&call));
         // SAFETY: as above.
@@ -1217,7 +1147,7 @@ fn block_selector_alignment_rejects_atomically() {
     let latest = BlockNumberOrHash { kind: evm::BLOCK_LATEST, value: BlockSelector { number: 0 } };
     // SAFETY: as above.
     status = unsafe {
-        evm::bittensor_metal_rpc_eth_call_request_encode(
+        evm::bt_rpc_eth_call_request_encode(
             Some(NonNull::from(&call)),
             Some(NonNull::from(&latest)),
             1,
@@ -1242,11 +1172,7 @@ fn null_id_errors_keep_code_and_borrowed_json() {
         Response { json: lend(b"unchanged"), kind: response::RESPONSE_RESULT, error_code: 91 };
     // SAFETY: every carrier lends a live test buffer.
     status = unsafe {
-        response::bittensor_metal_rpc_response_decode(
-            lend(input),
-            42,
-            Some(NonNull::from(&mut response)),
-        )
+        response::bt_rpc_response_decode(lend(input), 42, Some(NonNull::from(&mut response)))
     };
     assert_eq!(
         (status, response.kind, response.error_code),
@@ -1259,11 +1185,7 @@ fn null_id_errors_keep_code_and_borrowed_json() {
     let invalid = lend(br#"{"jsonrpc":"2.0","id":null,"result":null}"#);
     // SAFETY: as above.
     status = unsafe {
-        response::bittensor_metal_rpc_response_decode(
-            invalid,
-            42,
-            Some(NonNull::from(&mut response)),
-        )
+        response::bt_rpc_response_decode(invalid, 42, Some(NonNull::from(&mut response)))
     };
     assert_eq!(
         (status, response.kind, response.error_code),
@@ -1278,11 +1200,7 @@ fn late_malformed_hex_leaves_every_output() {
     let mut written = MARKER_WORD;
     // SAFETY: every carrier lends a live test buffer.
     let status = unsafe {
-        hex::bittensor_metal_rpc_hex_decode(
-            lend(b"00gg"),
-            room(&mut output),
-            Some(NonNull::from(&mut written)),
-        )
+        hex::bt_rpc_hex_decode(lend(b"00gg"), room(&mut output), Some(NonNull::from(&mut written)))
     };
     assert_eq!((status, output, written), (Status::RpcResultMalformed, [MARKER; 2], MARKER_WORD));
 }
@@ -1297,7 +1215,7 @@ fn codecs_reject_outputs_aliasing_inputs() {
     let mut before = arena;
     // SAFETY: every carrier lends the live arena.
     status = unsafe {
-        hex::bittensor_metal_rpc_hex_encode(
+        hex::bt_rpc_hex_encode(
             Slice { ptr: base, len: 2 },
             MutSlice { ptr: base, len: 512 },
             Some(NonNull::from(&mut written)),
@@ -1309,7 +1227,7 @@ fn codecs_reject_outputs_aliasing_inputs() {
     before = arena;
     // SAFETY: as above.
     status = unsafe {
-        hex::bittensor_metal_rpc_hex_decode(
+        hex::bt_rpc_hex_decode(
             Slice { ptr: base, len: 4 },
             MutSlice { ptr: base, len: 512 },
             Some(NonNull::from(&mut written)),
@@ -1329,7 +1247,7 @@ fn codecs_reject_outputs_aliasing_inputs() {
     };
     // SAFETY: as above.
     status = unsafe {
-        btauth::bittensor_metal_rpc_btauth_payload_sr25519_encode(
+        btauth::bt_rpc_btauth_payload_sr25519_encode(
             Some(NonNull::from(&aliasing_request)),
             MutSlice { ptr: base, len: 512 },
             Some(NonNull::from(&mut written)),
@@ -1338,7 +1256,7 @@ fn codecs_reject_outputs_aliasing_inputs() {
     assert_eq!((status, arena), (Status::OverlappingRanges, before));
     // SAFETY: as above.
     status = unsafe {
-        btauth::bittensor_metal_rpc_btauth_headers_sr25519_encode(
+        btauth::bt_rpc_btauth_headers_sr25519_encode(
             0,
             lend(SENDER),
             None,
@@ -1361,9 +1279,9 @@ fn byte_results_reject_outputs_aliasing_inputs() {
     let json = Slice { ptr: base, len: HEX_JSON.len() };
     let whole = MutSlice { ptr: base, len: 512 };
     let decodes: [HexDecode; 3] = [
-        bittensor_metal_rpc_state_call_result_decode,
-        evm::bittensor_metal_rpc_eth_call_result_decode,
-        bittensor_metal_rpc_metadata_at_version_result_decode,
+        bt_rpc_state_call_result_decode,
+        evm::bt_rpc_eth_call_result_decode,
+        bt_rpc_metadata_at_version_result_decode,
     ];
     for decode in decodes {
         // SAFETY: every carrier lends the live arena.
@@ -1374,28 +1292,19 @@ fn byte_results_reject_outputs_aliasing_inputs() {
     let storage_before = storage;
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_state_get_storage_result_decode(
-            json,
-            whole,
-            Some(NonNull::from(&mut storage)),
-        )
+        bt_rpc_state_get_storage_result_decode(json, whole, Some(NonNull::from(&mut storage)))
     };
     assert_eq!((status, storage), (Status::OverlappingRanges, storage_before));
     let mut header = Backing::<{ size_of::<OptionalHeader>() }>::marked();
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_chain_get_header_result_decode(
-            json,
-            whole,
-            NO_LENGTHS,
-            Some(header.pointer()),
-        )
+        bt_rpc_chain_get_header_result_decode(json, whole, NO_LENGTHS, Some(header.pointer()))
     };
     assert_eq!((status, header), (Status::OverlappingRanges, Backing::marked()));
     let mut block = Backing::<{ size_of::<OptionalBlock>() }>::marked();
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_chain_get_block_result_decode(
+        bt_rpc_chain_get_block_result_decode(
             json,
             NO_ROOM,
             NO_LENGTHS,
@@ -1421,7 +1330,7 @@ fn sequence_results_reject_outputs_aliasing_inputs() {
     let mut sequence = unwritten;
     // SAFETY: every carrier lends the live arena.
     status = unsafe {
-        bittensor_metal_rpc_state_get_keys_paged_result_decode(
+        bt_rpc_state_get_keys_paged_result_decode(
             json,
             whole,
             NO_LENGTHS,
@@ -1439,7 +1348,7 @@ fn sequence_results_reject_outputs_aliasing_inputs() {
     let no_changes = StorageChangeMutSlice { ptr: ptr::null_mut(), len: 0 };
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_state_query_storage_at_result_decode(
+        bt_rpc_state_query_storage_at_result_decode(
             json,
             no_blocks,
             no_changes,
@@ -1451,12 +1360,7 @@ fn sequence_results_reject_outputs_aliasing_inputs() {
     let mut proof = Backing::<{ size_of::<ReadProof>() }>::marked();
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_state_get_read_proof_result_decode(
-            json,
-            whole,
-            NO_LENGTHS,
-            Some(proof.pointer()),
-        )
+        bt_rpc_state_get_read_proof_result_decode(json, whole, NO_LENGTHS, Some(proof.pointer()))
     };
     assert_eq!((status, proof, arena), (Status::OverlappingRanges, Backing::marked(), before));
 }
@@ -1477,7 +1381,7 @@ fn btauth_short_output_reports_its_extent_atomically() {
     };
     // SAFETY: every carrier lends a live test buffer.
     status = unsafe {
-        btauth::bittensor_metal_rpc_btauth_payload_sr25519_encode(
+        btauth::bt_rpc_btauth_payload_sr25519_encode(
             Some(NonNull::from(&short_request)),
             room(&mut payload),
             Some(NonNull::from(&mut required)),
@@ -1489,7 +1393,7 @@ fn btauth_short_output_reports_its_extent_atomically() {
     required = MARKER_WORD;
     // SAFETY: as above.
     status = unsafe {
-        btauth::bittensor_metal_rpc_btauth_headers_sr25519_encode(
+        btauth::bt_rpc_btauth_headers_sr25519_encode(
             0,
             lend(SENDER),
             None,
@@ -1518,7 +1422,7 @@ fn btauth_frames_cross_the_boundary() {
     };
     // SAFETY: every carrier lends a live test buffer.
     status = unsafe {
-        btauth::bittensor_metal_rpc_btauth_payload_ed25519_encode(
+        btauth::bt_rpc_btauth_payload_ed25519_encode(
             Some(NonNull::from(&request)),
             room(&mut output),
             Some(NonNull::from(&mut written)),
@@ -1530,7 +1434,7 @@ fn btauth_frames_cross_the_boundary() {
     let signature = Sr25519Signature { bytes: [0x5A; 64] };
     // SAFETY: as above.
     status = unsafe {
-        btauth::bittensor_metal_rpc_btauth_headers_sr25519_encode(
+        btauth::bt_rpc_btauth_headers_sr25519_encode(
             7,
             lend(SENDER),
             None,
@@ -1550,10 +1454,10 @@ fn btauth_frames_cross_the_boundary() {
 #[test]
 fn frontier_results_cross_the_boundary() {
     let mut status: Status;
-    let mut quantity = U256 { bytes: [MARKER; 32] };
+    let mut quantity = crate::scale::U256 { bytes: [MARKER; 32] };
     // SAFETY: every carrier lends a live test buffer.
     status = unsafe {
-        evm::bittensor_metal_rpc_eth_get_transaction_count_result_decode(
+        evm::bt_rpc_eth_get_transaction_count_result_decode(
             lend(br#""0x2a""#),
             Some(NonNull::from(&mut quantity)),
         )
@@ -1561,7 +1465,7 @@ fn frontier_results_cross_the_boundary() {
     assert_eq!((status, quantity.bytes[0], quantity.bytes[1]), (Status::Ok, 42, 0));
     // SAFETY: as above.
     status = unsafe {
-        evm::bittensor_metal_rpc_eth_gas_price_result_decode(
+        evm::bt_rpc_eth_gas_price_result_decode(
             lend(br#""0x3b9aca00""#),
             Some(NonNull::from(&mut quantity)),
         )
@@ -1572,7 +1476,7 @@ fn frontier_results_cross_the_boundary() {
     );
     // SAFETY: as above.
     status = unsafe {
-        evm::bittensor_metal_rpc_eth_estimate_gas_result_decode(
+        evm::bt_rpc_eth_estimate_gas_result_decode(
             lend(br#""0x5208""#),
             Some(NonNull::from(&mut quantity)),
         )
@@ -1585,7 +1489,7 @@ fn frontier_results_cross_the_boundary() {
     let mut written = MARKER_WORD;
     // SAFETY: as above.
     status = unsafe {
-        evm::bittensor_metal_rpc_eth_call_result_decode(
+        evm::bt_rpc_eth_call_result_decode(
             lend(br#""0xbeef""#),
             room(&mut call_result),
             Some(NonNull::from(&mut written)),
@@ -1596,7 +1500,7 @@ fn frontier_results_cross_the_boundary() {
     let json = br#""0x3333333333333333333333333333333333333333333333333333333333333333""#;
     // SAFETY: as above.
     status = unsafe {
-        evm::bittensor_metal_rpc_eth_send_raw_transaction_result_decode(
+        evm::bt_rpc_eth_send_raw_transaction_result_decode(
             lend(json),
             Some(NonNull::from(&mut hash)),
         )
@@ -1610,7 +1514,7 @@ fn subscriptions_cross_the_boundary() {
     let mut subscription = lend(b"sentinel");
     // SAFETY: every carrier lends a live test buffer.
     status = unsafe {
-        bittensor_metal_rpc_author_submit_and_watch_extrinsic_result_decode(
+        bt_rpc_author_submit_and_watch_extrinsic_result_decode(
             lend(br#""7""#),
             Some(NonNull::from(&mut subscription)),
         )
@@ -1619,7 +1523,7 @@ fn subscriptions_cross_the_boundary() {
     let mut removed = MARKER;
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_author_unwatch_extrinsic_result_decode(
+        bt_rpc_author_unwatch_extrinsic_result_decode(
             lend(b"true"),
             Some(NonNull::from(&mut removed)),
         )
@@ -1627,7 +1531,7 @@ fn subscriptions_cross_the_boundary() {
     assert_eq!((status, removed), (Status::Ok, 1));
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_chain_unsubscribe_finalized_heads_result_decode(
+        bt_rpc_chain_unsubscribe_finalized_heads_result_decode(
             lend(b"false"),
             Some(NonNull::from(&mut removed)),
         )
@@ -1639,10 +1543,7 @@ fn subscriptions_cross_the_boundary() {
         Notification { method_json: empty, subscription: empty, result_json: empty };
     // SAFETY: as above.
     status = unsafe {
-        response::bittensor_metal_rpc_notification_decode(
-            lend(json),
-            Some(NonNull::from(&mut notification)),
-        )
+        response::bt_rpc_notification_decode(lend(json), Some(NonNull::from(&mut notification)))
     };
     assert_eq!(status, Status::Ok);
     assert_eq!(text(notification.method_json), br#""chain_newHead""#);
@@ -1653,7 +1554,7 @@ fn subscriptions_cross_the_boundary() {
     subscription = lend(b"sentinel");
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_chain_subscribe_finalized_heads_result_decode(
+        bt_rpc_chain_subscribe_finalized_heads_result_decode(
             lend(br#""\u0037""#),
             Some(NonNull::from(&mut subscription)),
         )
@@ -1662,7 +1563,7 @@ fn subscriptions_cross_the_boundary() {
     removed = MARKER;
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_author_unwatch_extrinsic_result_decode(
+        bt_rpc_author_unwatch_extrinsic_result_decode(
             lend(br#""true""#),
             Some(NonNull::from(&mut removed)),
         )
@@ -1682,10 +1583,7 @@ fn system_properties_cross_the_boundary() {
     let escaped = br#"{"ss58Format":42,"tokenDecimals":9,"tokenSymbol":"T\u0041O"}"#;
     // SAFETY: every carrier lends a live test buffer.
     status = unsafe {
-        bittensor_metal_rpc_system_properties_result_decode(
-            lend(escaped),
-            Some(NonNull::from(&mut properties)),
-        )
+        bt_rpc_system_properties_result_decode(lend(escaped), Some(NonNull::from(&mut properties)))
     };
     assert_eq!(
         (status, properties.ss58_format, properties.ss58_format_present, properties.token_decimals),
@@ -1695,10 +1593,7 @@ fn system_properties_cross_the_boundary() {
     let absent = br#"{"tokenDecimals":9,"tokenSymbol":"TAO"}"#;
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_system_properties_result_decode(
-            lend(absent),
-            Some(NonNull::from(&mut properties)),
-        )
+        bt_rpc_system_properties_result_decode(lend(absent), Some(NonNull::from(&mut properties)))
     };
     assert_eq!(
         (status, properties.ss58_format, properties.ss58_format_present),
@@ -1707,10 +1602,7 @@ fn system_properties_cross_the_boundary() {
     let wrapped = br#"{"ss58Format":[42],"tokenDecimals":[9],"tokenSymbol":["TAO"]}"#;
     // SAFETY: as above.
     status = unsafe {
-        bittensor_metal_rpc_system_properties_result_decode(
-            lend(wrapped),
-            Some(NonNull::from(&mut properties)),
-        )
+        bt_rpc_system_properties_result_decode(lend(wrapped), Some(NonNull::from(&mut properties)))
     };
     assert_eq!(
         (status, properties.ss58_format, properties.ss58_format_present),
@@ -1724,12 +1616,8 @@ fn system_properties_cross_the_boundary() {
     for json in malformed {
         let mut sentinel = Backing::<{ size_of::<SystemProperties>() }>::marked();
         // SAFETY: as above.
-        status = unsafe {
-            bittensor_metal_rpc_system_properties_result_decode(
-                lend(json),
-                Some(sentinel.pointer()),
-            )
-        };
+        status =
+            unsafe { bt_rpc_system_properties_result_decode(lend(json), Some(sentinel.pointer())) };
         assert_eq!((status, sentinel), (Status::RpcResultMalformed, Backing::marked()));
     }
 }
@@ -1742,10 +1630,8 @@ fn misaligned_call_keys_paged_and_btauth_receiver_return_misaligned_buffer() {
     let base = backing.as_mut_ptr().wrapping_byte_add(1);
 
     let misaligned_call = NonNull::new(base.cast::<EvmCall>());
-    for export in [
-        evm::bittensor_metal_rpc_eth_call_request_encode,
-        evm::bittensor_metal_rpc_eth_estimate_gas_request_encode,
-    ] {
+    for export in [evm::bt_rpc_eth_call_request_encode, evm::bt_rpc_eth_estimate_gas_request_encode]
+    {
         // SAFETY: misaligned carrier is rejected before any read or write.
         let status = unsafe {
             export(misaligned_call, None, 1, room(&mut output), Some(NonNull::from(&mut written)))
@@ -1759,7 +1645,7 @@ fn misaligned_call_keys_paged_and_btauth_receiver_return_misaligned_buffer() {
     let misaligned_start = NonNull::new(base.cast::<Slice>());
     // SAFETY: misaligned `start_key` is rejected before any read or write.
     let paged = unsafe {
-        bittensor_metal_rpc_state_get_keys_paged_request_encode(
+        bt_rpc_state_get_keys_paged_request_encode(
             lend(b""),
             1,
             misaligned_start,
@@ -1782,7 +1668,7 @@ fn misaligned_call_keys_paged_and_btauth_receiver_return_misaligned_buffer() {
     };
     // SAFETY: misaligned `receiver` is rejected before any read or write.
     let payload = unsafe {
-        btauth::bittensor_metal_rpc_btauth_payload_sr25519_encode(
+        btauth::bt_rpc_btauth_payload_sr25519_encode(
             Some(NonNull::from(&request)),
             room(&mut output),
             Some(NonNull::from(&mut written)),
@@ -1792,7 +1678,7 @@ fn misaligned_call_keys_paged_and_btauth_receiver_return_misaligned_buffer() {
     let signature = Sr25519Signature { bytes: [0; 64] };
     // SAFETY: as above.
     let headers = unsafe {
-        btauth::bittensor_metal_rpc_btauth_headers_sr25519_encode(
+        btauth::bt_rpc_btauth_headers_sr25519_encode(
             1,
             lend(b"sender"),
             misaligned_receiver,
@@ -1812,7 +1698,7 @@ fn uninit_outputs_and_storage_changes_succeed() {
     let output = MutSlice { ptr: raw_request.as_mut_ptr().cast(), len: raw_request.len() };
     // SAFETY: `raw_request` holds 128 writable bytes separated from inputs.
     let req_status = unsafe {
-        bittensor_metal_rpc_author_submit_extrinsic_request_encode(
+        bt_rpc_author_submit_extrinsic_request_encode(
             lend(&[1, 2]),
             7,
             output,
@@ -1838,7 +1724,7 @@ fn uninit_outputs_and_storage_changes_succeed() {
     let bytes_slice = MutSlice { ptr: raw_bytes.as_mut_ptr().cast(), len: raw_bytes.len() };
     // SAFETY: all uninitialized output buffers are separated from `json` and hold enough capacity.
     let decode_status = unsafe {
-        bittensor_metal_rpc_state_query_storage_at_result_decode(
+        bt_rpc_state_query_storage_at_result_decode(
             lend(json),
             blocks_slice,
             changes_slice,
@@ -1864,7 +1750,7 @@ fn uninit_outputs_and_storage_changes_succeed() {
 #[test]
 #[expect(clippy::disallowed_types, reason = "tests uninitialized C union tail bytes under Miri")]
 fn eth_get_transaction_count_accepts_uninit_inactive_block_selector_union() {
-    let address = H160 { bytes: [0x11; 20] };
+    let address = crate::evm::H160 { bytes: [0x11; 20] };
     let mut raw_selector = mem::MaybeUninit::<BlockNumberOrHash>::uninit();
     // SAFETY: initialize only `kind = BLOCK_LATEST`, leaving padding and inactive union bytes
     // uninitialized.
@@ -1879,7 +1765,7 @@ fn eth_get_transaction_count_accepts_uninit_inactive_block_selector_union() {
     let mut written = 0_usize;
     // SAFETY: `raw_selector` has its active discriminant initialized; buffers are distinct.
     let status = unsafe {
-        evm::bittensor_metal_rpc_eth_get_transaction_count_request_encode(
+        evm::bt_rpc_eth_get_transaction_count_request_encode(
             Some(NonNull::from(&address)),
             NonNull::new(raw_selector.as_mut_ptr()),
             9,

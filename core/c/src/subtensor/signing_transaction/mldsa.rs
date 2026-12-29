@@ -4,13 +4,13 @@
 
 use core::ptr::NonNull;
 
-use crypto::mldsa::VerifyScratch;
-use runtime::extrinsic::SigningScheme;
-use runtime::extrinsic::message::Payload;
-use runtime::extrinsic::signed::{Address, AddressSigner, MultiSignature};
-use subtensor::authorization;
-use subtensor::authorization::mldsa::{self, MlDsaProfile, SignerAddressRef};
-use subtensor::signing_transaction::authority;
+use bittensor_crypto::mldsa::VerifyScratch;
+use bittensor_runtime::extrinsic::SigningScheme;
+use bittensor_runtime::message::Payload;
+use bittensor_runtime::signed::{Address, AddressSigner, MultiSignature};
+use bittensor_subtensor::authorization;
+use bittensor_subtensor::authorization::mldsa::{self, MlDsaProfile, SignerAddressRef};
+use bittensor_subtensor::signing_transaction::authority;
 use zeroize::Zeroize as _;
 
 use crate::admission;
@@ -32,7 +32,7 @@ use crate::subtensor::signing_transaction::{AdmittedSigning, SigningTransaction}
 /// (aligned) are readable along with any proof nodes; `scratch`, `output`, and `output_written`
 /// are writable and separated from every input and retained workspace.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode(
+pub unsafe extern "C" fn bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode(
     transaction: Option<NonNull<SigningTransaction>>,
     signer_address: Option<NonNull<MlDsa65SignerAddress>>,
     authority: Option<NonNull<SigningPqAuthority>>,
@@ -106,11 +106,11 @@ unsafe fn verify_with_authority(
     }
 }
 
-/// [`bittensor_metal_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode`] with `?`.
+/// [`bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode`].
+/// As [`bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode`].
 unsafe fn encode(
     transaction: Option<NonNull<SigningTransaction>>,
     signer_address: Option<NonNull<MlDsa65SignerAddress>>,

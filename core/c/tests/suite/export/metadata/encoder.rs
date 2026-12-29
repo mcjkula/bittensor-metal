@@ -1,10 +1,10 @@
-//! The null and overlap cases of the exports in `c::metadata::encoder`.
+//! The null and overlap cases of the exports in `bittensor_c::metadata::encoder`.
 
 use core::ptr::NonNull;
 
-use c::metadata::encoder;
-use c::metadata::node::Primitive;
-use c::status::Status;
+use bittensor_c::metadata::encoder;
+use bittensor_c::metadata::node::Primitive;
+use bittensor_c::status::Status;
 
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation, fixture};
@@ -15,10 +15,10 @@ mod push;
 /// Bytes of the output a value encoder writes to.
 const ENCODED_BYTES: usize = 256;
 
-/// `BITTENSOR_METAL_PRIMITIVE_KIND_U32`.
+/// `BT_PRIMITIVE_KIND_U32`.
 const PRIMITIVE_KIND_U32: u8 = 4;
 
-/// Calls `bittensor_metal_metadata_value_encode` in `case` on a valid frame: an encoder that holds
+/// Calls `bt_metadata_value_encode` in `case` on a valid frame: an encoder that holds
 /// a whole `u32`.
 fn valid_metadata_value_encode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -29,7 +29,7 @@ fn valid_metadata_value_encode(case: Case) -> Observation {
     frame.initialized(|cursor| {
         // SAFETY: the frame holds the metadata and the output, and the cursor is its region.
         let started = unsafe {
-            encoder::bittensor_metal_metadata_value_encoder_cursor_type_init(
+            encoder::bt_metadata_value_encoder_cursor_type_init(
                 metadata,
                 fixture::U32_TYPE,
                 output,
@@ -38,7 +38,7 @@ fn valid_metadata_value_encode(case: Case) -> Observation {
         };
         // SAFETY: the cursor is the one just started, and the value and the length outlive the call.
         let pushed = unsafe {
-            encoder::bittensor_metal_metadata_value_encoder_cursor_primitive_push(
+            encoder::bt_metadata_value_encoder_cursor_primitive_push(
                 cursor,
                 PRIMITIVE_KIND_U32,
                 Some(NonNull::from(&value)),
@@ -53,11 +53,7 @@ fn valid_metadata_value_encode(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            encoder::bittensor_metal_metadata_value_encode(
-                arguments.get(0),
-                arguments.get(1),
-                arguments.get(2),
-            )
+            encoder::bt_metadata_value_encode(arguments.get(0), arguments.get(1), arguments.get(2))
         }
     })
 }

@@ -11,19 +11,19 @@ use core::ptr::NonNull;
 use core::slice;
 use std::sync;
 
-use c::crypto::account_ids::AccountId32;
-use c::crypto::ed25519::Ed25519Seed;
-use c::crypto::sr25519::Sr25519Keypair;
-use c::metadata::handle::{self, Metadata, ProofTransaction, ProofValueCursor};
-use c::metadata::{encoder, generate, open, value};
-use c::runtime::construction::{self, RuntimeTransactionExtension};
-use c::slice::{MutSlice, Slice};
-use c::status::Status;
-use c::subtensor::versioned_order::{self, VersionedOrder};
-use crypto::sr25519::{self, Keypair};
-use metadata::decode::{self, census};
-use metadata::registry::TypeId;
-use metadata::value::walk;
+use bittensor_c::crypto::account_ids::AccountId32;
+use bittensor_c::crypto::ed25519::Ed25519Seed;
+use bittensor_c::crypto::sr25519::Sr25519Keypair;
+use bittensor_c::metadata::handle::{self, Metadata, ProofTransaction, ProofValueHandle};
+use bittensor_c::metadata::{encoder, generate, open, value};
+use bittensor_c::runtime::construction::{self, RuntimeTransactionExtension};
+use bittensor_c::slice::{MutSlice, Slice};
+use bittensor_c::status::Status;
+use bittensor_c::subtensor::versioned_order::{self, VersionedOrder};
+use bittensor_crypto::sr25519::{self, Keypair};
+use bittensor_metadata::decode::{self, census};
+use bittensor_metadata::registry::TypeId;
+use bittensor_metadata::value::walk;
 use vectors::metadata_proof::{self, ProofInput};
 use vectors::table::Row;
 
@@ -249,7 +249,7 @@ fn open_metadata(workspace: MutSlice, required: &mut usize) -> Option<NonNull<Me
     let mut handle = None;
     // SAFETY: the metadata bytes are static and the workspace and the outputs outlive the call.
     let status = unsafe {
-        open::bittensor_metal_metadata_init(
+        open::bt_metadata_init(
             lent(subtensor_metadata::METADATA),
             workspace,
             Some(NonNull::from(required)),
@@ -290,7 +290,7 @@ fn open_transaction(
     let mut handle = None;
     // SAFETY: the frame holds the values, and the workspace and the outputs outlive the call.
     let status = unsafe {
-        open::bittensor_metal_metadata_proof_transaction_init(
+        open::bt_metadata_proof_transaction_init(
             proof,
             call,
             extension,
@@ -366,13 +366,13 @@ fn open_value(
     values: &[Slice; 2],
     workspace: MutSlice,
     required: &mut usize,
-) -> Option<NonNull<ProofValueCursor>> {
+) -> Option<NonNull<ProofValueHandle>> {
     let &[envelope, encoded] = values;
     let mut handle = None;
     // SAFETY: the frame holds the envelope and the value, and the workspace and the outputs
     // outlive the call.
     let status = unsafe {
-        open::bittensor_metal_metadata_proof_value_init(
+        open::bt_metadata_proof_value_init(
             envelope,
             encoded,
             workspace,
@@ -425,7 +425,7 @@ fn order_proof() -> (&'static [Vec<u8>; 2], AccountId32) {
 fn opened_order_value(
     frame: &mut Frame,
     place: Place,
-) -> (Option<NonNull<ProofValueCursor>>, AccountId32) {
+) -> (Option<NonNull<ProofValueHandle>>, AccountId32) {
     let (proof, signer) = order_proof();
     let values = proof.each_ref().map(|value| frame.hold(value));
     let value = placed(frame, place, handle::PROOF_VALUE_HANDLE_BYTES, |workspace, required| {
@@ -437,7 +437,7 @@ fn opened_order_value(
 /// Binds the order of the proof value `value`, signed by `signer`, in its readable form in
 /// `workspace`.
 fn bind_order(
-    value: Option<NonNull<ProofValueCursor>>,
+    value: Option<NonNull<ProofValueHandle>>,
     signer: &AccountId32,
     workspace: MutSlice,
 ) -> Option<NonNull<VersionedOrder>> {
@@ -445,7 +445,7 @@ fn bind_order(
     // SAFETY: the proof value and the workspace outlive the call, and the signer and the output
     // are valid for it.
     let status = unsafe {
-        versioned_order::bittensor_metal_subtensor_versioned_order_init(
+        versioned_order::bt_subtensor_versioned_order_init(
             value,
             Some(NonNull::from(signer)),
             READABLE,
@@ -508,7 +508,7 @@ pub(crate) fn proof_transaction_handle(frame: &mut Frame) -> Option<NonNull<Proo
 
 /// Adds a parameter whose argument is the handle of the proof value of the vector's call.
 pub(crate) fn proof_value(frame: &mut Frame) {
-    let _: Option<NonNull<ProofValueCursor>> = at_place(frame, Place::Parameter, shared_value());
+    let _: Option<NonNull<ProofValueHandle>> = at_place(frame, Place::Parameter, shared_value());
 }
 
 /// Adds a parameter whose argument is the handle of the proof value of the first versioned
@@ -540,11 +540,7 @@ pub(crate) fn value_cursor(frame: &mut Frame) {
     let encoded = frame.hold(&1_u32.to_le_bytes());
     frame.initialized(|cursor| {
         // SAFETY: the frame holds the metadata and the value, and the cursor is its region.
-        unsafe {
-            value::bittensor_metal_metadata_value_cursor_type_init(
-                metadata, U32_TYPE, encoded, cursor,
-            )
-        }
+        unsafe { value::bt_metadata_value_cursor_type_init(metadata, U32_TYPE, encoded, cursor) }
     });
 }
 
@@ -556,9 +552,7 @@ pub(crate) fn encoder_cursor(frame: &mut Frame, type_id: u32) {
     frame.initialized(|cursor| {
         // SAFETY: the frame holds the metadata and the output, and the cursor is its region.
         unsafe {
-            encoder::bittensor_metal_metadata_value_encoder_cursor_type_init(
-                metadata, type_id, output, cursor,
-            )
+            encoder::bt_metadata_value_encoder_cursor_type_init(metadata, type_id, output, cursor)
         }
     });
 }
@@ -570,7 +564,7 @@ pub(crate) fn proof_scratch() -> usize {
         // SAFETY: the shared metadata lives as long as the process, and the output outlives the
         // call.
         let _: Status = unsafe {
-            generate::bittensor_metal_metadata_proof_encode_scratch_size(
+            generate::bt_metadata_proof_encode_scratch_size(
                 shared_metadata().handle(),
                 Some(NonNull::from(&mut required)),
             )
@@ -588,7 +582,7 @@ pub(crate) fn bare_extrinsic(frame: &mut Frame, call: &[u8]) -> Vec<u8> {
     let output = MutSlice { ptr: encoded.as_mut_ptr(), len: encoded.len() };
     // SAFETY: the frame holds the metadata, the call is lent, and the outputs outlive the call.
     let _: Status = unsafe {
-        construction::bittensor_metal_runtime_bare_extrinsic_encode(
+        construction::bt_runtime_bare_extrinsic_encode(
             metadata,
             lent(call),
             output,

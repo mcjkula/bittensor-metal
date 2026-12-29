@@ -3,13 +3,13 @@
 
 use core::ptr::NonNull;
 
-use crypto::secp256k1::ecdsa;
-use crypto::{ed25519, sr25519};
-use metadata::registry::wire::ViewError;
-use runtime::extrinsic::encoding;
-use runtime::extrinsic::extensions::{self, Encoded, IdentifiedExtension, IdentifiedExtensions};
-use runtime::extrinsic::message::{self, MessageError, PayloadError};
-use runtime::extrinsic::signed::{self, Address, BareError, EncodeError, MultiSignature};
+use bittensor_crypto::secp256k1::ecdsa;
+use bittensor_crypto::{ed25519, sr25519};
+use bittensor_metadata::registry::wire::ViewError;
+use bittensor_runtime::encoding;
+use bittensor_runtime::extensions::{self, Encoded, IdentifiedExtension, IdentifiedExtensions};
+use bittensor_runtime::message::{self, MessageError, PayloadError};
+use bittensor_runtime::signed::{self, Address, BareError, EncodeError, MultiSignature};
 
 use crate::admission;
 use crate::crypto::account_ids::AccountId32;
@@ -23,7 +23,7 @@ use crate::runtime::{RuntimeTransaction, Written};
 use crate::slice::{self, MutSlice, Slice};
 use crate::status::Status;
 
-/// The header's `BittensorMetalRuntimeTransactionExtension`.
+/// The header's `BtRuntimeTransactionExtension`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct RuntimeTransactionExtension {
@@ -35,7 +35,7 @@ pub struct RuntimeTransactionExtension {
     pub implicit: Slice,
 }
 
-/// The header's `BittensorMetalRuntimeTransactionExtensionSlice`.
+/// The header's `BtRuntimeTransactionExtensionSlice`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct RuntimeTransactionExtensionSlice {
@@ -51,13 +51,13 @@ const _: () = assert!(
     "runtime transaction extension carrier layouts",
 );
 
-/// `BITTENSOR_METAL_RUNTIME_SIGNATURE_SCHEME_ED25519`.
+/// `BT_RUNTIME_SIGNATURE_SCHEME_ED25519`.
 pub const SIGNATURE_SCHEME_ED25519: u8 = 0;
 
-/// `BITTENSOR_METAL_RUNTIME_SIGNATURE_SCHEME_SR25519`.
+/// `BT_RUNTIME_SIGNATURE_SCHEME_SR25519`.
 pub const SIGNATURE_SCHEME_SR25519: u8 = 1;
 
-/// `BITTENSOR_METAL_RUNTIME_SIGNATURE_SCHEME_ECDSA`.
+/// `BT_RUNTIME_SIGNATURE_SCHEME_ECDSA`.
 pub const SIGNATURE_SCHEME_ECDSA: u8 = 2;
 
 /// The account and the signature bytes of a signed extrinsic a caller lends.
@@ -108,11 +108,11 @@ impl<'call> IdentifiedExtensions<'call> for LentExtensions<'call> {
 ///
 /// # Safety
 ///
-/// `metadata`, when not null and aligned, is a handle `bittensor_metal_metadata_init` wrote,
+/// `metadata`, when not null and aligned, is a handle `bt_metadata_init` wrote,
 /// whose bytes are unchanged; `call`, `extension` and `implicit` lend readable bytes; `out`
 /// lends its bytes for writing; `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_runtime_signing_payload_encode(
+pub unsafe extern "C" fn bt_runtime_signing_payload_encode(
     metadata: Option<NonNull<Metadata>>,
     call: Slice,
     extension: Slice,
@@ -139,7 +139,7 @@ pub unsafe extern "C" fn bittensor_metal_runtime_signing_payload_encode(
 /// `payload` lends readable bytes; `out` lends its bytes for writing; `out_written`, when not
 /// null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_runtime_signing_message_encode(
+pub unsafe extern "C" fn bt_runtime_signing_message_encode(
     payload: Slice,
     output: MutSlice,
     out_written: Option<NonNull<usize>>,
@@ -152,9 +152,9 @@ pub unsafe extern "C" fn bittensor_metal_runtime_signing_message_encode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_signing_payload_encode`].
+/// As [`bt_runtime_signing_payload_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_runtime_transaction_signing_message_encode(
+pub unsafe extern "C" fn bt_runtime_transaction_signing_message_encode(
     metadata: Option<NonNull<Metadata>>,
     call: Slice,
     extension: Slice,
@@ -177,11 +177,11 @@ pub unsafe extern "C" fn bittensor_metal_runtime_transaction_signing_message_enc
 ///
 /// # Safety
 ///
-/// `metadata`, when not null and aligned, is a handle `bittensor_metal_metadata_init` wrote,
+/// `metadata`, when not null and aligned, is a handle `bt_metadata_init` wrote,
 /// whose bytes are unchanged; `call` lends readable bytes; `out` lends its bytes for writing;
 /// `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_runtime_bare_extrinsic_encode(
+pub unsafe extern "C" fn bt_runtime_bare_extrinsic_encode(
     metadata: Option<NonNull<Metadata>>,
     call: Slice,
     output: MutSlice,
@@ -195,16 +195,16 @@ pub unsafe extern "C" fn bittensor_metal_runtime_bare_extrinsic_encode(
 /// each taken from the value its identifier names.
 ///
 /// When an output is too small, nothing is written to either, both written lengths receive what
-/// the outputs need, and the status is `BITTENSOR_METAL_STATUS_OUTPUT_TOO_SMALL`.
+/// the outputs need, and the status is `BT_STATUS_OUTPUT_TOO_SMALL`.
 ///
 /// # Safety
 ///
-/// `metadata`, when not null and aligned, is a handle `bittensor_metal_metadata_init` wrote,
+/// `metadata`, when not null and aligned, is a handle `bt_metadata_init` wrote,
 /// whose bytes are unchanged; `values` and every slice of each value lend readable memory; the
 /// outputs lend their bytes for writing; the written lengths, when not null, are valid for a
 /// write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_runtime_transaction_extensions_encode(
+pub unsafe extern "C" fn bt_runtime_transaction_extensions_encode(
     metadata: Option<NonNull<Metadata>>,
     values: RuntimeTransactionExtensionSlice,
     output_extension: MutSlice,
@@ -246,11 +246,11 @@ const fn ecdsa_signature(bytes: &[u8; ecdsa::SIGNATURE_BYTES]) -> MultiSignature
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_signing_payload_encode`]; `transaction`, when not null and
+/// As [`bt_runtime_signing_payload_encode`]; `transaction`, when not null and
 /// aligned, is readable along with its slices; `account_id` and `signature`, when not null, are
 /// readable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_runtime_signed_extrinsic_ed25519_encode(
+pub unsafe extern "C" fn bt_runtime_signed_extrinsic_ed25519_encode(
     metadata: Option<NonNull<Metadata>>,
     transaction: Option<NonNull<RuntimeTransaction>>,
     account_id: Option<NonNull<AccountId32>>,
@@ -274,9 +274,9 @@ pub unsafe extern "C" fn bittensor_metal_runtime_signed_extrinsic_ed25519_encode
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_signed_extrinsic_ed25519_encode`].
+/// As [`bt_runtime_signed_extrinsic_ed25519_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_runtime_signed_extrinsic_sr25519_encode(
+pub unsafe extern "C" fn bt_runtime_signed_extrinsic_sr25519_encode(
     metadata: Option<NonNull<Metadata>>,
     transaction: Option<NonNull<RuntimeTransaction>>,
     account_id: Option<NonNull<AccountId32>>,
@@ -300,9 +300,9 @@ pub unsafe extern "C" fn bittensor_metal_runtime_signed_extrinsic_sr25519_encode
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_signed_extrinsic_ed25519_encode`].
+/// As [`bt_runtime_signed_extrinsic_ed25519_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_runtime_signed_extrinsic_ecdsa_encode(
+pub unsafe extern "C" fn bt_runtime_signed_extrinsic_ecdsa_encode(
     metadata: Option<NonNull<Metadata>>,
     transaction: Option<NonNull<RuntimeTransaction>>,
     account_id: Option<NonNull<AccountId32>>,
@@ -327,11 +327,11 @@ pub unsafe extern "C" fn bittensor_metal_runtime_signed_extrinsic_ecdsa_encode(
 ///
 /// # Safety
 ///
-/// `metadata`, when not null and aligned, is a handle `bittensor_metal_metadata_init` wrote,
+/// `metadata`, when not null and aligned, is a handle `bt_metadata_init` wrote,
 /// whose bytes are unchanged; `output_has_tag` and `output_tag`, when not null, are valid for
 /// writes of one byte.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_runtime_raw_address_tag(
+pub unsafe extern "C" fn bt_runtime_raw_address_tag(
     metadata: Option<NonNull<Metadata>>,
     output_has_tag: Option<NonNull<u8>>,
     output_tag: Option<NonNull<u8>>,
@@ -347,10 +347,10 @@ pub unsafe extern "C" fn bittensor_metal_runtime_raw_address_tag(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_signed_extrinsic_ed25519_encode`]; `raw_address` and `signature`
+/// As [`bt_runtime_signed_extrinsic_ed25519_encode`]; `raw_address` and `signature`
 /// lend readable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_runtime_signed_extrinsic_raw_encode(
+pub unsafe extern "C" fn bt_runtime_signed_extrinsic_raw_encode(
     metadata: Option<NonNull<Metadata>>,
     transaction: Option<NonNull<RuntimeTransaction>>,
     raw_address: Slice,
@@ -376,7 +376,7 @@ pub unsafe extern "C" fn bittensor_metal_runtime_signed_extrinsic_raw_encode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_signing_payload_encode`].
+/// As [`bt_runtime_signing_payload_encode`].
 unsafe fn payload_encode(
     metadata: Option<NonNull<Metadata>>,
     parts: &RuntimeTransaction,
@@ -420,7 +420,7 @@ unsafe fn payload_encode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_signing_message_encode`].
+/// As [`bt_runtime_signing_message_encode`].
 unsafe fn message_encode(
     payload: Slice,
     output: MutSlice,
@@ -460,7 +460,7 @@ unsafe fn message_encode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_transaction_signing_message_encode`].
+/// As [`bt_runtime_transaction_signing_message_encode`].
 unsafe fn transaction_message_encode(
     metadata: Option<NonNull<Metadata>>,
     parts: &RuntimeTransaction,
@@ -503,7 +503,7 @@ unsafe fn transaction_message_encode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_bare_extrinsic_encode`].
+/// As [`bt_runtime_bare_extrinsic_encode`].
 unsafe fn bare_encode(
     metadata: Option<NonNull<Metadata>>,
     call: Slice,
@@ -547,7 +547,7 @@ unsafe fn bare_encode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_transaction_extensions_encode`].
+/// As [`bt_runtime_transaction_extensions_encode`].
 unsafe fn extensions_encode(
     metadata: Option<NonNull<Metadata>>,
     values: RuntimeTransactionExtensionSlice,
@@ -653,7 +653,7 @@ unsafe fn lent_value<'call>(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_signed_extrinsic_ed25519_encode`], with a signature of `N`
+/// As [`bt_runtime_signed_extrinsic_ed25519_encode`], with a signature of `N`
 /// bytes.
 unsafe fn signed_encode<const N: usize>(
     metadata: Option<NonNull<Metadata>>,
@@ -721,11 +721,11 @@ unsafe fn signed_encode<const N: usize>(
     unsafe { crate::runtime::publish_length(written, length) }
 }
 
-/// [`bittensor_metal_runtime_raw_address_tag`] with `?`.
+/// [`bt_runtime_raw_address_tag`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_raw_address_tag`].
+/// As [`bt_runtime_raw_address_tag`].
 unsafe fn raw_address_tag(
     metadata: Option<NonNull<Metadata>>,
     output_has_tag: Option<NonNull<u8>>,
@@ -773,11 +773,11 @@ fn parse_multi_signature(signature_scheme: u8, bytes: &[u8]) -> Result<MultiSign
     }
 }
 
-/// [`bittensor_metal_runtime_signed_extrinsic_raw_encode`] with `?`.
+/// [`bt_runtime_signed_extrinsic_raw_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_signed_extrinsic_raw_encode`].
+/// As [`bt_runtime_signed_extrinsic_raw_encode`].
 unsafe fn signed_raw_encode(
     metadata: Option<NonNull<Metadata>>,
     transaction: Option<NonNull<RuntimeTransaction>>,

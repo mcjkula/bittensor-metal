@@ -2,7 +2,7 @@
 
 use core::ptr::NonNull;
 
-use runtime::extrinsic::era::{self, Era};
+use bittensor_runtime::era::{self, Era};
 
 use crate::admission;
 use crate::range::{Extent, Separated};
@@ -12,7 +12,7 @@ use crate::status::Status;
 /// Bytes of an encoded mortal era.
 const MORTAL_ERA_BYTES: usize = 2;
 
-/// The header's `BittensorMetalRuntimeEraInput`.
+/// The header's `BtRuntimeEraInput`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct RuntimeEraInput {
@@ -22,7 +22,7 @@ pub struct RuntimeEraInput {
     pub current: u64,
 }
 
-/// The header's `BittensorMetalRuntimeEraBirth`.
+/// The header's `BtRuntimeEraBirth`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct RuntimeEraBirth {
@@ -32,7 +32,7 @@ pub struct RuntimeEraBirth {
     pub period: u64,
 }
 
-/// The header's `BittensorMetalRuntimeEra`.
+/// The header's `BtRuntimeEra`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct RuntimeEra {
@@ -42,13 +42,13 @@ pub struct RuntimeEra {
     pub phase: u64,
 }
 
-/// The header's `BittensorMetalRuntimeOptionalEra`; absent is the immortal era.
+/// The header's `BtRuntimeOptionalEra`; absent is the immortal era.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct RuntimeOptionalEra {
     /// The mortal era, zero when absent.
     pub value: RuntimeEra,
-    /// `BITTENSOR_METAL_TRUE` for a mortal era.
+    /// `BT_BOOL_TRUE` for a mortal era.
     pub present: u8,
     /// The bytes up to the carrier's alignment, kept zero.
     pub tail: [u8; OPTIONAL_ERA_TAIL],
@@ -73,7 +73,7 @@ const _: () = assert!(
 /// `input`, when not null and aligned, is readable; `out_birth`, when not null and aligned, is
 /// valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_runtime_extrinsic_era_derive(
+pub unsafe extern "C" fn bt_runtime_extrinsic_era_derive(
     input: Option<NonNull<RuntimeEraInput>>,
     out_birth: Option<NonNull<RuntimeEraBirth>>,
 ) -> Status {
@@ -88,7 +88,7 @@ pub unsafe extern "C" fn bittensor_metal_runtime_extrinsic_era_derive(
 /// `input`, when not null and aligned, is readable; `out`, when not null, is valid for a write
 /// of two bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_runtime_extrinsic_era_mortal_encode(
+pub unsafe extern "C" fn bt_runtime_extrinsic_era_mortal_encode(
     input: Option<NonNull<RuntimeEraInput>>,
     output: Option<NonNull<[u8; MORTAL_ERA_BYTES]>>,
 ) -> Status {
@@ -103,7 +103,7 @@ pub unsafe extern "C" fn bittensor_metal_runtime_extrinsic_era_mortal_encode(
 /// `encoded` lends readable bytes; `out_era`, when not null and aligned, and `out_consumed`,
 /// when not null, are valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_runtime_extrinsic_era_decode(
+pub unsafe extern "C" fn bt_runtime_extrinsic_era_decode(
     encoded: Slice,
     out_era: Option<NonNull<RuntimeOptionalEra>>,
     out_consumed: Option<NonNull<usize>>,
@@ -116,7 +116,7 @@ pub unsafe extern "C" fn bittensor_metal_runtime_extrinsic_era_decode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_extrinsic_era_derive`].
+/// As [`bt_runtime_extrinsic_era_derive`].
 unsafe fn era_derive(
     input: Option<NonNull<RuntimeEraInput>>,
     out_birth: Option<NonNull<RuntimeEraBirth>>,
@@ -137,7 +137,7 @@ unsafe fn era_derive(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_extrinsic_era_mortal_encode`].
+/// As [`bt_runtime_extrinsic_era_mortal_encode`].
 unsafe fn era_mortal_encode(
     input: Option<NonNull<RuntimeEraInput>>,
     output: Option<NonNull<[u8; MORTAL_ERA_BYTES]>>,
@@ -156,7 +156,7 @@ unsafe fn era_mortal_encode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_extrinsic_era_decode`].
+/// As [`bt_runtime_extrinsic_era_decode`].
 unsafe fn era_decode(
     encoded: Slice,
     out_era: Option<NonNull<RuntimeOptionalEra>>,

@@ -3,8 +3,8 @@
 
 use core::ptr::NonNull;
 
-use rpc::json::reader::ParseError;
-use rpc::response::results::{self, DispatchClass};
+use bittensor_rpc::json::reader::ParseError;
+use bittensor_rpc::response::results::{self, BytesDecodeError, DispatchClass};
 
 use crate::admission;
 use crate::crypto::ecdsa::H256;
@@ -20,7 +20,7 @@ pub const DISPATCH_CLASS_OPERATIONAL: u8 = 1;
 /// `class_` of a mandatory dispatch.
 pub const DISPATCH_CLASS_MANDATORY: u8 = 2;
 
-/// The extent of an optional storage value (`BittensorMetalRpcOptionalStorageValueExtent`).
+/// The extent of an optional storage value (`BtRpcOptionalStorageValueExtent`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct OptionalStorageValueExtent {
@@ -30,7 +30,7 @@ pub struct OptionalStorageValueExtent {
     pub present: u8,
 }
 
-/// A hash and whether it is present (`BittensorMetalOptionalH256`).
+/// A hash and whether it is present (`BtOptionalH256`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct OptionalH256 {
@@ -40,7 +40,7 @@ pub struct OptionalH256 {
     pub present: u8,
 }
 
-/// The `system_properties` result (`BittensorMetalRpcSystemProperties`).
+/// The `system_properties` result (`BtRpcSystemProperties`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct SystemProperties {
@@ -54,7 +54,7 @@ pub struct SystemProperties {
     pub ss58_format_present: u8,
 }
 
-/// The `payment_queryInfo` result (`BittensorMetalRpcRuntimeDispatch`).
+/// The `payment_queryInfo` result (`BtRpcRuntimeDispatch`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct RuntimeDispatch {
@@ -68,7 +68,7 @@ pub struct RuntimeDispatch {
     pub partial_fee: U128,
 }
 
-/// The `state_getRuntimeVersion` result (`BittensorMetalRpcRuntimeVersion`).
+/// The `state_getRuntimeVersion` result (`BtRpcRuntimeVersion`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct RuntimeVersion {
@@ -102,7 +102,7 @@ const _: () = assert!(
 );
 
 /// A decoder of hex data into an output that holds it.
-pub(crate) type VariableHex = fn(&[u8], Option<&mut [u8]>) -> Result<usize, ParseError>;
+pub(crate) type VariableHex = fn(&[u8], &mut [u8]) -> Result<usize, BytesDecodeError>;
 
 /// A decoder of one hash.
 pub(crate) type FixedHash = fn(&[u8]) -> Result<[u8; results::HASH_BYTES], ParseError>;
@@ -115,7 +115,7 @@ pub(crate) type FixedHash = fn(&[u8]) -> Result<[u8; results::HASH_BYTES], Parse
 /// `json` describes readable caller memory; `out` describes writable caller memory;
 /// `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_state_call_result_decode(
+pub unsafe extern "C" fn bt_rpc_state_call_result_decode(
     json: Slice,
     output: MutSlice,
     out_written: Option<NonNull<usize>>,
@@ -132,9 +132,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_state_call_result_decode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_state_call_result_decode`].
+/// As [`bt_rpc_state_call_result_decode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_metadata_at_version_result_decode(
+pub unsafe extern "C" fn bt_rpc_metadata_at_version_result_decode(
     json: Slice,
     output: MutSlice,
     out_written: Option<NonNull<usize>>,
@@ -153,7 +153,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_metadata_at_version_result_decode(
 /// `json` describes readable caller memory; `out` describes writable caller memory;
 /// `out_result`, when not null and aligned, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_state_get_storage_result_decode(
+pub unsafe extern "C" fn bt_rpc_state_get_storage_result_decode(
     json: Slice,
     output: MutSlice,
     out_result: Option<NonNull<OptionalStorageValueExtent>>,
@@ -168,7 +168,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_state_get_storage_result_decode(
 ///
 /// `json` describes readable caller memory; `out_hash`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_author_submit_extrinsic_result_decode(
+pub unsafe extern "C" fn bt_rpc_author_submit_extrinsic_result_decode(
     json: Slice,
     out_hash: Option<NonNull<H256>>,
 ) -> Status {
@@ -182,9 +182,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_author_submit_extrinsic_result_deco
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_author_submit_extrinsic_result_decode`].
+/// As [`bt_rpc_author_submit_extrinsic_result_decode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_chain_get_finalized_head_result_decode(
+pub unsafe extern "C" fn bt_rpc_chain_get_finalized_head_result_decode(
     json: Slice,
     out_hash: Option<NonNull<H256>>,
 ) -> Status {
@@ -201,7 +201,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_chain_get_finalized_head_result_dec
 /// `json` describes readable caller memory that stays unchanged while the id is used;
 /// `out_subscription`, when not null and aligned, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_author_submit_and_watch_extrinsic_result_decode(
+pub unsafe extern "C" fn bt_rpc_author_submit_and_watch_extrinsic_result_decode(
     json: Slice,
     out_subscription: Option<NonNull<Slice>>,
 ) -> Status {
@@ -213,9 +213,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_author_submit_and_watch_extrinsic_r
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_author_submit_and_watch_extrinsic_result_decode`].
+/// As [`bt_rpc_author_submit_and_watch_extrinsic_result_decode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_chain_subscribe_finalized_heads_result_decode(
+pub unsafe extern "C" fn bt_rpc_chain_subscribe_finalized_heads_result_decode(
     json: Slice,
     out_subscription: Option<NonNull<Slice>>,
 ) -> Status {
@@ -229,7 +229,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_chain_subscribe_finalized_heads_res
 ///
 /// `json` describes readable caller memory; `out_removed`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_author_unwatch_extrinsic_result_decode(
+pub unsafe extern "C" fn bt_rpc_author_unwatch_extrinsic_result_decode(
     json: Slice,
     out_removed: Option<NonNull<u8>>,
 ) -> Status {
@@ -242,9 +242,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_author_unwatch_extrinsic_result_dec
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_author_unwatch_extrinsic_result_decode`].
+/// As [`bt_rpc_author_unwatch_extrinsic_result_decode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_chain_unsubscribe_finalized_heads_result_decode(
+pub unsafe extern "C" fn bt_rpc_chain_unsubscribe_finalized_heads_result_decode(
     json: Slice,
     out_removed: Option<NonNull<u8>>,
 ) -> Status {
@@ -258,7 +258,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_chain_unsubscribe_finalized_heads_r
 ///
 /// `json` describes readable caller memory; `out_index`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_system_account_next_index_result_decode(
+pub unsafe extern "C" fn bt_rpc_system_account_next_index_result_decode(
     json: Slice,
     out_index: Option<NonNull<u64>>,
 ) -> Status {
@@ -272,7 +272,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_system_account_next_index_result_de
 ///
 /// `json` describes readable caller memory; `out_result`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_chain_get_block_hash_result_decode(
+pub unsafe extern "C" fn bt_rpc_chain_get_block_hash_result_decode(
     json: Slice,
     out_result: Option<NonNull<OptionalH256>>,
 ) -> Status {
@@ -287,7 +287,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_chain_get_block_hash_result_decode(
 /// `json` describes readable caller memory; `out_info`, when not null and aligned, is valid for
 /// a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_payment_query_info_result_decode(
+pub unsafe extern "C" fn bt_rpc_payment_query_info_result_decode(
     json: Slice,
     out_info: Option<NonNull<RuntimeDispatch>>,
 ) -> Status {
@@ -303,7 +303,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_payment_query_info_result_decode(
 /// `json` describes readable caller memory that stays unchanged while the lent parts are used;
 /// `out_version`, when not null and aligned, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_state_get_runtime_version_result_decode(
+pub unsafe extern "C" fn bt_rpc_state_get_runtime_version_result_decode(
     json: Slice,
     out_version: Option<NonNull<RuntimeVersion>>,
 ) -> Status {
@@ -319,7 +319,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_state_get_runtime_version_result_de
 /// `json` describes readable caller memory that stays unchanged while the symbol is used;
 /// `out_properties`, when not null and aligned, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_system_properties_result_decode(
+pub unsafe extern "C" fn bt_rpc_system_properties_result_decode(
     json: Slice,
     out_properties: Option<NonNull<SystemProperties>>,
 ) -> Status {
@@ -336,11 +336,19 @@ const fn class_value(class: DispatchClass) -> u8 {
     }
 }
 
+/// The status of a variable-length hex result that does not decode.
+const fn bytes_status(failure: BytesDecodeError) -> Status {
+    match failure {
+        BytesDecodeError::MalformedJson(parse) => crate::rpc::result_status(parse),
+        BytesDecodeError::OutputTooSmall { required: _ } => Status::OutputTooSmall,
+    }
+}
+
 /// Decodes a variable-length hex result into `out` and writes its length.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_state_call_result_decode`].
+/// As [`bt_rpc_state_call_result_decode`].
 pub(crate) unsafe fn variable_hex(
     decoder: VariableHex,
     json: Slice,
@@ -352,7 +360,13 @@ pub(crate) unsafe fn variable_hex(
     let written = admission::admitted(out_written)?;
     // SAFETY: the caller lends `json` for the call.
     let text = unsafe { admission::input(json) }?;
-    let needed = decoder(text, None).map_err(crate::rpc::result_status)?;
+    let needed = match decoder(text, &mut []) {
+        Ok(len) => len,
+        Err(BytesDecodeError::OutputTooSmall { required }) => required,
+        Err(BytesDecodeError::MalformedJson(parse)) => {
+            return Err(crate::rpc::result_status(parse));
+        }
+    };
     if needed > output.len {
         // SAFETY: the out-parameter is admitted and separated from the other buffers.
         unsafe { admission::put(written, needed) };
@@ -362,7 +376,7 @@ pub(crate) unsafe fn variable_hex(
         // SAFETY: the caller lends `out` exclusively, separated from the input, and it holds
         // `needed` bytes.
         let bytes = unsafe { admission::output_zeroed(output, needed, separated) }?;
-        let _: usize = decoder(text, Some(bytes)).map_err(crate::rpc::result_status)?;
+        let _: usize = decoder(text, bytes).map_err(bytes_status)?;
     }
     // SAFETY: the out-parameter is admitted and separated from the other buffers.
     unsafe { admission::put(written, needed) };
@@ -373,7 +387,7 @@ pub(crate) unsafe fn variable_hex(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_author_submit_extrinsic_result_decode`].
+/// As [`bt_rpc_author_submit_extrinsic_result_decode`].
 pub(crate) unsafe fn fixed_hash(
     decoder: FixedHash,
     json: Slice,
@@ -389,11 +403,11 @@ pub(crate) unsafe fn fixed_hash(
     Ok(())
 }
 
-/// [`bittensor_metal_rpc_state_get_storage_result_decode`] with `?`.
+/// [`bt_rpc_state_get_storage_result_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_state_get_storage_result_decode`].
+/// As [`bt_rpc_state_get_storage_result_decode`].
 unsafe fn storage(
     json: Slice,
     output: MutSlice,
@@ -404,10 +418,17 @@ unsafe fn storage(
     let result = slice::aligned(out_result).map_err(Status::pointer)?;
     // SAFETY: the caller lends `json` for the call.
     let text = unsafe { admission::input(json) }?;
-    let decoded = results::decode_state_get_storage_result(text, None);
-    let extent = match decoded.map_err(crate::rpc::result_status)? {
-        Some(needed) => OptionalStorageValueExtent { byte_count: needed, present: u8::from(true) },
-        None => OptionalStorageValueExtent { byte_count: 0, present: u8::from(false) },
+    let extent = match results::decode_state_get_storage_result(text, &mut []) {
+        Ok(Some(needed)) => {
+            OptionalStorageValueExtent { byte_count: needed, present: u8::from(true) }
+        }
+        Ok(None) => OptionalStorageValueExtent { byte_count: 0, present: u8::from(false) },
+        Err(BytesDecodeError::OutputTooSmall { required }) => {
+            OptionalStorageValueExtent { byte_count: required, present: u8::from(true) }
+        }
+        Err(BytesDecodeError::MalformedJson(parse)) => {
+            return Err(crate::rpc::result_status(parse));
+        }
     };
     if extent.byte_count > output.len {
         // SAFETY: the out-parameter is admitted and separated from the other buffers.
@@ -418,8 +439,8 @@ unsafe fn storage(
         // SAFETY: the caller lends `out` exclusively, separated from the input, and it holds
         // `extent.byte_count` bytes.
         let bytes = unsafe { admission::output_zeroed(output, extent.byte_count, separated) }?;
-        let _: Option<usize> = results::decode_state_get_storage_result(text, Some(bytes))
-            .map_err(crate::rpc::result_status)?;
+        let _: Option<usize> =
+            results::decode_state_get_storage_result(text, bytes).map_err(bytes_status)?;
     }
     // SAFETY: the out-parameter is admitted and separated from the other buffers.
     unsafe { admission::put(result, extent) };
@@ -430,7 +451,7 @@ unsafe fn storage(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_author_submit_and_watch_extrinsic_result_decode`].
+/// As [`bt_rpc_author_submit_and_watch_extrinsic_result_decode`].
 unsafe fn subscription(
     json: Slice,
     out_subscription: Option<NonNull<Slice>>,
@@ -449,7 +470,7 @@ unsafe fn subscription(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_author_unwatch_extrinsic_result_decode`].
+/// As [`bt_rpc_author_unwatch_extrinsic_result_decode`].
 unsafe fn boolean(json: Slice, out_value: Option<NonNull<u8>>) -> Result<(), Status> {
     let _: Separated = admission::separate([Extent::pointee(out_value)], [json.extent()])?;
     let output = admission::admitted(out_value)?;
@@ -461,11 +482,11 @@ unsafe fn boolean(json: Slice, out_value: Option<NonNull<u8>>) -> Result<(), Sta
     Ok(())
 }
 
-/// [`bittensor_metal_rpc_system_account_next_index_result_decode`] with `?`.
+/// [`bt_rpc_system_account_next_index_result_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_system_account_next_index_result_decode`].
+/// As [`bt_rpc_system_account_next_index_result_decode`].
 unsafe fn next_index(json: Slice, out_index: Option<NonNull<u64>>) -> Result<(), Status> {
     let _: Separated = admission::separate([Extent::pointee(out_index)], [json.extent()])?;
     let output = admission::admitted(out_index)?;
@@ -478,11 +499,11 @@ unsafe fn next_index(json: Slice, out_index: Option<NonNull<u64>>) -> Result<(),
     Ok(())
 }
 
-/// [`bittensor_metal_rpc_chain_get_block_hash_result_decode`] with `?`.
+/// [`bt_rpc_chain_get_block_hash_result_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_chain_get_block_hash_result_decode`].
+/// As [`bt_rpc_chain_get_block_hash_result_decode`].
 unsafe fn block_hash(json: Slice, out_result: Option<NonNull<OptionalH256>>) -> Result<(), Status> {
     let _: Separated = admission::separate([Extent::pointee(out_result)], [json.extent()])?;
     let output = admission::admitted(out_result)?;
@@ -502,11 +523,11 @@ unsafe fn block_hash(json: Slice, out_result: Option<NonNull<OptionalH256>>) -> 
     Ok(())
 }
 
-/// [`bittensor_metal_rpc_payment_query_info_result_decode`] with `?`.
+/// [`bt_rpc_payment_query_info_result_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_payment_query_info_result_decode`].
+/// As [`bt_rpc_payment_query_info_result_decode`].
 unsafe fn payment_query_info(
     json: Slice,
     out_info: Option<NonNull<RuntimeDispatch>>,
@@ -528,11 +549,11 @@ unsafe fn payment_query_info(
     Ok(())
 }
 
-/// [`bittensor_metal_rpc_state_get_runtime_version_result_decode`] with `?`.
+/// [`bt_rpc_state_get_runtime_version_result_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_state_get_runtime_version_result_decode`].
+/// As [`bt_rpc_state_get_runtime_version_result_decode`].
 unsafe fn runtime_version(
     json: Slice,
     out_version: Option<NonNull<RuntimeVersion>>,
@@ -559,11 +580,11 @@ unsafe fn runtime_version(
     Ok(())
 }
 
-/// [`bittensor_metal_rpc_system_properties_result_decode`] with `?`.
+/// [`bt_rpc_system_properties_result_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_system_properties_result_decode`].
+/// As [`bt_rpc_system_properties_result_decode`].
 unsafe fn system_properties(
     json: Slice,
     out_properties: Option<NonNull<SystemProperties>>,

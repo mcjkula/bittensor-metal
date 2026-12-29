@@ -2,16 +2,18 @@
 
 use core::ptr::NonNull;
 
-use c::crypto::account_ids::{AccountId32, AccountId32Slice};
-use c::crypto::ecdsa::H256;
-use c::evm::{H160, H160Slice, H256Slice, SizeSlice};
-use c::metadata::node::{CursorNode, CursorNodeMutSlice};
-use c::rpc::sequences::{H256MutSlice, StorageChange, StorageChangeMutSlice};
-use c::runtime::construction::{RuntimeTransactionExtension, RuntimeTransactionExtensionSlice};
-use c::scale::sequences;
-use c::slice::{MutSlice, Scratch, SizeMutSlice, Slice, SliceSlice};
-use c::timelock::weights::{UidMutSlice, UidSlice, WeightMutSlice, WeightSlice};
-use weight_types::{Uid, Weight};
+use bittensor_c::crypto::account_ids::{AccountId32, AccountId32Slice};
+use bittensor_c::crypto::ecdsa::H256;
+use bittensor_c::evm::{H160, H160Slice, H256Slice, SizeSlice};
+use bittensor_c::metadata::node::{CursorNode, CursorNodeMutSlice};
+use bittensor_c::rpc::sequences::{H256MutSlice, StorageChange, StorageChangeMutSlice};
+use bittensor_c::runtime::construction::{
+    RuntimeTransactionExtension, RuntimeTransactionExtensionSlice,
+};
+use bittensor_c::scale::sequences;
+use bittensor_c::slice::{MutSlice, Scratch, SizeMutSlice, Slice, SliceSlice};
+use bittensor_c::timelock::weights::{UidMutSlice, UidSlice, WeightMutSlice, WeightSlice};
+use bittensor_weights::{Uid, Weight};
 
 use crate::support::{self, Parameter};
 
@@ -177,14 +179,14 @@ sequence_slice_parameters! {
     sequences::U16Slice, sequences::U16MutSlice, u16;
     sequences::U32Slice, sequences::U32MutSlice, u32;
     sequences::U64Slice, sequences::U64MutSlice, u64;
-    sequences::U128Slice, sequences::U128MutSlice, c::scale::U128;
-    sequences::U256Slice, sequences::U256MutSlice, c::scale::U256;
+    sequences::U128Slice, sequences::U128MutSlice, bittensor_c::scale::U128;
+    sequences::U256Slice, sequences::U256MutSlice, bittensor_c::scale::U256;
     sequences::I8Slice, sequences::I8MutSlice, i8;
     sequences::I16Slice, sequences::I16MutSlice, i16;
     sequences::I32Slice, sequences::I32MutSlice, i32;
     sequences::I64Slice, sequences::I64MutSlice, i64;
-    sequences::I128Slice, sequences::I128MutSlice, c::scale::I128;
-    sequences::I256Slice, sequences::I256MutSlice, c::scale::I256;
+    sequences::I128Slice, sequences::I128MutSlice, bittensor_c::scale::I128;
+    sequences::I256Slice, sequences::I256MutSlice, bittensor_c::scale::I256;
 }
 
 impl Parameter for H160Slice {

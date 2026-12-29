@@ -14,15 +14,15 @@ use core::mem::offset_of;
 use core::ptr::{self, NonNull};
 use core::slice;
 
-use crypto::{hash, ss58};
-use metadata::proof::transaction::Transaction;
-use metadata::proof::verified::Verified;
-use metadata::proof::verify::LeafView;
-use metadata::registry;
-use runtime::extrinsic::encoding::SignedEncoding;
-use runtime::extrinsic::message::Payload;
-use subtensor::call_preimage::{self, Relation};
-use subtensor::signing_transaction::MortalHeader;
+use bittensor_crypto::{hash, ss58};
+use bittensor_metadata::proof::transaction::Transaction;
+use bittensor_metadata::proof::verified::Verified;
+use bittensor_metadata::proof::verify::LeafView;
+use bittensor_metadata::registry;
+use bittensor_runtime::encoding::SignedEncoding;
+use bittensor_runtime::message::Payload;
+use bittensor_subtensor::call_preimage::{self, Relation};
+use bittensor_subtensor::signing_transaction::MortalHeader;
 
 use crate::admission;
 use crate::crypto::account_ids::AccountId32;
@@ -46,7 +46,7 @@ pub(crate) mod status;
 mod view;
 
 /// Alignment of a signing transaction workspace and of nonempty proof scratch, as the header's
-/// Alignment returned by `bittensor_metal_subtensor_signing_transaction_workspace_align`.
+/// Alignment returned by `bt_subtensor_signing_transaction_workspace_align`.
 pub const SIGNING_TRANSACTION_WORKSPACE_ALIGNMENT: usize = align_of::<u64>();
 
 /// Bytes the handle takes at the start of a workspace, rounded up to the workspace alignment.
@@ -76,7 +76,7 @@ const IMMORTAL: u8 = 0;
 /// The mortality byte of a mortal transaction.
 const MORTAL: u8 = 1;
 
-/// `BITTENSOR_METAL_SUBTENSOR_SIGNING_TRANSACTION_MORTALITY_MORTAL`.
+/// `BT_SUBTENSOR_SIGNING_TRANSACTION_MORTALITY_MORTAL`.
 const MORTALITY_MORTAL: u8 = 1;
 
 /// The handle's flag while no Shield transaction holds it.
@@ -97,7 +97,7 @@ const HANDLE_TAIL: usize =
 /// Bytes between a mortality view's kind and its mortal fields, kept zero.
 const VIEW_GAP: usize = align_of::<u64>() - size_of::<u8>();
 
-/// The header's `BittensorMetalSubtensorSigningTransaction`, which C knows only by its address.
+/// The header's `BtSubtensorSigningTransaction`, which C knows only by its address.
 #[derive(Debug)]
 #[repr(C)]
 pub struct SigningTransaction {
@@ -105,7 +105,7 @@ pub struct SigningTransaction {
     opaque: [u8; 0],
 }
 
-/// The header's `BittensorMetalSubtensorSigningTransactionMeasurement`.
+/// The header's `BtSubtensorSigningTransactionMeasurement`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct SigningTransactionMeasurement {
@@ -121,7 +121,7 @@ pub struct SigningTransactionMeasurement {
     pub signed_extrinsic_ecdsa: usize,
 }
 
-/// The header's `BittensorMetalSubtensorCallPreimageInput`: a proof value envelope and the
+/// The header's `BtSubtensorCallPreimageInput`: a proof value envelope and the
 /// call it proves.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
@@ -132,7 +132,7 @@ pub struct CallPreimageInput {
     pub call: Slice,
 }
 
-/// The header's `BittensorMetalSubtensorCallPreimageInputSlice`.
+/// The header's `BtSubtensorCallPreimageInputSlice`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct CallPreimageInputSlice {
@@ -142,7 +142,7 @@ pub struct CallPreimageInputSlice {
     pub len: usize,
 }
 
-/// The mortal fields of `BittensorMetalSubtensorSigningTransactionMortalityView`.
+/// The mortal fields of `BtSubtensorSigningTransactionMortalityView`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct MortalView {
@@ -166,11 +166,11 @@ pub struct MortalView {
     pub death_exclusive: u64,
 }
 
-/// The header's `BittensorMetalSubtensorSigningTransactionMortalityView`.
+/// The header's `BtSubtensorSigningTransactionMortalityView`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct MortalityView {
-    /// `BITTENSOR_METAL_SUBTENSOR_SIGNING_TRANSACTION_MORTALITY_*`.
+    /// `BT_SUBTENSOR_SIGNING_TRANSACTION_MORTALITY_*`.
     pub kind: u8,
     /// Zero.
     pub gap: [u8; VIEW_GAP],
@@ -373,26 +373,12 @@ impl AdmittedSigning {
         Ok(unsafe { handle::AdmittedProofValueCursor::from_verified(value) })
     }
 
-    /// Checks the records and separates `writable` from every range the transaction retains.
-    ///
-    /// # Safety
-    ///
-    /// The workspace stays readable.
-    #[inline]
-    pub(crate) unsafe fn separate_from<const WRITABLE: usize>(
-        &self,
-        writable: [Extent; WRITABLE],
-    ) -> Result<Separated, Status> {
-        // SAFETY: the caller's guarantee passes on.
-        unsafe { self.separate_from_slices(&writable, None) }
-    }
-
     /// Checks the records and separates `writable` slices from every range the transaction
     /// retains, reusing `already_validated` when the caller validated `writable` before locating.
     ///
     /// # Safety
     ///
-    /// As [`Self::separate_from`].
+    /// The workspace stays readable.
     // reason: one slice implementation checks all 7 retained extents in a single pass per
     // writable buffer and keeps preimage separation out of line on Cortex-M33 (PR1/PR2/PR3).
     #[inline(never)]
@@ -650,7 +636,7 @@ impl AdmittedSigning {
     ///
     /// # Safety
     ///
-    /// As [`Self::separate_from`].
+    /// As [`Self::separate_from_slices`].
     // reason: keeps preimage admission and `[Extent; 3]` out of `separate_from_slices`'s stack
     // frame on calls without preimages (Cortex-M33 PR2).
     #[inline(never)]
@@ -720,7 +706,7 @@ impl AdmittedSigning {
     }
 }
 
-/// The header's `BittensorMetalSubtensorSigningTransactionInput`.
+/// The header's `BtSubtensorSigningTransactionInput`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct SigningTransactionInput {
@@ -741,7 +727,7 @@ const _: () = assert!(
             + size_of::<SliceSlice>()
             + size_of::<CallPreimageInputSlice>()
         && align_of::<SigningTransactionInput>() == align_of::<usize>(),
-    "BittensorMetalSubtensorSigningTransactionInput layout",
+    "BtSubtensorSigningTransactionInput layout",
 );
 
 /// The buffers an init call writes.
@@ -769,8 +755,8 @@ struct RetainedPreimage {
 
 /// Returns the workspace alignment of a signing transaction.
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_subtensor_signing_transaction_workspace_align() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_subtensor_signing_transaction_workspace_align() -> usize {
     SIGNING_TRANSACTION_WORKSPACE_ALIGNMENT
 }
 
@@ -782,16 +768,16 @@ pub const extern "C" fn bittensor_metal_subtensor_signing_transaction_workspace_
 ///
 /// When `out_signing_transaction` is null, or the workspace is too small, only
 /// `out_measurement` is written and the status is
-/// `BITTENSOR_METAL_STATUS_INSUFFICIENT_WORKSPACE`.
+/// `BT_STATUS_INSUFFICIENT_WORKSPACE`.
 ///
 /// # Safety
 ///
 /// `transaction`, when not null and aligned, addresses a workspace that
-/// `bittensor_metal_metadata_proof_transaction_init` filled; `input`, when not null and aligned,
+/// `bt_metadata_proof_transaction_init` filled; `input`, when not null and aligned,
 /// is readable along with every slice it describes; `proof_scratch` and `workspace` describe
 /// writable bytes; the out-parameters, when not null, are valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_init(
+pub unsafe extern "C" fn bt_subtensor_signing_transaction_init(
     transaction: Option<NonNull<ProofTransaction>>,
     input: Option<NonNull<SigningTransactionInput>>,
     proof_scratch: Scratch,
@@ -822,7 +808,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_init(
 /// wrote, whose buffers are unchanged; `out_mortality`, when not null and aligned, is valid for
 /// a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_mortality_view(
+pub unsafe extern "C" fn bt_subtensor_signing_transaction_mortality_view(
     transaction: Option<NonNull<SigningTransaction>>,
     out_mortality: Option<NonNull<MortalityView>>,
 ) -> Status {
@@ -834,10 +820,10 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_mortality
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_signing_transaction_mortality_view`]; `out_account`, when not
+/// As [`bt_subtensor_signing_transaction_mortality_view`]; `out_account`, when not
 /// null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_account(
+pub unsafe extern "C" fn bt_subtensor_signing_transaction_account(
     transaction: Option<NonNull<SigningTransaction>>,
     out_account: Option<NonNull<AccountId32>>,
 ) -> Status {
@@ -850,10 +836,10 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_account(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_signing_transaction_mortality_view`]; `out` describes writable
+/// As [`bt_subtensor_signing_transaction_mortality_view`]; `out` describes writable
 /// bytes; `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_signing_message_encode(
+pub unsafe extern "C" fn bt_subtensor_signing_transaction_signing_message_encode(
     transaction: Option<NonNull<SigningTransaction>>,
     output: MutSlice,
     out_written: Option<NonNull<usize>>,
@@ -869,10 +855,10 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_signing_m
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_signing_transaction_signing_message_encode`]; `signature`, when
+/// As [`bt_subtensor_signing_transaction_signing_message_encode`]; `signature`, when
 /// not null, is readable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_signed_extrinsic_ed25519_in_place_encode(
+pub unsafe extern "C" fn bt_subtensor_signing_transaction_signed_extrinsic_ed25519_in_place_encode(
     transaction: Option<NonNull<SigningTransaction>>,
     signature: Option<NonNull<Ed25519Signature>>,
     output: MutSlice,
@@ -884,14 +870,14 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_signed_ex
     })
 }
 
-/// As [`bittensor_metal_subtensor_signing_transaction_signed_extrinsic_ed25519_in_place_encode`],
+/// As [`bt_subtensor_signing_transaction_signed_extrinsic_ed25519_in_place_encode`],
 /// for an sr25519 signature.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_signing_transaction_signed_extrinsic_ed25519_in_place_encode`].
+/// As [`bt_subtensor_signing_transaction_signed_extrinsic_ed25519_in_place_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_signed_extrinsic_sr25519_in_place_encode(
+pub unsafe extern "C" fn bt_subtensor_signing_transaction_signed_extrinsic_sr25519_in_place_encode(
     transaction: Option<NonNull<SigningTransaction>>,
     signature: Option<NonNull<Sr25519Signature>>,
     output: MutSlice,
@@ -903,14 +889,14 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_signed_ex
     })
 }
 
-/// As [`bittensor_metal_subtensor_signing_transaction_signed_extrinsic_ed25519_in_place_encode`],
+/// As [`bt_subtensor_signing_transaction_signed_extrinsic_ed25519_in_place_encode`],
 /// for a recoverable ECDSA signature.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_signing_transaction_signed_extrinsic_ed25519_in_place_encode`].
+/// As [`bt_subtensor_signing_transaction_signed_extrinsic_ed25519_in_place_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_signed_extrinsic_ecdsa_in_place_encode(
+pub unsafe extern "C" fn bt_subtensor_signing_transaction_signed_extrinsic_ecdsa_in_place_encode(
     transaction: Option<NonNull<SigningTransaction>>,
     signature: Option<NonNull<EcdsaSignature>>,
     output: MutSlice,

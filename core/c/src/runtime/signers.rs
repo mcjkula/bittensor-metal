@@ -3,12 +3,12 @@
 
 use core::ptr::NonNull;
 
-use crypto::ed25519::{self, Seed};
-use crypto::secp256k1::{PrivateKey, ecdsa};
-use crypto::sr25519::{self, Keypair};
-use crypto::ss58;
-use runtime::extrinsic::message::Payload;
-use runtime::extrinsic::sign::{self, SignError};
+use bittensor_crypto::ed25519::{self, Seed};
+use bittensor_crypto::secp256k1::{PrivateKey, ecdsa};
+use bittensor_crypto::sr25519::{self, Keypair};
+use bittensor_crypto::ss58;
+use bittensor_runtime::message::Payload;
+use bittensor_runtime::sign::{self, SignError};
 
 use crate::admission;
 use crate::crypto::ecdsa::EcdsaPrivateKey;
@@ -88,9 +88,9 @@ pub fn ecdsa_identity(
 /// As [the payload export][payload]; `seed`, when not null, is readable and unchanged for
 /// the call.
 ///
-/// [payload]: super::construction::bittensor_metal_runtime_signing_payload_encode
+/// [payload]: super::construction::bt_runtime_signing_payload_encode
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_runtime_extrinsic_ed25519_sign(
+pub unsafe extern "C" fn bt_runtime_extrinsic_ed25519_sign(
     metadata: Option<NonNull<Metadata>>,
     call: Slice,
     extension: Slice,
@@ -119,9 +119,9 @@ pub unsafe extern "C" fn bittensor_metal_runtime_extrinsic_ed25519_sign(
 /// with its slices; `keypair` and `entropy`, when not null, are readable and unchanged for the
 /// call.
 ///
-/// [payload]: super::construction::bittensor_metal_runtime_signing_payload_encode
+/// [payload]: super::construction::bt_runtime_signing_payload_encode
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_runtime_extrinsic_sr25519_sign(
+pub unsafe extern "C" fn bt_runtime_extrinsic_sr25519_sign(
     metadata: Option<NonNull<Metadata>>,
     transaction: Option<NonNull<RuntimeTransaction>>,
     keypair: Option<NonNull<Sr25519Keypair>>,
@@ -148,9 +148,9 @@ pub unsafe extern "C" fn bittensor_metal_runtime_extrinsic_sr25519_sign(
 /// As [the payload export][payload]; `private_key`, when not null, is readable and
 /// unchanged for the call.
 ///
-/// [payload]: super::construction::bittensor_metal_runtime_signing_payload_encode
+/// [payload]: super::construction::bt_runtime_signing_payload_encode
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_runtime_extrinsic_ecdsa_sign(
+pub unsafe extern "C" fn bt_runtime_extrinsic_ecdsa_sign(
     metadata: Option<NonNull<Metadata>>,
     call: Slice,
     extension: Slice,
@@ -174,7 +174,7 @@ pub unsafe extern "C" fn bittensor_metal_runtime_extrinsic_ecdsa_sign(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_extrinsic_ed25519_sign`].
+/// As [`bt_runtime_extrinsic_ed25519_sign`].
 unsafe fn seed_signed(
     metadata: Option<NonNull<Metadata>>,
     parts: &RuntimeTransaction,
@@ -208,7 +208,7 @@ unsafe fn seed_signed(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_extrinsic_sr25519_sign`].
+/// As [`bt_runtime_extrinsic_sr25519_sign`].
 unsafe fn keypair_signed(
     metadata: Option<NonNull<Metadata>>,
     transaction: Option<NonNull<RuntimeTransaction>>,
@@ -252,7 +252,7 @@ unsafe fn keypair_signed(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_extrinsic_ecdsa_sign`].
+/// As [`bt_runtime_extrinsic_ecdsa_sign`].
 unsafe fn private_key_signed(
     metadata: Option<NonNull<Metadata>>,
     parts: &RuntimeTransaction,
@@ -289,7 +289,7 @@ unsafe fn private_key_signed(
 ///
 /// As [the payload export][payload]; each secret extent is readable.
 ///
-/// [payload]: super::construction::bittensor_metal_runtime_signing_payload_encode
+/// [payload]: super::construction::bt_runtime_signing_payload_encode
 unsafe fn signing<'call, const SECRETS: usize>(
     metadata: Option<NonNull<Metadata>>,
     parts: &RuntimeTransaction,

@@ -4,14 +4,15 @@
 use core::mem::offset_of;
 use core::ptr::NonNull;
 
-use metadata::proof::transaction::Transaction;
-use metadata::proof::{ProofError, value, verify};
-use metadata::trie;
-use runtime::extrinsic::encoding::SignedEncoding;
-use runtime::extrinsic::era::Era;
-use runtime::extrinsic::{SigningScheme, signed};
-use subtensor::call_preimage::{self, Preimage, Relation};
-use subtensor::signing_transaction::{self, Mortality};
+use bittensor_metadata::proof::transaction::Transaction;
+use bittensor_metadata::proof::{ProofError, value, verify};
+use bittensor_metadata::trie;
+use bittensor_runtime::encoding::SignedEncoding;
+use bittensor_runtime::era::Era;
+use bittensor_runtime::extrinsic::SigningScheme;
+use bittensor_runtime::signed;
+use bittensor_subtensor::call_preimage::{self, Preimage, Relation};
+use bittensor_subtensor::signing_transaction::{self, Mortality};
 
 use crate::admission;
 use crate::crypto::account_ids::AccountId32;
@@ -108,7 +109,7 @@ impl Retained<'_> {
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_signing_transaction_init`].
+/// As [`bt_subtensor_signing_transaction_init`].
 // reason: keeps 32 bytes of `[Extent; 4]` off `init`'s stack frame on Cortex-M33 (PR2).
 #[inline(never)]
 unsafe fn admit(
@@ -143,7 +144,7 @@ unsafe fn admit(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_signing_transaction_init`].
+/// As [`bt_subtensor_signing_transaction_init`].
 pub(crate) unsafe fn init(
     transaction: Option<NonNull<ProofTransaction>>,
     input_ptr: Option<NonNull<SigningTransactionInput>>,
@@ -296,7 +297,7 @@ struct HandleBinding<'call> {
 /// `binding.address` is aligned and writable for `size_of::<SigningHandle>()` bytes, and
 /// `binding.account` is admitted and readable.
 // reason: removes 116 bytes of `Result<Mortality, MortalityError>` and `Mortality` staging from
-// `bittensor_metal_subtensor_signing_transaction_init`'s stack frame on Cortex-M33 (PR2).
+// `bt_subtensor_signing_transaction_init`'s stack frame on Cortex-M33 (PR2).
 #[inline(never)]
 unsafe fn bind_and_write_handle(
     proven: &Transaction<'_>,

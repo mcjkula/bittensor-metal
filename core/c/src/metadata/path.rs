@@ -2,12 +2,13 @@
 
 use core::ptr::{self, NonNull};
 
-use metadata::cursor::CursorError;
-use metadata::cursor::path::PathCursor;
-use metadata::decode::QueryError;
-use metadata::registry::TypeId;
-use metadata::registry::path::Path;
-use metadata::value::Resolver;
+use bittensor_metadata::cursor::CursorError;
+use bittensor_metadata::cursor::path::PathCursor;
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::proof::verify::LeafView;
+use bittensor_metadata::registry::TypeId;
+use bittensor_metadata::registry::path::Path;
+use bittensor_metadata::value::Resolver;
 
 use crate::admission;
 use crate::metadata::cursor::{self, TypePathCursor, TypePathWalk};
@@ -17,14 +18,14 @@ use crate::range::Extent;
 use crate::slice::{self, Slice};
 use crate::status::Status;
 
-/// `BITTENSOR_METAL_TRUE`.
+/// `BT_BOOL_TRUE`.
 const TRUE: u8 = 1;
 
-/// `BITTENSOR_METAL_FALSE`.
+/// `BT_BOOL_FALSE`.
 const FALSE: u8 = 0;
 
 /// Writable buffers of a step: the cursor, the segment and the flag.
-const STEP_WRITABLE: usize = 3;
+pub(crate) const STEP_WRITABLE: usize = 3;
 
 /// The segment a step reads, `None` after the last, and the index after it.
 #[derive(Debug, Clone, Copy)]
@@ -39,10 +40,10 @@ pub(crate) struct PathStep {
 ///
 /// # Safety
 ///
-/// `metadata`, when not null, is a handle `bittensor_metal_metadata_init` wrote; `out_cursor`,
-/// when not null, is valid for a write.
+/// `metadata`, when not null, is a handle `bt_metadata_init` wrote; `out_cursor`, when not null,
+/// is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_type_path_cursor_type_init(
+pub unsafe extern "C" fn bt_metadata_type_path_cursor_type_init(
     metadata: Option<NonNull<Metadata>>,
     type_id: u32,
     out_cursor: Option<NonNull<TypePathCursor>>,
@@ -59,7 +60,7 @@ pub unsafe extern "C" fn bittensor_metal_metadata_type_path_cursor_type_init(
 /// `cursor`, when not null and aligned, is a cursor an init export wrote, whose handle is
 /// unchanged; the out-parameters, when not null, are valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_type_path_cursor_next(
+pub unsafe extern "C" fn bt_type_path_cursor_next(
     cursor: Option<NonNull<TypePathCursor>>,
     out_segment: Option<NonNull<Slice>>,
     out_has_value: Option<NonNull<u8>>,
@@ -72,7 +73,7 @@ pub unsafe extern "C" fn bittensor_metal_metadata_type_path_cursor_next(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_type_path_cursor_type_init`].
+/// As [`bt_metadata_type_path_cursor_type_init`].
 unsafe fn type_init(
     carrier: Option<NonNull<Metadata>>,
     type_id: TypeId,
@@ -102,7 +103,7 @@ unsafe fn type_init(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_type_path_cursor_next`].
+/// As [`bt_type_path_cursor_next`].
 unsafe fn next(
     cursor: Option<NonNull<TypePathCursor>>,
     out_segment: Option<NonNull<Slice>>,
@@ -112,6 +113,12 @@ unsafe fn next(
     // SAFETY: the carrier is admitted aligned and readable; every field of the walk takes every
     // bit pattern.
     let state = unsafe { carrier.as_ref() };
+    if state.tag() == cursor::CALL_PREIMAGE_TYPE_PATH_TAG {
+        // SAFETY: the caller guarantees a live preimage type-path cursor and valid outputs.
+        return unsafe {
+            crate::subtensor::call_preimage::type_path_next(cursor, out_segment, out_has_value)
+        };
+    }
     let segment_out = slice::aligned(out_segment).map_err(Status::pointer)?;
     let has_value = admission::admitted(out_has_value)?;
     let writable =
@@ -126,6 +133,10 @@ unsafe fn next(
         },
         // SAFETY: as above.
         cursor::PROOF_VALUE_TYPE_PATH_TAG => unsafe { value_step(owner, state, &writable) },
+        // SAFETY: as above.
+        cursor::SHIELD_TYPE_PATH_TAG => unsafe {
+            crate::shield::cursor::type_path_step(owner, state, &writable)
+        },
         _ => Err(Status::InvalidArgument),
     }?;
     let (published, flag) = match step.segment {
@@ -145,7 +156,7 @@ unsafe fn next(
 ///
 /// # Safety
 ///
-/// `owner`, when not null and aligned, addresses a handle `bittensor_metal_metadata_init`
+/// `owner`, when not null and aligned, addresses a handle `bt_metadata_init`
 /// wrote, which stays as it left it.
 unsafe fn metadata_step(
     owner: Option<NonNull<u8>>,
@@ -165,7 +176,7 @@ unsafe fn metadata_step(
 /// # Safety
 ///
 /// `owner`, when not null and aligned, addresses a handle
-/// `bittensor_metal_metadata_proof_transaction_init` wrote, whose buffers stay as it left them.
+/// `bt_metadata_proof_transaction_init` wrote, whose buffers stay as it left them.
 // reason: stack-frame barrier separating the proof transaction path frame from 2 sibling arms
 // on Cortex-M33.
 #[inline(never)]
@@ -180,7 +191,7 @@ unsafe fn transaction_step(
     }?;
     // SAFETY: as above.
     let leaf_view = unsafe { bound.leaf_view() }?;
-    stepped_with(&leaf_view, state, Status::MetadataProofIncomplete, Status::MetadataMalformed)
+    stepped_leaf(&leaf_view, state, Status::MetadataProofIncomplete, Status::MetadataMalformed)
 }
 
 /// Steps a walk over a proof value's type.
@@ -188,7 +199,7 @@ unsafe fn transaction_step(
 /// # Safety
 ///
 /// `owner`, when not null and aligned, addresses a handle
-/// `bittensor_metal_metadata_proof_value_init` wrote, whose buffers stay as it left them.
+/// `bt_metadata_proof_value_init` wrote, whose buffers stay as it left them.
 // reason: stack-frame barrier separating the proof value path frame from 2 sibling arms on
 // Cortex-M33.
 #[inline(never)]
@@ -202,12 +213,25 @@ unsafe fn value_step(
         unsafe { proof_value::admitted_value_slices(owner.map(NonNull::cast), writable) }?;
     // SAFETY: as above.
     let leaf_view = unsafe { bound.leaf_view() }?;
-    stepped_with(&leaf_view, state, Status::MetadataProofIncomplete, Status::MetadataMalformed)
+    stepped_leaf(&leaf_view, state, Status::MetadataProofIncomplete, Status::MetadataMalformed)
+}
+
+/// Reads the segment at the walk's index from a proof [`LeafView`], shared by proof-backed path
+/// owners so status mapping is emitted once.
+// reason: 1 non-inlined wrapper serves all proof-backed type-path owners on Cortex-M33.
+#[inline(never)]
+pub(crate) fn stepped_leaf(
+    resolver: &LeafView<'_>,
+    state: &TypePathWalk,
+    unknown: Status,
+    malformed: Status,
+) -> Result<PathStep, Status> {
+    stepped_with(resolver, state, unknown, malformed)
 }
 
 /// Reads the segment at the walk's index from `resolver`, mapping an absent type to `unknown` and
 /// malformed data to `malformed`.
-pub(crate) fn stepped_with<'bytes, R: Resolver<'bytes> + ?Sized>(
+pub(crate) fn stepped_with<'bytes, R: Resolver<'bytes>>(
     resolver: &R,
     state: &TypePathWalk,
     unknown: Status,
@@ -267,20 +291,14 @@ mod tests {
     /// Starts `cursor` on the path of `type_id`.
     fn type_init(opened: &Opened, type_id: u32, cursor: &mut Carrier) -> Status {
         // SAFETY: every buffer outlives the call; the handle is one init wrote.
-        unsafe {
-            bittensor_metal_metadata_type_path_cursor_type_init(
-                opened.handle(),
-                type_id,
-                cursor.as_ptr(),
-            )
-        }
+        unsafe { bt_metadata_type_path_cursor_type_init(opened.handle(), type_id, cursor.as_ptr()) }
     }
 
     /// Steps `cursor` into `segment` and `has_value`.
     fn step(cursor: &mut Carrier, segment: &mut Slice, has_value: &mut u8) -> Status {
         // SAFETY: every buffer outlives the call; the cursor is tested as given.
         unsafe {
-            bittensor_metal_metadata_type_path_cursor_next(
+            bt_type_path_cursor_next(
                 cursor.as_ptr(),
                 Some(NonNull::from(segment)),
                 Some(NonNull::from(has_value)),
@@ -389,7 +407,7 @@ mod tests {
         let mut aliased_has_value = tests::MARKER;
         // SAFETY: the segment output aliases the cursor, which the export rejects before writing.
         let status = unsafe {
-            bittensor_metal_metadata_type_path_cursor_next(
+            bt_type_path_cursor_next(
                 aliased.as_ptr(),
                 aliased.as_ptr(),
                 Some(NonNull::from(&mut aliased_has_value)),

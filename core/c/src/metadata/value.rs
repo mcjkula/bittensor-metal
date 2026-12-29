@@ -5,20 +5,20 @@
 
 use core::ptr::NonNull;
 
-use metadata::decode::{ItemError, open};
-use metadata::registry::TypeId;
+use bittensor_metadata::decode::{ItemError, open};
+use bittensor_metadata::registry::TypeId;
 
 use crate::admission;
 use crate::metadata::cursor::{MetadataValueWalk, ValueCursor};
 use crate::metadata::handle::{self, AdmittedMetadata, Metadata};
-use crate::metadata::node::{CursorNode, CursorNodeMutSlice, UninitCursorNode};
+use crate::metadata::node::{CursorNode, CursorNodeMutSlice};
 use crate::metadata::query::{
     self, MetadataConstant, MetadataRuntimeApiMethod, MetadataStorageEntry, MetadataViewFunction,
     Names, PalletType,
 };
-use crate::metadata::walk::{self, StepAction};
+use crate::metadata::walk;
 use crate::range::Extent;
-use crate::slice::{self, MutSlice, Slice};
+use crate::slice::{self, Slice};
 use crate::status::Status;
 
 /// Looks up the type id of a named value cursor item.
@@ -82,11 +82,11 @@ const fn item_status(failure: ItemError, unknown: Status) -> Status {
 ///
 /// # Safety
 ///
-/// `metadata`, when not null, is a handle `bittensor_metal_metadata_init` wrote;
+/// `metadata`, when not null, is a handle `bt_metadata_init` wrote;
 /// `encoded_value` describes readable bytes that stay unchanged while the cursor is used;
 /// `out_cursor`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_cursor_type_init(
+pub unsafe extern "C" fn bt_metadata_value_cursor_type_init(
     metadata: Option<NonNull<Metadata>>,
     type_id: u32,
     encoded_value: Slice,
@@ -100,9 +100,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_cursor_type_init(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_cursor_type_init`], with `encoded` for the value.
+/// As [`bt_metadata_value_cursor_type_init`], with `encoded` for the value.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_cursor_call_init(
+pub unsafe extern "C" fn bt_metadata_value_cursor_call_init(
     metadata: Option<NonNull<Metadata>>,
     encoded: Slice,
     out_cursor: Option<NonNull<ValueCursor>>,
@@ -115,10 +115,10 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_cursor_call_init(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_cursor_type_init`]; `pallet_name` describes readable
+/// As [`bt_metadata_value_cursor_type_init`]; `pallet_name` describes readable
 /// bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_cursor_event_init(
+pub unsafe extern "C" fn bt_metadata_value_cursor_event_init(
     metadata: Option<NonNull<Metadata>>,
     pallet_name: Slice,
     encoded: Slice,
@@ -134,9 +134,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_cursor_event_init(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_cursor_event_init`].
+/// As [`bt_metadata_value_cursor_event_init`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_cursor_pallet_error_init(
+pub unsafe extern "C" fn bt_metadata_value_cursor_pallet_error_init(
     metadata: Option<NonNull<Metadata>>,
     pallet_name: Slice,
     encoded: Slice,
@@ -152,10 +152,10 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_cursor_pallet_error_init
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_cursor_type_init`]; `method`, when not null, addresses a
+/// As [`bt_metadata_value_cursor_type_init`]; `method`, when not null, addresses a
 /// pair of slices that describe readable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_cursor_runtime_api_result_init(
+pub unsafe extern "C" fn bt_metadata_value_cursor_runtime_api_result_init(
     metadata: Option<NonNull<Metadata>>,
     method: Option<NonNull<MetadataRuntimeApiMethod>>,
     encoded: Slice,
@@ -171,10 +171,10 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_cursor_runtime_api_resul
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_cursor_runtime_api_result_init`], with `function` for
+/// As [`bt_metadata_value_cursor_runtime_api_result_init`], with `function` for
 /// `method`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_cursor_view_function_result_init(
+pub unsafe extern "C" fn bt_metadata_value_cursor_view_function_result_init(
     metadata: Option<NonNull<Metadata>>,
     function: Option<NonNull<MetadataViewFunction>>,
     encoded: Slice,
@@ -196,10 +196,10 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_cursor_view_function_res
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_cursor_runtime_api_result_init`], with `entry` for
+/// As [`bt_metadata_value_cursor_runtime_api_result_init`], with `entry` for
 /// `method`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_cursor_storage_init(
+pub unsafe extern "C" fn bt_metadata_value_cursor_storage_init(
     metadata: Option<NonNull<Metadata>>,
     entry: Option<NonNull<MetadataStorageEntry>>,
     encoded: Slice,
@@ -216,11 +216,11 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_cursor_storage_init(
 ///
 /// # Safety
 ///
-/// `metadata`, when not null, is a handle `bittensor_metal_metadata_init` wrote; `constant`,
+/// `metadata`, when not null, is a handle `bt_metadata_init` wrote; `constant`,
 /// when not null, addresses a pair of slices that describe readable bytes; the out-parameters,
 /// when not null, are valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_cursor_constant_init(
+pub unsafe extern "C" fn bt_metadata_value_cursor_constant_init(
     metadata: Option<NonNull<Metadata>>,
     constant: Option<NonNull<MetadataConstant>>,
     out_cursor: Option<NonNull<ValueCursor>>,
@@ -241,47 +241,31 @@ const _: () =
 /// `cursor`, when not null and aligned, is a cursor an init export wrote, whose handle and value
 /// are unchanged; the out-parameters, when not null, are valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_cursor_next(
+pub unsafe extern "C" fn bt_value_cursor_next(
     cursor: Option<NonNull<ValueCursor>>,
     out_node: Option<NonNull<CursorNode>>,
     out_has_value: Option<NonNull<u8>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe {
-        walk::cursor_next(
-            cursor.map(NonNull::cast),
-            size_of::<ValueCursor>(),
-            out_node,
-            out_has_value,
-            step_metadata,
-        )
-    })
+    Status::from_result(unsafe { walk::cursor_next(cursor, out_node, out_has_value) })
 }
 
 /// Writes up to `scratch_nodes.len` next nodes of `cursor` to `scratch_nodes`, how many to
-/// `out_written`, and whether the value is complete to `out_done`.
+/// `out_written`, and whether the value is complete to `out_finished`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_cursor_next`]; `scratch_nodes`, when not empty,
-/// describes writable nodes.
+/// As [`bt_value_cursor_next`]; `scratch_nodes`, when not empty, describes writable nodes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_cursor_next_many(
+pub unsafe extern "C" fn bt_value_cursor_next_many(
     cursor: Option<NonNull<ValueCursor>>,
     scratch_nodes: CursorNodeMutSlice,
     out_written: Option<NonNull<usize>>,
-    out_done: Option<NonNull<u8>>,
+    out_finished: Option<NonNull<u8>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
     Status::from_result(unsafe {
-        walk::cursor_next_many(
-            cursor.map(NonNull::cast),
-            size_of::<ValueCursor>(),
-            scratch_nodes,
-            out_written,
-            out_done,
-            step_metadata_many,
-        )
+        walk::cursor_next_many(cursor, scratch_nodes, out_written, out_finished)
     })
 }
 
@@ -290,28 +274,21 @@ pub unsafe extern "C" fn bittensor_metal_metadata_value_cursor_next_many(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_cursor_next`].
+/// As [`bt_value_cursor_next`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_value_cursor_skip(
+pub unsafe extern "C" fn bt_value_cursor_skip(
     cursor: Option<NonNull<ValueCursor>>,
     out_skipped: Option<NonNull<u8>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe {
-        walk::cursor_skip(
-            cursor.map(NonNull::cast),
-            size_of::<ValueCursor>(),
-            out_skipped,
-            step_metadata,
-        )
-    })
+    Status::from_result(unsafe { walk::cursor_skip(cursor, out_skipped) })
 }
 
 /// Starts a cursor on a value of a type.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_cursor_type_init`].
+/// As [`bt_metadata_value_cursor_type_init`].
 unsafe fn type_init(
     carrier: Option<NonNull<Metadata>>,
     type_id: u32,
@@ -353,7 +330,7 @@ unsafe fn type_init(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_cursor_call_init`].
+/// As [`bt_metadata_value_cursor_call_init`].
 unsafe fn call_init(
     carrier: Option<NonNull<Metadata>>,
     encoded: Slice,
@@ -388,7 +365,7 @@ unsafe fn call_init(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_cursor_event_init`].
+/// As [`bt_metadata_value_cursor_event_init`].
 unsafe fn pallet_init(
     carrier: Option<NonNull<Metadata>>,
     pallet_name: Slice,
@@ -429,7 +406,7 @@ struct AdmittedNamedCursor<'call> {
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_cursor_runtime_api_result_init`].
+/// As [`bt_metadata_value_cursor_runtime_api_result_init`].
 // reason: stack-frame barrier keeping admission arrays and `NamePair` off `named_init` during
 // metadata lookups on Cortex-M33.
 #[inline(never)]
@@ -458,7 +435,7 @@ unsafe fn admit_named_init<'call>(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_cursor_runtime_api_result_init`].
+/// As [`bt_metadata_value_cursor_runtime_api_result_init`].
 unsafe fn named_init(
     carrier: Option<NonNull<Metadata>>,
     pair: Option<NonNull<Names>>,
@@ -481,7 +458,7 @@ unsafe fn named_init(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_cursor_constant_init`].
+/// As [`bt_metadata_value_cursor_constant_init`].
 unsafe fn constant_init(
     carrier: Option<NonNull<Metadata>>,
     constant: Option<NonNull<MetadataConstant>>,
@@ -542,42 +519,6 @@ unsafe fn write_cursor(
     unsafe { MetadataValueWalk::write_start(output, metadata, source, type_id) };
 }
 
-/// Admits a [`ValueCursor`] and executes `action`.
-///
-/// # Safety
-///
-/// `carrier` is aligned for [`ValueCursor`] and readable; `writable` lists every writable buffer.
-unsafe fn step_metadata(
-    carrier: NonNull<u8>,
-    writable: &[Extent],
-    action: StepAction,
-) -> Result<bool, Status> {
-    let carrier = carrier.cast::<ValueCursor>();
-    // SAFETY: the caller guarantees a cursor an init export wrote.
-    let (admitted_walk, _) = unsafe { walk::admit_slices(carrier, writable) }?;
-    // SAFETY: the carrier and outputs are admitted and separated; the handle and value stay.
-    unsafe { admitted_walk.step(carrier, action) }
-}
-
-/// Admits a [`ValueCursor`] and advances a batch into `nodes`.
-///
-/// # Safety
-///
-/// `carrier` is aligned for [`ValueCursor`] and readable; `writable` lists every writable buffer.
-unsafe fn step_metadata_many(
-    carrier: NonNull<u8>,
-    writable: &[Extent],
-    nodes: MutSlice,
-) -> Result<(usize, bool), Status> {
-    let carrier = carrier.cast::<ValueCursor>();
-    // SAFETY: the caller guarantees a cursor an init export wrote.
-    let (admitted_walk, separated) = unsafe { walk::admit_slices(carrier, writable) }?;
-    // SAFETY: `staging` validated alignment and extent; `separated` proves exclusive access.
-    let slots = unsafe { UninitCursorNode::slice_from_staging(nodes, separated) }?;
-    // SAFETY: the carrier and the outputs are admitted and separated; the handle and value stay.
-    unsafe { admitted_walk.next_many(carrier, slots) }
-}
-
 #[cfg(test)]
 mod tests {
     extern crate alloc;
@@ -594,6 +535,7 @@ mod tests {
     use crate::metadata::tests::{self, Carrier, Draws, Opened, Proven};
     use crate::metadata::{node, proof_value};
     use crate::runtime;
+    use crate::slice::MutSlice;
 
     /// Offset of the handle address in a metadata value cursor, after the two words of the tag.
     const WALK_OWNER: usize = 2 * size_of::<u32>();
@@ -678,7 +620,7 @@ mod tests {
     struct Batch {
         /// Nodes written.
         written: usize,
-        /// `BITTENSOR_METAL_TRUE` once the value is complete.
+        /// `BT_BOOL_TRUE` once the value is complete.
         done: u8,
     }
 
@@ -726,12 +668,7 @@ mod tests {
     fn type_init(opened: &Opened, type_id: u32, encoded: Slice, cursor: &mut Carrier) -> Status {
         // SAFETY: every buffer outlives the call; the handle is one init wrote.
         unsafe {
-            bittensor_metal_metadata_value_cursor_type_init(
-                opened.handle(),
-                type_id,
-                encoded,
-                cursor.as_ptr(),
-            )
+            bt_metadata_value_cursor_type_init(opened.handle(), type_id, encoded, cursor.as_ptr())
         }
     }
 
@@ -741,12 +678,7 @@ mod tests {
         let output = NonNull::new(ptr::without_provenance_mut(usize::MAX - 7));
         // SAFETY: the overflow precludes any output access; the handle and input are valid.
         let status = unsafe {
-            bittensor_metal_metadata_value_cursor_type_init(
-                opened.handle(),
-                u32::MAX,
-                tests::lent(&[]),
-                output,
-            )
+            bt_metadata_value_cursor_type_init(opened.handle(), u32::MAX, tests::lent(&[]), output)
         };
         assert_eq!(status, Status::InvalidArgument);
     }
@@ -765,7 +697,7 @@ mod tests {
         };
         // SAFETY: as for `type_init`.
         unsafe {
-            bittensor_metal_metadata_value_cursor_storage_init(
+            bt_metadata_value_cursor_storage_init(
                 opened.handle(),
                 Some(NonNull::from(&pair)),
                 tests::lent(value),
@@ -788,7 +720,7 @@ mod tests {
         };
         // SAFETY: as for `type_init`.
         unsafe {
-            bittensor_metal_metadata_value_cursor_runtime_api_result_init(
+            bt_metadata_value_cursor_runtime_api_result_init(
                 opened.handle(),
                 Some(NonNull::from(&pair)),
                 tests::lent(value),
@@ -805,7 +737,7 @@ mod tests {
         };
         // SAFETY: as for `type_init`.
         unsafe {
-            bittensor_metal_metadata_value_cursor_view_function_result_init(
+            bt_metadata_value_cursor_view_function_result_init(
                 opened.handle(),
                 Some(NonNull::from(&pair)),
                 tests::lent(value),
@@ -827,7 +759,7 @@ mod tests {
         };
         // SAFETY: as for `type_init`.
         unsafe {
-            bittensor_metal_metadata_value_cursor_constant_init(
+            bt_metadata_value_cursor_constant_init(
                 opened.handle(),
                 Some(NonNull::from(&pair)),
                 cursor.as_ptr(),
@@ -840,23 +772,14 @@ mod tests {
     fn next(cursor: &mut Carrier, node: &mut Carrier, has_value: &mut u8) -> Status {
         // SAFETY: every buffer outlives the call; the cursor is tested as given.
         unsafe {
-            bittensor_metal_metadata_value_cursor_next(
-                cursor.as_ptr(),
-                node.as_ptr(),
-                Some(NonNull::from(has_value)),
-            )
+            bt_value_cursor_next(cursor.as_ptr(), node.as_ptr(), Some(NonNull::from(has_value)))
         }
     }
 
     /// Skips the children of the last node of `cursor`.
     fn skip(cursor: &mut Carrier, skipped: &mut u8) -> Status {
         // SAFETY: as for `next`.
-        unsafe {
-            bittensor_metal_metadata_value_cursor_skip(
-                cursor.as_ptr(),
-                Some(NonNull::from(skipped)),
-            )
-        }
+        unsafe { bt_value_cursor_skip(cursor.as_ptr(), Some(NonNull::from(skipped))) }
     }
 
     /// Steps `cursor` over `len` nodes of `nodes` from node `first`.
@@ -871,7 +794,7 @@ mod tests {
         let scratch = CursorNodeMutSlice { ptr: start.as_ptr(), len };
         // SAFETY: as for `next`.
         unsafe {
-            bittensor_metal_metadata_value_cursor_next_many(
+            bt_value_cursor_next_many(
                 cursor.as_ptr(),
                 scratch,
                 Some(NonNull::from(&mut batch.written)),
@@ -1156,7 +1079,7 @@ mod tests {
             let mut cursor = Carrier::of::<ValueCursor>(tests::MARKER);
             // SAFETY: every buffer outlives the call; the handle is one init wrote.
             let status = unsafe {
-                bittensor_metal_metadata_value_cursor_call_init(
+                bt_metadata_value_cursor_call_init(
                     opened.handle(),
                     tests::lent(&call),
                     cursor.as_ptr(),
@@ -1189,10 +1112,7 @@ mod tests {
             let mut cursor = Carrier::of::<ValueCursor>(tests::MARKER);
             // SAFETY: the handle is one init wrote; the output is valid for a write.
             let started = unsafe {
-                proof_value::bittensor_metal_metadata_proof_value_cursor_init(
-                    proven.handle(),
-                    cursor.as_ptr(),
-                )
+                proof_value::bt_metadata_proof_value_cursor_init(proven.handle(), cursor.as_ptr())
             };
             assert_eq!(started, Status::Ok);
             check_depth(&cursor, nesting.depth);
@@ -1223,7 +1143,7 @@ mod tests {
         let mut aliased_has_value = tests::MARKER;
         // SAFETY: the node output aliases the cursor, which the export rejects before writing.
         let aliased = unsafe {
-            bittensor_metal_metadata_value_cursor_next(
+            bt_value_cursor_next(
                 cursor.as_ptr(),
                 cursor.as_ptr(),
                 Some(NonNull::from(&mut aliased_has_value)),
@@ -1300,7 +1220,7 @@ mod tests {
             CursorNodeMutSlice { ptr: cursor.as_ptr::<CursorNode>().unwrap().as_ptr(), len: 1 };
         // SAFETY: the scratch aliases the cursor, which the export rejects before writing.
         let status = unsafe {
-            bittensor_metal_metadata_value_cursor_next_many(
+            bt_value_cursor_next_many(
                 cursor.as_ptr(),
                 scratch,
                 Some(NonNull::from(&mut written)),
@@ -1341,12 +1261,7 @@ mod tests {
             let scratch = CursorNodeMutSlice { ptr: first.as_ptr(), len: ACCOUNT_NODES };
             // SAFETY: every buffer outlives the call; the aliased output is rejected unwritten.
             let status = unsafe {
-                bittensor_metal_metadata_value_cursor_next_many(
-                    initial.as_ptr(),
-                    scratch,
-                    written_out,
-                    done_out,
-                )
+                bt_value_cursor_next_many(initial.as_ptr(), scratch, written_out, done_out)
             };
             assert_eq!(status, Status::OverlappingRanges);
             assert_eq!((initial, staging), (initial_before, staging_before));
@@ -1375,8 +1290,7 @@ mod tests {
             let node = single_nodes.at::<CursorNode>(node_offset(index));
             let flag = Some(NonNull::from(&mut has_value));
             // SAFETY: every buffer outlives the call.
-            let stepped =
-                unsafe { bittensor_metal_metadata_value_cursor_next(single.as_ptr(), node, flag) };
+            let stepped = unsafe { bt_value_cursor_next(single.as_ptr(), node, flag) };
             assert_eq!((stepped, has_value), (Status::Ok, runtime::TRUE));
         }
         assert_eq!((single, single_nodes), (bulk, bulk_nodes));
@@ -1462,7 +1376,7 @@ mod tests {
         let mut cursor = Carrier::of::<ValueCursor>(tests::MARKER);
         // SAFETY: every buffer outlives the call; the handle is one init wrote.
         let event = unsafe {
-            bittensor_metal_metadata_value_cursor_event_init(
+            bt_metadata_value_cursor_event_init(
                 opened.handle(),
                 tests::lent(b"System"),
                 tests::lent(&[]),
@@ -1472,7 +1386,7 @@ mod tests {
         assert_eq!(event, Status::Ok);
         // SAFETY: as above.
         let error = unsafe {
-            bittensor_metal_metadata_value_cursor_pallet_error_init(
+            bt_metadata_value_cursor_pallet_error_init(
                 opened.handle(),
                 tests::lent(b"Balances"),
                 tests::lent(&[]),
@@ -1483,7 +1397,7 @@ mod tests {
         let mut untouched = Carrier::of::<ValueCursor>(tests::MARKER);
         // SAFETY: as above.
         let absent = unsafe {
-            bittensor_metal_metadata_value_cursor_event_init(
+            bt_metadata_value_cursor_event_init(
                 opened.handle(),
                 tests::lent(b"NoSuchPallet"),
                 tests::lent(&[]),
@@ -1542,7 +1456,7 @@ mod tests {
         let mut cursor = Carrier::of::<ValueCursor>(tests::MARKER);
         // SAFETY: every buffer outlives the call; the handle is one init wrote.
         let null = unsafe {
-            bittensor_metal_metadata_value_cursor_view_function_result_init(
+            bt_metadata_value_cursor_view_function_result_init(
                 opened.handle(),
                 None,
                 tests::lent(&response),
@@ -1560,7 +1474,7 @@ mod tests {
         let aliased = NonNull::from(&mut function);
         // SAFETY: the cursor aliases the name pair, which the export rejects before writing.
         let overlapping = unsafe {
-            bittensor_metal_metadata_value_cursor_view_function_result_init(
+            bt_metadata_value_cursor_view_function_result_init(
                 opened.handle(),
                 Some(aliased),
                 tests::lent(&response),
@@ -1660,7 +1574,7 @@ mod tests {
                 let mut handle = Some(NonNull::<Metadata>::dangling());
                 // SAFETY: the bytes outlive the call and the outputs are valid for writes.
                 let status = unsafe {
-                    crate::metadata::open::bittensor_metal_metadata_init(
+                    crate::metadata::open::bt_metadata_init(
                         tests::lent(&source),
                         MutSlice { ptr: ptr::null_mut(), len: 0 },
                         Some(NonNull::from(&mut required)),
@@ -1696,7 +1610,7 @@ mod tests {
             // SAFETY: the handle is one init wrote, the output stays lent to the encoder, and the
             // cursor is valid for a write.
             let started = unsafe {
-                encoder::bittensor_metal_metadata_value_encoder_cursor_type_init(
+                encoder::bt_metadata_value_encoder_cursor_type_init(
                     opened.handle(),
                     type_id,
                     room,
@@ -1711,7 +1625,7 @@ mod tests {
             // SAFETY: the encoder is one init wrote, its output is still lent, and the input and
             // the size output outlive the call.
             let pushed = unsafe {
-                encoder::bittensor_metal_metadata_value_encoder_cursor_bit_sequence_push(
+                encoder::bt_metadata_value_encoder_cursor_bit_sequence_push(
                     encoder.as_ptr(),
                     Some(NonNull::from(&input)),
                     Some(NonNull::from(&mut written)),

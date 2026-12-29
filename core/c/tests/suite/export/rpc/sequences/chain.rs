@@ -1,17 +1,17 @@
-//! The null and overlap cases of the exports in `c::rpc::sequences::chain`.
+//! The null and overlap cases of the exports in `bittensor_c::rpc::sequences::chain`.
 
-use c::rpc::sequences;
-use c::status::Status;
+use bittensor_c::rpc::sequences;
+use bittensor_c::status::Status;
 
 use crate::support::{self, Case};
 
 #[test]
 fn rpc_chain_get_block_result_decode_cases() {
-    // SAFETY: `sequences::bittensor_metal_rpc_chain_get_block_result_decode` touches caller memory only through its arguments.
+    // SAFETY: `sequences::bt_rpc_chain_get_block_result_decode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _, _, _) -> _>(
             "rpc_chain_get_block_result_decode",
-            sequences::bittensor_metal_rpc_chain_get_block_result_decode,
+            sequences::bt_rpc_chain_get_block_result_decode,
             &[1, 2, 3, 4, 5],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -52,11 +52,11 @@ fn rpc_chain_get_block_result_decode_cases() {
 
 #[test]
 fn rpc_chain_get_header_result_decode_cases() {
-    // SAFETY: `sequences::bittensor_metal_rpc_chain_get_header_result_decode` touches caller memory only through its arguments.
+    // SAFETY: `sequences::bt_rpc_chain_get_header_result_decode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _) -> _>(
             "rpc_chain_get_header_result_decode",
-            sequences::bittensor_metal_rpc_chain_get_header_result_decode,
+            sequences::bt_rpc_chain_get_header_result_decode,
             &[1, 2, 3],
             &[
                 (Case::Null(0), Status::InvalidArgument),

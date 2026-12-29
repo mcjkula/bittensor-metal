@@ -1,5 +1,5 @@
 [package]
-name = "link_root"
+name = "bittensor-link-root"
 version.workspace = true
 description = "The root of the Bittensor Metal static library."
 edition.workspace = true
@@ -13,7 +13,7 @@ doctest = false
 bench = false
 
 [dependencies]
-c.workspace = true
+bittensor-c.workspace = true
 
 [lints]
 workspace = true

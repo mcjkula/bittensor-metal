@@ -3,32 +3,26 @@
 
 use core::ptr::NonNull;
 
-use crypto::ss58;
-use metadata::proof::parts::{self, Parts};
-use metadata::trie::{self, IndexError, ProofIndex};
-use shield::kem;
-use shield::transaction::{self, Inner, Outer};
+use bittensor_crypto::ss58;
+use bittensor_metadata::proof::parts::{self, Parts};
+use bittensor_metadata::trie::{self, IndexError, ProofIndex};
+use bittensor_shield::transaction::{self, Inner, Outer};
 
 use crate::admission;
 use crate::metadata::storage::LentNodes;
-use crate::range::{Extent, Range, Separated};
+use crate::range::{Extent, Range};
 use crate::shield::handle::{self, Layout, Record, ShieldHandle};
 use crate::shield::{ShieldOuterTransactionInput, ShieldTransaction, ShieldTransactionMeasurement};
-use crate::slice::{self, MutSlice, Scratch, Slice, SliceSlice};
+use crate::slice::{self, MutSlice, Slice, SliceSlice};
 use crate::status::Status;
 use crate::subtensor::signing_transaction::{self, AdmittedSigning, SigningTransaction};
 
 /// Writable extents admitted during Shield transaction init: workspace, measurement, and handle.
 const INIT_WRITABLE: usize = 3;
 
-/// Borrowed extents admitted from the outer input carrier during Shield transaction init.
-const OUTER_BORROWED: usize = 5;
-
 /// The buffers init writes.
 #[derive(Debug, Clone, Copy)]
 struct Outputs {
-    /// The scratch the next key is checked in.
-    scratch: Scratch,
     /// The workspace.
     workspace: MutSlice,
     /// Where the measurement goes.
@@ -60,13 +54,12 @@ struct Lent<'call> {
 ///
 /// `inner_transaction`, when not null and aligned, addresses a signing transaction its init
 /// export wrote, whose buffers stay; `outer_carrier` and the buffers it describes, when not null,
-/// are readable; the scratch and the workspace, when their pointers are not null, are writable
-/// for their lengths; the out-parameters, when not null, are valid for writes.
+/// are readable; `workspace`, when its pointer is not null, is writable for its length; the
+/// out-parameters, when not null, are valid for writes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_init(
+pub unsafe extern "C" fn bt_shield_transaction_init(
     inner_transaction: Option<NonNull<SigningTransaction>>,
     outer_carrier: Option<NonNull<ShieldOuterTransactionInput>>,
-    scratch: Scratch,
     workspace: MutSlice,
     output_measurement: Option<NonNull<ShieldTransactionMeasurement>>,
     output_transaction: Option<NonNull<Option<NonNull<ShieldTransaction>>>>,
@@ -77,7 +70,6 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_init(
             inner_transaction,
             outer_carrier,
             &Outputs {
-                scratch,
                 workspace,
                 out_measurement: output_measurement,
                 out_transaction: output_transaction,
@@ -86,11 +78,11 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_init(
     })
 }
 
-/// [`bittensor_metal_shield_transaction_init`] with `?`.
+/// [`bt_shield_transaction_init`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_init`].
+/// As [`bt_shield_transaction_init`].
 unsafe fn init(
     inner_transaction: Option<NonNull<SigningTransaction>>,
     outer_carrier: Option<NonNull<ShieldOuterTransactionInput>>,
@@ -116,7 +108,7 @@ unsafe fn init(
     }?;
     // SAFETY: `outer` is admitted aligned; `admit_outer` separates `outer`, its borrowed slices,
     // and every state-proof node from `writable` and `signing.workspace()` before reading them.
-    let (borrowed, lent) = unsafe { admit_outer(outer, lent_outer, &writable, &signing) }?;
+    let lent = unsafe { admit_outer(outer, lent_outer, &writable, &signing) }?;
     if !signing.is_available() {
         return Err(Status::InvalidArgument);
     }
@@ -139,33 +131,11 @@ unsafe fn init(
         return Err(Status::MisalignedBuffer);
     }
     let transaction_out = admission::admitted(outputs.out_transaction)?;
-    let mut working = crate::shield::admit_kem_scratch(outputs.scratch)?;
-    let scratch_extent = [outputs.scratch.extent()];
-    // SAFETY: the signing transaction's workspace stays readable.
-    let scratch_separated = unsafe { signing.separate_from(scratch_extent) }?;
-    let scratch_separated =
-        admission::check_borrowed_slices(&scratch_extent, &writable, scratch_separated)?;
-    let _: Separated =
-        admission::check_borrowed_slices(&scratch_extent, &borrowed, scratch_separated)?;
-    if let Some(scratch_range) = Range::of_validated(outputs.scratch.extent()) {
-        for node in lent.nodes {
-            if let Some(node_range) = Range::of_validated(node.extent())
-                && scratch_range.overlaps_nonempty(node_range)
-            {
-                return Err(Status::OverlappingRanges);
-            }
-        }
-    }
     // SAFETY: the workspace is separated from every other buffer of the call, aligned and holds
     // `layout.workspace` bytes.
     let used = unsafe { admission::output_zeroed(outputs.workspace, layout.workspace, separated) }?;
-    // SAFETY: the ML-KEM scratch is admitted at its alignment and separated from every other
-    // buffer; zeroing initializes only `kem::Scratch`.
-    unsafe { working.as_ptr().write_bytes(0, 1) };
-    // SAFETY: the ML-KEM scratch is now initialized and exclusively lent.
-    let working = unsafe { working.as_mut() };
     // SAFETY: the signing transaction and its proof transaction stay as init left them.
-    unsafe { bind(&signing, &lent, &layout, working, used) }?;
+    unsafe { bind(&signing, &lent, &layout, used) }?;
     // SAFETY: the out-parameters are admitted and separated from every buffer.
     unsafe { admission::put(measurement_out, measurement) };
     let handle = NonNull::new(outputs.workspace.ptr).map(NonNull::cast);
@@ -174,52 +144,35 @@ unsafe fn init(
     Ok(())
 }
 
-/// Precomputed mutated intervals for [`admit_outer`]: measurement and signing workspace are
-/// always non-empty, while workspace and transaction output may be empty on measurement probes.
-#[derive(Clone, Copy)]
-struct MutatedRanges {
-    /// Output measurement slot.
-    measurement: Range,
-    /// Retained signing transaction workspace.
-    signing: Range,
-    /// Optional Shield workspace.
-    workspace: Option<Range>,
-    /// Optional output handle slot.
-    transaction: Option<Range>,
+/// Maximum number of mutated ranges checked against outer inputs during Shield init:
+/// measurement, signing workspace, optional Shield workspace, and optional handle output.
+const MAX_MUTATED_RANGES: usize = 4;
+
+/// Checks whether `range` overlaps any range in `active`.
+fn overlaps_any_active(range: Range, active: &[Range]) -> bool {
+    for &target in active {
+        if range.overlaps_nonempty(target) {
+            return true;
+        }
+    }
+    false
 }
 
-impl MutatedRanges {
-    /// Returns whether `range` overlaps either `measurement` or `signing`.
-    #[inline]
-    const fn overlaps_core(self, range: Range) -> bool {
-        range.overlaps_nonempty(self.measurement) || range.overlaps_nonempty(self.signing)
-    }
-
-    /// Returns whether `range` overlaps any of the four mutated ranges.
-    #[inline]
-    const fn overlaps_any(self, range: Range) -> bool {
-        let optional = matches!(self.workspace, Some(work) if range.overlaps_nonempty(work))
-            || matches!(self.transaction, Some(out) if range.overlaps_nonempty(out));
-        self.overlaps_core(range) || optional
-    }
-}
-
-/// Checks `borrowed_fields` and every state-proof node against `overlaps`, then reads the lent
+/// Checks `borrowed_fields` and every state-proof node against `active`, then reads the lent
 /// outer values.
 ///
 /// # Safety
 ///
 /// `carrier` was read from an admitted aligned pointer separated from all mutated buffers, and the
 /// caller guarantees its lent slices and state-proof node descriptors are readable.
-#[inline]
-unsafe fn check_outer_fields<'call, F: Fn(Range) -> bool>(
+unsafe fn check_outer_fields<'call>(
     carrier: &ShieldOuterTransactionInput,
     borrowed_fields: &[Extent],
-    overlaps: F,
+    active: &[Range],
 ) -> Result<Lent<'call>, Status> {
     for &extent in borrowed_fields {
         if let Some(range) = extent.range().map_err(Status::extent)?
-            && overlaps(range)
+            && overlaps_any_active(range, active)
         {
             return Err(Status::OverlappingRanges);
         }
@@ -229,7 +182,7 @@ unsafe fn check_outer_fields<'call, F: Fn(Range) -> bool>(
     let lent = unsafe { lent_of(carrier) }?;
     for node in lent.nodes {
         if let Some(range) = node.extent().range().map_err(Status::extent)?
-            && overlaps(range)
+            && overlaps_any_active(range, active)
         {
             return Err(Status::OverlappingRanges);
         }
@@ -243,65 +196,46 @@ unsafe fn check_outer_fields<'call, F: Fn(Range) -> bool>(
 /// # Safety
 ///
 /// `outer` is admitted aligned; the caller guarantees `outer` and its lent slices are readable.
-#[inline]
 unsafe fn admit_outer<'call>(
     outer: NonNull<ShieldOuterTransactionInput>,
     lent_outer: Extent,
     writable: &[Extent; INIT_WRITABLE],
     signing: &AdmittedSigning,
-) -> Result<([Extent; OUTER_BORROWED], Lent<'call>), Status> {
+) -> Result<Lent<'call>, Status> {
     let Some(measurement) = Range::of_validated(writable[1]) else {
         return Err(Status::InvalidArgument);
     };
     let Some(signing_range) = Range::of_validated(signing.workspace()) else {
         return Err(Status::InvalidArgument);
     };
-    let mutated = MutatedRanges {
-        measurement,
-        signing: signing_range,
-        workspace: Range::of_validated(writable[0]),
-        transaction: Range::of_validated(writable[2]),
-    };
+    let mut active = [measurement; MAX_MUTATED_RANGES];
+    active[1] = signing_range;
+    let mut active_len: usize = 2;
+    for optional in [writable[0], writable[2]] {
+        if let Some(range) = Range::of_validated(optional) {
+            if let Some(slot) = active.get_mut(active_len) {
+                *slot = range;
+            }
+            active_len = active_len.saturating_add(1);
+        }
+    }
+    let active_ranges = active.get(..active_len).unwrap_or(&active);
     if let Some(outer_range) = lent_outer.range().map_err(Status::extent)?
-        && mutated.overlaps_any(outer_range)
+        && overlaps_any_active(outer_range, active_ranges)
     {
         return Err(Status::OverlappingRanges);
     }
     // SAFETY: the pointer is admitted aligned, separated from every mutated buffer, and readable;
     // the carrier takes every bit pattern.
     let carrier = unsafe { outer.read() };
-    let borrowed = [
-        lent_outer,
+    let borrowed_fields = [
         carrier.extension.extent(),
         carrier.implicit.extent(),
         carrier.encoded_header.extent(),
         carrier.state_proof_nodes.extent(),
     ];
-    let [_, borrowed_fields @ ..] = borrowed;
-    let lent = if mutated.workspace.is_none() && mutated.transaction.is_none() {
-        // SAFETY: `carrier` was separated from all mutated buffers above and its slices stay
-        // readable.
-        unsafe {
-            check_outer_fields(&carrier, &borrowed_fields, |range| mutated.overlaps_core(range))
-        }?
-    } else if let (Some(workspace), Some(output)) = (mutated.workspace, mutated.transaction) {
-        // SAFETY: `carrier` was separated from all mutated buffers above and its slices stay
-        // readable.
-        unsafe {
-            check_outer_fields(&carrier, &borrowed_fields, |range| {
-                mutated.overlaps_core(range)
-                    || range.overlaps_nonempty(workspace)
-                    || range.overlaps_nonempty(output)
-            })
-        }?
-    } else {
-        // SAFETY: `carrier` was separated from all mutated buffers above and its slices stay
-        // readable.
-        unsafe {
-            check_outer_fields(&carrier, &borrowed_fields, |range| mutated.overlaps_any(range))
-        }?
-    };
-    Ok((borrowed, lent))
+    // SAFETY: `carrier` was separated from all mutated buffers above and its slices stay readable.
+    unsafe { check_outer_fields(&carrier, &borrowed_fields, active_ranges) }
 }
 
 /// Converts a `Slice` whose pointer, address range and `isize::MAX` bound were already validated.
@@ -406,7 +340,6 @@ unsafe fn bind(
     signing: &AdmittedSigning,
     lent: &Lent<'_>,
     layout: &Layout,
-    scratch: &mut kem::Scratch,
     output: &mut [u8],
 ) -> Result<(), Status> {
     // SAFETY: the caller guarantees the signing transaction and proof transaction stay intact.
@@ -429,8 +362,7 @@ unsafe fn bind(
     let inner = Inner { parts: proven.parts(), mortal: signing.mortal_header(), account: &account };
     let outer =
         Outer { parts: &outer_parts, encoded_header: lent.encoded_header, account: &lent.account };
-    let binding =
-        transaction::bind(&inner, &outer, &index, scratch).map_err(handle::bind_status)?;
+    let binding = transaction::bind(&inner, &outer, &index).map_err(handle::bind_status)?;
     let address = NonNull::from(head).cast::<u8>();
     let record = Record {
         layout: *layout,

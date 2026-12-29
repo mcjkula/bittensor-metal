@@ -3,8 +3,8 @@
 
 use core::ptr::NonNull;
 
-use metadata::storage::{self, KeyDecodeError, KeyParts};
-use metadata::trie::{self, Lookup, ProofNodes, TrieError, node, verify};
+use bittensor_metadata::storage::{self, KeyDecodeError, KeyParts};
+use bittensor_metadata::trie::{self, Lookup, ProofNodes, TrieError, node, verify};
 
 use crate::admission;
 use crate::metadata::handle::Metadata;
@@ -56,16 +56,16 @@ impl<'call> Lookup<'call> for LentNodes<'call> {
 /// into `out_lengths` and how many and how long they are into `out_parts`.
 ///
 /// When `out` or `out_lengths` is too small, nothing is written to them, `out_parts` holds what
-/// they need, and the status is `BITTENSOR_METAL_STATUS_OUTPUT_TOO_SMALL`.
+/// they need, and the status is `BT_STATUS_OUTPUT_TOO_SMALL`.
 ///
 /// # Safety
 ///
-/// `metadata`, when not null and aligned, is a handle `bittensor_metal_metadata_init` wrote,
+/// `metadata`, when not null and aligned, is a handle `bt_metadata_init` wrote,
 /// whose bytes are unchanged; `entry`, when not null and aligned, is readable, and so are its
 /// names and `key`; `out` and `out_lengths` lend their extents for writing; `out_parts`, when
 /// not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_storage_key_decode(
+pub unsafe extern "C" fn bt_metadata_storage_key_decode(
     metadata: Option<NonNull<Metadata>>,
     entry: Option<NonNull<MetadataStorageEntry>>,
     key: Slice,
@@ -80,7 +80,7 @@ pub unsafe extern "C" fn bittensor_metal_metadata_storage_key_decode(
 /// Reads the value of `key` out of the storage proof `proof_nodes` against `state_root`, and
 /// lends it, inside the proof's nodes, in `out_value`.
 ///
-/// A proof that shows the key absent gives `BITTENSOR_METAL_STATUS_METADATA_STORAGE_ABSENT` and
+/// A proof that shows the key absent gives `BT_STATUS_METADATA_STORAGE_ABSENT` and
 /// leaves `out_value`.
 ///
 /// # Safety
@@ -88,7 +88,7 @@ pub unsafe extern "C" fn bittensor_metal_metadata_storage_key_decode(
 /// `state_root`, when not null, is readable; `key`, `proof_nodes` and every node lend readable
 /// bytes; `out_value`, when not null and aligned, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_storage_proof_verify(
+pub unsafe extern "C" fn bt_metadata_storage_proof_verify(
     state_root: Option<NonNull<[u8; node::HASH_BYTES]>>,
     key: Slice,
     proof_nodes: SliceSlice,
@@ -102,7 +102,7 @@ pub unsafe extern "C" fn bittensor_metal_metadata_storage_proof_verify(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_storage_key_decode`].
+/// As [`bt_metadata_storage_key_decode`].
 unsafe fn key_decode(
     carrier: Option<NonNull<Metadata>>,
     entry: Option<NonNull<MetadataStorageEntry>>,
@@ -126,9 +126,8 @@ unsafe fn key_decode(
     let parts = crate::slice::aligned(out_parts).map_err(Status::pointer)?;
     // SAFETY: the handle is admitted and its bytes stay as init left them.
     let metadata = unsafe { bound.view() }?;
-    let mut measure = KeyParts { bytes: &mut [], lengths: &mut [] };
-    let extent = storage::decode_key_in_view(&metadata, pallet_name, entry_name, key, &mut measure)
-        .map_err(key_decode_status)?;
+    let extent = storage::measure_key_in_view(&metadata, pallet_name, entry_name, key)
+        .map_err(|failure| key_decode_status(&failure))?;
     let summary = ByteSequenceExtent { count: extent.count, byte_count: extent.bytes };
     if output.len < extent.bytes || out_lengths.len < extent.count {
         // SAFETY: `aligned` admitted the out-parameter, which is separated from every buffer.
@@ -145,7 +144,7 @@ unsafe fn key_decode(
         let mut room = KeyParts { bytes, lengths };
         let _: storage::Extent =
             storage::decode_key_in_view(&metadata, pallet_name, entry_name, key, &mut room)
-                .map_err(key_decode_status)?;
+                .map_err(|failure| key_decode_status(&failure))?;
     }
     // SAFETY: `aligned` admitted the out-parameter, which is separated from every buffer.
     unsafe { parts.write(summary) };
@@ -156,7 +155,7 @@ unsafe fn key_decode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_storage_proof_verify`].
+/// As [`bt_metadata_storage_proof_verify`].
 unsafe fn proof_verify(
     state_root: Option<NonNull<[u8; node::HASH_BYTES]>>,
     key: Slice,
@@ -206,11 +205,12 @@ pub(crate) unsafe fn slices_of<'call>(proof_nodes: SliceSlice) -> Result<&'call 
 }
 
 /// The status of a key that does not read back.
-const fn key_decode_status(failure: KeyDecodeError) -> Status {
-    match failure {
+const fn key_decode_status(failure: &KeyDecodeError) -> Status {
+    match *failure {
         KeyDecodeError::Malformed | KeyDecodeError::MalformedStorageKey => {
             Status::RuntimeDecodeMalformed
         }
+        KeyDecodeError::OutputTooSmall { required: _ } => Status::OutputTooSmall,
         KeyDecodeError::UnknownType => Status::RuntimeUnknownType,
         KeyDecodeError::UnknownStorageEntry => Status::RuntimeUnknownStorageEntry,
         KeyDecodeError::OpaqueStorageKey => Status::RuntimeOpaqueStorageKey,
@@ -371,7 +371,7 @@ mod tests {
     ) -> Status {
         // SAFETY: every input outlives the call and the output is null or lies in memory the test
         // owns.
-        unsafe { bittensor_metal_metadata_storage_proof_verify(root.as_ptr(), key, nodes, output) }
+        unsafe { bt_metadata_storage_proof_verify(root.as_ptr(), key, nodes, output) }
     }
 
     /// Verifies `proof` and returns the status and the value output, which starts as the
@@ -517,8 +517,7 @@ mod tests {
         assert_eq!(verify(&mut proof.root, key, nodes, None), Status::InvalidArgument);
         let aligned = output.as_ptr();
         // SAFETY: the inputs outlive the call; a null root is refused before any write.
-        let status =
-            unsafe { bittensor_metal_metadata_storage_proof_verify(None, key, nodes, aligned) };
+        let status = unsafe { bt_metadata_storage_proof_verify(None, key, nodes, aligned) };
         assert_eq!(status, Status::InvalidArgument);
         let mut shifted =
             Carrier::filled(sum(slices.len().checked_mul(size_of::<Slice>()).unwrap(), 1), 0);
@@ -580,7 +579,7 @@ mod tests {
         // SAFETY: the handle is one init wrote, the inputs outlive the call, and every output is
         // null or lies in memory the test owns.
         unsafe {
-            bittensor_metal_metadata_storage_key_decode(
+            bt_metadata_storage_key_decode(
                 opened.handle(),
                 Some(NonNull::from(entry)),
                 tests::lent(key),
@@ -623,7 +622,7 @@ mod tests {
         // SAFETY: the handle is one init wrote, the entry and the value outlive the cursor's use,
         // and the cursor is valid for a write.
         let status = unsafe {
-            value::bittensor_metal_metadata_value_cursor_storage_init(
+            value::bt_metadata_value_cursor_storage_init(
                 opened.handle(),
                 Some(NonNull::from(&number)),
                 tests::lent(&value),
@@ -635,7 +634,7 @@ mod tests {
         let mut present = 0_u8;
         // SAFETY: the cursor is one init wrote; the outputs are valid for writes.
         let stepped = unsafe {
-            value::bittensor_metal_metadata_value_cursor_next(
+            value::bt_value_cursor_next(
                 cursor.as_ptr(),
                 node.as_ptr(),
                 Some(NonNull::from(&mut present)),
@@ -752,7 +751,7 @@ mod tests {
             // output is null or lies in memory the test owns; each call is refused before a
             // write.
             let status = unsafe {
-                bittensor_metal_metadata_storage_key_decode(
+                bt_metadata_storage_key_decode(
                     opened.handle(),
                     NonNull::new(entry),
                     tests::lent(key.bytes()),

@@ -1,18 +1,17 @@
-//! The null and overlap cases of the exports in `c::rpc::request::metadata`.
+//! The null and overlap cases of the exports in `bittensor_c::rpc::request::metadata`.
 
-use c::crypto::ecdsa::H256;
-use c::rpc::request;
-use c::status::Status;
+use bittensor_c::rpc::request;
+use bittensor_c::status::Status;
 
 use crate::support::valid::{self, Frame};
 use crate::support::{self, Case, Observation};
 
-/// Calls `bittensor_metal_rpc_metadata_at_version_request_encode` in `case` on a valid frame:
+/// Calls `bt_rpc_metadata_at_version_request_encode` in `case` on a valid frame:
 /// version 16 at a block hash, with an output that holds the request at the latest block.
 fn valid_rpc_metadata_at_version_request_encode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
     frame.scalar();
-    frame.value(H256 { bytes: [0x11; 32] });
+    frame.value(bittensor_c::crypto::ecdsa::H256 { bytes: [0x11; 32] });
     frame.scalar();
     frame.output(106);
     frame.outputs::<usize>(1);
@@ -20,7 +19,7 @@ fn valid_rpc_metadata_at_version_request_encode(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            request::bittensor_metal_rpc_metadata_at_version_request_encode(
+            request::bt_rpc_metadata_at_version_request_encode(
                 16,
                 arguments.get(1),
                 1,
@@ -39,14 +38,14 @@ fn rpc_metadata_at_version_request_encode_returns_output_too_small_on_a_valid_fr
     );
 }
 
-/// Calls `bittensor_metal_rpc_metadata_at_version_request_encode` in `case`.
+/// Calls `bt_rpc_metadata_at_version_request_encode` in `case`.
 fn rpc_metadata_at_version_request_encode(case: Case) -> Observation {
-    // SAFETY: `bittensor_metal_rpc_metadata_at_version_request_encode` touches caller memory only
+    // SAFETY: `bt_rpc_metadata_at_version_request_encode` touches caller memory only
     // through its arguments, as every export does, within a region of the frame, and the case names
     // its parameters.
     unsafe {
         support::observe::<unsafe extern "C" fn(_, _, _, _, _) -> _>(
-            request::bittensor_metal_rpc_metadata_at_version_request_encode,
+            request::bt_rpc_metadata_at_version_request_encode,
             &[3, 4],
             case,
         )

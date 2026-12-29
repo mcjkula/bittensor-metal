@@ -3,13 +3,13 @@
 
 use core::ptr::NonNull;
 
-use crypto::secp256k1::PrivateKey;
-use crypto::secp256k1::ecdsa::SignError;
-use crypto::secp256k1::group::UncompressedDecodeError;
-use crypto::secp256k1::scalar::PrivateKeyError;
-use evm::access_list::{self, EncodeError};
-use evm::association::{self, RecoverAddressError};
-use evm::h160;
+use bittensor_crypto::secp256k1::PrivateKey;
+use bittensor_crypto::secp256k1::ecdsa::SignError;
+use bittensor_crypto::secp256k1::group::UncompressedDecodeError;
+use bittensor_crypto::secp256k1::scalar::PrivateKeyError;
+use bittensor_evm::access_list::{self, EncodeError};
+use bittensor_evm::association::{self, RecoverAddressError};
+use bittensor_evm::h160;
 
 use crate::admission;
 use crate::crypto::account_ids::AccountId32;
@@ -26,7 +26,7 @@ pub mod transaction;
 /// Bytes of an uncompressed secp256k1 public key: the prefix 4, then x and y.
 pub const PUBLIC_KEY_BYTES: usize = 65;
 
-/// A 20-byte EVM address (`BittensorMetalH160`).
+/// A 20-byte EVM address (`BtH160`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct H160 {
@@ -34,7 +34,7 @@ pub struct H160 {
     pub bytes: [u8; h160::ADDRESS_BYTES],
 }
 
-/// EVM addresses a caller lends (`BittensorMetalH160Slice`).
+/// EVM addresses a caller lends (`BtH160Slice`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct H160Slice {
@@ -44,7 +44,7 @@ pub struct H160Slice {
     pub len: usize,
 }
 
-/// 32-byte values a caller lends (`BittensorMetalH256Slice`).
+/// 32-byte values a caller lends (`BtH256Slice`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct H256Slice {
@@ -54,7 +54,7 @@ pub struct H256Slice {
     pub len: usize,
 }
 
-/// Sizes a caller lends (`BittensorMetalSizeSlice`).
+/// Sizes a caller lends (`BtSizeSlice`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct SizeSlice {
@@ -64,13 +64,13 @@ pub struct SizeSlice {
     pub len: usize,
 }
 
-/// An address that may be absent (`BittensorMetalOptionalH160`).
+/// An address that may be absent (`BtOptionalH160`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct OptionalH160 {
     /// The address; ignored when absent.
     pub value: H160,
-    /// `BITTENSOR_METAL_TRUE` when present, `BITTENSOR_METAL_FALSE` when absent.
+    /// `BT_BOOL_TRUE` when present, `BT_BOOL_FALSE` when absent.
     pub present: u8,
 }
 
@@ -79,7 +79,7 @@ const _: () = assert!(
         && align_of::<H160>() == 1
         && size_of::<OptionalH160>() == h160::ADDRESS_BYTES + 1
         && align_of::<OptionalH160>() == 1,
-    "BittensorMetalH160 and BittensorMetalOptionalH160 layouts"
+    "BtH160 and BtOptionalH160 layouts"
 );
 
 const _: () = assert!(
@@ -153,7 +153,7 @@ impl SizeSlice {
 }
 
 impl OptionalH160 {
-    /// The address, absent for `BITTENSOR_METAL_FALSE`; any other flag is an invalid argument.
+    /// The address, absent for `BT_BOOL_FALSE`; any other flag is an invalid argument.
     const fn address(&self) -> Result<Option<[u8; h160::ADDRESS_BYTES]>, Status> {
         match self.present {
             0 => Ok(None),
@@ -171,7 +171,7 @@ impl OptionalH160 {
 /// `value_be` describes readable caller memory; `out_value_le`, when not null, is valid for a
 /// write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_evm_u256_from_big_endian(
+pub unsafe extern "C" fn bt_evm_u256_from_big_endian(
     value_be: Slice,
     out_value_le: Option<NonNull<U256>>,
 ) -> Status {
@@ -179,11 +179,11 @@ pub unsafe extern "C" fn bittensor_metal_evm_u256_from_big_endian(
     Status::from_result(unsafe { u256_from_big_endian(value_be, out_value_le) })
 }
 
-/// [`bittensor_metal_evm_u256_from_big_endian`] with `?`.
+/// [`bt_evm_u256_from_big_endian`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_evm_u256_from_big_endian`].
+/// As [`bt_evm_u256_from_big_endian`].
 unsafe fn u256_from_big_endian(
     value_be: Slice,
     out_value_le: Option<NonNull<U256>>,
@@ -192,7 +192,8 @@ unsafe fn u256_from_big_endian(
     let big_endian = unsafe { admission::input(value_be) }?;
     let output = admission::admitted(out_value_le)?;
     let _: Separated = admission::separate([Extent::pointee(Some(output))], [value_be.extent()])?;
-    let bytes = evm::transaction::u256_from_be(big_endian).ok_or(Status::EvmInvalidInput)?;
+    let bytes =
+        bittensor_evm::transaction::u256_from_be(big_endian).ok_or(Status::EvmInvalidInput)?;
     // SAFETY: the pointer is admitted, separated from the input, and the caller guarantees it is
     // valid for a write; the carrier needs no alignment.
     unsafe { admission::put(output, U256 { bytes }) };
@@ -210,7 +211,7 @@ unsafe fn u256_from_big_endian(
 /// `addresses`, `storage_keys` and `storage_key_counts` describe readable caller memory; `out`
 /// writable caller memory; `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_evm_access_list_encode(
+pub unsafe extern "C" fn bt_evm_access_list_encode(
     addresses: H160Slice,
     storage_keys: H256Slice,
     storage_key_counts: SizeSlice,
@@ -223,11 +224,11 @@ pub unsafe extern "C" fn bittensor_metal_evm_access_list_encode(
     })
 }
 
-/// [`bittensor_metal_evm_access_list_encode`] with `?`.
+/// [`bt_evm_access_list_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_evm_access_list_encode`].
+/// As [`bt_evm_access_list_encode`].
 unsafe fn access_list_encode(
     addresses: H160Slice,
     storage_keys: H256Slice,
@@ -277,7 +278,7 @@ unsafe fn access_list_encode(
 /// `uncompressed_public_key`, when not null, is valid for a read of 65 bytes; `out_address`,
 /// when not null, for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_evm_h160_from_public_key(
+pub unsafe extern "C" fn bt_evm_h160_from_public_key(
     uncompressed_public_key: Option<NonNull<[u8; PUBLIC_KEY_BYTES]>>,
     out_address: Option<NonNull<H160>>,
 ) -> Status {
@@ -285,11 +286,11 @@ pub unsafe extern "C" fn bittensor_metal_evm_h160_from_public_key(
     Status::from_result(unsafe { h160_from_public_key(uncompressed_public_key, out_address) })
 }
 
-/// [`bittensor_metal_evm_h160_from_public_key`] with `?`.
+/// [`bt_evm_h160_from_public_key`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_evm_h160_from_public_key`].
+/// As [`bt_evm_h160_from_public_key`].
 unsafe fn h160_from_public_key(
     uncompressed_public_key: Option<NonNull<[u8; PUBLIC_KEY_BYTES]>>,
     out_address: Option<NonNull<H160>>,
@@ -316,7 +317,7 @@ unsafe fn h160_from_public_key(
 /// `private_key`, when not null, is valid for a read; `out_address`, when not null, for a
 /// write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_evm_h160_from_private_key(
+pub unsafe extern "C" fn bt_evm_h160_from_private_key(
     private_key: Option<NonNull<EcdsaPrivateKey>>,
     out_address: Option<NonNull<H160>>,
 ) -> Status {
@@ -324,11 +325,11 @@ pub unsafe extern "C" fn bittensor_metal_evm_h160_from_private_key(
     Status::from_result(unsafe { h160_from_private_key(private_key, out_address) })
 }
 
-/// [`bittensor_metal_evm_h160_from_private_key`] with `?`.
+/// [`bt_evm_h160_from_private_key`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_evm_h160_from_private_key`].
+/// As [`bt_evm_h160_from_private_key`].
 unsafe fn h160_from_private_key(
     private_key: Option<NonNull<EcdsaPrivateKey>>,
     out_address: Option<NonNull<H160>>,
@@ -353,7 +354,7 @@ unsafe fn h160_from_private_key(
 ///
 /// `h160`, when not null, is valid for a read; `out_account_id`, when not null, for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_evm_account_id_from_h160(
+pub unsafe extern "C" fn bt_evm_account_id_from_h160(
     h160: Option<NonNull<H160>>,
     out_account_id: Option<NonNull<AccountId32>>,
 ) -> Status {
@@ -361,11 +362,11 @@ pub unsafe extern "C" fn bittensor_metal_evm_account_id_from_h160(
     Status::from_result(unsafe { account_id_from_h160(h160, out_account_id) })
 }
 
-/// [`bittensor_metal_evm_account_id_from_h160`] with `?`.
+/// [`bt_evm_account_id_from_h160`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_evm_account_id_from_h160`].
+/// As [`bt_evm_account_id_from_h160`].
 unsafe fn account_id_from_h160(
     address: Option<NonNull<H160>>,
     out_account_id: Option<NonNull<AccountId32>>,
@@ -389,7 +390,7 @@ unsafe fn account_id_from_h160(
 ///
 /// `hotkey`, when not null, is valid for a read; `out_hash`, when not null, for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_evm_association_message_hash(
+pub unsafe extern "C" fn bt_evm_association_message_hash(
     hotkey: Option<NonNull<AccountId32>>,
     block_number: u64,
     out_hash: Option<NonNull<H256>>,
@@ -398,11 +399,11 @@ pub unsafe extern "C" fn bittensor_metal_evm_association_message_hash(
     Status::from_result(unsafe { association_message_hash(hotkey, block_number, out_hash) })
 }
 
-/// [`bittensor_metal_evm_association_message_hash`] with `?`.
+/// [`bt_evm_association_message_hash`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_evm_association_message_hash`].
+/// As [`bt_evm_association_message_hash`].
 unsafe fn association_message_hash(
     hotkey: Option<NonNull<AccountId32>>,
     block_number: u64,
@@ -430,7 +431,7 @@ unsafe fn association_message_hash(
 /// `hotkey` and `private_key`, when not null, are valid for a read; `out_signature`, when not
 /// null, for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_evm_association_sign(
+pub unsafe extern "C" fn bt_evm_association_sign(
     hotkey: Option<NonNull<AccountId32>>,
     block_number: u64,
     private_key: Option<NonNull<EcdsaPrivateKey>>,
@@ -442,11 +443,11 @@ pub unsafe extern "C" fn bittensor_metal_evm_association_sign(
     })
 }
 
-/// [`bittensor_metal_evm_association_sign`] with `?`.
+/// [`bt_evm_association_sign`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_evm_association_sign`].
+/// As [`bt_evm_association_sign`].
 unsafe fn association_sign(
     hotkey: Option<NonNull<AccountId32>>,
     block_number: u64,
@@ -466,7 +467,7 @@ unsafe fn association_sign(
     // SAFETY: the pointer is admitted and separated from the output, and the caller guarantees
     // the reads.
     let lent = unsafe { lent_key(key) };
-    let mut bytes = [0_u8; crypto::secp256k1::ecdsa::SIGNATURE_BYTES];
+    let mut bytes = [0_u8; bittensor_crypto::secp256k1::ecdsa::SIGNATURE_BYTES];
     association::sign(hotkey_bytes, block_number, lent, &mut bytes)
         .map_err(|SignError::InvalidPrivateKey| Status::EvmInvalidInput)?;
     // SAFETY: the pointer is admitted, separated from the inputs, and the caller guarantees it is
@@ -483,7 +484,7 @@ unsafe fn association_sign(
 /// `hotkey` and `signature`, when not null, are valid for a read; `out_evm_key`, when not null,
 /// for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_evm_association_recover(
+pub unsafe extern "C" fn bt_evm_association_recover(
     hotkey: Option<NonNull<AccountId32>>,
     block_number: u64,
     signature: Option<NonNull<EcdsaSignature>>,
@@ -495,11 +496,11 @@ pub unsafe extern "C" fn bittensor_metal_evm_association_recover(
     })
 }
 
-/// [`bittensor_metal_evm_association_recover`] with `?`.
+/// [`bt_evm_association_recover`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_evm_association_recover`].
+/// As [`bt_evm_association_recover`].
 unsafe fn association_recover(
     hotkey: Option<NonNull<AccountId32>>,
     block_number: u64,

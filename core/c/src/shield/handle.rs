@@ -5,11 +5,11 @@ use core::mem::offset_of;
 use core::ptr::{self, NonNull};
 use core::slice;
 
-use crypto::{hash, ss58};
-use metadata::proof::parts;
-use shield::kem;
-use shield::transaction::{BindError, CallEncoding, NonceError};
-use subtensor::signing_transaction::{HeaderError, MortalHeader, MortalityError};
+use bittensor_crypto::{hash, ss58};
+use bittensor_metadata::proof::parts;
+use bittensor_shield::kem;
+use bittensor_shield::transaction::{BindError, CallEncoding, NonceError};
+use bittensor_subtensor::signing_transaction::{HeaderError, MortalHeader, MortalityError};
 
 use crate::admission;
 use crate::range::{Extent, Range, Separated, SingleCheck};

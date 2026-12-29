@@ -2,13 +2,13 @@
 
 use core::ptr::{self, NonNull};
 
-use c::crypto::account_ids::AccountId32;
-use c::metadata::handle::ProofTransaction;
-use c::metadata::open;
-use c::metadata::proof_transaction::{self, ProofTransactionExtrinsicMetadata};
-use c::slice::{MutSlice, Scratch, Slice, SliceSlice};
-use c::status::Status;
-use c::subtensor::signing_transaction::{
+use bittensor_c::crypto::account_ids::AccountId32;
+use bittensor_c::metadata::handle::ProofTransaction;
+use bittensor_c::metadata::open;
+use bittensor_c::metadata::proof_transaction::{self, ProofTransactionExtrinsicMetadata};
+use bittensor_c::slice::{MutSlice, Scratch, Slice, SliceSlice};
+use bittensor_c::status::Status;
+use bittensor_c::subtensor::signing_transaction::{
     self, CallPreimageInput, CallPreimageInputSlice, SigningTransaction, SigningTransactionInput,
     SigningTransactionMeasurement,
 };
@@ -177,7 +177,7 @@ impl LiveProof {
         let mut workspace = Room::bound_workspace(4_096);
         // SAFETY: all inputs point into live `Room`s, and `workspace` is disjoint and writable.
         let mut status = unsafe {
-            open::bittensor_metal_metadata_proof_transaction_init(
+            open::bt_metadata_proof_transaction_init(
                 proof.slice(),
                 call_room.slice(),
                 extension.slice(),
@@ -192,7 +192,7 @@ impl LiveProof {
             workspace = Room::bound_workspace(required);
             // SAFETY: `workspace` holds `required` writable bytes disjoint from inputs and outputs.
             status = unsafe {
-                open::bittensor_metal_metadata_proof_transaction_init(
+                open::bt_metadata_proof_transaction_init(
                     proof.slice(),
                     call_room.slice(),
                     extension.slice(),
@@ -231,7 +231,7 @@ impl LiveProof {
         };
         // SAFETY: the handle is live and `metadata` is a disjoint stack destination.
         let status = unsafe {
-            proof_transaction::bittensor_metal_metadata_proof_transaction_extrinsic_metadata(
+            proof_transaction::bt_metadata_proof_transaction_extrinsic_metadata(
                 self.handle(),
                 Some(NonNull::from(&mut metadata)),
             )
@@ -282,7 +282,7 @@ impl LiveSigning {
         };
         // SAFETY: measuring call with null `out_signing_transaction` writes only `measurement`.
         let measured = unsafe {
-            signing_transaction::bittensor_metal_subtensor_signing_transaction_init(
+            signing_transaction::bt_subtensor_signing_transaction_init(
                 proof.handle(),
                 Some(NonNull::from(&input)),
                 EMPTY_SCRATCH,
@@ -298,7 +298,7 @@ impl LiveSigning {
         let mut handle = None;
         // SAFETY: all inputs are live and disjoint from `scratch`, `workspace`, and outputs.
         let status = unsafe {
-            signing_transaction::bittensor_metal_subtensor_signing_transaction_init(
+            signing_transaction::bt_subtensor_signing_transaction_init(
                 proof.handle(),
                 Some(NonNull::from(&input)),
                 scratch.scratch(),
@@ -339,7 +339,7 @@ impl LiveSigning {
         let output = MutSlice { ptr: buffer.as_mut_ptr(), len: buffer.len() };
         // SAFETY: the handle is live and `out` and `written` are disjoint writable destinations.
         let status = unsafe {
-            signing_transaction::bittensor_metal_subtensor_signing_transaction_signing_message_encode(
+            signing_transaction::bt_subtensor_signing_transaction_signing_message_encode(
                 self.handle(),
                 output,
                 Some(NonNull::from(&mut written)),

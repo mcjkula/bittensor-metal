@@ -6,11 +6,11 @@
 //! Each case asserts the C API contract checked by `metadata_proof_kat.c`: rejecting invalid,
 //! foreign, moved, or forged handles and cursors with `InvalidArgument` (or the expected status).
 
-use c::metadata::{encoder, open, path, proof_transaction, value};
-use c::runtime::walk;
-use c::shield::{cursor, view};
-use c::status::Status;
-use c::subtensor::{call_preimage, signing_transaction, versioned_order};
+use bittensor_c::metadata::{encoder, open, path, proof_transaction, value};
+use bittensor_c::runtime::walk;
+use bittensor_c::shield::view;
+use bittensor_c::status::Status;
+use bittensor_c::subtensor::{call_preimage, signing_transaction, versioned_order};
 
 use crate::handles::world::World;
 
@@ -96,20 +96,15 @@ const CURSORS: [(Carrier, Carrier); 16] = [
 ];
 
 /// One export per header type, with the outputs in the arena's reserved slots.
-const CALLS: [(Carrier, Call); 18] = [
+const CALLS: [(Carrier, Call); 13] = [
     (Carrier::Metadata, |world, carrier| {
         // SAFETY: the carrier and the outputs lie in the arena.
-        unsafe {
-            open::bittensor_metal_metadata_spec_version(
-                world::at(carrier),
-                world::at(world.output(0)),
-            )
-        }
+        unsafe { open::bt_metadata_spec_version(world::at(carrier), world::at(world.output(0))) }
     }),
     (Carrier::ProofTransaction, |world, carrier| {
         // SAFETY: as above.
         unsafe {
-            open::bittensor_metal_metadata_proof_transaction_digest(
+            open::bt_metadata_proof_transaction_digest(
                 world::at(carrier),
                 world::at(world.output(0)),
             )
@@ -118,16 +113,13 @@ const CALLS: [(Carrier, Call); 18] = [
     (Carrier::ProofValue, |world, carrier| {
         // SAFETY: as above.
         unsafe {
-            open::bittensor_metal_metadata_proof_value_digest(
-                world::at(carrier),
-                world::at(world.output(0)),
-            )
+            open::bt_metadata_proof_value_digest(world::at(carrier), world::at(world.output(0)))
         }
     }),
     (Carrier::Signing, |world, carrier| {
         // SAFETY: as above.
         unsafe {
-            signing_transaction::bittensor_metal_subtensor_signing_transaction_account(
+            signing_transaction::bt_subtensor_signing_transaction_account(
                 world::at(carrier),
                 world::at(world.output(0)),
             )
@@ -136,7 +128,7 @@ const CALLS: [(Carrier, Call); 18] = [
     (Carrier::Shield, |world, carrier| {
         // SAFETY: as above.
         unsafe {
-            view::bittensor_metal_shield_transaction_inner_account(
+            view::bt_shield_transaction_inner_account(
                 world::at(carrier),
                 world::at(world.output(0)),
             )
@@ -145,7 +137,7 @@ const CALLS: [(Carrier, Call); 18] = [
     (Carrier::Order, |world, carrier| {
         // SAFETY: as above.
         unsafe {
-            versioned_order::bittensor_metal_subtensor_versioned_order_value_cursor_init(
+            versioned_order::bt_subtensor_versioned_order_value_cursor_init(
                 world::at(carrier),
                 world::at(world.output(0)),
             )
@@ -153,17 +145,12 @@ const CALLS: [(Carrier, Call); 18] = [
     }),
     (Carrier::MetadataValueCursor, |world, carrier| {
         // SAFETY: as above.
-        unsafe {
-            value::bittensor_metal_metadata_value_cursor_skip(
-                world::at(carrier),
-                world::at(world.output(0)),
-            )
-        }
+        unsafe { value::bt_value_cursor_skip(world::at(carrier), world::at(world.output(0))) }
     }),
     (Carrier::Encoder, |world, carrier| {
         // SAFETY: as above.
         unsafe {
-            encoder::bittensor_metal_metadata_value_encode(
+            encoder::bt_metadata_value_encode(
                 world::at(carrier),
                 world::at(world.output(0)),
                 world::at(world.output(1)),
@@ -173,7 +160,7 @@ const CALLS: [(Carrier, Call); 18] = [
     (Carrier::MetadataPath, |world, carrier| {
         // SAFETY: as above.
         unsafe {
-            path::bittensor_metal_metadata_type_path_cursor_next(
+            path::bt_type_path_cursor_next(
                 world::at(carrier),
                 world::at(world.output(0)),
                 world::at(world.output(1)),
@@ -183,7 +170,7 @@ const CALLS: [(Carrier, Call); 18] = [
     (Carrier::Extension, |world, carrier| {
         // SAFETY: as above.
         unsafe {
-            proof_transaction::bittensor_metal_metadata_proof_transaction_extension_cursor_next(
+            proof_transaction::bt_metadata_proof_transaction_extension_cursor_next(
                 world::at(carrier),
                 world::at(world.output(0)),
                 world::at(world.output(1)),
@@ -193,7 +180,7 @@ const CALLS: [(Carrier, Call); 18] = [
     (Carrier::Extrinsic, |world, carrier| {
         // SAFETY: as above.
         unsafe {
-            walk::bittensor_metal_runtime_extrinsic_cursor_next(
+            walk::bt_runtime_extrinsic_cursor_next(
                 world::at(carrier),
                 world::at(world.output(0)),
                 world::at(world.output(1)),
@@ -203,7 +190,7 @@ const CALLS: [(Carrier, Call); 18] = [
     (Carrier::PreimageCursor, |world, carrier| {
         // SAFETY: as above.
         unsafe {
-            call_preimage::bittensor_metal_subtensor_call_preimage_cursor_next(
+            call_preimage::bt_subtensor_call_preimage_cursor_next(
                 world::at(carrier),
                 world::at(world.output(0)),
                 world::at(world.output(1)),
@@ -213,56 +200,9 @@ const CALLS: [(Carrier, Call); 18] = [
     (Carrier::Relation, |world, carrier| {
         // SAFETY: as above.
         unsafe {
-            call_preimage::bittensor_metal_subtensor_call_preimage_relation_view(
+            call_preimage::bt_subtensor_call_preimage_relation_view(
                 world::at(carrier),
                 world::at(world.output(0)),
-            )
-        }
-    }),
-    (Carrier::PreimageValueCursor, |world, carrier| {
-        // SAFETY: as above.
-        unsafe {
-            call_preimage::bittensor_metal_subtensor_call_preimage_value_cursor_skip(
-                world::at(carrier),
-                world::at(world.output(0)),
-            )
-        }
-    }),
-    (Carrier::OrderValueCursor, |world, carrier| {
-        // SAFETY: as above.
-        unsafe {
-            versioned_order::bittensor_metal_subtensor_versioned_order_value_cursor_skip(
-                world::at(carrier),
-                world::at(world.output(0)),
-            )
-        }
-    }),
-    (Carrier::ShieldValueCursor, |world, carrier| {
-        // SAFETY: as above.
-        unsafe {
-            cursor::bittensor_metal_shield_transaction_value_cursor_skip(
-                world::at(carrier),
-                world::at(world.output(0)),
-            )
-        }
-    }),
-    (Carrier::PreimagePath, |world, carrier| {
-        // SAFETY: as above.
-        unsafe {
-            call_preimage::bittensor_metal_subtensor_call_preimage_type_path_cursor_next(
-                world::at(carrier),
-                world::at(world.output(0)),
-                world::at(world.output(1)),
-            )
-        }
-    }),
-    (Carrier::ShieldPath, |world, carrier| {
-        // SAFETY: as above.
-        unsafe {
-            cursor::bittensor_metal_shield_transaction_type_path_cursor_next(
-                world::at(carrier),
-                world::at(world.output(0)),
-                world::at(world.output(1)),
             )
         }
     }),
@@ -331,17 +271,22 @@ enum Carrier {
 type Call = fn(&World, *mut u8) -> Status;
 
 /// Returns the type an export's parameter names for `carrier`: a retained proof is a proof, an
-/// encrypted Shield transaction a Shield transaction, and every value or type path cursor over a
-/// metadata, a proof transaction or a proof value is one value or type path cursor.
+/// encrypted Shield transaction a Shield transaction, every value cursor is one `BtValueCursor`,
+/// and every type path cursor is one `BtTypePathCursor`.
 const fn header_type(carrier: Carrier) -> Carrier {
     match carrier {
         Carrier::RetainedProofTransaction => Carrier::ProofTransaction,
         Carrier::RetainedProofValue => Carrier::ProofValue,
         Carrier::Encrypted => Carrier::Shield,
-        Carrier::TransactionValueCursor | Carrier::ProofValueValueCursor => {
-            Carrier::MetadataValueCursor
-        }
-        Carrier::TransactionPath | Carrier::ProofValuePath => Carrier::MetadataPath,
+        Carrier::TransactionValueCursor
+        | Carrier::ProofValueValueCursor
+        | Carrier::PreimageValueCursor
+        | Carrier::OrderValueCursor
+        | Carrier::ShieldValueCursor => Carrier::MetadataValueCursor,
+        Carrier::TransactionPath
+        | Carrier::ProofValuePath
+        | Carrier::PreimagePath
+        | Carrier::ShieldPath => Carrier::MetadataPath,
         Carrier::Metadata
         | Carrier::ProofTransaction
         | Carrier::ProofValue
@@ -355,11 +300,6 @@ const fn header_type(carrier: Carrier) -> Carrier {
         | Carrier::Extrinsic
         | Carrier::PreimageCursor
         | Carrier::Relation
-        | Carrier::PreimageValueCursor
-        | Carrier::OrderValueCursor
-        | Carrier::ShieldValueCursor
-        | Carrier::PreimagePath
-        | Carrier::ShieldPath
         | Carrier::Zeroed
         | Carrier::Marker => carrier,
     }

@@ -1,12 +1,12 @@
-//! The null and overlap cases of the exports in `c::rpc::request::system`.
+//! The null and overlap cases of the exports in `bittensor_c::rpc::request::system`.
 
-use c::rpc::request;
-use c::status::Status;
+use bittensor_c::rpc::request;
+use bittensor_c::status::Status;
 
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation, fixture};
 
-/// Calls `bittensor_metal_rpc_system_account_next_index_request_encode` in `case` on a valid frame:
+/// Calls `bt_rpc_system_account_next_index_request_encode` in `case` on a valid frame:
 /// Alice's address.
 fn valid_rpc_system_account_next_index_request_encode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -18,7 +18,7 @@ fn valid_rpc_system_account_next_index_request_encode(case: Case) -> Observation
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            request::bittensor_metal_rpc_system_account_next_index_request_encode(
+            request::bt_rpc_system_account_next_index_request_encode(
                 arguments.get(0),
                 1,
                 arguments.get(2),
@@ -36,14 +36,14 @@ fn rpc_system_account_next_index_request_encode_returns_ok_on_a_valid_frame() {
     );
 }
 
-/// Calls `bittensor_metal_rpc_system_account_next_index_request_encode` in `case`.
+/// Calls `bt_rpc_system_account_next_index_request_encode` in `case`.
 fn rpc_system_account_next_index_request_encode(case: Case) -> Observation {
-    // SAFETY: `bittensor_metal_rpc_system_account_next_index_request_encode` touches caller memory
+    // SAFETY: `bt_rpc_system_account_next_index_request_encode` touches caller memory
     // only through its arguments, as every export does, within a region of the frame, and the case
     // names its parameters.
     unsafe {
         support::observe::<unsafe extern "C" fn(_, _, _, _) -> _>(
-            request::bittensor_metal_rpc_system_account_next_index_request_encode,
+            request::bt_rpc_system_account_next_index_request_encode,
             &[2, 3],
             case,
         )
@@ -79,11 +79,11 @@ fn rpc_system_account_next_index_request_encode_cases() {
 
 #[test]
 fn rpc_system_properties_request_encode_cases() {
-    // SAFETY: `request::bittensor_metal_rpc_system_properties_request_encode` touches caller memory only through its arguments.
+    // SAFETY: `request::bt_rpc_system_properties_request_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _) -> _>(
             "rpc_system_properties_request_encode",
-            request::bittensor_metal_rpc_system_properties_request_encode,
+            request::bt_rpc_system_properties_request_encode,
             &[1, 2],
             &[
                 (Case::Null(1), Status::InvalidArgument),

@@ -1,17 +1,17 @@
-//! The null and overlap cases of the exports in `c::rpc::evm`.
+//! The null and overlap cases of the exports in `bittensor_c::rpc::evm`.
 
-use c::rpc::evm;
-use c::status::Status;
+use bittensor_c::rpc::evm;
+use bittensor_c::status::Status;
 
 use crate::support::{self, Case};
 
 #[test]
 fn rpc_eth_call_request_encode_cases() {
-    // SAFETY: `evm::bittensor_metal_rpc_eth_call_request_encode` touches caller memory only through its arguments.
+    // SAFETY: `evm::bt_rpc_eth_call_request_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _, _) -> _>(
             "rpc_eth_call_request_encode",
-            evm::bittensor_metal_rpc_eth_call_request_encode,
+            evm::bt_rpc_eth_call_request_encode,
             &[3, 4],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -31,11 +31,11 @@ fn rpc_eth_call_request_encode_cases() {
 
 #[test]
 fn rpc_eth_call_result_decode_cases() {
-    // SAFETY: `evm::bittensor_metal_rpc_eth_call_result_decode` touches caller memory only through its arguments.
+    // SAFETY: `evm::bt_rpc_eth_call_result_decode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _) -> _>(
             "rpc_eth_call_result_decode",
-            evm::bittensor_metal_rpc_eth_call_result_decode,
+            evm::bt_rpc_eth_call_result_decode,
             &[1, 2],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -52,11 +52,11 @@ fn rpc_eth_call_result_decode_cases() {
 
 #[test]
 fn rpc_eth_estimate_gas_request_encode_cases() {
-    // SAFETY: `evm::bittensor_metal_rpc_eth_estimate_gas_request_encode` touches caller memory only through its arguments.
+    // SAFETY: `evm::bt_rpc_eth_estimate_gas_request_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _, _) -> _>(
             "rpc_eth_estimate_gas_request_encode",
-            evm::bittensor_metal_rpc_eth_estimate_gas_request_encode,
+            evm::bt_rpc_eth_estimate_gas_request_encode,
             &[3, 4],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -76,11 +76,11 @@ fn rpc_eth_estimate_gas_request_encode_cases() {
 
 #[test]
 fn rpc_eth_estimate_gas_result_decode_cases() {
-    // SAFETY: `evm::bittensor_metal_rpc_eth_estimate_gas_result_decode` touches caller memory only through its arguments.
+    // SAFETY: `evm::bt_rpc_eth_estimate_gas_result_decode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "rpc_eth_estimate_gas_result_decode",
-            evm::bittensor_metal_rpc_eth_estimate_gas_result_decode,
+            evm::bt_rpc_eth_estimate_gas_result_decode,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -93,11 +93,11 @@ fn rpc_eth_estimate_gas_result_decode_cases() {
 
 #[test]
 fn rpc_eth_gas_price_request_encode_cases() {
-    // SAFETY: `evm::bittensor_metal_rpc_eth_gas_price_request_encode` touches caller memory only through its arguments.
+    // SAFETY: `evm::bt_rpc_eth_gas_price_request_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _) -> _>(
             "rpc_eth_gas_price_request_encode",
-            evm::bittensor_metal_rpc_eth_gas_price_request_encode,
+            evm::bt_rpc_eth_gas_price_request_encode,
             &[1, 2],
             &[
                 (Case::Null(1), Status::InvalidArgument),
@@ -111,11 +111,11 @@ fn rpc_eth_gas_price_request_encode_cases() {
 
 #[test]
 fn rpc_eth_gas_price_result_decode_cases() {
-    // SAFETY: `evm::bittensor_metal_rpc_eth_gas_price_result_decode` touches caller memory only through its arguments.
+    // SAFETY: `evm::bt_rpc_eth_gas_price_result_decode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "rpc_eth_gas_price_result_decode",
-            evm::bittensor_metal_rpc_eth_gas_price_result_decode,
+            evm::bt_rpc_eth_gas_price_result_decode,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -128,11 +128,11 @@ fn rpc_eth_gas_price_result_decode_cases() {
 
 #[test]
 fn rpc_eth_get_transaction_count_request_encode_cases() {
-    // SAFETY: `evm::bittensor_metal_rpc_eth_get_transaction_count_request_encode` touches caller memory only through its arguments.
+    // SAFETY: `evm::bt_rpc_eth_get_transaction_count_request_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _, _) -> _>(
             "rpc_eth_get_transaction_count_request_encode",
-            evm::bittensor_metal_rpc_eth_get_transaction_count_request_encode,
+            evm::bt_rpc_eth_get_transaction_count_request_encode,
             &[3, 4],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -152,11 +152,11 @@ fn rpc_eth_get_transaction_count_request_encode_cases() {
 
 #[test]
 fn rpc_eth_get_transaction_count_result_decode_cases() {
-    // SAFETY: `evm::bittensor_metal_rpc_eth_get_transaction_count_result_decode` touches caller memory only through its arguments.
+    // SAFETY: `evm::bt_rpc_eth_get_transaction_count_result_decode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "rpc_eth_get_transaction_count_result_decode",
-            evm::bittensor_metal_rpc_eth_get_transaction_count_result_decode,
+            evm::bt_rpc_eth_get_transaction_count_result_decode,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -169,11 +169,11 @@ fn rpc_eth_get_transaction_count_result_decode_cases() {
 
 #[test]
 fn rpc_eth_send_raw_transaction_request_encode_cases() {
-    // SAFETY: `evm::bittensor_metal_rpc_eth_send_raw_transaction_request_encode` touches caller memory only through its arguments.
+    // SAFETY: `evm::bt_rpc_eth_send_raw_transaction_request_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _) -> _>(
             "rpc_eth_send_raw_transaction_request_encode",
-            evm::bittensor_metal_rpc_eth_send_raw_transaction_request_encode,
+            evm::bt_rpc_eth_send_raw_transaction_request_encode,
             &[2, 3],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -190,11 +190,11 @@ fn rpc_eth_send_raw_transaction_request_encode_cases() {
 
 #[test]
 fn rpc_eth_send_raw_transaction_result_decode_cases() {
-    // SAFETY: `evm::bittensor_metal_rpc_eth_send_raw_transaction_result_decode` touches caller memory only through its arguments.
+    // SAFETY: `evm::bt_rpc_eth_send_raw_transaction_result_decode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "rpc_eth_send_raw_transaction_result_decode",
-            evm::bittensor_metal_rpc_eth_send_raw_transaction_result_decode,
+            evm::bt_rpc_eth_send_raw_transaction_result_decode,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),

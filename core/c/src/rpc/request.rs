@@ -3,7 +3,7 @@
 
 use core::ptr::NonNull;
 
-use rpc::request::{self, KeysPaged, Request, StateCall};
+use bittensor_rpc::request::{self, KeysPaged, Request, StateCall};
 
 use crate::admission;
 use crate::crypto::ecdsa::H256;
@@ -48,7 +48,7 @@ struct Page {
 /// describes readable caller memory; `at`, when not null, is valid for a read; `out` describes
 /// writable caller memory; `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_state_call_request_encode(
+pub unsafe extern "C" fn bt_rpc_state_call_request_encode(
     method: Option<NonNull<MetadataRuntimeApiMethod>>,
     encoded_params: Slice,
     at: Option<NonNull<H256>>,
@@ -67,7 +67,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_state_call_request_encode(
 /// `key` describes readable caller memory; `at`, when not null, is valid for a read; `out`
 /// describes writable caller memory; `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_state_get_storage_request_encode(
+pub unsafe extern "C" fn bt_rpc_state_get_storage_request_encode(
     key: Slice,
     at: Option<NonNull<H256>>,
     id: u64,
@@ -87,7 +87,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_state_get_storage_request_encode(
 /// `at`, when not null, is valid for a read; `out` describes writable caller memory;
 /// `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_state_get_runtime_version_request_encode(
+pub unsafe extern "C" fn bt_rpc_state_get_runtime_version_request_encode(
     at: Option<NonNull<H256>>,
     id: u64,
     output: MutSlice,
@@ -106,7 +106,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_state_get_runtime_version_request_e
 /// `signed_extrinsic` describes readable caller memory; `out` describes writable caller memory;
 /// `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_author_submit_extrinsic_request_encode(
+pub unsafe extern "C" fn bt_rpc_author_submit_extrinsic_request_encode(
     signed_extrinsic: Slice,
     id: u64,
     output: MutSlice,
@@ -122,9 +122,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_author_submit_extrinsic_request_enc
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_author_submit_extrinsic_request_encode`].
+/// As [`bt_rpc_author_submit_extrinsic_request_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_author_submit_and_watch_extrinsic_request_encode(
+pub unsafe extern "C" fn bt_rpc_author_submit_and_watch_extrinsic_request_encode(
     signed_extrinsic: Slice,
     id: u64,
     output: MutSlice,
@@ -143,7 +143,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_author_submit_and_watch_extrinsic_r
 /// `subscription` describes readable caller memory; `out` describes writable caller memory;
 /// `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_author_unwatch_extrinsic_request_encode(
+pub unsafe extern "C" fn bt_rpc_author_unwatch_extrinsic_request_encode(
     subscription: Slice,
     id: u64,
     output: MutSlice,
@@ -162,7 +162,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_author_unwatch_extrinsic_request_en
 /// `address` describes readable caller memory; `out` describes writable caller memory;
 /// `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_system_account_next_index_request_encode(
+pub unsafe extern "C" fn bt_rpc_system_account_next_index_request_encode(
     address: Slice,
     id: u64,
     output: MutSlice,
@@ -181,7 +181,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_system_account_next_index_request_e
 /// `block_number`, when not null, is valid for a read; `out` describes writable caller memory;
 /// `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_chain_get_block_hash_request_encode(
+pub unsafe extern "C" fn bt_rpc_chain_get_block_hash_request_encode(
     block_number: Option<NonNull<u64>>,
     id: u64,
     output: MutSlice,
@@ -197,7 +197,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_chain_get_block_hash_request_encode
 ///
 /// `out` describes writable caller memory; `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_chain_get_finalized_head_request_encode(
+pub unsafe extern "C" fn bt_rpc_chain_get_finalized_head_request_encode(
     id: u64,
     output: MutSlice,
     out_written: Option<NonNull<usize>>,
@@ -212,9 +212,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_chain_get_finalized_head_request_en
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_state_get_runtime_version_request_encode`].
+/// As [`bt_rpc_state_get_runtime_version_request_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_chain_get_header_request_encode(
+pub unsafe extern "C" fn bt_rpc_chain_get_header_request_encode(
     at: Option<NonNull<H256>>,
     id: u64,
     output: MutSlice,
@@ -228,9 +228,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_chain_get_header_request_encode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_state_get_runtime_version_request_encode`].
+/// As [`bt_rpc_state_get_runtime_version_request_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_chain_get_block_request_encode(
+pub unsafe extern "C" fn bt_rpc_chain_get_block_request_encode(
     at: Option<NonNull<H256>>,
     id: u64,
     output: MutSlice,
@@ -244,9 +244,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_chain_get_block_request_encode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_chain_get_finalized_head_request_encode`].
+/// As [`bt_rpc_chain_get_finalized_head_request_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_chain_subscribe_finalized_heads_request_encode(
+pub unsafe extern "C" fn bt_rpc_chain_subscribe_finalized_heads_request_encode(
     id: u64,
     output: MutSlice,
     out_written: Option<NonNull<usize>>,
@@ -261,9 +261,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_chain_subscribe_finalized_heads_req
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_author_unwatch_extrinsic_request_encode`].
+/// As [`bt_rpc_author_unwatch_extrinsic_request_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_chain_unsubscribe_finalized_heads_request_encode(
+pub unsafe extern "C" fn bt_rpc_chain_unsubscribe_finalized_heads_request_encode(
     subscription: Slice,
     id: u64,
     output: MutSlice,
@@ -279,9 +279,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_chain_unsubscribe_finalized_heads_r
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_chain_get_finalized_head_request_encode`].
+/// As [`bt_rpc_chain_get_finalized_head_request_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_system_properties_request_encode(
+pub unsafe extern "C" fn bt_rpc_system_properties_request_encode(
     id: u64,
     output: MutSlice,
     out_written: Option<NonNull<usize>>,
@@ -299,7 +299,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_system_properties_request_encode(
 /// readable memory; `at`, when not null, is valid for a read; `out` describes writable caller
 /// memory; `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_state_get_keys_paged_request_encode(
+pub unsafe extern "C" fn bt_rpc_state_get_keys_paged_request_encode(
     prefix: Slice,
     count: u32,
     start_key: Option<NonNull<Slice>>,
@@ -322,7 +322,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_state_get_keys_paged_request_encode
 /// read; `out` describes writable caller memory; `out_written`, when not null, is valid for a
 /// write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_state_query_storage_at_request_encode(
+pub unsafe extern "C" fn bt_rpc_state_query_storage_at_request_encode(
     keys: SliceSlice,
     at: Option<NonNull<H256>>,
     id: u64,
@@ -339,9 +339,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_state_query_storage_at_request_enco
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_state_query_storage_at_request_encode`].
+/// As [`bt_rpc_state_query_storage_at_request_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_state_get_read_proof_request_encode(
+pub unsafe extern "C" fn bt_rpc_state_get_read_proof_request_encode(
     keys: SliceSlice,
     at: Option<NonNull<H256>>,
     id: u64,
@@ -359,9 +359,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_state_get_read_proof_request_encode
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_state_get_runtime_version_request_encode`].
+/// As [`bt_rpc_state_get_runtime_version_request_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_metadata_at_version_request_encode(
+pub unsafe extern "C" fn bt_rpc_metadata_at_version_request_encode(
     version: u32,
     at: Option<NonNull<H256>>,
     id: u64,
@@ -376,9 +376,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_metadata_at_version_request_encode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_state_get_storage_request_encode`].
+/// As [`bt_rpc_state_get_storage_request_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_payment_query_info_request_encode(
+pub unsafe extern "C" fn bt_rpc_payment_query_info_request_encode(
     extrinsic: Slice,
     at: Option<NonNull<H256>>,
     id: u64,
@@ -482,11 +482,11 @@ unsafe fn bytes_at(
     unsafe { crate::rpc::finish(&build(lent, block, id), &mut output) }
 }
 
-/// [`bittensor_metal_rpc_state_call_request_encode`] with `?`.
+/// [`bt_rpc_state_call_request_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_state_call_request_encode`].
+/// As [`bt_rpc_state_call_request_encode`].
 unsafe fn state_call(
     method: Option<NonNull<MetadataRuntimeApiMethod>>,
     encoded_params: Slice,
@@ -523,11 +523,11 @@ unsafe fn state_call(
     unsafe { crate::rpc::finish(&request::state_call(&call, id), &mut output) }
 }
 
-/// [`bittensor_metal_rpc_chain_get_block_hash_request_encode`] with `?`.
+/// [`bt_rpc_chain_get_block_hash_request_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_chain_get_block_hash_request_encode`].
+/// As [`bt_rpc_chain_get_block_hash_request_encode`].
 unsafe fn block_hash(
     block_number: Option<NonNull<u64>>,
     id: u64,
@@ -543,11 +543,11 @@ unsafe fn block_hash(
     unsafe { crate::rpc::finish(&request::chain_get_block_hash(selected, id), &mut output) }
 }
 
-/// [`bittensor_metal_rpc_state_get_keys_paged_request_encode`] with `?`.
+/// [`bt_rpc_state_get_keys_paged_request_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_state_get_keys_paged_request_encode`].
+/// As [`bt_rpc_state_get_keys_paged_request_encode`].
 unsafe fn keys_paged(
     page: &Page,
     id: u64,
@@ -596,7 +596,7 @@ unsafe fn keys_paged(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_state_query_storage_at_request_encode`].
+/// As [`bt_rpc_state_query_storage_at_request_encode`].
 unsafe fn keys_at(
     build: KeysRequest,
     keys: SliceSlice,
@@ -621,11 +621,11 @@ unsafe fn keys_at(
     unsafe { crate::rpc::finish(&build(&lent, block, id), &mut output) }
 }
 
-/// [`bittensor_metal_rpc_metadata_at_version_request_encode`] with `?`.
+/// [`bt_rpc_metadata_at_version_request_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_metadata_at_version_request_encode`].
+/// As [`bt_rpc_metadata_at_version_request_encode`].
 unsafe fn metadata_at_version(
     version: u32,
     at: Option<NonNull<H256>>,

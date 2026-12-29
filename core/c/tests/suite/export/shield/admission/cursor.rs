@@ -4,12 +4,13 @@
 use core::fmt::Debug;
 use core::ptr::{self, NonNull};
 
-use c::metadata::node::{CursorNode, CursorNodeMutSlice};
-use c::metadata::proof_transaction::ProofTransactionExtension;
-use c::shield::cursor::{self, ShieldTransactionTypePathCursor, ShieldTransactionValueCursor};
-use c::shield::{ShieldEncryptedTransaction, ShieldTransaction, seal, view};
-use c::slice::MutSlice;
-use c::status::Status;
+use bittensor_c::metadata::cursor::{TypePathCursor, ValueCursor};
+use bittensor_c::metadata::node::{CursorNode, CursorNodeMutSlice};
+use bittensor_c::metadata::proof_transaction::ProofTransactionExtension;
+use bittensor_c::metadata::{path, value};
+use bittensor_c::shield::{ShieldEncryptedTransaction, ShieldTransaction, cursor, seal, view};
+use bittensor_c::slice::MutSlice;
+use bittensor_c::status::Status;
 
 use crate::export::shield::admission::{self, LiveEncrypted, LiveShield};
 use crate::support;
@@ -203,8 +204,8 @@ fn check_cursor_next<Cursor: Copy + Debug + Eq, Item>(
 
 /// Checks all 4 null cases, all 12 ordered overlap pairs, and disjoint step for `next_many`.
 #[track_caller]
-fn check_cursor_next_many(initial: &ShieldTransactionValueCursor) {
-    let stride = size_of::<ShieldTransactionValueCursor>().max(size_of::<CursorNode>());
+fn check_cursor_next_many(initial: &ValueCursor) {
+    let stride = size_of::<ValueCursor>().max(size_of::<CursorNode>());
     let slots = Slots::new(4, stride);
     let defaults = [slots.ptr(0), slots.ptr(1), slots.ptr(2), slots.ptr(3)];
     for null_arg in 0..4 {
@@ -217,7 +218,7 @@ fn check_cursor_next_many(initial: &ShieldTransactionValueCursor) {
         pointers[null_arg] = ptr::null_mut();
         // SAFETY: cursor owner is live and non-null destinations fit their slots.
         let status = unsafe {
-            cursor::bittensor_metal_shield_transaction_value_cursor_next_many(
+            value::bt_value_cursor_next_many(
                 NonNull::new(pointers[0].cast()),
                 CursorNodeMutSlice { ptr: pointers[1].cast(), len: 1 },
                 NonNull::new(pointers[2].cast()),
@@ -242,7 +243,7 @@ fn check_cursor_next_many(initial: &ShieldTransactionValueCursor) {
             pointers[moved] = defaults[peer];
             // SAFETY: cursor state is valid at `cursor_slot`; overlaps reject before writes.
             let status = unsafe {
-                cursor::bittensor_metal_shield_transaction_value_cursor_next_many(
+                value::bt_value_cursor_next_many(
                     NonNull::new(pointers[0].cast()),
                     CursorNodeMutSlice { ptr: pointers[1].cast(), len: 1 },
                     NonNull::new(pointers[2].cast()),
@@ -259,7 +260,7 @@ fn check_cursor_next_many(initial: &ShieldTransactionValueCursor) {
     slots.put_value(0, *initial);
     // SAFETY: cursor owner is live and all four slots are valid and disjoint.
     let status = unsafe {
-        cursor::bittensor_metal_shield_transaction_value_cursor_next_many(
+        value::bt_value_cursor_next_many(
             slots.at(0),
             CursorNodeMutSlice { ptr: slots.ptr(1).cast(), len: 1 },
             slots.at(2),
@@ -272,13 +273,13 @@ fn check_cursor_next_many(initial: &ShieldTransactionValueCursor) {
 
 /// Checks both null cases, both ordered overlap pairs, and disjoint control for `skip`.
 #[track_caller]
-fn check_cursor_skip(initial: &ShieldTransactionValueCursor) {
+fn check_cursor_skip(initial: &ValueCursor) {
     let mut stepped = *initial;
     let mut node = CursorNode::ZERO;
     let mut has_value = 0_u8;
     // SAFETY: `stepped` is a live cursor over the outer call; stepping lands on a container node.
     let advanced = unsafe {
-        cursor::bittensor_metal_shield_transaction_value_cursor_next(
+        value::bt_value_cursor_next(
             Some(NonNull::from(&mut stepped)),
             Some(NonNull::from(&mut node)),
             Some(NonNull::from(&mut has_value)),
@@ -286,7 +287,7 @@ fn check_cursor_skip(initial: &ShieldTransactionValueCursor) {
     };
     assert_eq!(advanced, Status::Ok);
     assert_eq!(has_value, 1);
-    let slots = Slots::new(2, size_of::<ShieldTransactionValueCursor>());
+    let slots = Slots::new(2, size_of::<ValueCursor>());
     let defaults = [slots.ptr(0), slots.ptr(1)];
     for null_arg in 0..2 {
         slots.fill_slot(0, support::MARKER);
@@ -297,7 +298,7 @@ fn check_cursor_skip(initial: &ShieldTransactionValueCursor) {
         pointers[null_arg] = ptr::null_mut();
         // SAFETY: cursor owner is live and non-null argument fits its slot.
         let status = unsafe {
-            cursor::bittensor_metal_shield_transaction_value_cursor_skip(
+            value::bt_value_cursor_skip(
                 NonNull::new(pointers[0].cast()),
                 NonNull::new(pointers[1].cast()),
             )
@@ -315,7 +316,7 @@ fn check_cursor_skip(initial: &ShieldTransactionValueCursor) {
         pointers[moved] = defaults[peer];
         // SAFETY: cursor state is valid at `cursor_slot`; overlaps reject before writes.
         let status = unsafe {
-            cursor::bittensor_metal_shield_transaction_value_cursor_skip(
+            value::bt_value_cursor_skip(
                 NonNull::new(pointers[0].cast()),
                 NonNull::new(pointers[1].cast()),
             )
@@ -327,9 +328,7 @@ fn check_cursor_skip(initial: &ShieldTransactionValueCursor) {
     slots.fill_slot(1, support::MARKER);
     slots.put_value(0, stepped);
     // SAFETY: cursor owner is live and both slots are valid and disjoint.
-    let status = unsafe {
-        cursor::bittensor_metal_shield_transaction_value_cursor_skip(slots.at(0), slots.at(1))
-    };
+    let status = unsafe { value::bt_value_cursor_skip(slots.at(0), slots.at(1)) };
     assert_eq!(status, Status::Ok);
     assert_eq!(slots.read_value::<u8>(1), 1);
 }
@@ -340,27 +339,27 @@ pub(crate) fn check_initial(shield: &LiveShield) {
     let call_type = shield.call_type_id();
     check_message::<ShieldTransaction>(
         shield.workspace(),
-        view::bittensor_metal_shield_transaction_inner_signing_message_encode,
+        view::bt_shield_transaction_inner_signing_message_encode,
     );
     let _: ProofTransactionExtension = check_indexed_init::<ShieldTransaction, usize, _>(
         shield.workspace(),
         0,
-        view::bittensor_metal_shield_transaction_outer_extension,
+        view::bt_shield_transaction_outer_extension,
     );
-    let _: ShieldTransactionValueCursor = check_indexed_init::<ShieldTransaction, usize, _>(
+    let _: ValueCursor = check_indexed_init::<ShieldTransaction, usize, _>(
         shield.workspace(),
         0,
-        cursor::bittensor_metal_shield_transaction_outer_extension_value_cursor_init,
+        cursor::bt_shield_transaction_outer_extension_value_cursor_init,
     );
-    let _: ShieldTransactionValueCursor = check_indexed_init::<ShieldTransaction, usize, _>(
+    let _: ValueCursor = check_indexed_init::<ShieldTransaction, usize, _>(
         shield.workspace(),
         0,
-        cursor::bittensor_metal_shield_transaction_outer_implicit_value_cursor_init,
+        cursor::bt_shield_transaction_outer_implicit_value_cursor_init,
     );
-    let _: ShieldTransactionTypePathCursor = check_indexed_init::<ShieldTransaction, u32, _>(
+    let _: TypePathCursor = check_indexed_init::<ShieldTransaction, u32, _>(
         shield.workspace(),
         call_type,
-        cursor::bittensor_metal_shield_transaction_outer_type_path_cursor_type_init,
+        cursor::bt_shield_transaction_outer_type_path_cursor_type_init,
     );
 }
 
@@ -369,26 +368,19 @@ pub(crate) fn check_initial(shield: &LiveShield) {
 pub(crate) fn check_encrypted(encrypted: &LiveEncrypted) {
     check_message::<ShieldEncryptedTransaction>(
         encrypted.workspace(),
-        seal::bittensor_metal_shield_encrypted_transaction_outer_signing_message_encode,
+        seal::bt_shield_encrypted_transaction_outer_signing_message_encode,
     );
-    let path_cursor: ShieldTransactionTypePathCursor = check_indexed_init::<
-        ShieldEncryptedTransaction,
-        u32,
-        _,
-    >(
+    let path_cursor: TypePathCursor = check_indexed_init::<ShieldEncryptedTransaction, u32, _>(
         encrypted.workspace(),
         encrypted.call_type_id(),
-        cursor::bittensor_metal_shield_encrypted_transaction_outer_call_type_path_cursor_type_init,
+        cursor::bt_shield_encrypted_transaction_outer_call_type_path_cursor_type_init,
     );
-    let value_cursor: ShieldTransactionValueCursor = check_pair_init::<ShieldEncryptedTransaction, _>(
+    let value_cursor: ValueCursor = check_pair_init::<ShieldEncryptedTransaction, _>(
         encrypted.workspace(),
-        cursor::bittensor_metal_shield_encrypted_transaction_outer_call_value_cursor_init,
+        cursor::bt_shield_encrypted_transaction_outer_call_value_cursor_init,
     );
-    check_cursor_next(
-        path_cursor,
-        cursor::bittensor_metal_shield_transaction_type_path_cursor_next,
-    );
-    check_cursor_next(value_cursor, cursor::bittensor_metal_shield_transaction_value_cursor_next);
+    check_cursor_next(path_cursor, path::bt_type_path_cursor_next);
+    check_cursor_next(value_cursor, value::bt_value_cursor_next);
     check_cursor_next_many(&value_cursor);
     check_cursor_skip(&value_cursor);
 }

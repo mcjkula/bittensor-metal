@@ -4,12 +4,12 @@
 use core::ptr::{self, NonNull};
 use core::{ops, slice};
 
-use crypto::ss58;
-use runtime::extrinsic::message::{self, Payload, TransactionMessageError};
-use runtime::extrinsic::sign::VerifyError;
-use runtime::extrinsic::signed::in_place::{self, Placed};
-use runtime::extrinsic::signed::{self, MultiSignature, Signer};
-use subtensor::signing_transaction;
+use bittensor_crypto::ss58;
+use bittensor_runtime::message::{self, Payload, TransactionMessageError};
+use bittensor_runtime::sign::VerifyError;
+use bittensor_runtime::signed::in_place::{self, Placed};
+use bittensor_runtime::signed::{self, MultiSignature, Signer};
+use bittensor_subtensor::signing_transaction;
 
 use crate::admission;
 use crate::range::{self, Extent, Range, Separated, SingleCheck};
@@ -22,7 +22,7 @@ use crate::subtensor::signing_transaction::{AdmittedSigning, SigningTransaction,
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_signing_transaction_signing_message_encode`].
+/// As [`bt_subtensor_signing_transaction_signing_message_encode`].
 pub(crate) unsafe fn signing_message(
     transaction: Option<NonNull<SigningTransaction>>,
     output: MutSlice,
@@ -100,7 +100,7 @@ unsafe fn validated_slice<'call>(value: Slice) -> &'call [u8] {
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_signing_transaction_signed_extrinsic_ed25519_in_place_encode`].
+/// As [`bt_subtensor_signing_transaction_signed_extrinsic_ed25519_in_place_encode`].
 pub(crate) unsafe fn signed_extrinsic<T: SchemeSignature + Copy>(
     transaction: Option<NonNull<SigningTransaction>>,
     signature: Option<NonNull<T>>,
@@ -235,8 +235,7 @@ unsafe fn verify_and_write(
         signature_tag: encoding.signature_tag(multi.scheme()),
         signature: multi,
     };
-    in_place::write_constructed(&signer, &extension, &call, staging, room)
-        .map_err(|failure| status::in_place(&failure))
+    in_place::write_constructed(&signer, &extension, &call, staging, room).map_err(status::in_place)
 }
 
 /// Zero-initializes the bytes of `out` in `0..required` that do not lie inside `first` or

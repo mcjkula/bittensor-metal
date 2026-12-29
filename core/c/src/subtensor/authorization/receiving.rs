@@ -4,9 +4,9 @@
 
 use core::ptr::NonNull;
 
-use subtensor::authorization::hashed::{self, DescriptorError};
-use subtensor::authorization::pq_descriptor::{self, PqDescriptorError};
-use subtensor::authorization::receiving::{self, DecodeError, EncodeError};
+use bittensor_subtensor::authorization::hashed::{self, DescriptorError};
+use bittensor_subtensor::authorization::pq_descriptor::{self, PqDescriptorError};
+use bittensor_subtensor::authorization::receiving::{self, DecodeError, EncodeError};
 
 use crate::admission;
 use crate::range::{Extent, Separated};
@@ -20,7 +20,7 @@ use crate::subtensor::authorization::{HashedDescriptor, PqDescriptor};
 ///
 /// `descriptor`, when not null, is readable; `output`, when not null, is writable for 60 bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_receiving_address_encode_hashed(
+pub unsafe extern "C" fn bt_subtensor_receiving_address_encode_hashed(
     descriptor: Option<NonNull<HashedDescriptor>>,
     output: Option<NonNull<[u8; receiving::HASHED_ADDRESS_BYTES]>>,
 ) -> Status {
@@ -35,7 +35,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_receiving_address_encode_hash
 ///
 /// `descriptor`, when not null, is readable; `output`, when not null, is writable for 103 bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_receiving_address_encode_pq(
+pub unsafe extern "C" fn bt_subtensor_receiving_address_encode_pq(
     descriptor: Option<NonNull<PqDescriptor>>,
     output: Option<NonNull<[u8; receiving::PQ_ADDRESS_BYTES]>>,
 ) -> Status {
@@ -49,7 +49,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_receiving_address_encode_pq(
 ///
 /// `address` lends readable bytes; `output_descriptor`, when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_receiving_address_decode_hashed(
+pub unsafe extern "C" fn bt_subtensor_receiving_address_decode_hashed(
     address: Slice,
     output_descriptor: Option<NonNull<HashedDescriptor>>,
 ) -> Status {
@@ -64,7 +64,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_receiving_address_decode_hash
 ///
 /// `address` lends readable bytes; `output_descriptor`, when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_receiving_address_decode_pq(
+pub unsafe extern "C" fn bt_subtensor_receiving_address_decode_pq(
     address: Slice,
     output_descriptor: Option<NonNull<PqDescriptor>>,
 ) -> Status {
@@ -97,11 +97,11 @@ const fn decode_status(failure: DecodeError) -> Status {
     }
 }
 
-/// [`bittensor_metal_subtensor_receiving_address_encode_hashed`] with `?`.
+/// [`bt_subtensor_receiving_address_encode_hashed`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_receiving_address_encode_hashed`].
+/// As [`bt_subtensor_receiving_address_encode_hashed`].
 unsafe fn encode_hashed(
     descriptor: Option<NonNull<HashedDescriptor>>,
     output: Option<NonNull<[u8; receiving::HASHED_ADDRESS_BYTES]>>,
@@ -120,11 +120,11 @@ unsafe fn encode_hashed(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_receiving_address_encode_pq`] with `?`.
+/// [`bt_subtensor_receiving_address_encode_pq`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_receiving_address_encode_pq`].
+/// As [`bt_subtensor_receiving_address_encode_pq`].
 unsafe fn encode_pq(
     descriptor: Option<NonNull<PqDescriptor>>,
     output: Option<NonNull<[u8; receiving::PQ_ADDRESS_BYTES]>>,
@@ -147,11 +147,11 @@ unsafe fn encode_pq(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_receiving_address_decode_hashed`] with `?`.
+/// [`bt_subtensor_receiving_address_decode_hashed`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_receiving_address_decode_hashed`].
+/// As [`bt_subtensor_receiving_address_decode_hashed`].
 unsafe fn decode_hashed(
     address: Slice,
     output_descriptor: Option<NonNull<HashedDescriptor>>,
@@ -166,11 +166,11 @@ unsafe fn decode_hashed(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_receiving_address_decode_pq`] with `?`.
+/// [`bt_subtensor_receiving_address_decode_pq`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_receiving_address_decode_pq`].
+/// As [`bt_subtensor_receiving_address_decode_pq`].
 unsafe fn decode_pq(
     address: Slice,
     output_descriptor: Option<NonNull<PqDescriptor>>,

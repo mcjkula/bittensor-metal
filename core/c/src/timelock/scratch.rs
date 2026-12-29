@@ -1,29 +1,29 @@
-//! The scratch a caller lends to the timelock exports (`BittensorMetalScratch`), its admission,
+//! The scratch a caller lends to the timelock exports (`BtScratch`), its admission,
 //! and the overlapping phases of encryption and decryption lent from its bytes.
 
 use core::ptr::NonNull;
 
-use timelock::aes_gcm;
-use timelock::bls12_381::field::FrReductionScratch;
-use timelock::bls12_381::fp2::Fp2;
-use timelock::bls12_381::group::g2;
-use timelock::bls12_381::jacobian::ScalarScratch;
-use timelock::bls12_381::pairing;
-use timelock::ibe::memory::{self, DecryptMemory, EncodedHeader, EncryptMemory};
+use bittensor_timelock::aes_gcm;
+use bittensor_timelock::bls12_381::field::FrReductionScratch;
+use bittensor_timelock::bls12_381::fp2::Fp2;
+use bittensor_timelock::bls12_381::group::g2;
+use bittensor_timelock::bls12_381::jacobian::ScalarScratch;
+use bittensor_timelock::bls12_381::pairing;
+use bittensor_timelock::ibe::memory::{self, DecryptMemory, EncodedHeader, EncryptMemory};
 use zeroize::Zeroize;
 
 use crate::range::Separated;
 
-/// Bytes of the scratch of encryption (`bittensor_metal_timelock_scratch_len`).
+/// Bytes of the scratch of encryption (`bt_timelock_scratch_len`).
 pub const SCRATCH_BYTES: usize = memory::ENCRYPT_SCRATCH_BYTES;
 
-/// Bytes of the scratch of decryption (`bittensor_metal_timelock_decrypt_scratch_len`).
+/// Bytes of the scratch of decryption (`bt_timelock_decrypt_scratch_len`).
 pub const DECRYPT_SCRATCH_BYTES: usize = memory::DECRYPT_SCRATCH_BYTES;
 
-/// Bytes of the scratch of pulse verification (`bittensor_metal_timelock_pulse_scratch_len`).
+/// Bytes of the scratch of pulse verification (`bt_timelock_pulse_scratch_len`).
 pub const PULSE_SCRATCH_BYTES: usize = memory::PULSE_SCRATCH_BYTES;
 
-/// Alignment of every timelock scratch (`bittensor_metal_timelock*_scratch_align`).
+/// Alignment of every timelock scratch (`bt_timelock*_scratch_align`).
 pub const SCRATCH_ALIGNMENT: usize = memory::SCRATCH_ALIGNMENT;
 
 /// The phases as the words they are wiped by.
@@ -168,7 +168,7 @@ impl EncryptMemory for LentEncryptScratch<'_> {
 /// The `T` at the start of `bytes`.
 ///
 /// Every `T` it is called with is a scratch type of `timelock` that holds only integers and arrays
-/// of integers (`timelock::ibe::memory`), or the array of words a wipe stores, so the bytes are a
+/// of integers (`bittensor_timelock::ibe::memory`), or the array of words a wipe stores, so the bytes are a
 /// value of it whatever they hold.
 ///
 /// # Safety

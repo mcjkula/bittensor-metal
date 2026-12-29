@@ -1,7 +1,7 @@
-//! The null and overlap cases of the exports in `c::crypto`.
+//! The null and overlap cases of the exports in `bittensor_c::crypto`.
 
-use c::crypto;
-use c::status::Status;
+use bittensor_c::crypto;
+use bittensor_c::status::Status;
 
 use crate::support::{self, Case};
 
@@ -14,11 +14,11 @@ mod words;
 
 #[test]
 fn crypto_blake2_128_hash_cases() {
-    // SAFETY: `crypto::bittensor_metal_crypto_blake2_128_hash` touches caller memory only through its arguments.
+    // SAFETY: `crypto::bt_crypto_blake2_128_hash` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "crypto_blake2_128_hash",
-            crypto::bittensor_metal_crypto_blake2_128_hash,
+            crypto::bt_crypto_blake2_128_hash,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -31,11 +31,11 @@ fn crypto_blake2_128_hash_cases() {
 
 #[test]
 fn crypto_blake2_256_hash_cases() {
-    // SAFETY: `crypto::bittensor_metal_crypto_blake2_256_hash` touches caller memory only through its arguments.
+    // SAFETY: `crypto::bt_crypto_blake2_256_hash` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "crypto_blake2_256_hash",
-            crypto::bittensor_metal_crypto_blake2_256_hash,
+            crypto::bt_crypto_blake2_256_hash,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -48,11 +48,11 @@ fn crypto_blake2_256_hash_cases() {
 
 #[test]
 fn crypto_keccak_256_hash_cases() {
-    // SAFETY: `crypto::bittensor_metal_crypto_keccak_256_hash` touches caller memory only through its arguments.
+    // SAFETY: `crypto::bt_crypto_keccak_256_hash` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "crypto_keccak_256_hash",
-            crypto::bittensor_metal_crypto_keccak_256_hash,
+            crypto::bt_crypto_keccak_256_hash,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -65,11 +65,11 @@ fn crypto_keccak_256_hash_cases() {
 
 #[test]
 fn crypto_sha2_256_hash_cases() {
-    // SAFETY: `crypto::bittensor_metal_crypto_sha2_256_hash` touches caller memory only through its arguments.
+    // SAFETY: `crypto::bt_crypto_sha2_256_hash` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "crypto_sha2_256_hash",
-            crypto::bittensor_metal_crypto_sha2_256_hash,
+            crypto::bt_crypto_sha2_256_hash,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -82,11 +82,11 @@ fn crypto_sha2_256_hash_cases() {
 
 #[test]
 fn crypto_sha3_256_hash_cases() {
-    // SAFETY: `crypto::bittensor_metal_crypto_sha3_256_hash` touches caller memory only through its arguments.
+    // SAFETY: `crypto::bt_crypto_sha3_256_hash` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "crypto_sha3_256_hash",
-            crypto::bittensor_metal_crypto_sha3_256_hash,
+            crypto::bt_crypto_sha3_256_hash,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -99,11 +99,11 @@ fn crypto_sha3_256_hash_cases() {
 
 #[test]
 fn crypto_timing_safe_equal_cases() {
-    // SAFETY: `crypto::bittensor_metal_crypto_timing_safe_equal` touches caller memory only through its arguments.
+    // SAFETY: `crypto::bt_crypto_timing_safe_equal` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _) -> _>(
             "crypto_timing_safe_equal",
-            crypto::bittensor_metal_crypto_timing_safe_equal,
+            crypto::bt_crypto_timing_safe_equal,
             &[2],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -118,11 +118,11 @@ fn crypto_timing_safe_equal_cases() {
 
 #[test]
 fn crypto_twox_128_hash_cases() {
-    // SAFETY: `crypto::bittensor_metal_crypto_twox_128_hash` touches caller memory only through its arguments.
+    // SAFETY: `crypto::bt_crypto_twox_128_hash` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "crypto_twox_128_hash",
-            crypto::bittensor_metal_crypto_twox_128_hash,
+            crypto::bt_crypto_twox_128_hash,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -135,11 +135,11 @@ fn crypto_twox_128_hash_cases() {
 
 #[test]
 fn crypto_twox_256_hash_cases() {
-    // SAFETY: `crypto::bittensor_metal_crypto_twox_256_hash` touches caller memory only through its arguments.
+    // SAFETY: `crypto::bt_crypto_twox_256_hash` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "crypto_twox_256_hash",
-            crypto::bittensor_metal_crypto_twox_256_hash,
+            crypto::bt_crypto_twox_256_hash,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -152,11 +152,11 @@ fn crypto_twox_256_hash_cases() {
 
 #[test]
 fn crypto_twox_64_hash_cases() {
-    // SAFETY: `crypto::bittensor_metal_crypto_twox_64_hash` touches caller memory only through its arguments.
+    // SAFETY: `crypto::bt_crypto_twox_64_hash` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "crypto_twox_64_hash",
-            crypto::bittensor_metal_crypto_twox_64_hash,
+            crypto::bt_crypto_twox_64_hash,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -169,11 +169,11 @@ fn crypto_twox_64_hash_cases() {
 
 #[test]
 fn crypto_zeroize_returns_invalid_argument_for_a_null_bytes() {
-    // SAFETY: `bittensor_metal_crypto_zeroize` touches caller memory only through its arguments, as
+    // SAFETY: `bt_crypto_zeroize` touches caller memory only through its arguments, as
     // every export does, within a region of the frame, and the case names its parameters.
     let observed = unsafe {
         support::observe::<unsafe extern "C" fn(_) -> _>(
-            crypto::bittensor_metal_crypto_zeroize,
+            crypto::bt_crypto_zeroize,
             &[0],
             Case::Null(0),
         )

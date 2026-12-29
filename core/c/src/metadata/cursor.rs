@@ -6,23 +6,23 @@
 
 use core::ptr::{self, NonNull};
 
-use metadata::cursor::progress::Progress;
-use metadata::encoder::cursor::progress;
-use metadata::registry::TypeId;
+use bittensor_metadata::cursor::progress::Progress;
+use bittensor_metadata::encoder::cursor::progress;
+use bittensor_metadata::registry::TypeId;
 
 use crate::metadata::proof_transaction::TransactionPart;
 use crate::slice::{MutSlice, Slice};
 
-/// Bytes of `BittensorMetalValueCursor`.
+/// Bytes of `BtValueCursor`.
 pub const VALUE_CURSOR_BYTES: usize = 608;
 
-/// Bytes of `BittensorMetalValueEncoderCursor`.
+/// Bytes of `BtValueEncoderCursor`.
 pub const VALUE_ENCODER_CURSOR_BYTES: usize = 872;
 
-/// Bytes of `BittensorMetalTypePathCursor`.
+/// Bytes of `BtTypePathCursor`.
 pub const TYPE_PATH_CURSOR_BYTES: usize = 24;
 
-/// Bytes of `BittensorMetalMetadataProofTransactionExtensionCursor`.
+/// Bytes of `BtMetadataProofTransactionExtensionCursor`.
 pub const PROOF_EXTENSION_CURSOR_BYTES: usize = 16;
 
 /// Alignment of every cursor carrier.
@@ -47,14 +47,29 @@ pub(crate) const VALUE_ENCODER_TAG: u32 = 0x5645_4E43;
 /// The tag of a value cursor over a value of a proof transaction.
 pub(crate) const PROOF_TRANSACTION_VALUE_TAG: u32 = 0x5056_4354;
 
-/// The tag of a value cursor over the value of a proof value handle.
+/// The tag of a value cursor over a proof value handle.
 pub(crate) const PROOF_VALUE_VALUE_TAG: u32 = 0x5056_5643;
+
+/// The tag of a value cursor over a Subtensor versioned order.
+pub(crate) const VERSIONED_ORDER_VALUE_TAG: u32 = 0x4F56_4354;
+
+/// The tag of a value cursor over a Subtensor call preimage relation's call.
+pub(crate) const CALL_PREIMAGE_VALUE_TAG: u32 = 0x4856_4354;
+
+/// The tag of a value cursor over a Shield transaction.
+pub(crate) const SHIELD_VALUE_TAG: u32 = 0x5356_4354;
 
 /// The tag of a type path walk over a proof transaction's type.
 pub(crate) const PROOF_TRANSACTION_TYPE_PATH_TAG: u32 = 0x5054_5043;
 
 /// The tag of a type path walk over a proof value handle's type.
 pub(crate) const PROOF_VALUE_TYPE_PATH_TAG: u32 = 0x5056_5443;
+
+/// The tag of a type path walk over a Subtensor call preimage relation's call.
+pub(crate) const CALL_PREIMAGE_TYPE_PATH_TAG: u32 = 0x4854_5043;
+
+/// The tag of a type path walk over a Shield transaction's outer proof.
+pub(crate) const SHIELD_TYPE_PATH_TAG: u32 = 0x5354_5043;
 
 /// The tag of a walk of a proof transaction's extensions.
 pub(crate) const PROOF_EXTENSION_TAG: u32 = 0x5058_4543;
@@ -71,7 +86,7 @@ const TYPE_PATH_CURSOR_WORDS: usize = TYPE_PATH_CURSOR_BYTES / size_of::<*const 
 /// Words of a proof extension cursor carrier.
 const PROOF_EXTENSION_CURSOR_WORDS: usize = PROOF_EXTENSION_CURSOR_BYTES / size_of::<*const ()>();
 
-/// The header's `BittensorMetalValueCursor`: caller storage for one value cursor.
+/// The header's `BtValueCursor`: caller storage for one value cursor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C, align(8))]
 pub struct ValueCursor {
@@ -81,10 +96,10 @@ pub struct ValueCursor {
 
 const _: () = assert!(
     size_of::<ValueCursor>() == VALUE_CURSOR_BYTES && align_of::<ValueCursor>() == CURSOR_ALIGNMENT,
-    "BittensorMetalValueCursor layout",
+    "BtValueCursor layout",
 );
 
-/// The header's `BittensorMetalValueEncoderCursor`: caller storage for one value encoder.
+/// The header's `BtValueEncoderCursor`: caller storage for one value encoder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C, align(8))]
 pub struct ValueEncoderCursor {
@@ -95,10 +110,10 @@ pub struct ValueEncoderCursor {
 const _: () = assert!(
     size_of::<ValueEncoderCursor>() == VALUE_ENCODER_CURSOR_BYTES
         && align_of::<ValueEncoderCursor>() == CURSOR_ALIGNMENT,
-    "BittensorMetalValueEncoderCursor layout",
+    "BtValueEncoderCursor layout",
 );
 
-/// The header's `BittensorMetalTypePathCursor`: caller storage for one type path walk.
+/// The header's `BtTypePathCursor`: caller storage for one type path walk.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C, align(8))]
 pub struct TypePathCursor {
@@ -109,10 +124,10 @@ pub struct TypePathCursor {
 const _: () = assert!(
     size_of::<TypePathCursor>() == TYPE_PATH_CURSOR_BYTES
         && align_of::<TypePathCursor>() == CURSOR_ALIGNMENT,
-    "BittensorMetalTypePathCursor layout",
+    "BtTypePathCursor layout",
 );
 
-/// The header's `BittensorMetalMetadataProofTransactionExtensionCursor`: caller storage for one
+/// The header's `BtMetadataProofTransactionExtensionCursor`: caller storage for one
 /// walk of a proof transaction's extensions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C, align(8))]
@@ -124,7 +139,7 @@ pub struct ProofExtensionCursor {
 const _: () = assert!(
     size_of::<ProofExtensionCursor>() == PROOF_EXTENSION_CURSOR_BYTES
         && align_of::<ProofExtensionCursor>() == CURSOR_ALIGNMENT,
-    "BittensorMetalMetadataProofTransactionExtensionCursor layout",
+    "BtMetadataProofTransactionExtensionCursor layout",
 );
 
 /// The tag at the start of every value cursor, which names the state after it.
@@ -166,7 +181,7 @@ const _: () = assert!(
         == size_of::<ValueCursorTag>() + 3 * size_of::<usize>() + size_of::<Progress>() + TAIL
         && size_of::<MetadataValueWalk>() <= VALUE_CURSOR_BYTES
         && align_of::<MetadataValueWalk>() <= align_of::<ValueCursor>(),
-    "a metadata value cursor fits BittensorMetalValueCursor",
+    "a metadata value cursor fits BtValueCursor",
 );
 
 /// A value cursor over a value of a proof transaction.
@@ -206,7 +221,7 @@ const _: () = assert!(
             + TAIL
         && size_of::<ProofTransactionValueWalk>() <= VALUE_CURSOR_BYTES
         && align_of::<ProofTransactionValueWalk>() <= align_of::<ValueCursor>(),
-    "a proof transaction value cursor fits BittensorMetalValueCursor",
+    "a proof transaction value cursor fits BtValueCursor",
 );
 
 /// A value cursor over the value of a proof value handle.
@@ -232,7 +247,7 @@ const _: () = assert!(
         == size_of::<ValueCursorTag>() + 3 * size_of::<usize>() + size_of::<Progress>() + TAIL
         && size_of::<ProofValueWalk>() <= VALUE_CURSOR_BYTES
         && align_of::<ProofValueWalk>() <= align_of::<ValueCursor>(),
-    "a proof value cursor fits BittensorMetalValueCursor",
+    "a proof value cursor fits BtValueCursor",
 );
 
 /// A value encoder over a metadata handle and a caller output.
@@ -260,14 +275,14 @@ const _: () = assert!(
         == size_of::<u32>() + 2 * TAIL + 3 * size_of::<usize>() + size_of::<progress::Progress>()
         && size_of::<ValueEncoding>() <= VALUE_ENCODER_CURSOR_BYTES
         && align_of::<ValueEncoding>() <= align_of::<ValueEncoderCursor>(),
-    "a value encoder fits BittensorMetalValueEncoderCursor",
+    "a value encoder fits BtValueEncoderCursor",
 );
 
 /// A walk of a type path stored inside a type-path cursor carrier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct TypePathWalk {
-    /// The metadata, proof transaction or proof value handle.
+    /// The metadata, proof transaction, proof value, or Shield transaction handle.
     owner: *const u8,
     /// Names the owner.
     tag: u32,
@@ -283,7 +298,7 @@ const _: () = assert!(
     size_of::<TypePathWalk>() == size_of::<usize>() + 3 * size_of::<u32>() + TAIL
         && size_of::<TypePathWalk>() <= TYPE_PATH_CURSOR_BYTES
         && align_of::<TypePathWalk>() <= align_of::<TypePathCursor>(),
-    "a type path walk fits BittensorMetalTypePathCursor",
+    "a type path walk fits BtTypePathCursor",
 );
 
 /// A walk of a proof transaction's extensions stored inside an extension cursor carrier.
@@ -301,7 +316,7 @@ pub struct ExtensionWalk {
 const _: () = assert!(
     size_of::<ExtensionWalk>() <= PROOF_EXTENSION_CURSOR_BYTES
         && align_of::<ExtensionWalk>() <= align_of::<ProofExtensionCursor>(),
-    "an extension walk fits BittensorMetalMetadataProofTransactionExtensionCursor",
+    "an extension walk fits BtMetadataProofTransactionExtensionCursor",
 );
 
 impl ValueCursorTag {
@@ -443,6 +458,9 @@ impl ValueEncoding {
 }
 
 impl TypePathWalk {
+    /// Byte offset of the `tag` field, shared by every walk laid out inside `TypePathCursor`.
+    pub(crate) const TAG_OFFSET: usize = core::mem::offset_of!(Self, tag);
+
     /// The walk of the path of `type_id` of the handle at `owner` that `tag` names, at its
     /// first segment.
     pub(crate) fn new(owner: *const u8, tag: u32, type_id: TypeId) -> Self {
@@ -614,5 +632,20 @@ impl ExtensionWalk {
     /// Returns the walk at the extension `index`.
     pub(crate) const fn at(self, index: u32) -> Self {
         Self { transaction: self.transaction, tag: self.tag, index }
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+
+    /// A value cursor carrier filled with `word`, for testing initialization and error paths.
+    pub(crate) const fn filled_value(word: *const ()) -> ValueCursor {
+        ValueCursor { storage: [word; VALUE_CURSOR_WORDS] }
+    }
+
+    /// A type path cursor carrier filled with `word`, for testing initialization and error paths.
+    pub(crate) const fn filled_type_path(word: *const ()) -> TypePathCursor {
+        TypePathCursor { storage: [word; TYPE_PATH_CURSOR_WORDS] }
     }
 }

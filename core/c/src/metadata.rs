@@ -28,16 +28,14 @@ pub(crate) mod tests {
     use core::slice;
     use std::sync;
 
-    use crypto::hash::{self, sha2};
-    use metadata::decode::{census, open};
-    use metadata::proof::value;
-    use metadata::registry::TypeId;
-
+    use bittensor_crypto::hash::{self, sha2};
+    use bittensor_metadata::decode::{census, open};
+    use bittensor_metadata::proof::value;
+    use bittensor_metadata::registry::TypeId;
     use vectors::metadata_proof::{self, ProofInput};
     use vectors::table::{Row, Table};
 
     use crate::metadata::handle::{self, Metadata};
-
     use crate::slice::{MutSlice, Slice};
     use crate::status::Status;
 
@@ -135,29 +133,6 @@ pub(crate) mod tests {
             Self { workspace, source: Source::Owned(source) }
         }
 
-        /// A workspace that holds the handle of `bytes`.
-        fn opened(bytes: &[u8]) -> Vec<u64> {
-            let total = census::workspace_len(bytes)
-                .unwrap()
-                .checked_add(handle::METADATA_HANDLE_BYTES)
-                .unwrap();
-            let mut workspace = alloc::vec![0_u64; total.div_ceil(size_of::<u64>())];
-            let room = MutSlice { ptr: workspace.as_mut_ptr().cast(), len: total };
-            let mut required = 0_usize;
-            let mut handle = None;
-            // SAFETY: every buffer outlives the call.
-            let status = unsafe {
-                crate::metadata::open::bittensor_metal_metadata_init(
-                    lent(bytes),
-                    room,
-                    Some(NonNull::from(&mut required)),
-                    Some(NonNull::from(&mut handle)),
-                )
-            };
-            assert_eq!(status, Status::Ok);
-            workspace
-        }
-
         /// The workspace bytes: the handle, then its tables.
         pub(crate) fn bytes(&self) -> &[u8] {
             // SAFETY: the words are initialized, and any u64 is eight bytes.
@@ -213,6 +188,29 @@ pub(crate) mod tests {
             let bound = unsafe { handle::admit_metadata(self.handle()) }.unwrap();
             // SAFETY: as above.
             unsafe { bound.metadata() }.unwrap()
+        }
+
+        /// A workspace that holds the handle of `bytes`.
+        fn opened(bytes: &[u8]) -> Vec<u64> {
+            let total = census::workspace_len(bytes)
+                .unwrap()
+                .checked_add(handle::METADATA_HANDLE_BYTES)
+                .unwrap();
+            let mut workspace = alloc::vec![0_u64; total.div_ceil(size_of::<u64>())];
+            let room = MutSlice { ptr: workspace.as_mut_ptr().cast(), len: total };
+            let mut required = 0_usize;
+            let mut handle = None;
+            // SAFETY: every buffer outlives the call.
+            let status = unsafe {
+                crate::metadata::open::bt_metadata_init(
+                    lent(bytes),
+                    room,
+                    Some(NonNull::from(&mut required)),
+                    Some(NonNull::from(&mut handle)),
+                )
+            };
+            assert_eq!(status, Status::Ok);
+            workspace
         }
     }
 
@@ -284,27 +282,10 @@ pub(crate) mod tests {
             Self::filled(size_of::<T>(), byte)
         }
 
-        /// The carrier as a pointer to a `T`, at `offset` bytes.
-        pub(crate) fn at<T>(&mut self, offset: usize) -> Option<NonNull<T>> {
-            NonNull::new(self.words.as_mut_ptr().cast::<u8>().wrapping_add(offset).cast())
-        }
-
-        /// The carrier as a pointer to a `T`.
-        pub(crate) fn as_ptr<T>(&mut self) -> Option<NonNull<T>> {
-            self.at(0)
-        }
-
         /// The bytes, read through a shared borrow that leaves pointers already lent valid.
         pub(crate) fn bytes(&self) -> &[u8] {
             // SAFETY: the words hold at least `len` bytes, and any u64 is eight bytes.
             unsafe { slice::from_raw_parts(self.words.as_ptr().cast(), self.len) }
-        }
-
-        /// The bytes, writable.
-        pub(crate) fn bytes_mut(&mut self) -> &mut [u8] {
-            // SAFETY: the words hold at least `len` bytes, any u64 is eight bytes, and the borrow
-            // is unique.
-            unsafe { slice::from_raw_parts_mut(self.words.as_mut_ptr().cast(), self.len) }
         }
 
         /// The `T` at `offset`, at any alignment.
@@ -315,6 +296,23 @@ pub(crate) mod tests {
             // `read_unaligned` needs no alignment, and the tests read only integers and header
             // structs, which take every bit pattern.
             unsafe { source.read_unaligned() }
+        }
+
+        /// The carrier as a pointer to a `T`, at `offset` bytes.
+        pub(crate) fn at<T>(&mut self, offset: usize) -> Option<NonNull<T>> {
+            NonNull::new(self.words.as_mut_ptr().cast::<u8>().wrapping_add(offset).cast())
+        }
+
+        /// The carrier as a pointer to a `T`.
+        pub(crate) fn as_ptr<T>(&mut self) -> Option<NonNull<T>> {
+            self.at(0)
+        }
+
+        /// The bytes, writable.
+        pub(crate) fn bytes_mut(&mut self) -> &mut [u8] {
+            // SAFETY: the words hold at least `len` bytes, any u64 is eight bytes, and the borrow
+            // is unique.
+            unsafe { slice::from_raw_parts_mut(self.words.as_mut_ptr().cast(), self.len) }
         }
 
         /// Writes `word` at `offset`, which is aligned for it.
@@ -361,7 +359,7 @@ pub(crate) mod tests {
             let (mut required, mut handle) = (UNREPORTED, None);
             // SAFETY: every buffer outlives the call.
             let status = unsafe {
-                crate::metadata::open::bittensor_metal_metadata_proof_value_init(
+                crate::metadata::open::bt_metadata_proof_value_init(
                     lent(&envelope),
                     lent(&encoded),
                     MutSlice { ptr: workspace.as_mut_ptr().cast(), len },
@@ -373,7 +371,7 @@ pub(crate) mod tests {
         }
 
         /// The handle.
-        pub(crate) fn handle(&self) -> Option<NonNull<handle::ProofValueCursor>> {
+        pub(crate) fn handle(&self) -> Option<NonNull<handle::ProofValueHandle>> {
             NonNull::new(self.workspace.as_ptr().cast_mut().cast())
         }
 

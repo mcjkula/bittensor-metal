@@ -1,14 +1,14 @@
-//! The null and overlap cases of the header exports in `c::rpc::btauth`.
+//! The null and overlap cases of the header exports in `bittensor_c::rpc::btauth`.
 
-use c::crypto::ed25519::Ed25519Signature;
-use c::crypto::sr25519::Sr25519Signature;
-use c::rpc::btauth;
-use c::status::Status;
+use bittensor_c::crypto::ed25519::Ed25519Signature;
+use bittensor_c::crypto::sr25519::Sr25519Signature;
+use bittensor_c::rpc::btauth;
+use bittensor_c::status::Status;
 
 use crate::support::valid::{self, Frame};
 use crate::support::{self, Case, Observation};
 
-/// Calls `bittensor_metal_rpc_btauth_headers_ed25519_encode` in `case` on a valid frame: a
+/// Calls `bt_rpc_btauth_headers_ed25519_encode` in `case` on a valid frame: a
 /// signature from `SENDER` to `RECEIVER`, with an output that holds the headers without a receiver.
 fn valid_rpc_btauth_headers_ed25519_encode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -23,7 +23,7 @@ fn valid_rpc_btauth_headers_ed25519_encode(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            btauth::bittensor_metal_rpc_btauth_headers_ed25519_encode(
+            btauth::bt_rpc_btauth_headers_ed25519_encode(
                 crate::export::rpc::btauth::NONCE_NS,
                 arguments.get(1),
                 arguments.get(2),
@@ -43,14 +43,14 @@ fn rpc_btauth_headers_ed25519_encode_returns_output_too_small_on_a_valid_frame()
     );
 }
 
-/// Calls `bittensor_metal_rpc_btauth_headers_ed25519_encode` in `case`.
+/// Calls `bt_rpc_btauth_headers_ed25519_encode` in `case`.
 fn rpc_btauth_headers_ed25519_encode(case: Case) -> Observation {
-    // SAFETY: `bittensor_metal_rpc_btauth_headers_ed25519_encode` touches caller memory only
+    // SAFETY: `bt_rpc_btauth_headers_ed25519_encode` touches caller memory only
     // through its arguments, as every export does, within a region of the frame, and the case names
     // its parameters.
     unsafe {
         support::observe::<unsafe extern "C" fn(_, _, _, _, _, _) -> _>(
-            btauth::bittensor_metal_rpc_btauth_headers_ed25519_encode,
+            btauth::bt_rpc_btauth_headers_ed25519_encode,
             &[4, 5],
             case,
         )
@@ -126,7 +126,7 @@ fn rpc_btauth_headers_ed25519_encode_cases() {
     );
 }
 
-/// Calls `bittensor_metal_rpc_btauth_headers_sr25519_encode` in `case` on a valid frame: a
+/// Calls `bt_rpc_btauth_headers_sr25519_encode` in `case` on a valid frame: a
 /// signature from `SENDER` to `RECEIVER`, with an output that holds the headers without a receiver.
 fn valid_rpc_btauth_headers_sr25519_encode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -141,7 +141,7 @@ fn valid_rpc_btauth_headers_sr25519_encode(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            btauth::bittensor_metal_rpc_btauth_headers_sr25519_encode(
+            btauth::bt_rpc_btauth_headers_sr25519_encode(
                 crate::export::rpc::btauth::NONCE_NS,
                 arguments.get(1),
                 arguments.get(2),
@@ -161,14 +161,14 @@ fn rpc_btauth_headers_sr25519_encode_returns_output_too_small_on_a_valid_frame()
     );
 }
 
-/// Calls `bittensor_metal_rpc_btauth_headers_sr25519_encode` in `case`.
+/// Calls `bt_rpc_btauth_headers_sr25519_encode` in `case`.
 fn rpc_btauth_headers_sr25519_encode(case: Case) -> Observation {
-    // SAFETY: `bittensor_metal_rpc_btauth_headers_sr25519_encode` touches caller memory only
+    // SAFETY: `bt_rpc_btauth_headers_sr25519_encode` touches caller memory only
     // through its arguments, as every export does, within a region of the frame, and the case names
     // its parameters.
     unsafe {
         support::observe::<unsafe extern "C" fn(_, _, _, _, _, _) -> _>(
-            btauth::bittensor_metal_rpc_btauth_headers_sr25519_encode,
+            btauth::bt_rpc_btauth_headers_sr25519_encode,
             &[4, 5],
             case,
         )

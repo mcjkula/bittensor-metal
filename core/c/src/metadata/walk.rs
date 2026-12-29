@@ -5,9 +5,10 @@
 
 use core::ptr::NonNull;
 
-use metadata::cursor::CursorError;
-use metadata::cursor::progress::Progress;
-use metadata::value::Resolver;
+use bittensor_metadata::cursor::CursorError;
+use bittensor_metadata::cursor::progress::Progress;
+use bittensor_metadata::proof::verify::LeafView;
+use bittensor_metadata::value::Resolver;
 
 use crate::admission;
 use crate::metadata::cursor::{
@@ -31,14 +32,6 @@ pub(crate) enum StepAction {
     /// Skips the children of the last node.
     Skip,
 }
-
-/// Callback that admits a cursor carrier against `writable` and takes one [`StepAction`].
-pub(crate) type StepCursor = unsafe fn(NonNull<u8>, &[Extent], StepAction) -> Result<bool, Status>;
-
-/// Callback that admits a cursor carrier against `writable`, converts `nodes` into staging slots,
-/// and advances a batch.
-pub(crate) type StepCursorMany =
-    unsafe fn(NonNull<u8>, &[Extent], MutSlice) -> Result<(usize, bool), Status>;
 
 /// A value cursor over a metadata handle's value, admitted with its handle; its state stays in
 /// the carrier.
@@ -89,14 +82,14 @@ impl StepAction {
     ///
     /// # Errors
     ///
-    /// The errors of the core cursor's step.
-    pub(crate) fn take<'bytes, R: Resolver<'bytes> + ?Sized>(
+    /// The C status of the core cursor's step failure.
+    pub(crate) fn take<'bytes, R: Resolver<'bytes>>(
         self,
         progress: &mut Progress,
         resolver: &'bytes R,
         source: &'bytes [u8],
-    ) -> Result<bool, CursorError> {
-        match self {
+    ) -> Result<bool, Status> {
+        let outcome = match self {
             Self::Next(destination) => {
                 // SAFETY: the constructor's caller guarantees an aligned, writable, separated
                 // destination.
@@ -104,8 +97,68 @@ impl StepAction {
                 progress.next_node_into(resolver, source, &mut slot, NodeSlot::write)
             }
             Self::Skip => progress.skip(resolver, source),
-        }
+        };
+        outcome.map_err(status)
     }
+
+    /// Takes the step in place over a verified proof [`LeafView`], shared by all 5 proof-backed
+    /// cursor owners so `NodeSlot` setup and status mapping are emitted once.
+    // reason: 1 non-inlined wrapper serves all 5 LeafView cursor owners on Cortex-M33.
+    #[inline(never)]
+    pub(crate) fn take_leaf<'bytes>(
+        self,
+        progress: &mut Progress,
+        resolver: &'bytes LeafView<'bytes>,
+        source: &'bytes [u8],
+    ) -> Result<bool, Status> {
+        self.take(progress, resolver, source)
+    }
+}
+
+/// Advances a batch directly into caller staging `nodes` over a concrete [`Resolver`].
+///
+/// # Safety
+///
+/// `nodes` came from [`staging`] and `separated` proves exclusive access for the call.
+unsafe fn next_many_staging<'bytes, R: Resolver<'bytes>>(
+    progress: &mut Progress,
+    resolver: &'bytes R,
+    source: &'bytes [u8],
+    nodes: MutSlice,
+    separated: Separated,
+) -> Result<(usize, bool), Status> {
+    // SAFETY: `staging` validated alignment and extent; `separated` proves exclusive access.
+    let slots = unsafe { UninitCursorNode::slice_from_staging(nodes, separated) }?;
+    let batch = progress
+        .next_nodes(
+            resolver,
+            source,
+            |node, slot| {
+                slot.replace(&node);
+            },
+            slots,
+        )
+        .map_err(status)?;
+    Ok((batch.written, batch.done))
+}
+
+/// Advances a batch directly into caller staging `nodes` over a verified proof [`LeafView`],
+/// shared by all 5 proof-backed cursor owners.
+///
+/// # Safety
+///
+/// As [`next_many_staging`].
+// reason: 1 non-inlined wrapper serves all 5 LeafView cursor owners on Cortex-M33.
+#[inline(never)]
+pub(crate) unsafe fn next_many_leaf<'bytes>(
+    progress: &mut Progress,
+    resolver: &'bytes LeafView<'bytes>,
+    source: &'bytes [u8],
+    nodes: MutSlice,
+    separated: Separated,
+) -> Result<(usize, bool), Status> {
+    // SAFETY: caller's guarantees pass on unchanged.
+    unsafe { next_many_staging(progress, resolver, source, nodes, separated) }
 }
 
 /// Admits non-empty node scratch and returns its bytes: empty scratch, a null pointer and a range
@@ -127,72 +180,65 @@ pub(crate) fn staging(scratch: CursorNodeMutSlice) -> Result<MutSlice, Status> {
     }
 }
 
-/// Admits an 8-byte aligned cursor carrier of `carrier_bytes` bytes.
-fn admit_carrier(cursor: Option<NonNull<u8>>, carrier_bytes: usize) -> Result<NonNull<u8>, Status> {
+/// Admits an 8-byte aligned [`ValueCursor`] carrier.
+fn admit_carrier(cursor: Option<NonNull<ValueCursor>>) -> Result<NonNull<ValueCursor>, Status> {
     let pointer = cursor.ok_or(Status::InvalidArgument)?;
     if !pointer.addr().get().is_multiple_of(8) {
         return Err(Status::MisalignedBuffer);
     }
-    if Range::try_new(pointer.addr().get(), carrier_bytes).is_err() {
+    if Range::try_new(pointer.addr().get(), size_of::<ValueCursor>()).is_err() {
         return Err(Status::InvalidArgument);
     }
     Ok(pointer)
 }
 
-/// Shared single-node step driver for every 8-byte aligned value cursor carrier.
+/// Shared single-node step driver for every [`ValueCursor`] owner.
 ///
 /// # Safety
 ///
-/// `cursor`, when not null and aligned, addresses a carrier of `carrier_bytes` bytes an init
-/// export wrote; `out_node` and `out_has_value`, when not null, are valid for writes.
-// reason: 1 shared step helper collapses all cursor-next exports on Cortex-M33.
+/// `cursor`, when not null and aligned, addresses a [`ValueCursor`] an init export wrote;
+/// `out_node` and `out_has_value`, when not null, are valid for writes.
+// reason: 1 shared step helper drives every value cursor owner on Cortex-M33.
 #[inline(never)]
 pub(crate) unsafe fn cursor_next(
-    cursor: Option<NonNull<u8>>,
-    carrier_bytes: usize,
+    cursor: Option<NonNull<ValueCursor>>,
     out_node: Option<NonNull<CursorNode>>,
     out_has_value: Option<NonNull<u8>>,
-    step_with: StepCursor,
 ) -> Result<(), Status> {
-    let carrier = admit_carrier(cursor, carrier_bytes)?;
+    let carrier = admit_carrier(cursor)?;
     let node_out = slice::aligned(out_node).map_err(Status::pointer)?;
     let has_value = admission::admitted(out_has_value)?;
-    let writable = [
-        Extent::elements(carrier.as_ptr().cast_const(), carrier_bytes),
-        Extent::pointee(out_node),
-        Extent::pointee(out_has_value),
-    ];
-    // SAFETY: `node_out` is aligned and writable; `step_with` separates `writable` before writing.
+    let writable =
+        [Extent::pointee(Some(carrier)), Extent::pointee(out_node), Extent::pointee(out_has_value)];
+    // SAFETY: `node_out` is aligned and writable; `step_any` separates `writable` before writing.
     let action = unsafe { StepAction::next(node_out) };
     // SAFETY: the caller guarantees a live cursor and its unchanged inputs.
-    let found = unsafe { step_with(carrier, &writable, action) }?;
+    let found = unsafe { step_any(carrier, &writable, action) }?;
     // SAFETY: admission separated the flag from all other buffers.
     unsafe { admission::put(has_value, u8::from(found)) };
     Ok(())
 }
 
-/// Shared batch step driver for every 8-byte aligned value cursor carrier.
+/// Shared batch step driver for every [`ValueCursor`] owner.
 ///
 /// # Safety
 ///
-/// `cursor`, when not null and aligned, addresses a carrier of `carrier_bytes` bytes an init
-/// export wrote; `scratch`, `out_written` and `out_done` are valid for writes.
-// reason: 1 shared batch helper collapses all cursor-next-many exports on Cortex-M33.
+/// `cursor`, when not null and aligned, addresses a [`ValueCursor`] an init export wrote;
+/// `scratch`, `out_written` and `out_finished` are valid for writes.
+// reason: 1 shared batch helper drives every value cursor owner on Cortex-M33.
 #[inline(never)]
 pub(crate) unsafe fn cursor_next_many(
-    cursor: Option<NonNull<u8>>,
-    carrier_bytes: usize,
+    cursor: Option<NonNull<ValueCursor>>,
     scratch: CursorNodeMutSlice,
     out_written: Option<NonNull<usize>>,
-    out_done: Option<NonNull<u8>>,
-    step_many: StepCursorMany,
+    out_finished: Option<NonNull<u8>>,
 ) -> Result<(), Status> {
-    let carrier = admit_carrier(cursor, carrier_bytes)?;
+    let carrier = admit_carrier(cursor)?;
     let nodes = staging(scratch)?;
     let written = admission::admitted(out_written)?;
-    let done = admission::admitted(out_done)?;
-    // SAFETY: `carrier`, `nodes`, `written` and `done` are admitted; `step_many` separates them.
-    unsafe { cursor_next_many_admitted(carrier, carrier_bytes, nodes, written, done, step_many) }
+    let finished = admission::admitted(out_finished)?;
+    // SAFETY: `carrier`, `nodes`, `written` and `finished` are admitted; `step_any_many` separates them.
+    unsafe { cursor_next_many_admitted(carrier, nodes, written, finished) }
 }
 
 /// Runs the admitted batch step out of line so early pointer/staging rejections stay within the
@@ -200,57 +246,156 @@ pub(crate) unsafe fn cursor_next_many(
 ///
 /// # Safety
 ///
-/// `carrier`, `nodes`, `written` and `done` are admitted pointers.
+/// `carrier`, `nodes`, `written` and `finished` are admitted pointers.
 // reason: keeps `[Extent; 4]` off early-rejection calls on Cortex-M33 (PR2).
 #[inline(never)]
 unsafe fn cursor_next_many_admitted(
-    carrier: NonNull<u8>,
-    carrier_bytes: usize,
+    carrier: NonNull<ValueCursor>,
     nodes: MutSlice,
     written: NonNull<usize>,
-    done: NonNull<u8>,
-    step_many: StepCursorMany,
+    finished: NonNull<u8>,
 ) -> Result<(), Status> {
     let writable = [
-        Extent::elements(carrier.as_ptr().cast_const(), carrier_bytes),
+        Extent::pointee(Some(carrier)),
         nodes.extent(),
         Extent::pointee(Some(written)),
-        Extent::pointee(Some(done)),
+        Extent::pointee(Some(finished)),
     ];
     // SAFETY: the caller guarantees a live cursor and valid outputs.
-    let (count, complete) = unsafe { step_many(carrier, &writable, nodes) }?;
+    let (count, complete) = unsafe { step_any_many(carrier, &writable, nodes) }?;
     // SAFETY: the out-parameters are admitted and separated from every buffer.
     unsafe { admission::put(written, count) };
     // SAFETY: as above.
-    unsafe { admission::put(done, u8::from(complete)) };
+    unsafe { admission::put(finished, u8::from(complete)) };
     Ok(())
 }
 
-/// Shared skip driver for every 8-byte aligned value cursor carrier.
+/// Shared skip driver for every [`ValueCursor`] owner.
 ///
 /// # Safety
 ///
-/// `cursor`, when not null and aligned, addresses a carrier of `carrier_bytes` bytes an init
-/// export wrote; `out_skipped`, when not null, is valid for a write.
-// reason: 1 shared skip helper collapses all cursor-skip exports on Cortex-M33.
+/// `cursor`, when not null and aligned, addresses a [`ValueCursor`] an init export wrote;
+/// `out_skipped`, when not null, is valid for a write.
+// reason: 1 shared skip helper drives every value cursor owner on Cortex-M33.
 #[inline(never)]
 pub(crate) unsafe fn cursor_skip(
-    cursor: Option<NonNull<u8>>,
-    carrier_bytes: usize,
+    cursor: Option<NonNull<ValueCursor>>,
     out_skipped: Option<NonNull<u8>>,
-    step_with: StepCursor,
 ) -> Result<(), Status> {
-    let carrier = admit_carrier(cursor, carrier_bytes)?;
+    let carrier = admit_carrier(cursor)?;
     let skipped = admission::admitted(out_skipped)?;
-    let writable = [
-        Extent::elements(carrier.as_ptr().cast_const(), carrier_bytes),
-        Extent::pointee(out_skipped),
-    ];
+    let writable = [Extent::pointee(Some(carrier)), Extent::pointee(out_skipped)];
     // SAFETY: the caller guarantees a live cursor and its unchanged inputs.
-    let had_children = unsafe { step_with(carrier, &writable, StepAction::Skip) }?;
+    let had_children = unsafe { step_any(carrier, &writable, StepAction::Skip) }?;
     // SAFETY: the out-parameter is admitted and separated from every buffer.
     unsafe { admission::put(skipped, u8::from(had_children)) };
     Ok(())
+}
+
+/// Dispatches one [`StepAction`] by the cursor tag at the start of `carrier`.
+///
+/// # Safety
+///
+/// `carrier` is aligned for [`ValueCursor`] and readable; `writable` lists every writable buffer.
+unsafe fn step_any(
+    carrier: NonNull<ValueCursor>,
+    writable: &[Extent],
+    action: StepAction,
+) -> Result<bool, Status> {
+    // SAFETY: the carrier is admitted aligned and readable, and every bit pattern is a tag.
+    let tag = unsafe { carrier.cast::<ValueCursorTag>().read() };
+    match tag.value() {
+        cursor::METADATA_VALUE_TAG
+        | cursor::PROOF_TRANSACTION_VALUE_TAG
+        | cursor::PROOF_VALUE_VALUE_TAG => {
+            // SAFETY: the caller guarantees a live cursor and unchanged handle.
+            unsafe { step_metadata(carrier, writable, action) }
+        }
+        cursor::VERSIONED_ORDER_VALUE_TAG => {
+            // SAFETY: as above.
+            unsafe { crate::subtensor::versioned_order::step_order(carrier, writable, action) }
+        }
+        cursor::CALL_PREIMAGE_VALUE_TAG => {
+            // SAFETY: as above.
+            unsafe { crate::subtensor::call_preimage::step_preimage(carrier, writable, action) }
+        }
+        cursor::SHIELD_VALUE_TAG => {
+            // SAFETY: as above.
+            unsafe { crate::shield::cursor::step_shield(carrier, writable, action) }
+        }
+        _ => Err(Status::InvalidArgument),
+    }
+}
+
+/// Dispatches one batch step by the cursor tag at the start of `carrier`.
+///
+/// # Safety
+///
+/// As [`step_any`].
+unsafe fn step_any_many(
+    carrier: NonNull<ValueCursor>,
+    writable: &[Extent],
+    nodes: MutSlice,
+) -> Result<(usize, bool), Status> {
+    // SAFETY: the carrier is admitted aligned and readable, and every bit pattern is a tag.
+    let tag = unsafe { carrier.cast::<ValueCursorTag>().read() };
+    match tag.value() {
+        cursor::METADATA_VALUE_TAG
+        | cursor::PROOF_TRANSACTION_VALUE_TAG
+        | cursor::PROOF_VALUE_VALUE_TAG => {
+            // SAFETY: the caller guarantees a live cursor and unchanged handle.
+            unsafe { step_metadata_many(carrier, writable, nodes) }
+        }
+        cursor::VERSIONED_ORDER_VALUE_TAG => {
+            // SAFETY: as above.
+            unsafe { crate::subtensor::versioned_order::step_order_many(carrier, writable, nodes) }
+        }
+        cursor::CALL_PREIMAGE_VALUE_TAG => {
+            // SAFETY: as above.
+            unsafe { crate::subtensor::call_preimage::step_preimage_many(carrier, writable, nodes) }
+        }
+        cursor::SHIELD_VALUE_TAG => {
+            // SAFETY: as above.
+            unsafe { crate::shield::cursor::step_shield_many(carrier, writable, nodes) }
+        }
+        _ => Err(Status::InvalidArgument),
+    }
+}
+
+/// Admits a metadata-family [`ValueCursor`] and executes `action`.
+///
+/// # Safety
+///
+/// `carrier` is aligned for [`ValueCursor`] and readable; `writable` lists every writable buffer.
+// reason: stack-frame barrier keeping metadata-family step frames isolated from sibling owners on Cortex-M33.
+#[inline(never)]
+unsafe fn step_metadata(
+    carrier: NonNull<ValueCursor>,
+    writable: &[Extent],
+    action: StepAction,
+) -> Result<bool, Status> {
+    // SAFETY: the caller guarantees a cursor an init export wrote.
+    let (admitted_walk, _) = unsafe { admit_slices(carrier, writable) }?;
+    // SAFETY: the carrier and outputs are admitted and separated; the handle and value stay.
+    unsafe { admitted_walk.step(carrier, action) }
+}
+
+/// Admits a metadata-family [`ValueCursor`] and advances a batch into `nodes`.
+///
+/// # Safety
+///
+/// As [`step_metadata`].
+// reason: stack-frame barrier keeping metadata-family batch frames isolated from sibling owners on Cortex-M33.
+#[inline(never)]
+unsafe fn step_metadata_many(
+    carrier: NonNull<ValueCursor>,
+    writable: &[Extent],
+    nodes: MutSlice,
+) -> Result<(usize, bool), Status> {
+    // SAFETY: the caller guarantees a cursor an init export wrote.
+    let (admitted_walk, separated) = unsafe { admit_slices(carrier, writable) }?;
+    // SAFETY: the carrier and the outputs are admitted and separated; the handle and value stay.
+    unsafe { admitted_walk.next_many(carrier, nodes, separated) }
 }
 
 impl AdmittedWalk {
@@ -260,15 +405,16 @@ impl AdmittedWalk {
     pub(crate) unsafe fn next_many(
         &self,
         carrier: NonNull<ValueCursor>,
-        slots: &mut [UninitCursorNode],
+        nodes: MutSlice,
+        separated: Separated,
     ) -> Result<(usize, bool), Status> {
         match self {
             // SAFETY: the caller's guarantees pass on unchanged.
-            Self::Metadata(walk) => unsafe { walk.next_many(carrier, slots) },
+            Self::Metadata(walk) => unsafe { walk.next_many(carrier, nodes, separated) },
             // SAFETY: as above.
-            Self::Transaction(walk) => unsafe { walk.next_many(carrier, slots) },
+            Self::Transaction(walk) => unsafe { walk.next_many(carrier, nodes, separated) },
             // SAFETY: as above.
-            Self::ProofValue(walk) => unsafe { walk.next_many(carrier, slots) },
+            Self::ProofValue(walk) => unsafe { walk.next_many(carrier, nodes, separated) },
         }
     }
 
@@ -305,7 +451,8 @@ impl AdmittedMetadataWalk {
     unsafe fn next_many(
         &self,
         carrier: NonNull<ValueCursor>,
-        slots: &mut [UninitCursorNode],
+        nodes: MutSlice,
+        separated: Separated,
     ) -> Result<(usize, bool), Status> {
         // SAFETY: the caller guarantees the handle stays as the init export left it.
         let metadata = unsafe { self.bound.view() }?;
@@ -314,19 +461,12 @@ impl AdmittedMetadataWalk {
         let state = unsafe { carrier.as_mut() };
         // SAFETY: the caller guarantees the value stays readable and unchanged.
         let source = unsafe { admission::input(state.source()) }?;
-        let batch = state
-            .progress_mut()
-            .next_nodes(
-                &metadata,
-                source,
-                |node, slot| {
-                    slot.replace(&node);
-                },
-                slots,
-            )
-            .map_err(status)?;
+        // SAFETY: `nodes` is staged and `separated` proves exclusive access.
+        let outcome = unsafe {
+            next_many_staging(state.progress_mut(), &metadata, source, nodes, separated)
+        }?;
         state.clear_tail();
-        Ok((batch.written, batch.done))
+        Ok(outcome)
     }
 
     /// As [`AdmittedWalk::step`].
@@ -345,7 +485,7 @@ impl AdmittedMetadataWalk {
         let state = unsafe { carrier.as_mut() };
         // SAFETY: the caller guarantees the value stays readable and unchanged.
         let source = unsafe { admission::input(state.source()) }?;
-        let output = step.take(state.progress_mut(), &metadata, source).map_err(status)?;
+        let output = step.take(state.progress_mut(), &metadata, source)?;
         state.clear_tail();
         Ok(output)
     }
@@ -363,7 +503,8 @@ impl AdmittedTransactionWalk {
     unsafe fn next_many(
         &self,
         carrier: NonNull<ValueCursor>,
-        slots: &mut [UninitCursorNode],
+        nodes: MutSlice,
+        separated: Separated,
     ) -> Result<(usize, bool), Status> {
         let mut carrier = carrier.cast::<ProofTransactionValueWalk>();
         // SAFETY: the admitted state is aligned, writable and exclusively lent for this call.
@@ -376,19 +517,11 @@ impl AdmittedTransactionWalk {
         }
         // SAFETY: the caller guarantees the proof and workspace stay as init left them.
         let leaf_view = unsafe { self.bound.leaf_view() }?;
-        let batch = state
-            .progress_mut()
-            .next_nodes(
-                &leaf_view,
-                source,
-                |node, slot| {
-                    slot.replace(&node);
-                },
-                slots,
-            )
-            .map_err(status)?;
+        // SAFETY: `nodes` is staged and `separated` proves exclusive access.
+        let outcome =
+            unsafe { next_many_leaf(state.progress_mut(), &leaf_view, source, nodes, separated) }?;
         state.clear_tail();
-        Ok((batch.written, batch.done))
+        Ok(outcome)
     }
 
     /// As [`AdmittedWalk::step`], once the part the state names is the one it was started on.
@@ -411,7 +544,7 @@ impl AdmittedTransactionWalk {
         }
         // SAFETY: the caller guarantees the proof and workspace stay as init left them.
         let leaf_view = unsafe { self.bound.leaf_view() }?;
-        let output = step.take(state.progress_mut(), &leaf_view, source).map_err(status)?;
+        let output = step.take_leaf(state.progress_mut(), &leaf_view, source)?;
         state.clear_tail();
         Ok(output)
     }
@@ -429,7 +562,8 @@ impl AdmittedProofValueWalk {
     unsafe fn next_many(
         &self,
         carrier: NonNull<ValueCursor>,
-        slots: &mut [UninitCursorNode],
+        nodes: MutSlice,
+        separated: Separated,
     ) -> Result<(usize, bool), Status> {
         // SAFETY: the caller guarantees the handle stays as the init export left it.
         let source = unsafe { admission::input(self.bound.encoded()) }?;
@@ -441,19 +575,11 @@ impl AdmittedProofValueWalk {
         }
         // SAFETY: the caller guarantees the envelope and workspace stay as init left them.
         let leaf_view = unsafe { self.bound.leaf_view() }?;
-        let batch = state
-            .progress_mut()
-            .next_nodes(
-                &leaf_view,
-                source,
-                |node, slot| {
-                    slot.replace(&node);
-                },
-                slots,
-            )
-            .map_err(status)?;
+        // SAFETY: `nodes` is staged and `separated` proves exclusive access.
+        let outcome =
+            unsafe { next_many_leaf(state.progress_mut(), &leaf_view, source, nodes, separated) }?;
         state.clear_tail();
-        Ok((batch.written, batch.done))
+        Ok(outcome)
     }
 
     /// As [`AdmittedWalk::step`], once the value the state names matches the handle's value.
@@ -475,7 +601,7 @@ impl AdmittedProofValueWalk {
         }
         // SAFETY: the caller guarantees the envelope and workspace stay as init left them.
         let leaf_view = unsafe { self.bound.leaf_view() }?;
-        let output = step.take(state.progress_mut(), &leaf_view, source).map_err(status)?;
+        let output = step.take_leaf(state.progress_mut(), &leaf_view, source)?;
         state.clear_tail();
         Ok(output)
     }
@@ -535,7 +661,7 @@ fn same(bytes: &[u8], stored: Slice) -> bool {
 }
 
 /// The status of a failed cursor step.
-pub(crate) const fn status(failure: CursorError) -> Status {
+const fn status(failure: CursorError) -> Status {
     match failure {
         CursorError::InvalidCursor => Status::InvalidArgument,
         CursorError::UnknownType => Status::RuntimeUnknownType,

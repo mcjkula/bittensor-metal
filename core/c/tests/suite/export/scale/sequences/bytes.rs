@@ -1,17 +1,17 @@
-//! The null and overlap cases of the exports in `c::scale::sequences::bytes`.
+//! The null and overlap cases of the exports in `bittensor_c::scale::sequences::bytes`.
 
-use c::scale::sequences;
-use c::status::Status;
+use bittensor_c::scale::sequences;
+use bittensor_c::status::Status;
 
 use crate::support::{self, Case};
 
 #[test]
 fn scale_bytes_decode_cases() {
-    // SAFETY: `sequences::bittensor_metal_scale_bytes_decode` touches caller memory only through its arguments.
+    // SAFETY: `sequences::bt_scale_bytes_decode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _) -> _>(
             "scale_bytes_decode",
-            sequences::bittensor_metal_scale_bytes_decode,
+            sequences::bt_scale_bytes_decode,
             &[1, 2],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -28,11 +28,11 @@ fn scale_bytes_decode_cases() {
 
 #[test]
 fn scale_bytes_encode_cases() {
-    // SAFETY: `sequences::bittensor_metal_scale_bytes_encode` touches caller memory only through its arguments.
+    // SAFETY: `sequences::bt_scale_bytes_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _) -> _>(
             "scale_bytes_encode",
-            sequences::bittensor_metal_scale_bytes_encode,
+            sequences::bt_scale_bytes_encode,
             &[1, 2],
             &[
                 (Case::Null(0), Status::InvalidArgument),

@@ -19,10 +19,10 @@ use crate::runtime::RuntimeTransaction;
 use crate::slice::{Scratch, Slice};
 use crate::status::Status;
 use crate::subtensor::authorization::{
-    Falcon512SignerAddress, FalconRandomness, HashedAuthority, HashedCommitment, HashedDescriptor,
-    HashedMessageEnvelope, HashedSignerAddress, HashedSigningAuthority, MlDsa65SignerAddress,
-    PqAuthority, PqCommitment, PqDescriptor, PqSignRequest, SubtensorDerivedSeed,
-    SubtensorMasterSeed, falcon, hashed, message, mldsa, receiving,
+    Falcon512SignerAddress, FalconRandomness, HashedCommitment, HashedDescriptor,
+    HashedMessageEnvelope, HashedSignerAddress, HashedSigningAuthority, HashedVerifyAuthority,
+    MlDsa65SignerAddress, PqAuthority, PqCommitment, PqDescriptor, PqSignRequest,
+    SubtensorDerivedSeed, SubtensorMasterSeed, falcon, hashed, message, mldsa, receiving,
 };
 
 const fn lent(bytes: &[u8]) -> Slice {
@@ -66,7 +66,7 @@ fn hashed_v1_sr25519_and_receiving_round_trip_with_uninit_outputs() {
     let mut seed0_uninit = mem::MaybeUninit::<SubtensorDerivedSeed>::uninit();
     // SAFETY: buffers are distinct.
     let st = unsafe {
-        hashed::bittensor_metal_subtensor_hashed_v1_derive_seed(
+        hashed::bt_subtensor_hashed_v1_derive_seed(
             Some(NonNull::from(&master)),
             1,
             0,
@@ -81,7 +81,7 @@ fn hashed_v1_sr25519_and_receiving_round_trip_with_uninit_outputs() {
     let mut pk = Sr25519PublicKey { bytes: [0; 32] };
     // SAFETY: buffers are distinct.
     let st_kp = unsafe {
-        sr25519::bittensor_metal_crypto_sr25519_keypair_from_mini_secret(
+        sr25519::bt_crypto_sr25519_keypair_from_mini_secret(
             Some(NonNull::from(&mini)),
             Some(NonNull::from(&mut kp)),
         )
@@ -89,7 +89,7 @@ fn hashed_v1_sr25519_and_receiving_round_trip_with_uninit_outputs() {
     assert_eq!(st_kp, Status::Ok);
     // SAFETY: buffers are distinct.
     let st_pk = unsafe {
-        sr25519::bittensor_metal_crypto_sr25519_public_key(
+        sr25519::bt_crypto_sr25519_public_key(
             Some(NonNull::from(&kp)),
             Some(NonNull::from(&mut pk)),
         )
@@ -99,7 +99,7 @@ fn hashed_v1_sr25519_and_receiving_round_trip_with_uninit_outputs() {
     let mut commit_uninit = mem::MaybeUninit::<HashedCommitment>::uninit();
     // SAFETY: buffers are distinct.
     let st_c = unsafe {
-        hashed::bittensor_metal_subtensor_hashed_v1_commitment(
+        hashed::bt_subtensor_hashed_v1_commitment(
             1,
             Some(NonNull::from(&pk.bytes)),
             NonNull::new(commit_uninit.as_mut_ptr()),
@@ -112,7 +112,7 @@ fn hashed_v1_sr25519_and_receiving_round_trip_with_uninit_outputs() {
     let mut acct_uninit = mem::MaybeUninit::<AccountId32>::uninit();
     // SAFETY: buffers are distinct.
     let st_a = unsafe {
-        hashed::bittensor_metal_subtensor_hashed_v1_account_id(
+        hashed::bt_subtensor_hashed_v1_account_id(
             1,
             Some(NonNull::from(&commit)),
             NonNull::new(acct_uninit.as_mut_ptr()),
@@ -141,7 +141,7 @@ fn verify_hashed_sr25519_sign_and_receiving(
     let mut sig_uninit = mem::MaybeUninit::<Sr25519Signature>::uninit();
     // SAFETY: buffers are distinct.
     let st_s = unsafe {
-        hashed::bittensor_metal_subtensor_hashed_v1_sign_sr25519(
+        hashed::bt_subtensor_hashed_v1_sign_sr25519(
             Some(NonNull::from(kp)),
             Some(NonNull::from(&sign_auth)),
             Some(NonNull::from(&tx)),
@@ -157,16 +157,12 @@ fn verify_hashed_sr25519_sign_and_receiving(
     let sig = unsafe { sig_uninit.assume_init() };
 
     let desc = hashed_descriptor(1, commit);
-    let verify_auth = HashedAuthority {
-        generation: 0,
-        descriptor: desc,
-        expected_commitment: *commit,
-        reserved: [0; 6],
-    };
+    let verify_auth =
+        HashedVerifyAuthority { generation: 0, descriptor: desc, expected_commitment: *commit };
     let mut out_next = mem::MaybeUninit::<HashedCommitment>::uninit();
     // SAFETY: buffers are distinct.
     let st_v = unsafe {
-        hashed::bittensor_metal_subtensor_hashed_v1_verify_sr25519(
+        hashed::bt_subtensor_hashed_v1_verify_sr25519(
             Some(NonNull::from(&addr)),
             Some(NonNull::from(&sig)),
             Some(NonNull::from(&tx)),
@@ -188,11 +184,11 @@ fn verify_hashed_receiving_and_sr25519_message(
     entropy: &Sr25519SigningEntropy,
 ) {
     let mut recv_uninit = mem::MaybeUninit::<
-        [u8; subtensor::authorization::receiving::HASHED_ADDRESS_BYTES],
+        [u8; bittensor_subtensor::authorization::receiving::HASHED_ADDRESS_BYTES],
     >::uninit();
     // SAFETY: buffers are distinct.
     let st_re = unsafe {
-        receiving::bittensor_metal_subtensor_receiving_address_encode_hashed(
+        receiving::bt_subtensor_receiving_address_encode_hashed(
             Some(NonNull::from(desc)),
             NonNull::new(recv_uninit.as_mut_ptr()),
         )
@@ -203,7 +199,7 @@ fn verify_hashed_receiving_and_sr25519_message(
     let mut desc_decoded = mem::MaybeUninit::<HashedDescriptor>::uninit();
     // SAFETY: buffers are distinct.
     let st_rd = unsafe {
-        receiving::bittensor_metal_subtensor_receiving_address_decode_hashed(
+        receiving::bt_subtensor_receiving_address_decode_hashed(
             lent(&recv),
             NonNull::new(desc_decoded.as_mut_ptr()),
         )
@@ -212,11 +208,30 @@ fn verify_hashed_receiving_and_sr25519_message(
     // SAFETY: initialized above.
     assert_eq!(unsafe { desc_decoded.assume_init() }, *desc);
 
+    let mut scratch_len = 0_usize;
+    // SAFETY: `scratch_len` is writable.
+    let st_sl = unsafe {
+        message::bt_subtensor_hashed_message_scratch_len(
+            b"hello-bthmsg".len(),
+            Some(NonNull::from(&mut scratch_len)),
+        )
+    };
+    assert_eq!(st_sl, Status::Ok);
+    assert!(scratch_len <= 256);
+    assert_eq!(message::bt_subtensor_hashed_message_scratch_align(), 1);
+    // SAFETY: overflow rejected before write.
+    let overflow_status = unsafe {
+        message::bt_subtensor_hashed_message_scratch_len(
+            usize::MAX,
+            Some(NonNull::from(&mut scratch_len)),
+        )
+    };
+    assert_eq!(overflow_status, Status::InvalidArgument);
     let mut scratch = [mem::MaybeUninit::<u8>::uninit(); 256];
     let mut env_uninit = mem::MaybeUninit::<HashedMessageEnvelope>::uninit();
     // SAFETY: buffers are distinct.
     let st_ms = unsafe {
-        message::bittensor_metal_subtensor_hashed_message_sign_sr25519(
+        message::bt_subtensor_hashed_message_sign_sr25519(
             Some(NonNull::from(master)),
             1,
             lent(b"hello-bthmsg"),
@@ -230,7 +245,7 @@ fn verify_hashed_receiving_and_sr25519_message(
     let env = unsafe { env_uninit.assume_init() };
     // SAFETY: buffers are distinct.
     let st_mv = unsafe {
-        message::bittensor_metal_subtensor_hashed_message_verify_sr25519(
+        message::bt_subtensor_hashed_message_verify_sr25519(
             Some(NonNull::from(&env)),
             Some(NonNull::from(acct)),
             lent(b"hello-bthmsg"),
@@ -246,7 +261,7 @@ fn hashed_v1_ed25519_and_message_round_trip() {
     let mut derived = SubtensorDerivedSeed { bytes: [0; 32] };
     // SAFETY: buffers are distinct.
     let st_d = unsafe {
-        hashed::bittensor_metal_subtensor_hashed_v1_derive_seed(
+        hashed::bt_subtensor_hashed_v1_derive_seed(
             Some(NonNull::from(&master)),
             3,
             0,
@@ -258,7 +273,7 @@ fn hashed_v1_ed25519_and_message_round_trip() {
     let mut ed_pk = Ed25519PublicKey { bytes: [0; 32] };
     // SAFETY: buffers are distinct.
     let st_pk = unsafe {
-        ed25519::bittensor_metal_crypto_ed25519_public_key_derive(
+        ed25519::bt_crypto_ed25519_public_key_derive(
             Some(NonNull::from(&ed_seed)),
             Some(NonNull::from(&mut ed_pk)),
         )
@@ -268,7 +283,7 @@ fn hashed_v1_ed25519_and_message_round_trip() {
     let mut acct = AccountId32 { bytes: [0; 32] };
     // SAFETY: buffers are distinct.
     let st_c = unsafe {
-        hashed::bittensor_metal_subtensor_hashed_v1_commitment(
+        hashed::bt_subtensor_hashed_v1_commitment(
             3,
             Some(NonNull::from(&ed_pk.bytes)),
             Some(NonNull::from(&mut commit)),
@@ -277,7 +292,7 @@ fn hashed_v1_ed25519_and_message_round_trip() {
     assert_eq!(st_c, Status::Ok);
     // SAFETY: buffers are distinct.
     let st_a = unsafe {
-        hashed::bittensor_metal_subtensor_hashed_v1_account_id(
+        hashed::bt_subtensor_hashed_v1_account_id(
             3,
             Some(NonNull::from(&commit)),
             Some(NonNull::from(&mut acct)),
@@ -302,7 +317,7 @@ fn verify_hashed_ed25519_sign_and_message(
     let mut sig = Ed25519Signature { bytes: [0; 64] };
     // SAFETY: buffers are distinct.
     let st_s = unsafe {
-        hashed::bittensor_metal_subtensor_hashed_v1_sign_ed25519(
+        hashed::bt_subtensor_hashed_v1_sign_ed25519(
             Some(NonNull::from(ed_seed)),
             Some(NonNull::from(&sign_auth)),
             Some(NonNull::from(&tx)),
@@ -311,16 +326,15 @@ fn verify_hashed_ed25519_sign_and_message(
         )
     };
     assert_eq!(st_s, Status::Ok);
-    let verify_auth = HashedAuthority {
+    let verify_auth = HashedVerifyAuthority {
         generation: 0,
         descriptor: hashed_descriptor(3, commit),
         expected_commitment: *commit,
-        reserved: [0; 6],
     };
     let mut out_next = HashedCommitment { bytes: [0; 32] };
     // SAFETY: buffers are distinct.
     let st_v = unsafe {
-        hashed::bittensor_metal_subtensor_hashed_v1_verify_ed25519(
+        hashed::bt_subtensor_hashed_v1_verify_ed25519(
             Some(NonNull::from(&addr)),
             Some(NonNull::from(&sig)),
             Some(NonNull::from(&tx)),
@@ -335,7 +349,7 @@ fn verify_hashed_ed25519_sign_and_message(
     let mut env = HashedMessageEnvelope { bytes: [0; 138] };
     // SAFETY: buffers are distinct.
     let st_ms = unsafe {
-        message::bittensor_metal_subtensor_hashed_message_sign_ed25519(
+        message::bt_subtensor_hashed_message_sign_ed25519(
             Some(NonNull::from(master)),
             1,
             lent(b"hello-ed"),
@@ -346,7 +360,7 @@ fn verify_hashed_ed25519_sign_and_message(
     assert_eq!(st_ms, Status::Ok);
     // SAFETY: buffers are distinct.
     let st_mv = unsafe {
-        message::bittensor_metal_subtensor_hashed_message_verify_ed25519(
+        message::bt_subtensor_hashed_message_verify_ed25519(
             Some(NonNull::from(&env)),
             Some(NonNull::from(acct)),
             lent(b"hello-ed"),
@@ -362,7 +376,7 @@ fn pq_authorization_mldsa65_and_receiving_round_trip() {
     let mut m_derived = SubtensorDerivedSeed { bytes: [0; 32] };
     // SAFETY: buffers are distinct.
     let st_d = unsafe {
-        mldsa::bittensor_metal_subtensor_mldsa65_derive_seed(
+        mldsa::bt_subtensor_mldsa65_derive_seed(
             Some(NonNull::from(&master)),
             4,
             0,
@@ -377,7 +391,7 @@ fn pq_authorization_mldsa65_and_receiving_round_trip() {
     let m_seed = MlDsa65Seed { bytes: m_derived.bytes };
     // SAFETY: buffers are distinct.
     let st_kg = unsafe {
-        crate::crypto::mldsa::bittensor_metal_crypto_mldsa65_keygen(
+        crate::crypto::mldsa::bt_crypto_mldsa65_keygen(
             Some(NonNull::from(&m_seed)),
             Scratch {
                 ptr: kg_scratch.as_mut_ptr().cast(),
@@ -392,7 +406,7 @@ fn pq_authorization_mldsa65_and_receiving_round_trip() {
     let mut m_acct = AccountId32 { bytes: [0; 32] };
     // SAFETY: buffers are distinct.
     let st_c = unsafe {
-        mldsa::bittensor_metal_subtensor_mldsa65_commitment(
+        mldsa::bt_subtensor_mldsa65_commitment(
             Some(NonNull::from(&*m_pk)),
             Some(NonNull::from(&mut m_commit)),
         )
@@ -400,7 +414,7 @@ fn pq_authorization_mldsa65_and_receiving_round_trip() {
     assert_eq!(st_c, Status::Ok);
     // SAFETY: buffers are distinct.
     let st_a = unsafe {
-        mldsa::bittensor_metal_subtensor_mldsa65_account_id(
+        mldsa::bt_subtensor_mldsa65_account_id(
             4,
             Some(NonNull::from(&m_commit)),
             Some(NonNull::from(&mut m_acct)),
@@ -427,14 +441,13 @@ fn verify_mldsa65_sign_and_receiving(
         account: *m_acct,
         next_commitment: PqCommitment { bytes: [0x55; 64] },
         profile: 4,
-        reserved: [0; 7],
     };
     let rnd = MlDsa65Randomness { bytes: [0x11; 32] };
     let mut sign_scratch = vec![0_u32; crate::crypto::mldsa::SIGN_SCRATCH_BYTES / 4];
     let mut m_addr = Box::new(MlDsa65SignerAddress { bytes: [0; 5_367] });
     // SAFETY: buffers are distinct.
     let st_s = unsafe {
-        mldsa::bittensor_metal_subtensor_mldsa65_sign(
+        mldsa::bt_subtensor_mldsa65_sign(
             Some(NonNull::from(m_sk)),
             Some(NonNull::from(m_pk)),
             Some(NonNull::from(&request)),
@@ -448,16 +461,11 @@ fn verify_mldsa65_sign_and_receiving(
     };
     assert_eq!(st_s, Status::Ok);
     let desc = pq_descriptor(4, m_commit);
-    let pq_auth = PqAuthority {
-        generation: 0,
-        descriptor: desc,
-        expected_commitment: *m_commit,
-        reserved: [0; 6],
-    };
+    let pq_auth = PqAuthority { generation: 0, descriptor: desc, expected_commitment: *m_commit };
     let mut ver_scratch = vec![0_u32; crate::crypto::mldsa::VERIFY_SCRATCH_BYTES / 4];
     // SAFETY: buffers are distinct.
     let st_v = unsafe {
-        mldsa::bittensor_metal_subtensor_mldsa65_verify(
+        mldsa::bt_subtensor_mldsa65_verify(
             Some(NonNull::from(&*m_addr)),
             Some(NonNull::from(&tx)),
             Some(NonNull::from(&pq_auth)),
@@ -469,11 +477,11 @@ fn verify_mldsa65_sign_and_receiving(
     };
     assert_eq!(st_v, Status::Ok);
 
-    let mut pq_recv = [0_u8; subtensor::authorization::receiving::PQ_ADDRESS_BYTES];
+    let mut pq_recv = [0_u8; bittensor_subtensor::authorization::receiving::PQ_ADDRESS_BYTES];
     let mut pq_decoded = PqDescriptor { bytes: [0; 66] };
     // SAFETY: buffers are distinct.
     let st_re = unsafe {
-        receiving::bittensor_metal_subtensor_receiving_address_encode_pq(
+        receiving::bt_subtensor_receiving_address_encode_pq(
             Some(NonNull::from(&desc)),
             Some(NonNull::from(&mut pq_recv)),
         )
@@ -481,7 +489,7 @@ fn verify_mldsa65_sign_and_receiving(
     assert_eq!(st_re, Status::Ok);
     // SAFETY: buffers are distinct.
     let st_rd = unsafe {
-        receiving::bittensor_metal_subtensor_receiving_address_decode_pq(
+        receiving::bt_subtensor_receiving_address_decode_pq(
             lent(&pq_recv),
             Some(NonNull::from(&mut pq_decoded)),
         )
@@ -497,7 +505,7 @@ fn pq_authorization_falcon512_round_trip() {
     let mut f1024_derived = SubtensorDerivedSeed { bytes: [0; 32] };
     // SAFETY: buffers are distinct.
     let st_d5 = unsafe {
-        falcon::bittensor_metal_subtensor_falcon512_derive_seed(
+        falcon::bt_subtensor_falcon512_derive_seed(
             Some(NonNull::from(&master)),
             6,
             0,
@@ -508,7 +516,7 @@ fn pq_authorization_falcon512_round_trip() {
     assert_eq!(st_d5, Status::Ok);
     // SAFETY: buffers are distinct.
     let st_d10 = unsafe {
-        falcon::bittensor_metal_subtensor_falcon1024_derive_seed(
+        falcon::bt_subtensor_falcon1024_derive_seed(
             Some(NonNull::from(&master)),
             8,
             0,
@@ -525,7 +533,7 @@ fn pq_authorization_falcon512_round_trip() {
     let f_seed = FalconSeed { bytes: f_derived.bytes };
     // SAFETY: buffers are distinct.
     let st_kg = unsafe {
-        crate::crypto::falcon::bittensor_metal_crypto_falcon512_keygen(
+        crate::crypto::falcon::bt_crypto_falcon512_keygen(
             Some(NonNull::from(&f_seed)),
             Scratch {
                 ptr: f_kg_scratch.as_mut_ptr().cast(),
@@ -540,7 +548,7 @@ fn pq_authorization_falcon512_round_trip() {
     let mut f_acct = AccountId32 { bytes: [0; 32] };
     // SAFETY: buffers are distinct.
     let st_c = unsafe {
-        falcon::bittensor_metal_subtensor_falcon512_commitment(
+        falcon::bt_subtensor_falcon512_commitment(
             6,
             Some(NonNull::from(&*f_pk)),
             Some(NonNull::from(&mut f_commit)),
@@ -549,7 +557,7 @@ fn pq_authorization_falcon512_round_trip() {
     assert_eq!(st_c, Status::Ok);
     // SAFETY: buffers are distinct.
     let st_a = unsafe {
-        falcon::bittensor_metal_subtensor_falcon512_account_id(
+        falcon::bt_subtensor_falcon512_account_id(
             6,
             Some(NonNull::from(&f_commit)),
             Some(NonNull::from(&mut f_acct)),
@@ -577,14 +585,13 @@ fn verify_falcon512_sign(
         account: *f_acct,
         next_commitment: PqCommitment { bytes: [0x66; 64] },
         profile: 6,
-        reserved: [0; 7],
     };
     let f_rnd = FalconRandomness { bytes: [0x22; 32] };
     let mut f_sign_scratch = vec![0_u64; crate::crypto::falcon::SIGN_512_SCRATCH_BYTES / 8];
     let mut f_addr = Box::new(Falcon512SignerAddress { bytes: [0; 1_669] });
     // SAFETY: buffers are distinct.
     let st_s = unsafe {
-        falcon::bittensor_metal_subtensor_falcon512_sign(
+        falcon::bt_subtensor_falcon512_sign(
             Some(NonNull::from(f_derived)),
             Some(NonNull::from(f_sk)),
             Some(NonNull::from(f_pk)),
@@ -602,12 +609,11 @@ fn verify_falcon512_sign(
         generation: 0,
         descriptor: pq_descriptor(6, f_commit),
         expected_commitment: *f_commit,
-        reserved: [0; 6],
     };
     let mut f_ver_scratch = vec![0_u16; crate::crypto::falcon::VERIFY_512_SCRATCH_BYTES / 2];
     // SAFETY: buffers are distinct.
     let st_v = unsafe {
-        falcon::bittensor_metal_subtensor_falcon512_verify(
+        falcon::bt_subtensor_falcon512_verify(
             Some(NonNull::from(&*f_addr)),
             Some(NonNull::from(&tx)),
             Some(NonNull::from(&f_auth)),
@@ -621,12 +627,12 @@ fn verify_falcon512_sign(
 }
 
 #[test]
-fn authorization_exports_ignore_uninit_reserved_fields() {
+fn authorization_exports_ignore_uninit_trailing_padding() {
     let ed_seed = Ed25519Seed { bytes: [0x51; 32] };
     let mut ed_pk = Ed25519PublicKey { bytes: [0; 32] };
     // SAFETY: buffers are distinct.
     let pk_st = unsafe {
-        ed25519::bittensor_metal_crypto_ed25519_public_key_derive(
+        ed25519::bt_crypto_ed25519_public_key_derive(
             Some(NonNull::from(&ed_seed)),
             Some(NonNull::from(&mut ed_pk)),
         )
@@ -636,7 +642,7 @@ fn authorization_exports_ignore_uninit_reserved_fields() {
     let mut acct = AccountId32 { bytes: [0; 32] };
     // SAFETY: buffers are distinct.
     let c_st = unsafe {
-        hashed::bittensor_metal_subtensor_hashed_v1_commitment(
+        hashed::bt_subtensor_hashed_v1_commitment(
             3,
             Some(NonNull::from(&ed_pk.bytes)),
             Some(NonNull::from(&mut commit)),
@@ -645,7 +651,7 @@ fn authorization_exports_ignore_uninit_reserved_fields() {
     assert_eq!(c_st, Status::Ok);
     // SAFETY: buffers are distinct.
     let a_st = unsafe {
-        hashed::bittensor_metal_subtensor_hashed_v1_account_id(
+        hashed::bt_subtensor_hashed_v1_account_id(
             3,
             Some(NonNull::from(&commit)),
             Some(NonNull::from(&mut acct)),
@@ -673,7 +679,7 @@ fn assert_hashed_verify_ignores_uninit_reserved(
     let mut sig = Ed25519Signature { bytes: [0; 64] };
     // SAFETY: buffers are distinct.
     let s_st = unsafe {
-        hashed::bittensor_metal_subtensor_hashed_v1_sign_ed25519(
+        hashed::bt_subtensor_hashed_v1_sign_ed25519(
             Some(NonNull::from(ed_seed)),
             Some(NonNull::from(&sign_auth)),
             Some(NonNull::from(tx)),
@@ -682,14 +688,14 @@ fn assert_hashed_verify_ignores_uninit_reserved(
         )
     };
     assert_eq!(s_st, Status::Ok);
-    let mut hashed_auth = mem::MaybeUninit::<HashedAuthority>::uninit();
+    let mut hashed_auth = mem::MaybeUninit::<HashedVerifyAuthority>::uninit();
     let hashed_ptr = hashed_auth.as_mut_ptr();
     let desc = hashed_descriptor(3, commit);
-    // SAFETY: initializes active fields while leaving `reserved` uninitialized.
+    // SAFETY: initializes active fields while leaving trailing padding uninitialized.
     unsafe {
         crate::admission::tests::write_field(
             hashed_ptr,
-            mem::offset_of!(HashedAuthority, generation),
+            mem::offset_of!(HashedVerifyAuthority, generation),
             &0_u64,
         );
     }
@@ -697,7 +703,7 @@ fn assert_hashed_verify_ignores_uninit_reserved(
     unsafe {
         crate::admission::tests::write_field(
             hashed_ptr,
-            mem::offset_of!(HashedAuthority, descriptor),
+            mem::offset_of!(HashedVerifyAuthority, descriptor),
             &desc,
         );
     }
@@ -705,14 +711,14 @@ fn assert_hashed_verify_ignores_uninit_reserved(
     unsafe {
         crate::admission::tests::write_field(
             hashed_ptr,
-            mem::offset_of!(HashedAuthority, expected_commitment),
+            mem::offset_of!(HashedVerifyAuthority, expected_commitment),
             commit,
         );
     }
     let mut out_next = mem::MaybeUninit::<HashedCommitment>::uninit();
     // SAFETY: active fields of `hashed_auth` are initialized; buffers are distinct.
     let verify_st = unsafe {
-        hashed::bittensor_metal_subtensor_hashed_v1_verify_ed25519(
+        hashed::bt_subtensor_hashed_v1_verify_ed25519(
             Some(NonNull::from(&addr)),
             Some(NonNull::from(&sig)),
             Some(NonNull::from(tx)),
@@ -787,7 +793,7 @@ fn assert_pq_sign_ignores_uninit_reserved(tx: &RuntimeTransaction, acct: &Accoun
     let mut m_addr = Box::new(MlDsa65SignerAddress { bytes: [0; 5_367] });
     // SAFETY: active fields of `pq_req` are initialized; buffers are distinct.
     let m_st = unsafe {
-        mldsa::bittensor_metal_subtensor_mldsa65_sign(
+        mldsa::bt_subtensor_mldsa65_sign(
             Some(NonNull::from(&*m_sk)),
             Some(NonNull::from(&*m_pk)),
             NonNull::new(req_ptr),
@@ -808,7 +814,7 @@ fn assert_pq_sign_ignores_uninit_reserved(tx: &RuntimeTransaction, acct: &Accoun
     let mut f_addr = Box::new(Falcon512SignerAddress { bytes: [0; 1_669] });
     // SAFETY: active fields of `pq_req` are initialized; buffers are distinct.
     let f_st = unsafe {
-        falcon::bittensor_metal_subtensor_falcon512_sign(
+        falcon::bt_subtensor_falcon512_sign(
             Some(NonNull::from(&derived)),
             Some(NonNull::from(&*f_sk)),
             Some(NonNull::from(&*f_pk)),
@@ -830,7 +836,7 @@ fn assert_pq_verify_ignores_uninit_reserved(tx: &RuntimeTransaction) {
     let mut pq_auth = mem::MaybeUninit::<PqAuthority>::uninit();
     let auth_ptr = pq_auth.as_mut_ptr();
     let m_desc = pq_descriptor(4, &pq_commit);
-    // SAFETY: initializes active fields while leaving `reserved` uninitialized.
+    // SAFETY: initializes active fields while leaving trailing padding uninitialized.
     unsafe {
         crate::admission::tests::write_field(
             auth_ptr,
@@ -858,7 +864,7 @@ fn assert_pq_verify_ignores_uninit_reserved(tx: &RuntimeTransaction) {
     let mut m_scratch = vec![0_u32; crate::crypto::mldsa::VERIFY_SCRATCH_BYTES / 4];
     // SAFETY: active fields of `pq_auth` are initialized; buffers are distinct.
     let m_ver = unsafe {
-        mldsa::bittensor_metal_subtensor_mldsa65_verify(
+        mldsa::bt_subtensor_mldsa65_verify(
             Some(NonNull::from(&*m_addr)),
             Some(NonNull::from(tx)),
             NonNull::new(auth_ptr),
@@ -871,7 +877,7 @@ fn assert_pq_verify_ignores_uninit_reserved(tx: &RuntimeTransaction) {
     assert_eq!(m_ver, Status::CryptoMalformed);
 
     let f_desc = pq_descriptor(6, &pq_commit);
-    // SAFETY: updates descriptor to Falcon-512 profile while keeping `reserved` uninitialized.
+    // SAFETY: updates descriptor to Falcon-512 profile while keeping trailing padding uninit.
     unsafe {
         crate::admission::tests::write_field(
             auth_ptr,
@@ -883,7 +889,7 @@ fn assert_pq_verify_ignores_uninit_reserved(tx: &RuntimeTransaction) {
     let mut f_scratch = vec![0_u16; crate::crypto::falcon::VERIFY_512_SCRATCH_BYTES / 2];
     // SAFETY: active fields of `pq_auth` are initialized; buffers are distinct.
     let f_ver = unsafe {
-        falcon::bittensor_metal_subtensor_falcon512_verify(
+        falcon::bt_subtensor_falcon512_verify(
             Some(NonNull::from(&*f_addr)),
             Some(NonNull::from(tx)),
             NonNull::new(auth_ptr),

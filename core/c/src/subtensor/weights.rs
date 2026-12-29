@@ -3,8 +3,8 @@
 
 use core::ptr::NonNull;
 
-use crypto::hash;
-use subtensor::weights::{self, CommitHashError, DeriveError, StorageIndexError};
+use bittensor_crypto::hash;
+use bittensor_subtensor::weights::{self, CommitHashError, DeriveError, StorageIndexError};
 
 use crate::admission;
 use crate::crypto::account_ids::AccountId32;
@@ -14,7 +14,7 @@ use crate::slice::{self, Scratch};
 use crate::status::Status;
 use crate::timelock::weights::{UidMutSlice, UidSlice, WeightMutSlice, WeightSlice};
 
-/// A subnet (`BittensorMetalNetUid`).
+/// A subnet (`BtNetUid`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct NetUid {
@@ -22,7 +22,7 @@ pub struct NetUid {
     pub value: u16,
 }
 
-/// The storage key of one mechanism of one subnet (`BittensorMetalNetUidStorageIndex`).
+/// The storage key of one mechanism of one subnet (`BtNetUidStorageIndex`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct NetUidStorageIndex {
@@ -30,7 +30,7 @@ pub struct NetUidStorageIndex {
     pub value: u16,
 }
 
-/// The effective limits a weight row is derived under (`BittensorMetalWeightConstraint`).
+/// The effective limits a weight row is derived under (`BtWeightConstraint`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct Constraint {
@@ -53,11 +53,18 @@ const _: () = assert!(
     "subnet, constraint and u16 slice layouts"
 );
 
-/// Returns the scratch size in bytes [`bittensor_metal_subtensor_weights_derive`] requires.
+/// Returns the scratch size in bytes [`bt_subtensor_weights_derive`] requires.
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_subtensor_weights_derive_scratch_len() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_subtensor_weights_derive_scratch_len() -> usize {
     weights::DERIVE_SCRATCH_BYTES
+}
+
+/// Returns the scratch alignment in bytes (`1`) [`bt_subtensor_weights_derive`] requires.
+#[unsafe(no_mangle)]
+// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_subtensor_weights_derive_scratch_align() -> usize {
+    1
 }
 
 /// The inputs of one commit hash, as the export receives them.
@@ -96,7 +103,7 @@ struct Row {
 ///
 /// `netuid`, when not null, is valid for a read; `out_index`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_mechanism_storage_index_encode(
+pub unsafe extern "C" fn bt_subtensor_mechanism_storage_index_encode(
     netuid: Option<NonNull<NetUid>>,
     mecid: u8,
     out_index: Option<NonNull<NetUidStorageIndex>>,
@@ -105,11 +112,11 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_mechanism_storage_index_encod
     Status::from_result(unsafe { storage_index_encode(netuid, mecid, out_index) })
 }
 
-/// [`bittensor_metal_subtensor_mechanism_storage_index_encode`] with `?`.
+/// [`bt_subtensor_mechanism_storage_index_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_mechanism_storage_index_encode`].
+/// As [`bt_subtensor_mechanism_storage_index_encode`].
 unsafe fn storage_index_encode(
     netuid: Option<NonNull<NetUid>>,
     mecid: u8,
@@ -147,7 +154,7 @@ const fn storage_index_status(failure: StorageIndexError) -> Status {
 /// `index`, when not null, is valid for a read; `out_netuid` and `out_mecid`, when not null, are
 /// valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_mechanism_storage_index_decode(
+pub unsafe extern "C" fn bt_subtensor_mechanism_storage_index_decode(
     index: Option<NonNull<NetUidStorageIndex>>,
     out_netuid: Option<NonNull<NetUid>>,
     out_mecid: Option<NonNull<u8>>,
@@ -156,11 +163,11 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_mechanism_storage_index_decod
     Status::from_result(unsafe { storage_index_decode(index, out_netuid, out_mecid) })
 }
 
-/// [`bittensor_metal_subtensor_mechanism_storage_index_decode`] with `?`.
+/// [`bt_subtensor_mechanism_storage_index_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_mechanism_storage_index_decode`].
+/// As [`bt_subtensor_mechanism_storage_index_decode`].
 unsafe fn storage_index_decode(
     index: Option<NonNull<NetUidStorageIndex>>,
     out_netuid: Option<NonNull<NetUid>>,
@@ -199,7 +206,7 @@ unsafe fn storage_index_decode(
 /// `hotkey` and `index`, when not null, are valid for a read; `uids`, `values` and `salt` describe
 /// readable caller memory; `out_commit_hash`, when not null, is valid for a write of 32 bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_weights_commit_hash(
+pub unsafe extern "C" fn bt_subtensor_weights_commit_hash(
     hotkey: Option<NonNull<AccountId32>>,
     index: Option<NonNull<NetUidStorageIndex>>,
     uids: UidSlice,
@@ -214,11 +221,11 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_weights_commit_hash(
     })
 }
 
-/// [`bittensor_metal_subtensor_weights_commit_hash`] with `?`.
+/// [`bt_subtensor_weights_commit_hash`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_weights_commit_hash`].
+/// As [`bt_subtensor_weights_commit_hash`].
 unsafe fn commit_hash(
     call: &Commit,
     out_commit_hash: Option<NonNull<[u8; hash::BLAKE2_256_BYTES]>>,
@@ -275,7 +282,7 @@ const fn commit_hash_status(failure: CommitHashError) -> Status {
 ///
 /// The row goes to the fronts of `out_uids` and `out_values` and its length to `out_count`; on a
 /// short output only `out_count` changes, to the length of the row. `scratch` holds
-/// `bittensor_metal_subtensor_weights_derive_scratch_len()` bytes.
+/// `bt_subtensor_weights_derive_scratch_len()` bytes.
 ///
 /// # Safety
 ///
@@ -283,7 +290,7 @@ const fn commit_hash_status(failure: CommitHashError) -> Status {
 /// a read; `scratch`, `out_uids` and `out_values` describe writable caller memory; `out_count`,
 /// when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_weights_derive(
+pub unsafe extern "C" fn bt_subtensor_weights_derive(
     uids: UidSlice,
     values: WeightSlice,
     constraint: Option<NonNull<Constraint>>,
@@ -298,11 +305,11 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_weights_derive(
     })
 }
 
-/// [`bittensor_metal_subtensor_weights_derive`] with `?`.
+/// [`bt_subtensor_weights_derive`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_weights_derive`].
+/// As [`bt_subtensor_weights_derive`].
 unsafe fn derive(
     row: &Row,
     out_uids: UidMutSlice,
@@ -387,9 +394,9 @@ mod tests {
     use alloc::vec::Vec;
     use core::{array, ptr};
 
+    use bittensor_weights::{Uid, Weight};
     use vectors::foreign;
     use vectors::table::{self, Cell};
-    use weight_types::{Uid, Weight};
 
     use super::*;
 
@@ -455,7 +462,7 @@ mod tests {
         fn hash(&self, version_key: u64, output: &mut [u8; hash::BLAKE2_256_BYTES]) -> Status {
             // SAFETY: every carrier describes memory the test owns.
             unsafe {
-                bittensor_metal_subtensor_weights_commit_hash(
+                bt_subtensor_weights_commit_hash(
                     Some(NonNull::from(&self.hotkey)),
                     Some(NonNull::from(&self.index)),
                     UidSlice { ptr: self.uids.as_ptr(), len: self.uids.len() },
@@ -475,7 +482,7 @@ mod tests {
         unsafe fn derive(self) -> Status {
             // SAFETY: as the caller guarantees.
             unsafe {
-                bittensor_metal_subtensor_weights_derive(
+                bt_subtensor_weights_derive(
                     self.uids,
                     self.values,
                     NonNull::new(self.constraint.cast_mut()),
@@ -526,7 +533,7 @@ mod tests {
     fn encode(netuid: NetUid, mecid: u8, index: &mut NetUidStorageIndex) -> Status {
         // SAFETY: both carriers are valid and distinct.
         unsafe {
-            bittensor_metal_subtensor_mechanism_storage_index_encode(
+            bt_subtensor_mechanism_storage_index_encode(
                 Some(NonNull::from(&netuid)),
                 mecid,
                 Some(NonNull::from(index)),
@@ -570,7 +577,7 @@ mod tests {
         // SAFETY: the hotkey and the output are the same 32 bytes, which the export refuses
         // before it writes.
         let status = unsafe {
-            bittensor_metal_subtensor_weights_commit_hash(
+            bt_subtensor_weights_commit_hash(
                 Some(NonNull::from(&overlapping)),
                 Some(NonNull::from(&index)),
                 UidSlice { ptr: ptr::null(), len: 0 },
@@ -751,7 +758,7 @@ mod tests {
         let mut mecid = MARKER;
         // SAFETY: every carrier is valid and distinct.
         let decoded = unsafe {
-            bittensor_metal_subtensor_mechanism_storage_index_decode(
+            bt_subtensor_mechanism_storage_index_decode(
                 Some(NonNull::from(&index)),
                 Some(NonNull::from(&mut returned)),
                 Some(NonNull::from(&mut mecid)),
@@ -765,7 +772,7 @@ mod tests {
         let subnets = [netuid; 2];
         // SAFETY: the misaligned subnet is refused before it is read.
         let misaligned = unsafe {
-            bittensor_metal_subtensor_mechanism_storage_index_encode(
+            bt_subtensor_mechanism_storage_index_encode(
                 NonNull::new(subnets.as_ptr().wrapping_byte_add(1).cast_mut()),
                 0,
                 Some(NonNull::from(&mut index)),
@@ -774,16 +781,12 @@ mod tests {
         assert_eq!(misaligned, Status::MisalignedBuffer);
         // SAFETY: the null output is refused before anything is read.
         let null = unsafe {
-            bittensor_metal_subtensor_mechanism_storage_index_encode(
-                Some(NonNull::from(&netuid)),
-                0,
-                None,
-            )
+            bt_subtensor_mechanism_storage_index_encode(Some(NonNull::from(&netuid)), 0, None)
         };
         assert_eq!(null, Status::InvalidArgument);
         // SAFETY: the subnet output overlaps the index, which the export refuses before writing.
         let overlapping = unsafe {
-            bittensor_metal_subtensor_mechanism_storage_index_decode(
+            bt_subtensor_mechanism_storage_index_decode(
                 Some(NonNull::from(&index)),
                 Some(NonNull::from(&mut index).cast()),
                 Some(NonNull::from(&mut mecid)),

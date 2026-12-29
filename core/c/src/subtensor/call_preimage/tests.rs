@@ -9,22 +9,23 @@ mod admission;
 use alloc::vec::Vec;
 use core::ops::Range;
 
-use crypto::hash;
-use metadata::decode::Scope;
-use metadata::decode::header::Version;
-use metadata::decode::pallet::Pallet;
-use metadata::proof::transaction::Transaction;
-use metadata::registry::portable;
-use metadata::registry::sequence::Element as _;
-use runtime::extrinsic::SigningScheme;
-use scale::compact;
+use bittensor_crypto::hash;
+use bittensor_metadata::decode::Scope;
+use bittensor_metadata::decode::header::Version;
+use bittensor_metadata::decode::pallet::Pallet;
+use bittensor_metadata::proof::transaction::Transaction;
+use bittensor_metadata::registry::portable;
+use bittensor_metadata::registry::sequence::Element as _;
+use bittensor_runtime::extrinsic::SigningScheme;
+use bittensor_scale::compact;
 use vectors::versioned_order;
 
 use super::*;
 use crate::crypto::account_ids::AccountId32;
-use crate::metadata::open;
+use crate::metadata::node::CursorNode;
 use crate::metadata::tests::{self, Carrier, Opened};
-use crate::slice::{MutSlice, Scratch};
+use crate::metadata::{self, open, path};
+use crate::slice::Scratch;
 use crate::subtensor::signing_transaction::tests::{Era, Signing, TestSignature, TestSigner};
 use crate::subtensor::signing_transaction::{self, CallPreimageInput};
 
@@ -183,13 +184,13 @@ const fn marker_relation() -> CallPreimageRelation {
 }
 
 /// A value cursor carrier of marker words.
-const fn marker_value_cursor() -> CallPreimageValueCursor {
-    CallPreimageValueCursor { storage: [MARKER_WORD; VALUE_CURSOR_WORDS] }
+const fn marker_value_cursor() -> ValueCursor {
+    cursor::tests::filled_value(MARKER_WORD)
 }
 
 /// A type path cursor carrier of marker words.
-const fn marker_path_cursor() -> CallPreimageTypePathCursor {
-    CallPreimageTypePathCursor { storage: [MARKER_WORD; TYPE_PATH_CURSOR_WORDS] }
+const fn marker_path_cursor() -> TypePathCursor {
+    cursor::tests::filled_type_path(MARKER_WORD)
 }
 
 /// A view of marker bytes.
@@ -230,7 +231,7 @@ fn relations_of(signing: &Signing) -> Vec<CallPreimageRelation> {
 fn cursor_init(signing: &Signing, cursor: &mut CallPreimageCursor) -> Status {
     // SAFETY: every buffer outlives the call.
     unsafe {
-        bittensor_metal_subtensor_signing_transaction_call_preimage_cursor_init(
+        bt_subtensor_signing_transaction_call_preimage_cursor_init(
             signing.handle(),
             Some(NonNull::from(cursor)),
         )
@@ -245,7 +246,7 @@ fn next_relation(
 ) -> Status {
     // SAFETY: every buffer outlives the call.
     unsafe {
-        bittensor_metal_subtensor_call_preimage_cursor_next(
+        bt_subtensor_call_preimage_cursor_next(
             Some(NonNull::from(cursor)),
             Some(NonNull::from(relation)),
             Some(NonNull::from(present)),
@@ -258,7 +259,7 @@ fn view_of(relation: CallPreimageRelation) -> (Status, CallPreimageView) {
     let mut written = marker_view();
     // SAFETY: every buffer outlives the call.
     let status = unsafe {
-        bittensor_metal_subtensor_call_preimage_relation_view(
+        bt_subtensor_call_preimage_relation_view(
             Some(NonNull::from(&relation)),
             Some(NonNull::from(&mut written)),
         )
@@ -275,7 +276,7 @@ fn bytes_in(borrowed: Slice) -> Vec<u8> {
 
 /// Walks a value cursor to its end and returns the address of the root node's encoding, the
 /// number of nodes and the root's type.
-fn walk(cursor: &mut CallPreimageValueCursor) -> (usize, usize, u32) {
+fn walk(cursor: &mut ValueCursor) -> (usize, usize, u32) {
     let mut root = 0_usize;
     let mut root_type = 0_u32;
     let mut count = 0_usize;
@@ -295,14 +296,10 @@ fn walk(cursor: &mut CallPreimageValueCursor) -> (usize, usize, u32) {
 }
 
 /// Steps the value cursor `cursor`.
-fn value_next(
-    cursor: &mut CallPreimageValueCursor,
-    node: &mut CursorNode,
-    present: &mut u8,
-) -> Status {
+fn value_next(cursor: &mut ValueCursor, node: &mut CursorNode, present: &mut u8) -> Status {
     // SAFETY: every buffer outlives the call.
     unsafe {
-        bittensor_metal_subtensor_call_preimage_value_cursor_next(
+        metadata::value::bt_value_cursor_next(
             Some(NonNull::from(cursor)),
             Some(NonNull::from(node)),
             Some(NonNull::from(present)),
@@ -316,33 +313,37 @@ fn path_cursor(
     relation: CallPreimageRelation,
     type_id: u32,
     source: u32,
-) -> (Status, CallPreimageTypePathCursor) {
+) -> (Status, TypePathCursor) {
     let mut cursor = marker_path_cursor();
     let lent_relation = Some(NonNull::from(&relation));
     let output = Some(NonNull::from(&mut cursor));
     let status = if source == CONTAINING_CALL {
         // SAFETY: every buffer outlives the call.
         unsafe {
-            bittensor_metal_subtensor_call_preimage_relation_containing_call_type_path_cursor_type_init(lent_relation, type_id, output)
+            bt_subtensor_call_preimage_relation_containing_call_type_path_cursor_type_init(
+                lent_relation,
+                type_id,
+                output,
+            )
         }
     } else {
         // SAFETY: every buffer outlives the call.
         unsafe {
-            bittensor_metal_subtensor_call_preimage_relation_preimage_call_type_path_cursor_type_init(lent_relation, type_id, output)
+            bt_subtensor_call_preimage_relation_preimage_call_type_path_cursor_type_init(
+                lent_relation,
+                type_id,
+                output,
+            )
         }
     };
     (status, cursor)
 }
 
 /// Steps the type path cursor `cursor`.
-fn segment_next(
-    cursor: &mut CallPreimageTypePathCursor,
-    segment: &mut Slice,
-    present: &mut u8,
-) -> Status {
+fn segment_next(cursor: &mut TypePathCursor, segment: &mut Slice, present: &mut u8) -> Status {
     // SAFETY: every buffer outlives the call.
     unsafe {
-        bittensor_metal_subtensor_call_preimage_type_path_cursor_next(
+        path::bt_type_path_cursor_next(
             Some(NonNull::from(cursor)),
             Some(NonNull::from(segment)),
             Some(NonNull::from(present)),
@@ -370,14 +371,14 @@ fn path_of(relation: CallPreimageRelation, type_id: u32, source: u32) -> (Status
 }
 
 /// A value cursor over `relation`'s call from `source`.
-fn value_cursor(relation: CallPreimageRelation, source: u32) -> (Status, CallPreimageValueCursor) {
+fn value_cursor(relation: CallPreimageRelation, source: u32) -> (Status, ValueCursor) {
     let mut cursor = marker_value_cursor();
     let lent_relation = Some(NonNull::from(&relation));
     let output = Some(NonNull::from(&mut cursor));
     let status = if source == CONTAINING_CALL {
         // SAFETY: every buffer outlives the call.
         unsafe {
-            bittensor_metal_subtensor_call_preimage_relation_containing_call_value_cursor_init(
+            bt_subtensor_call_preimage_relation_containing_call_value_cursor_init(
                 lent_relation,
                 output,
             )
@@ -385,7 +386,7 @@ fn value_cursor(relation: CallPreimageRelation, source: u32) -> (Status, CallPre
     } else {
         // SAFETY: every buffer outlives the call.
         unsafe {
-            bittensor_metal_subtensor_call_preimage_relation_preimage_call_value_cursor_init(
+            bt_subtensor_call_preimage_relation_preimage_call_value_cursor_init(
                 lent_relation,
                 output,
             )
@@ -399,8 +400,8 @@ fn relation_operation(
     operation: u8,
     raw: Option<NonNull<CallPreimageRelation>>,
     written: &mut CallPreimageView,
-    value: &mut CallPreimageValueCursor,
-    path: &mut CallPreimageTypePathCursor,
+    value: &mut ValueCursor,
+    path: &mut TypePathCursor,
 ) -> Status {
     let written = Some(NonNull::from(written));
     let value = Some(NonNull::from(value));
@@ -408,26 +409,26 @@ fn relation_operation(
     match operation {
         // SAFETY: the relation is null or a misaligned pointer the export rejects before
         // reading; the output outlives the call.
-        0 => unsafe { bittensor_metal_subtensor_call_preimage_relation_view(raw, written) },
+        0 => unsafe { bt_subtensor_call_preimage_relation_view(raw, written) },
         // SAFETY: as above.
         1 => unsafe {
-            bittensor_metal_subtensor_call_preimage_relation_containing_call_value_cursor_init(
-                raw, value,
-            )
+            bt_subtensor_call_preimage_relation_containing_call_value_cursor_init(raw, value)
         },
         // SAFETY: as above.
         2 => unsafe {
-            bittensor_metal_subtensor_call_preimage_relation_preimage_call_value_cursor_init(
-                raw, value,
-            )
+            bt_subtensor_call_preimage_relation_preimage_call_value_cursor_init(raw, value)
         },
         // SAFETY: as above.
         3 => unsafe {
-            bittensor_metal_subtensor_call_preimage_relation_containing_call_type_path_cursor_type_init(raw, 0, path)
+            bt_subtensor_call_preimage_relation_containing_call_type_path_cursor_type_init(
+                raw, 0, path,
+            )
         },
         // SAFETY: as above.
         _ => unsafe {
-            bittensor_metal_subtensor_call_preimage_relation_preimage_call_type_path_cursor_type_init(raw, 0, path)
+            bt_subtensor_call_preimage_relation_preimage_call_type_path_cursor_type_init(
+                raw, 0, path,
+            )
         },
     }
 }
@@ -680,28 +681,24 @@ fn assert_relation_output_admission(relation: CallPreimageRelation) {
     assert_relation_admission(relation, |carrier, output| {
         // SAFETY: the relation's owner is live. Each non-null pointer is aligned and
         // has enough memory for its carrier. Overlap is rejected before writing.
-        unsafe { bittensor_metal_subtensor_call_preimage_relation_view(carrier, output) }
+        unsafe { bt_subtensor_call_preimage_relation_view(carrier, output) }
     });
     assert_relation_admission(relation, |carrier, output| {
         // SAFETY: as above.
         unsafe {
-            bittensor_metal_subtensor_call_preimage_relation_containing_call_value_cursor_init(
-                carrier, output,
-            )
+            bt_subtensor_call_preimage_relation_containing_call_value_cursor_init(carrier, output)
         }
     });
     assert_relation_admission(relation, |carrier, output| {
         // SAFETY: as above.
         unsafe {
-            bittensor_metal_subtensor_call_preimage_relation_preimage_call_value_cursor_init(
-                carrier, output,
-            )
+            bt_subtensor_call_preimage_relation_preimage_call_value_cursor_init(carrier, output)
         }
     });
     assert_relation_admission(relation, |carrier, output| {
         // SAFETY: as above.
         unsafe {
-            bittensor_metal_subtensor_call_preimage_relation_containing_call_type_path_cursor_type_init(
+            bt_subtensor_call_preimage_relation_containing_call_type_path_cursor_type_init(
                 carrier, type_id, output,
             )
         }
@@ -709,7 +706,7 @@ fn assert_relation_output_admission(relation: CallPreimageRelation) {
     assert_relation_admission(relation, |carrier, output| {
         // SAFETY: as above.
         unsafe {
-            bittensor_metal_subtensor_call_preimage_relation_preimage_call_type_path_cursor_type_init(
+            bt_subtensor_call_preimage_relation_preimage_call_type_path_cursor_type_init(
                 carrier, type_id, output,
             )
         }
@@ -921,7 +918,7 @@ fn first_kind(inputs: &[CallPreimageInput]) -> Result<Signing, Status> {
 }
 
 /// Walks `cursor` to its end and returns its nodes' own encodings joined, rebuilding the value.
-fn rebuilt(cursor: &mut CallPreimageValueCursor) -> Vec<u8> {
+fn rebuilt(cursor: &mut ValueCursor) -> Vec<u8> {
     let mut joined = Vec::new();
     loop {
         let mut node = CursorNode::ZERO;
@@ -937,7 +934,7 @@ fn rebuilt(cursor: &mut CallPreimageValueCursor) -> Vec<u8> {
 }
 
 /// The value walk a value cursor carrier holds.
-fn walk_of(carrier: &mut CallPreimageValueCursor) -> &mut PreimageValueWalk {
+fn walk_of(carrier: &mut ValueCursor) -> &mut PreimageValueWalk {
     // SAFETY: the carrier holds a value walk at its alignment.
     unsafe { NonNull::from(carrier).cast::<PreimageValueWalk>().as_mut() }
 }
@@ -964,7 +961,7 @@ fn swap_preimage_index(signing: &Signing, index: usize, value: u32) -> u32 {
 
 /// Checks that a value cursor whose walk names an uninitialized transaction is rejected and
 /// left.
-fn assert_foreign_walk_rejected(cursor: &CallPreimageValueCursor) {
+fn assert_foreign_walk_rejected(cursor: &ValueCursor) {
     let foreign = [0_u64; signing_transaction::TRANSACTION_END.div_ceil(size_of::<u64>())];
     let address = foreign.as_ptr().cast::<u8>();
     // reason: the export recovers this aligned, readable workspace through exposed provenance.
@@ -1203,7 +1200,7 @@ fn a_nested_call_relates_two_preimages_and_refuses_a_misaligned_relation() {
     // SAFETY: the export rejects the misaligned relation before writing; the cursor and the
     // flag outlive the call.
     let status = unsafe {
-        bittensor_metal_subtensor_call_preimage_cursor_next(
+        bt_subtensor_call_preimage_cursor_next(
             Some(NonNull::from(&mut cursor)),
             misaligned,
             Some(NonNull::from(&mut present)),
@@ -1294,7 +1291,7 @@ fn proof_transaction_rejects_incomplete_call_hashes_before_retention() {
     let mut output = proven.handle();
     // SAFETY: every buffer outlives the call.
     let init_status = unsafe {
-        open::bittensor_metal_metadata_proof_transaction_init(
+        open::bt_metadata_proof_transaction_init(
             signing_transaction::tests::lent(proof),
             signing_transaction::tests::lent(&call[..call.len() - 1]),
             signing_transaction::tests::lent(extension),

@@ -3,7 +3,7 @@
 
 use core::ptr::NonNull;
 
-use rpc::btauth::{
+use bittensor_rpc::btauth::{
     self, DecodeError, DecodedHeaders, EncodeError, EnvelopeError, HashedEnvelopeInput, Headers,
     Payload, ReceiverPolicy, Signature, SignatureScheme, SignedHeaders, VerifyError, VerifyRequest,
 };
@@ -15,16 +15,16 @@ use crate::crypto::sr25519::Sr25519Signature;
 use crate::range::{Extent, Separated};
 use crate::slice::{self, MutSlice, Scratch, Slice};
 use crate::status::Status;
-use crate::subtensor::authorization::HashedCommitment;
-
-/// `btauth/1` scheme tag for classical `sr25519`.
-pub const BTAUTH_SCHEME_SR25519: u32 = 0;
+use crate::subtensor::authorization::{HashedCommitment, HashedMessageEnvelope};
 
 /// `btauth/1` scheme tag for classical `ed25519`.
-pub const BTAUTH_SCHEME_ED25519: u32 = 1;
+pub const BTAUTH_SCHEME_ED25519: u32 = 0;
+
+/// `btauth/1` scheme tag for classical `sr25519`.
+pub const BTAUTH_SCHEME_SR25519: u32 = 1;
 
 /// `btauth/1` scheme tag for Hashed v1 `sr25519` (`"hashed"`).
-pub const BTAUTH_SCHEME_HASHED: u32 = 2;
+pub const BTAUTH_SCHEME_HASHED_SR25519: u32 = 2;
 
 /// `btauth/1` scheme tag for Hashed v1 `ed25519` (`"hashed-ed25519"`).
 pub const BTAUTH_SCHEME_HASHED_ED25519: u32 = 3;
@@ -35,16 +35,7 @@ pub const BTAUTH_RECEIVER_REQUIRED: u32 = 0;
 /// `btauth/1` receiver policy accepting either an absent header or a match with `server_hotkey`.
 pub const BTAUTH_RECEIVER_OPTIONAL: u32 = 1;
 
-/// A 138-byte `BTHMSG01` hashed v1 signature envelope (`BittensorMetalRpcBtauthHashedSignature`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[repr(C)]
-pub struct BtauthHashedSignature {
-    /// Raw `BTHMSG01` envelope bytes.
-    pub bytes: [u8; btauth::HASHED_SIGNATURE_BYTES],
-}
-
-/// Inputs for building a 138-byte `BTHMSG01` envelope
-/// (`BittensorMetalRpcBtauthHashedEnvelopeInput`).
+/// Inputs for building a 138-byte `BTHMSG01` envelope (`BtRpcBtauthHashedEnvelopeInput`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct BtauthHashedEnvelopeInput {
@@ -56,16 +47,11 @@ pub struct BtauthHashedEnvelopeInput {
     pub public_key: [u8; btauth::ACCOUNT_BYTES],
     /// 64-byte signature over the `bittensor/hashed/v1/message` payload.
     pub signature: [u8; btauth::SIGNATURE_BYTES],
-    /// `BITTENSOR_METAL_RPC_BTAUTH_SCHEME_HASHED` (`2`) or `..._HASHED_ED25519` (`3`).
+    /// `BT_RPC_BTAUTH_SCHEME_HASHED_SR25519` (`2`) or `..._HASHED_ED25519` (`3`).
     pub scheme: u32,
-    /// Explicit zero padding.
-    pub reserved: u32,
 }
 
-/// Explicit padding bytes trailing [`BtauthDecodedHeaders::has_receiver`].
-const DECODED_HEADERS_RESERVED_BYTES: usize = 3;
-
-/// Decoded fields of a `btauth/1` HTTP header block (`BittensorMetalRpcBtauthDecodedHeaders`).
+/// Decoded fields of a `btauth/1` HTTP header block (`BtRpcBtauthDecodedHeaders`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct BtauthDecodedHeaders {
@@ -77,16 +63,13 @@ pub struct BtauthDecodedHeaders {
     pub receiver: Slice,
     /// Borrowed decoded signature bytes inside the caller's signature output buffer.
     pub signature: Slice,
-    /// `BITTENSOR_METAL_RPC_BTAUTH_SCHEME_*`.
+    /// `BT_RPC_BTAUTH_SCHEME_*`.
     pub scheme: u32,
-    /// `1` when `X-Bittensor-Receiver` was present, else `0`.
+    /// `BT_BOOL_TRUE` (`1`) when `X-Bittensor-Receiver` was present, else `BT_BOOL_FALSE` (`0`).
     pub has_receiver: u8,
-    /// Explicit zero padding.
-    pub reserved: [u8; DECODED_HEADERS_RESERVED_BYTES],
 }
 
-/// Trusted server-side inputs for verifying a `btauth/1` HTTP request
-/// (`BittensorMetalRpcBtauthVerifyRequest`).
+/// Trusted server-side inputs for verifying a `btauth/1` HTTP request (`BtRpcBtauthVerifyRequest`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct BtauthVerifyRequest {
@@ -98,30 +81,32 @@ pub struct BtauthVerifyRequest {
     pub body: Slice,
     /// Server SS58 hotkey bound by `receiver_policy`.
     pub server_hotkey: Slice,
-    /// Caller-trusted `BITTENSOR_METAL_RPC_BTAUTH_SCHEME_*`.
+    /// Caller-trusted `BT_RPC_BTAUTH_SCHEME_*`.
     pub expected_scheme: u32,
-    /// `BITTENSOR_METAL_RPC_BTAUTH_RECEIVER_REQUIRED` (`0`) or `..._OPTIONAL` (`1`).
+    /// `BT_RPC_BTAUTH_RECEIVER_REQUIRED` (`0`) or `..._OPTIONAL` (`1`).
     pub receiver_policy: u32,
 }
 
+/// Alignment of [`BtauthDecodedHeaders`].
+const DECODED_HEADERS_ALIGN: usize =
+    if align_of::<u64>() > align_of::<usize>() { align_of::<u64>() } else { align_of::<usize>() };
+
 const _: () = assert!(
-    size_of::<BtauthHashedSignature>() == btauth::HASHED_SIGNATURE_BYTES
-        && align_of::<BtauthHashedSignature>() == 1
-        && size_of::<BtauthHashedEnvelopeInput>() == 144
+    size_of::<HashedMessageEnvelope>() == btauth::HASHED_SIGNATURE_BYTES
+        && size_of::<BtauthHashedEnvelopeInput>()
+            == (size_of::<u64>() + 32 + 32 + 64 + size_of::<u32>())
+                .next_multiple_of(align_of::<u64>())
         && align_of::<BtauthHashedEnvelopeInput>() == align_of::<u64>()
-        && size_of::<BtauthDecodedHeaders>() == size_of::<u64>() + 3 * size_of::<Slice>() + 8
-        && align_of::<BtauthDecodedHeaders>()
-            == if align_of::<u64>() > align_of::<usize>() {
-                align_of::<u64>()
-            } else {
-                align_of::<usize>()
-            }
+        && size_of::<BtauthDecodedHeaders>()
+            == (size_of::<u64>() + 3 * size_of::<Slice>() + size_of::<u32>() + 1)
+                .next_multiple_of(DECODED_HEADERS_ALIGN)
+        && align_of::<BtauthDecodedHeaders>() == DECODED_HEADERS_ALIGN
         && size_of::<BtauthVerifyRequest>() == 4 * size_of::<Slice>() + 2 * size_of::<u32>()
         && align_of::<BtauthVerifyRequest>() == align_of::<usize>(),
-    "btauth/1 Release 499 carriers have no implicit padding",
+    "btauth/1 Release 499 carriers match C ABI layout",
 );
 
-/// The header's `BittensorMetalRpcBtauthRequest`.
+/// The header's `BtRpcBtauthRequest`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct BtauthRequest {
@@ -151,7 +136,7 @@ const BTAUTH_REQUEST_BYTES: usize =
 const _: () = assert!(
     size_of::<BtauthRequest>() == BTAUTH_REQUEST_BYTES
         && align_of::<BtauthRequest>() == BTAUTH_REQUEST_ALIGN,
-    "BittensorMetalRpcBtauthRequest layout",
+    "BtRpcBtauthRequest layout",
 );
 
 /// Writes the btauth/1 payload an ed25519 signer signs to the start of `out` and its length to
@@ -163,7 +148,7 @@ const _: () = assert!(
 /// null, is a readable slice of readable memory; `out` describes writable caller memory;
 /// `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_btauth_payload_ed25519_encode(
+pub unsafe extern "C" fn bt_rpc_btauth_payload_ed25519_encode(
     request: Option<NonNull<BtauthRequest>>,
     output: MutSlice,
     out_written: Option<NonNull<usize>>,
@@ -177,9 +162,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_btauth_payload_ed25519_encode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_btauth_payload_ed25519_encode`].
+/// As [`bt_rpc_btauth_payload_ed25519_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_btauth_payload_sr25519_encode(
+pub unsafe extern "C" fn bt_rpc_btauth_payload_sr25519_encode(
     request: Option<NonNull<BtauthRequest>>,
     output: MutSlice,
     out_written: Option<NonNull<usize>>,
@@ -197,7 +182,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_btauth_payload_sr25519_encode(
 /// readable memory; `signature`, when not null, is valid for a read; `out` describes writable
 /// caller memory; `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_btauth_headers_ed25519_encode(
+pub unsafe extern "C" fn bt_rpc_btauth_headers_ed25519_encode(
     nonce_ns: u64,
     sender: Slice,
     receiver: Option<NonNull<Slice>>,
@@ -224,9 +209,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_btauth_headers_ed25519_encode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_btauth_headers_ed25519_encode`].
+/// As [`bt_rpc_btauth_headers_ed25519_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_btauth_headers_sr25519_encode(
+pub unsafe extern "C" fn bt_rpc_btauth_headers_sr25519_encode(
     nonce_ns: u64,
     sender: Slice,
     receiver: Option<NonNull<Slice>>,
@@ -253,9 +238,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_btauth_headers_sr25519_encode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_btauth_payload_ed25519_encode`].
+/// As [`bt_rpc_btauth_payload_ed25519_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_btauth_payload_hashed_encode(
+pub unsafe extern "C" fn bt_rpc_btauth_payload_hashed_encode(
     request: Option<NonNull<BtauthRequest>>,
     output: MutSlice,
     output_written: Option<NonNull<usize>>,
@@ -271,9 +256,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_btauth_payload_hashed_encode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_btauth_payload_ed25519_encode`].
+/// As [`bt_rpc_btauth_payload_ed25519_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_btauth_payload_hashed_ed25519_encode(
+pub unsafe extern "C" fn bt_rpc_btauth_payload_hashed_ed25519_encode(
     request: Option<NonNull<BtauthRequest>>,
     output: MutSlice,
     output_written: Option<NonNull<usize>>,
@@ -289,13 +274,13 @@ pub unsafe extern "C" fn bittensor_metal_rpc_btauth_payload_hashed_ed25519_encod
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_btauth_headers_ed25519_encode`].
+/// As [`bt_rpc_btauth_headers_ed25519_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_btauth_headers_hashed_encode(
+pub unsafe extern "C" fn bt_rpc_btauth_headers_hashed_encode(
     nonce_ns: u64,
     sender: Slice,
     receiver: Option<NonNull<Slice>>,
-    envelope: Option<NonNull<BtauthHashedSignature>>,
+    envelope: Option<NonNull<HashedMessageEnvelope>>,
     output: MutSlice,
     output_written: Option<NonNull<usize>>,
 ) -> Status {
@@ -318,13 +303,13 @@ pub unsafe extern "C" fn bittensor_metal_rpc_btauth_headers_hashed_encode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_btauth_headers_ed25519_encode`].
+/// As [`bt_rpc_btauth_headers_ed25519_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_btauth_headers_hashed_ed25519_encode(
+pub unsafe extern "C" fn bt_rpc_btauth_headers_hashed_ed25519_encode(
     nonce_ns: u64,
     sender: Slice,
     receiver: Option<NonNull<Slice>>,
-    envelope: Option<NonNull<BtauthHashedSignature>>,
+    envelope: Option<NonNull<HashedMessageEnvelope>>,
     output: MutSlice,
     output_written: Option<NonNull<usize>>,
 ) -> Status {
@@ -350,9 +335,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_btauth_headers_hashed_ed25519_encod
 /// `input` (aligned) is readable; `output_envelope` and `output_account_id` are writable and
 /// separated from `input` and each other.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_btauth_hashed_envelope_encode(
+pub unsafe extern "C" fn bt_rpc_btauth_hashed_envelope_encode(
     input: Option<NonNull<BtauthHashedEnvelopeInput>>,
-    output_envelope: Option<NonNull<BtauthHashedSignature>>,
+    output_envelope: Option<NonNull<HashedMessageEnvelope>>,
     output_account_id: Option<NonNull<AccountId32>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
@@ -369,7 +354,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_btauth_hashed_envelope_encode(
 /// `headers` lends readable bytes; `signature_output` and `output_headers` (aligned) are writable
 /// and separated from `headers` and each other.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_btauth_headers_decode(
+pub unsafe extern "C" fn bt_rpc_btauth_headers_decode(
     headers: Slice,
     signature_output: MutSlice,
     output_headers: Option<NonNull<BtauthDecodedHeaders>>,
@@ -381,14 +366,14 @@ pub unsafe extern "C" fn bittensor_metal_rpc_btauth_headers_decode(
 /// Verifies decoded `btauth/1` `*headers` against server-trusted `*request`.
 ///
 /// Uses caller `scratch` (which is wiped) and writes the required scratch size to
-/// `output_scratch_required`, including on `BITTENSOR_METAL_STATUS_INSUFFICIENT_SCRATCH`.
+/// `output_scratch_required` on `BT_STATUS_OK` or `BT_STATUS_INSUFFICIENT_SCRATCH`.
 ///
 /// # Safety
 ///
 /// `request` and `headers` (aligned) and every slice they reference are readable; `scratch` and
 /// `output_scratch_required` are writable and separated from every input and each other.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_btauth_request_verify(
+pub unsafe extern "C" fn bt_rpc_btauth_request_verify(
     request: Option<NonNull<BtauthVerifyRequest>>,
     headers: Option<NonNull<BtauthDecodedHeaders>>,
     scratch: Scratch,
@@ -407,6 +392,7 @@ const fn encode_status(failure: EncodeError) -> Status {
         | EncodeError::LengthOverflow
         | EncodeError::MalformedLine
         | EncodeError::UnexpectedLineBreak => Status::InvalidArgument,
+        EncodeError::OutputTooSmall { required: _ } => Status::OutputTooSmall,
     }
 }
 
@@ -433,7 +419,7 @@ unsafe fn receiver_bytes<'call>(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_btauth_payload_ed25519_encode`].
+/// As [`bt_rpc_btauth_payload_ed25519_encode`].
 // reason: 1 shared implementation across the 4 btauth payload exports on Cortex-M33.
 #[inline(never)]
 unsafe fn payload(
@@ -491,7 +477,7 @@ unsafe fn payload(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_btauth_headers_ed25519_encode`].
+/// As [`bt_rpc_btauth_headers_ed25519_encode`].
 // reason: 1 shared implementation across the 2 classical btauth header exports on Cortex-M33.
 #[inline(never)]
 unsafe fn headers(
@@ -539,23 +525,23 @@ unsafe fn headers(
     if fits { Ok(()) } else { Err(Status::OutputTooSmall) }
 }
 
-/// Parses a `BITTENSOR_METAL_RPC_BTAUTH_SCHEME_*` tag.
+/// Parses a `BT_RPC_BTAUTH_SCHEME_*` tag.
 const fn parse_scheme(tag: u32) -> Option<SignatureScheme> {
     match tag {
-        BTAUTH_SCHEME_SR25519 => Some(SignatureScheme::Sr25519),
         BTAUTH_SCHEME_ED25519 => Some(SignatureScheme::Ed25519),
-        BTAUTH_SCHEME_HASHED => Some(SignatureScheme::Hashed),
+        BTAUTH_SCHEME_SR25519 => Some(SignatureScheme::Sr25519),
+        BTAUTH_SCHEME_HASHED_SR25519 => Some(SignatureScheme::Hashed),
         BTAUTH_SCHEME_HASHED_ED25519 => Some(SignatureScheme::HashedEd25519),
         _ => None,
     }
 }
 
-/// Returns the `BITTENSOR_METAL_RPC_BTAUTH_SCHEME_*` tag for `scheme`.
+/// Returns the `BT_RPC_BTAUTH_SCHEME_*` tag for `scheme`.
 const fn scheme_tag(scheme: SignatureScheme) -> u32 {
     match scheme {
-        SignatureScheme::Sr25519 => BTAUTH_SCHEME_SR25519,
         SignatureScheme::Ed25519 => BTAUTH_SCHEME_ED25519,
-        SignatureScheme::Hashed => BTAUTH_SCHEME_HASHED,
+        SignatureScheme::Sr25519 => BTAUTH_SCHEME_SR25519,
+        SignatureScheme::Hashed => BTAUTH_SCHEME_HASHED_SR25519,
         SignatureScheme::HashedEd25519 => BTAUTH_SCHEME_HASHED_ED25519,
     }
 }
@@ -610,7 +596,7 @@ const fn verify_status(failure: VerifyError) -> Status {
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_btauth_headers_hashed_encode`].
+/// As [`bt_rpc_btauth_headers_hashed_encode`].
 // reason: 1 shared implementation across the 2 hashed btauth header exports on Cortex-M33.
 #[inline(never)]
 unsafe fn hashed_headers(
@@ -618,7 +604,7 @@ unsafe fn hashed_headers(
     nonce_ns: u64,
     sender: Slice,
     receiver: Option<NonNull<Slice>>,
-    envelope: Option<NonNull<BtauthHashedSignature>>,
+    envelope: Option<NonNull<HashedMessageEnvelope>>,
     output: MutSlice,
     output_written: Option<NonNull<usize>>,
 ) -> Result<(), Status> {
@@ -638,7 +624,7 @@ unsafe fn hashed_headers(
     // SAFETY: the caller lends the sender for the call.
     let sender = unsafe { admission::input(sender) }?;
     // SAFETY: `envelope` is admitted, readable, and separated from outputs; alignment is 1.
-    let BtauthHashedSignature { bytes: env_bytes } = unsafe { envelope.as_ref() };
+    let HashedMessageEnvelope { bytes: env_bytes } = unsafe { envelope.as_ref() };
     let signature = Signature::decode(scheme, env_bytes).ok_or(Status::InvalidArgument)?;
     let encoded = SignedHeaders { nonce_ns, sender, receiver, signature };
     let plan = encoded.measure().map_err(encode_status)?;
@@ -657,14 +643,14 @@ unsafe fn hashed_headers(
     if fits { Ok(()) } else { Err(Status::OutputTooSmall) }
 }
 
-/// [`bittensor_metal_rpc_btauth_hashed_envelope_encode`] with `?`.
+/// [`bt_rpc_btauth_hashed_envelope_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_btauth_hashed_envelope_encode`].
+/// As [`bt_rpc_btauth_hashed_envelope_encode`].
 unsafe fn hashed_envelope_encode(
     input: Option<NonNull<BtauthHashedEnvelopeInput>>,
-    output_envelope: Option<NonNull<BtauthHashedSignature>>,
+    output_envelope: Option<NonNull<HashedMessageEnvelope>>,
     output_account_id: Option<NonNull<AccountId32>>,
 ) -> Result<(), Status> {
     let input = slice::aligned(input).map_err(Status::pointer)?;
@@ -688,23 +674,23 @@ unsafe fn hashed_envelope_encode(
     let account =
         btauth::encode_hashed_envelope(&core_input, &mut envelope).map_err(envelope_status)?;
     // SAFETY: outputs are admitted and separated; written only on Ok.
-    unsafe { admission::put(output_envelope, BtauthHashedSignature { bytes: envelope }) };
+    unsafe { admission::put(output_envelope, HashedMessageEnvelope { bytes: envelope }) };
     // SAFETY: as above.
     unsafe { admission::put(output_account, AccountId32 { bytes: account }) };
     Ok(())
 }
 
-/// [`bittensor_metal_rpc_btauth_headers_decode`] with `?`.
+/// [`bt_rpc_btauth_headers_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_btauth_headers_decode`].
+/// As [`bt_rpc_btauth_headers_decode`].
 unsafe fn headers_decode(
     headers: Slice,
     signature_output: MutSlice,
     output_headers: Option<NonNull<BtauthDecodedHeaders>>,
 ) -> Result<(), Status> {
-    let output = slice::aligned(output_headers).map_err(Status::pointer)?;
+    let mut output = slice::aligned(output_headers).map_err(Status::pointer)?;
     let writable = [signature_output.extent(), Extent::pointee(Some(output))];
     let separated = admission::separate_slices(&writable, &[headers.extent()])?;
     // SAFETY: `headers` is admitted and separated from writable buffers.
@@ -726,25 +712,25 @@ unsafe fn headers_decode(
         Some(bytes) => (Slice { ptr: bytes.as_ptr(), len: bytes.len() }, 1_u8),
         None => (Slice { ptr: core::ptr::null(), len: 0 }, 0_u8),
     };
-    let decoded_headers = BtauthDecodedHeaders {
-        nonce_ns: decoded.nonce_ns,
-        sender: Slice { ptr: decoded.sender.as_ptr(), len: decoded.sender.len() },
-        receiver: receiver_slice,
-        signature: Slice { ptr: sig_room.as_ptr(), len: sig_room.len() },
-        scheme: scheme_tag(decoded.signature.scheme()),
-        has_receiver,
-        reserved: [0; DECODED_HEADERS_RESERVED_BYTES],
-    };
-    // SAFETY: `output` is admitted aligned and separated; written only on Ok.
-    unsafe { admission::put(output, decoded_headers) };
+    // SAFETY: `output` is admitted aligned and separated; zeroing initializes trailing padding
+    // before writing fields individually so no uninitialized padding crosses FFI.
+    unsafe { output.as_ptr().write_bytes(0, 1) };
+    // SAFETY: `output` is now initialized, aligned, and exclusively lent.
+    let target = unsafe { output.as_mut() };
+    target.nonce_ns = decoded.nonce_ns;
+    target.sender = Slice { ptr: decoded.sender.as_ptr(), len: decoded.sender.len() };
+    target.receiver = receiver_slice;
+    target.signature = Slice { ptr: sig_room.as_ptr(), len: sig_room.len() };
+    target.scheme = scheme_tag(decoded.signature.scheme());
+    target.has_receiver = has_receiver;
     Ok(())
 }
 
-/// [`bittensor_metal_rpc_btauth_request_verify`] with `?`.
+/// [`bt_rpc_btauth_request_verify`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_btauth_request_verify`].
+/// As [`bt_rpc_btauth_request_verify`].
 unsafe fn request_verify(
     request: Option<NonNull<BtauthVerifyRequest>>,
     headers: Option<NonNull<BtauthDecodedHeaders>>,
@@ -822,10 +808,11 @@ unsafe fn request_verify(
     let scratch_slice = MutSlice { ptr: scratch.ptr, len: scratch.len };
     // SAFETY: `scratch` is validated writable, separated, and holds at least `needed` bytes.
     let room = unsafe { admission::output_zeroed(scratch_slice, needed, separated) }?;
-    let outcome = btauth::verify_request(&verify_req, &decoded, room).map_err(verify_status);
-    // SAFETY: `required_out` is admitted and separated from every buffer.
+    btauth::verify_request(&verify_req, &decoded, room).map_err(verify_status)?;
+    // SAFETY: `required_out` is admitted and separated from every buffer; written only on Ok
+    // (or InsufficientScratch above).
     unsafe { admission::put(required_out, needed) };
-    outcome
+    Ok(())
 }
 
 #[cfg(test)]
@@ -845,7 +832,7 @@ mod tests {
         let mut pk = Ed25519PublicKey { bytes: [0; 32] };
         // SAFETY: buffers are distinct.
         let pk_st = unsafe {
-            ed25519::bittensor_metal_crypto_ed25519_public_key_derive(
+            ed25519::bt_crypto_ed25519_public_key_derive(
                 Some(NonNull::from(&seed)),
                 Some(NonNull::from(&mut pk)),
             )
@@ -856,7 +843,7 @@ mod tests {
         let mut ss58_len = 0_usize;
         // SAFETY: buffers are distinct.
         let ss58_st = unsafe {
-            ss58::bittensor_metal_crypto_ss58_encode(
+            ss58::bt_crypto_ss58_encode(
                 Some(NonNull::from(&acct)),
                 42,
                 MutSlice { ptr: ss58_buf.as_mut_ptr(), len: ss58_buf.len() },
@@ -877,7 +864,7 @@ mod tests {
         let mut payload_len = 0_usize;
         // SAFETY: buffers are distinct.
         let pl_st = unsafe {
-            bittensor_metal_rpc_btauth_payload_ed25519_encode(
+            bt_rpc_btauth_payload_ed25519_encode(
                 Some(NonNull::from(&request)),
                 MutSlice { ptr: payload_buf.as_mut_ptr(), len: payload_buf.len() },
                 Some(NonNull::from(&mut payload_len)),
@@ -887,7 +874,7 @@ mod tests {
         let mut sig = Ed25519Signature { bytes: [0; 64] };
         // SAFETY: buffers are distinct.
         let sig_st = unsafe {
-            ed25519::bittensor_metal_crypto_ed25519_sign(
+            ed25519::bt_crypto_ed25519_sign(
                 Some(NonNull::from(&seed)),
                 lent(&payload_buf[..payload_len]),
                 Some(NonNull::from(&mut sig)),
@@ -898,7 +885,7 @@ mod tests {
         let mut hdr_len = 0_usize;
         // SAFETY: buffers are distinct.
         let hdr_st = unsafe {
-            bittensor_metal_rpc_btauth_headers_ed25519_encode(
+            bt_rpc_btauth_headers_ed25519_encode(
                 123,
                 lent(sender),
                 None,
@@ -920,7 +907,7 @@ mod tests {
         let mut decoded_uninit = mem::MaybeUninit::<BtauthDecodedHeaders>::uninit();
         // SAFETY: buffers are distinct.
         let dec_st = unsafe {
-            bittensor_metal_rpc_btauth_headers_decode(
+            bt_rpc_btauth_headers_decode(
                 lent(&hdr_buf[..hdr_len]),
                 MutSlice { ptr: sig_out.as_mut_ptr().cast(), len: sig_out.len() },
                 NonNull::new(decoded_uninit.as_mut_ptr()),
@@ -944,7 +931,7 @@ mod tests {
         let mut required_uninit = mem::MaybeUninit::<usize>::uninit();
         // SAFETY: buffers are distinct.
         let short_st = unsafe {
-            bittensor_metal_rpc_btauth_request_verify(
+            bt_rpc_btauth_request_verify(
                 Some(NonNull::from(&verify_req)),
                 Some(NonNull::from(&decoded)),
                 Scratch { ptr: short_scratch.as_mut_ptr().cast(), len: short_scratch.len() },
@@ -957,9 +944,22 @@ mod tests {
         assert_eq!(required, payload_len);
 
         let mut scratch = [mem::MaybeUninit::<u8>::uninit(); 256];
+        let tampered_req = BtauthVerifyRequest { body: lent(b"tampered"), ..verify_req };
+        let mut untouched = 0x5A5A_usize;
+        // SAFETY: buffers are distinct; verification failure must not overwrite `untouched`.
+        let bad_st = unsafe {
+            bt_rpc_btauth_request_verify(
+                Some(NonNull::from(&tampered_req)),
+                Some(NonNull::from(&decoded)),
+                Scratch { ptr: scratch.as_mut_ptr().cast(), len: scratch.len() },
+                Some(NonNull::from(&mut untouched)),
+            )
+        };
+        assert_eq!((bad_st, untouched), (Status::CryptoVerificationFailed, 0x5A5A));
+
         // SAFETY: buffers are distinct.
         let ok_st = unsafe {
-            bittensor_metal_rpc_btauth_request_verify(
+            bt_rpc_btauth_request_verify(
                 Some(NonNull::from(&verify_req)),
                 Some(NonNull::from(&decoded)),
                 Scratch { ptr: scratch.as_mut_ptr().cast(), len: scratch.len() },
@@ -979,14 +979,14 @@ mod tests {
         let mut commit = HashedCommitment { bytes: [0; 32] };
         // SAFETY: buffers are distinct.
         let c_st = unsafe {
-            crate::subtensor::authorization::hashed::bittensor_metal_subtensor_hashed_v1_commitment(
+            crate::subtensor::authorization::hashed::bt_subtensor_hashed_v1_commitment(
                 3,
                 Some(NonNull::from(&pk)),
                 Some(NonNull::from(&mut commit)),
             )
         };
         assert_eq!(c_st, Status::Ok);
-        // SAFETY: initializes active fields while leaving `reserved` uninitialized.
+        // SAFETY: initializes active fields while leaving trailing padding uninitialized.
         unsafe {
             admission::tests::write_field(
                 input_ptr,
@@ -1026,29 +1026,29 @@ mod tests {
                 &BTAUTH_SCHEME_HASHED_ED25519,
             );
         }
-        let mut envelope = mem::MaybeUninit::<BtauthHashedSignature>::uninit();
+        let mut envelope = mem::MaybeUninit::<HashedMessageEnvelope>::uninit();
         let mut account = mem::MaybeUninit::<AccountId32>::uninit();
         // SAFETY: active fields of `raw_input` are initialized; outputs are distinct.
         let env_st = unsafe {
-            bittensor_metal_rpc_btauth_hashed_envelope_encode(
+            bt_rpc_btauth_hashed_envelope_encode(
                 NonNull::new(input_ptr),
                 NonNull::new(envelope.as_mut_ptr()),
                 NonNull::new(account.as_mut_ptr()),
             )
         };
         assert_eq!(env_st, Status::Ok);
-        assert_verify_ignores_uninit_receiver_and_reserved();
+        assert_verify_ignores_uninit_receiver_and_padding();
     }
 
     #[expect(clippy::disallowed_types, reason = "tests uninitialized C caller fields under Miri")]
-    fn assert_verify_ignores_uninit_receiver_and_reserved() {
+    fn assert_verify_ignores_uninit_receiver_and_padding() {
         let (ss58_buf, ss58_len, hdr_buf, hdr_len, _) = build_signed_ed25519_headers();
         let sender = &ss58_buf[..ss58_len];
         let mut sig_out = [0_u8; btauth::HASHED_SIGNATURE_BYTES];
         let mut decoded_uninit = mem::MaybeUninit::<BtauthDecodedHeaders>::uninit();
         // SAFETY: buffers are distinct.
         let dec_st = unsafe {
-            bittensor_metal_rpc_btauth_headers_decode(
+            bt_rpc_btauth_headers_decode(
                 lent(&hdr_buf[..hdr_len]),
                 MutSlice { ptr: sig_out.as_mut_ptr(), len: sig_out.len() },
                 NonNull::new(decoded_uninit.as_mut_ptr()),
@@ -1059,7 +1059,7 @@ mod tests {
         let decoded = unsafe { decoded_uninit.assume_init() };
         let mut partial = mem::MaybeUninit::<BtauthDecodedHeaders>::uninit();
         let hdr_ptr = partial.as_mut_ptr();
-        // SAFETY: initializes active fields while leaving `receiver` and `reserved` uninitialized.
+        // SAFETY: initializes active fields while leaving `receiver` and trailing padding uninit.
         unsafe {
             admission::tests::write_field(
                 hdr_ptr,
@@ -1111,7 +1111,7 @@ mod tests {
         let mut required = 0_usize;
         // SAFETY: active fields of `partial` are initialized; buffers are distinct.
         let verify_st = unsafe {
-            bittensor_metal_rpc_btauth_request_verify(
+            bt_rpc_btauth_request_verify(
                 Some(NonNull::from(&verify_req)),
                 NonNull::new(hdr_ptr),
                 Scratch { ptr: scratch.as_mut_ptr(), len: scratch.len() },

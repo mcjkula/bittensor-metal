@@ -1,15 +1,15 @@
-//! The null and overlap cases of the proof value exports in `c::metadata::open`.
+//! The null and overlap cases of the proof value exports in `bittensor_c::metadata::open`.
 
 use core::ptr::NonNull;
 
-use c::metadata::handle::ProofValueCursor;
-use c::metadata::open;
-use c::status::Status;
+use bittensor_c::metadata::handle::ProofValueHandle;
+use bittensor_c::metadata::open;
+use bittensor_c::status::Status;
 
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation, fixture};
 
-/// Calls `bittensor_metal_metadata_proof_value_digest` in `case` on a valid frame: the proof value
+/// Calls `bt_metadata_proof_value_digest` in `case` on a valid frame: the proof value
 /// of the vector's call.
 fn valid_metadata_proof_value_digest(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -18,9 +18,7 @@ fn valid_metadata_proof_value_digest(case: Case) -> Observation {
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
-        unsafe {
-            open::bittensor_metal_metadata_proof_value_digest(arguments.get(0), arguments.get(1))
-        }
+        unsafe { open::bt_metadata_proof_value_digest(arguments.get(0), arguments.get(1)) }
     })
 }
 
@@ -42,7 +40,7 @@ fn valid_metadata_proof_value_digest_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_value_init` in `case` on a valid frame: the proof of the
+/// Calls `bt_metadata_proof_value_init` in `case` on a valid frame: the proof of the
 /// vector's call and a workspace of the size it takes.
 fn valid_metadata_proof_value_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -52,12 +50,12 @@ fn valid_metadata_proof_value_init(case: Case) -> Observation {
     }
     frame.output(workspace);
     frame.outputs::<usize>(1);
-    frame.outputs::<Option<NonNull<ProofValueCursor>>>(1);
+    frame.outputs::<Option<NonNull<ProofValueHandle>>>(1);
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            open::bittensor_metal_metadata_proof_value_init(
+            open::bt_metadata_proof_value_init(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -75,11 +73,11 @@ fn metadata_proof_value_init_returns_ok_on_a_valid_frame() {
 
 #[test]
 fn metadata_proof_value_init_cases() {
-    // SAFETY: `open::bittensor_metal_metadata_proof_value_init` touches caller memory only through its arguments.
+    // SAFETY: `open::bt_metadata_proof_value_init` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _, _) -> _>(
             "metadata_proof_value_init",
-            open::bittensor_metal_metadata_proof_value_init,
+            open::bt_metadata_proof_value_init,
             &[2, 3, 4],
             &[
                 (Case::Null(0), Status::InvalidArgument),

@@ -7,13 +7,13 @@ mod seal;
 
 use core::ptr::{self, NonNull};
 
-use c::crypto::account_ids::AccountId32;
-use c::shield::{
+use bittensor_c::crypto::account_ids::AccountId32;
+use bittensor_c::shield::{
     ShieldEncryptSeed, ShieldEncryptedTransaction, ShieldOuterTransactionInput, ShieldTransaction,
     ShieldTransactionMeasurement, view,
 };
-use c::slice::{MutSlice, SliceSlice};
-use c::status::Status;
+use bittensor_c::slice::{MutSlice, SliceSlice};
+use bittensor_c::status::Status;
 use vectors::metadata_proof::{self, OuterCall};
 use vectors::{shield, signing};
 
@@ -25,7 +25,7 @@ use crate::support::slots::{Ed25519Signer, NodeList, Room};
 const SUBMIT_ENCRYPTED: [u8; 2] = [30, 1];
 
 /// Bytes of scratch required by Shield bind and encrypt calls.
-const SHIELD_SCRATCH: usize = c::shield::bittensor_metal_shield_scratch_len();
+const SHIELD_SCRATCH: usize = bittensor_c::shield::bt_shield_scratch_len();
 
 /// Bytes reserved when encoding inner or outer signing messages.
 const MESSAGE_ROOM: usize = 512;
@@ -49,7 +49,7 @@ struct OuterFixture {
         reason = "keeps trie proof nodes alive while node_slices holds raw pointers into them"
     )]
     nodes: NodeList,
-    /// Fixed-address array of [`c::slice::Slice`] descriptors referencing [`Self::nodes`].
+    /// Fixed-address array of [`bittensor_c::slice::Slice`] descriptors referencing [`Self::nodes`].
     node_slices: Room,
     /// Number of state proof nodes.
     node_count: usize,
@@ -174,7 +174,7 @@ impl LiveShield {
         let output = MutSlice { ptr: buffer.as_mut_ptr(), len: buffer.len() };
         // SAFETY: the handle is live and `out` and `written` are disjoint writable destinations.
         let status = unsafe {
-            view::bittensor_metal_shield_transaction_inner_signing_message_encode(
+            view::bt_shield_transaction_inner_signing_message_encode(
                 self.handle(),
                 output,
                 Some(NonNull::from(&mut written)),
@@ -214,7 +214,7 @@ impl LiveEncrypted {
         let output = MutSlice { ptr: buffer.as_mut_ptr(), len: buffer.len() };
         // SAFETY: the handle is live and `out` and `written` are disjoint writable destinations.
         let status = unsafe {
-            c::shield::seal::bittensor_metal_shield_encrypted_transaction_outer_signing_message_encode(
+            bittensor_c::shield::seal::bt_shield_encrypted_transaction_outer_signing_message_encode(
                 self.handle(),
                 output,
                 Some(NonNull::from(&mut written)),

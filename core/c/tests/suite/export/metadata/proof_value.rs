@@ -1,9 +1,9 @@
-//! The null and overlap cases of the exports in `c::metadata::proof_value`.
+//! The null and overlap cases of the exports in `bittensor_c::metadata::proof_value`.
 
-use c::metadata::cursor::{TypePathCursor, ValueCursor};
-use c::metadata::proof_value;
-use c::slice::Slice;
-use c::status::Status;
+use bittensor_c::metadata::cursor::{TypePathCursor, ValueCursor};
+use bittensor_c::metadata::proof_value;
+use bittensor_c::slice::Slice;
+use bittensor_c::status::Status;
 
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation, fixture};
@@ -11,7 +11,7 @@ use crate::support::{self, Case, Observation, fixture};
 /// The root type id the proof of the vector's call holds.
 const PROVED_TYPE: u32 = 47;
 
-/// Calls `bittensor_metal_metadata_proof_value_base58_prefix` in `case` on a valid frame: the proof
+/// Calls `bt_metadata_proof_value_base58_prefix` in `case` on a valid frame: the proof
 /// value of the vector's call.
 fn valid_metadata_proof_value_base58_prefix(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -21,10 +21,7 @@ fn valid_metadata_proof_value_base58_prefix(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            proof_value::bittensor_metal_metadata_proof_value_base58_prefix(
-                arguments.get(0),
-                arguments.get(1),
-            )
+            proof_value::bt_metadata_proof_value_base58_prefix(arguments.get(0), arguments.get(1))
         }
     })
 }
@@ -47,7 +44,7 @@ fn valid_metadata_proof_value_base58_prefix_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_value_cursor_init` in `case` on a valid frame: the proof
+/// Calls `bt_metadata_proof_value_cursor_init` in `case` on a valid frame: the proof
 /// value of the vector's call.
 fn valid_metadata_proof_value_cursor_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -57,10 +54,7 @@ fn valid_metadata_proof_value_cursor_init(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            proof_value::bittensor_metal_metadata_proof_value_cursor_init(
-                arguments.get(0),
-                arguments.get(1),
-            )
+            proof_value::bt_metadata_proof_value_cursor_init(arguments.get(0), arguments.get(1))
         }
     })
 }
@@ -83,7 +77,7 @@ fn valid_metadata_proof_value_cursor_init_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_value_decimals` in `case` on a valid frame: the proof
+/// Calls `bt_metadata_proof_value_decimals` in `case` on a valid frame: the proof
 /// value of the vector's call.
 fn valid_metadata_proof_value_decimals(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -92,12 +86,7 @@ fn valid_metadata_proof_value_decimals(case: Case) -> Observation {
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
-        unsafe {
-            proof_value::bittensor_metal_metadata_proof_value_decimals(
-                arguments.get(0),
-                arguments.get(1),
-            )
-        }
+        unsafe { proof_value::bt_metadata_proof_value_decimals(arguments.get(0), arguments.get(1)) }
     })
 }
 
@@ -119,7 +108,7 @@ fn valid_metadata_proof_value_decimals_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_value_encoded` in `case` on a valid frame: the proof value
+/// Calls `bt_metadata_proof_value_encoded` in `case` on a valid frame: the proof value
 /// of the vector's call.
 fn valid_metadata_proof_value_encoded(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -128,12 +117,7 @@ fn valid_metadata_proof_value_encoded(case: Case) -> Observation {
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
-        unsafe {
-            proof_value::bittensor_metal_metadata_proof_value_encoded(
-                arguments.get(0),
-                arguments.get(1),
-            )
-        }
+        unsafe { proof_value::bt_metadata_proof_value_encoded(arguments.get(0), arguments.get(1)) }
     })
 }
 
@@ -155,7 +139,7 @@ fn valid_metadata_proof_value_encoded_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_value_root_path_cursor_init` in `case` on a valid frame:
+/// Calls `bt_metadata_proof_value_root_path_cursor_init` in `case` on a valid frame:
 /// the proof value of the vector's call.
 fn valid_metadata_proof_value_root_path_cursor_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -165,7 +149,7 @@ fn valid_metadata_proof_value_root_path_cursor_init(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            proof_value::bittensor_metal_metadata_proof_value_root_path_cursor_init(
+            proof_value::bt_metadata_proof_value_root_path_cursor_init(
                 arguments.get(0),
                 arguments.get(1),
             )
@@ -194,7 +178,7 @@ fn valid_metadata_proof_value_root_path_cursor_init_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_value_root_per_id` in `case` on a valid frame: the proof
+/// Calls `bt_metadata_proof_value_root_per_id` in `case` on a valid frame: the proof
 /// value of the vector's call.
 fn valid_metadata_proof_value_root_per_id(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -204,10 +188,7 @@ fn valid_metadata_proof_value_root_per_id(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            proof_value::bittensor_metal_metadata_proof_value_root_per_id(
-                arguments.get(0),
-                arguments.get(1),
-            )
+            proof_value::bt_metadata_proof_value_root_per_id(arguments.get(0), arguments.get(1))
         }
     })
 }
@@ -230,7 +211,7 @@ fn valid_metadata_proof_value_root_per_id_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_value_spec_name` in `case` on a valid frame: the proof
+/// Calls `bt_metadata_proof_value_spec_name` in `case` on a valid frame: the proof
 /// value of the vector's call.
 fn valid_metadata_proof_value_spec_name(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -240,10 +221,7 @@ fn valid_metadata_proof_value_spec_name(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            proof_value::bittensor_metal_metadata_proof_value_spec_name(
-                arguments.get(0),
-                arguments.get(1),
-            )
+            proof_value::bt_metadata_proof_value_spec_name(arguments.get(0), arguments.get(1))
         }
     })
 }
@@ -266,7 +244,7 @@ fn valid_metadata_proof_value_spec_name_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_value_spec_version` in `case` on a valid frame: the proof
+/// Calls `bt_metadata_proof_value_spec_version` in `case` on a valid frame: the proof
 /// value of the vector's call.
 fn valid_metadata_proof_value_spec_version(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -276,10 +254,7 @@ fn valid_metadata_proof_value_spec_version(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            proof_value::bittensor_metal_metadata_proof_value_spec_version(
-                arguments.get(0),
-                arguments.get(1),
-            )
+            proof_value::bt_metadata_proof_value_spec_version(arguments.get(0), arguments.get(1))
         }
     })
 }
@@ -302,7 +277,7 @@ fn valid_metadata_proof_value_spec_version_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_value_token_symbol` in `case` on a valid frame: the proof
+/// Calls `bt_metadata_proof_value_token_symbol` in `case` on a valid frame: the proof
 /// value of the vector's call.
 fn valid_metadata_proof_value_token_symbol(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -312,10 +287,7 @@ fn valid_metadata_proof_value_token_symbol(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            proof_value::bittensor_metal_metadata_proof_value_token_symbol(
-                arguments.get(0),
-                arguments.get(1),
-            )
+            proof_value::bt_metadata_proof_value_token_symbol(arguments.get(0), arguments.get(1))
         }
     })
 }
@@ -338,7 +310,7 @@ fn valid_metadata_proof_value_token_symbol_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_value_type_path_cursor_type_init` in `case` on a valid
+/// Calls `bt_metadata_proof_value_type_path_cursor_type_init` in `case` on a valid
 /// frame: the proof value of the vector's call and a type its proof holds.
 fn valid_metadata_proof_value_type_path_cursor_type_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -349,7 +321,7 @@ fn valid_metadata_proof_value_type_path_cursor_type_init(case: Case) -> Observat
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            proof_value::bittensor_metal_metadata_proof_value_type_path_cursor_type_init(
+            proof_value::bt_metadata_proof_value_type_path_cursor_type_init(
                 arguments.get(0),
                 PROVED_TYPE,
                 arguments.get(2),

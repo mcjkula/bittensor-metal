@@ -2,9 +2,9 @@
 
 use core::ptr::NonNull;
 
-use timelock::ibe::memory::DecryptMemory as _;
-use timelock::ibe::{self, DecryptError, EncryptError, Entropy};
-use timelock::quicknet;
+use bittensor_timelock::ibe::memory::DecryptMemory as _;
+use bittensor_timelock::ibe::{self, DecryptError, EncryptError, Entropy};
+use bittensor_timelock::quicknet;
 use zeroize::Zeroize as _;
 
 use crate::admission;
@@ -50,7 +50,7 @@ struct Decryption {
 /// `public_key`, `signature` and `randomness`, when not null, are valid for a read; `scratch`
 /// describes writable caller memory.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_timelock_pulse_verify(
+pub unsafe extern "C" fn bt_timelock_pulse_verify(
     public_key: Option<NonNull<DrandPublicKey>>,
     signature: Option<NonNull<DrandSignature>>,
     round: u64,
@@ -61,11 +61,11 @@ pub unsafe extern "C" fn bittensor_metal_timelock_pulse_verify(
     Status::from_result(unsafe { pulse_verify(public_key, signature, round, randomness, scratch) })
 }
 
-/// [`bittensor_metal_timelock_pulse_verify`] with `?`.
+/// [`bt_timelock_pulse_verify`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_timelock_pulse_verify`].
+/// As [`bt_timelock_pulse_verify`].
 unsafe fn pulse_verify(
     public_key: Option<NonNull<DrandPublicKey>>,
     signature: Option<NonNull<DrandSignature>>,
@@ -114,7 +114,7 @@ unsafe fn pulse_verify(
 /// caller memory; `scratch` and `out` describe writable caller memory; `out_written`, when not
 /// null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_timelock_encrypt(
+pub unsafe extern "C" fn bt_timelock_encrypt(
     public_key: Option<NonNull<DrandPublicKey>>,
     plaintext: Slice,
     round: u64,
@@ -133,11 +133,11 @@ pub unsafe extern "C" fn bittensor_metal_timelock_encrypt(
     })
 }
 
-/// [`bittensor_metal_timelock_encrypt`] with `?`.
+/// [`bt_timelock_encrypt`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_timelock_encrypt`].
+/// As [`bt_timelock_encrypt`].
 unsafe fn encrypt(
     call: &Encryption,
     output: MutSlice,
@@ -209,7 +209,7 @@ unsafe fn encrypt(
 /// readable caller memory; `scratch` and `out` describe writable caller memory; `out_written`,
 /// when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_timelock_decrypt(
+pub unsafe extern "C" fn bt_timelock_decrypt(
     pulse: Option<NonNull<DrandPulse>>,
     encoded_ciphertext: Slice,
     scratch: Scratch,
@@ -222,11 +222,11 @@ pub unsafe extern "C" fn bittensor_metal_timelock_decrypt(
     })
 }
 
-/// [`bittensor_metal_timelock_decrypt`] with `?`.
+/// [`bt_timelock_decrypt`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_timelock_decrypt`].
+/// As [`bt_timelock_decrypt`].
 unsafe fn decrypt(
     call: &Decryption,
     output: MutSlice,
@@ -290,7 +290,7 @@ unsafe fn decrypt(
 mod tests {
     use core::ptr;
 
-    use timelock::bls12_381::group::g2;
+    use bittensor_timelock::bls12_381::group::g2;
 
     use super::*;
 
@@ -474,7 +474,7 @@ mod tests {
         let key = NonNull::from(message.public_key).cast::<DrandPublicKey>();
         // SAFETY: every carrier is valid or null, and the test chooses which buffers overlap.
         unsafe {
-            bittensor_metal_timelock_encrypt(
+            bt_timelock_encrypt(
                 Some(key),
                 lent(message.plaintext),
                 message.round,
@@ -496,20 +496,14 @@ mod tests {
             DrandPulse { public_key: *key, signature: SIGNATURE, round, randomness: RANDOMNESS };
         // SAFETY: every carrier is valid or null, and the test chooses which buffers overlap.
         unsafe {
-            bittensor_metal_timelock_decrypt(
-                Some(NonNull::from(&pulse)),
-                ciphertext,
-                scratch,
-                output,
-                written,
-            )
+            bt_timelock_decrypt(Some(NonNull::from(&pulse)), ciphertext, scratch, output, written)
         }
     }
 
     fn verify_with(key: Option<NonNull<DrandPublicKey>>, round: u64, scratch: Scratch) -> Status {
         // SAFETY: every carrier is valid or null, and the test chooses which buffers overlap.
         unsafe {
-            bittensor_metal_timelock_pulse_verify(
+            bt_timelock_pulse_verify(
                 key,
                 Some(NonNull::from(&SIGNATURE)),
                 round,
@@ -580,17 +574,14 @@ mod tests {
         let unreadable = Slice { ptr: ptr::null(), len: 1 };
         let entropy = Some(NonNull::from(&one));
         // SAFETY: the null key is rejected before any read.
-        let no_key = unsafe {
-            bittensor_metal_timelock_encrypt(None, plaintext, 1, entropy, scratch, output, written)
-        };
+        let no_key =
+            unsafe { bt_timelock_encrypt(None, plaintext, 1, entropy, scratch, output, written) };
         // SAFETY: the null entropy is rejected before any read.
-        let no_entropy = unsafe {
-            bittensor_metal_timelock_encrypt(key, plaintext, 1, None, scratch, output, written)
-        };
+        let no_entropy =
+            unsafe { bt_timelock_encrypt(key, plaintext, 1, None, scratch, output, written) };
         // SAFETY: the null plaintext is rejected before any read.
-        let no_plaintext = unsafe {
-            bittensor_metal_timelock_encrypt(key, unreadable, 1, entropy, scratch, output, written)
-        };
+        let no_plaintext =
+            unsafe { bt_timelock_encrypt(key, unreadable, 1, entropy, scratch, output, written) };
         assert_eq!([no_key, no_entropy, no_plaintext], [Status::InvalidArgument; 3]);
         assert!(buffers.left(STORAGE_WORDS * 8, MARKER));
     }

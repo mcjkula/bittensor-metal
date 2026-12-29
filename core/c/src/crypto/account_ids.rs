@@ -2,10 +2,10 @@
 
 use core::ptr::NonNull;
 
-use crypto::account_ids::{
+use bittensor_crypto::account_ids::{
     self, EcdsaAccountError, Location, MultisigError, SafeAccountError, SafeMultisigError,
 };
-use crypto::{curve25519, ss58};
+use bittensor_crypto::{curve25519, ss58};
 
 use crate::admission;
 use crate::crypto::ecdsa::EcdsaPublicKey;
@@ -13,7 +13,7 @@ use crate::range::{Extent, Separated};
 use crate::slice::{self, Slice};
 use crate::status::Status;
 
-/// A 32-byte account identifier (`BittensorMetalAccountId32`).
+/// A 32-byte account identifier (`BtAccountId32`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct AccountId32 {
@@ -23,10 +23,10 @@ pub struct AccountId32 {
 
 const _: () = assert!(
     size_of::<AccountId32>() == ss58::ACCOUNT_ID_BYTES && align_of::<AccountId32>() == 1,
-    "BittensorMetalAccountId32 layout"
+    "BtAccountId32 layout"
 );
 
-/// Account identifiers a caller lends (`BittensorMetalAccountId32Slice`).
+/// Account identifiers a caller lends (`BtAccountId32Slice`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct AccountId32Slice {
@@ -36,7 +36,7 @@ pub struct AccountId32Slice {
     pub len: usize,
 }
 
-/// Where a pure proxy was created (`BittensorMetalPureAccountLocation`).
+/// Where a pure proxy was created (`BtPureAccountLocation`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct PureAccountLocation {
@@ -49,13 +49,13 @@ pub struct PureAccountLocation {
 const _: () = assert!(
     size_of::<AccountId32Slice>() == 2 * size_of::<usize>()
         && align_of::<AccountId32Slice>() == align_of::<usize>(),
-    "BittensorMetalAccountId32Slice layout"
+    "BtAccountId32Slice layout"
 );
 
 const _: () = assert!(
     size_of::<PureAccountLocation>() == 2 * size_of::<u32>()
         && align_of::<PureAccountLocation>() == align_of::<u32>(),
-    "BittensorMetalPureAccountLocation layout"
+    "BtPureAccountLocation layout"
 );
 
 impl AccountId32Slice {
@@ -86,7 +86,7 @@ impl AccountId32Slice {
 /// `signatories` describes readable caller memory; `out_account_id`, when not null, is valid for
 /// a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_multi_account_id_derive(
+pub unsafe extern "C" fn bt_crypto_multi_account_id_derive(
     signatories: AccountId32Slice,
     threshold: u16,
     out_account_id: Option<NonNull<AccountId32>>,
@@ -95,11 +95,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_multi_account_id_derive(
     Status::from_result(unsafe { multi_account_id_derive(signatories, threshold, out_account_id) })
 }
 
-/// [`bittensor_metal_crypto_multi_account_id_derive`] with `?`.
+/// [`bt_crypto_multi_account_id_derive`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_multi_account_id_derive`].
+/// As [`bt_crypto_multi_account_id_derive`].
 unsafe fn multi_account_id_derive(
     signatories: AccountId32Slice,
     threshold: u16,
@@ -133,7 +133,7 @@ const fn multisig_status(failure: MultisigError) -> Status {
 ///
 /// `who`, when not null, is valid for a read; `out_account_id`, when not null, for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_derivative_account_id_derive(
+pub unsafe extern "C" fn bt_crypto_derivative_account_id_derive(
     who: Option<NonNull<AccountId32>>,
     index: u16,
     out_account_id: Option<NonNull<AccountId32>>,
@@ -142,11 +142,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_derivative_account_id_derive(
     Status::from_result(unsafe { derivative_account_id_derive(who, index, out_account_id) })
 }
 
-/// [`bittensor_metal_crypto_derivative_account_id_derive`] with `?`.
+/// [`bt_crypto_derivative_account_id_derive`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_derivative_account_id_derive`].
+/// As [`bt_crypto_derivative_account_id_derive`].
 unsafe fn derivative_account_id_derive(
     who: Option<NonNull<AccountId32>>,
     index: u16,
@@ -174,7 +174,7 @@ unsafe fn derivative_account_id_derive(
 /// `who` and `location`, when not null, are valid for a read; `proxy_type` describes readable
 /// caller memory; `out_account_id`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_pure_account_id_derive(
+pub unsafe extern "C" fn bt_crypto_pure_account_id_derive(
     who: Option<NonNull<AccountId32>>,
     location: Option<NonNull<PureAccountLocation>>,
     proxy_type: Slice,
@@ -187,11 +187,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_pure_account_id_derive(
     })
 }
 
-/// [`bittensor_metal_crypto_pure_account_id_derive`] with `?`.
+/// [`bt_crypto_pure_account_id_derive`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_pure_account_id_derive`].
+/// As [`bt_crypto_pure_account_id_derive`].
 unsafe fn pure_account_id_derive(
     who: Option<NonNull<AccountId32>>,
     location: Option<NonNull<PureAccountLocation>>,
@@ -233,7 +233,7 @@ unsafe fn pure_account_id_derive(
 /// `account_id`, when not null, is valid for a read; `output_rejected`, when not null, for a
 /// write of one byte.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_curve25519_rejects_legacy_public_keys(
+pub unsafe extern "C" fn bt_crypto_curve25519_rejects_legacy_public_keys(
     account_id: Option<NonNull<AccountId32>>,
     output_rejected: Option<NonNull<u8>>,
 ) -> Status {
@@ -241,11 +241,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_curve25519_rejects_legacy_public
     Status::from_result(unsafe { rejects_legacy_public_keys(account_id, output_rejected) })
 }
 
-/// [`bittensor_metal_crypto_curve25519_rejects_legacy_public_keys`] with `?`.
+/// [`bt_crypto_curve25519_rejects_legacy_public_keys`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_curve25519_rejects_legacy_public_keys`].
+/// As [`bt_crypto_curve25519_rejects_legacy_public_keys`].
 unsafe fn rejects_legacy_public_keys(
     account_id: Option<NonNull<AccountId32>>,
     output_rejected: Option<NonNull<u8>>,
@@ -270,7 +270,7 @@ unsafe fn rejects_legacy_public_keys(
 /// `compressed_public_key`, when not null, is valid for a read; `output_account_id`, when not
 /// null, for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_ecdsa_account_id(
+pub unsafe extern "C" fn bt_crypto_ecdsa_account_id(
     compressed_public_key: Option<NonNull<EcdsaPublicKey>>,
     output_account_id: Option<NonNull<AccountId32>>,
 ) -> Status {
@@ -278,11 +278,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_ecdsa_account_id(
     Status::from_result(unsafe { ecdsa_account_id(compressed_public_key, output_account_id) })
 }
 
-/// [`bittensor_metal_crypto_ecdsa_account_id`] with `?`.
+/// [`bt_crypto_ecdsa_account_id`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_ecdsa_account_id`].
+/// As [`bt_crypto_ecdsa_account_id`].
 unsafe fn ecdsa_account_id(
     compressed_public_key: Option<NonNull<EcdsaPublicKey>>,
     output_account_id: Option<NonNull<AccountId32>>,
@@ -308,7 +308,7 @@ unsafe fn ecdsa_account_id(
 /// `signatories` describes readable caller memory; `output_account_id`, when not null, is valid
 /// for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_safe_multi_account_id(
+pub unsafe extern "C" fn bt_crypto_safe_multi_account_id(
     signatories: AccountId32Slice,
     threshold: u16,
     output_account_id: Option<NonNull<AccountId32>>,
@@ -317,11 +317,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_safe_multi_account_id(
     Status::from_result(unsafe { safe_multi_account_id(signatories, threshold, output_account_id) })
 }
 
-/// [`bittensor_metal_crypto_safe_multi_account_id`] with `?`.
+/// [`bt_crypto_safe_multi_account_id`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_safe_multi_account_id`].
+/// As [`bt_crypto_safe_multi_account_id`].
 unsafe fn safe_multi_account_id(
     signatories: AccountId32Slice,
     threshold: u16,
@@ -359,7 +359,7 @@ const fn safe_multisig_status(failure: SafeMultisigError) -> Status {
 ///
 /// `who`, when not null, is valid for a read; `output_account_id`, when not null, for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_safe_derivative_account_id(
+pub unsafe extern "C" fn bt_crypto_safe_derivative_account_id(
     who: Option<NonNull<AccountId32>>,
     index: u16,
     output_account_id: Option<NonNull<AccountId32>>,
@@ -368,11 +368,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_safe_derivative_account_id(
     Status::from_result(unsafe { safe_derivative_account_id(who, index, output_account_id) })
 }
 
-/// [`bittensor_metal_crypto_safe_derivative_account_id`] with `?`.
+/// [`bt_crypto_safe_derivative_account_id`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_safe_derivative_account_id`].
+/// As [`bt_crypto_safe_derivative_account_id`].
 unsafe fn safe_derivative_account_id(
     who: Option<NonNull<AccountId32>>,
     index: u16,
@@ -399,7 +399,7 @@ unsafe fn safe_derivative_account_id(
 /// `who` and `location`, when not null, are valid for a read; `proxy_type` describes readable
 /// caller memory; `output_account_id`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_safe_pure_account_id(
+pub unsafe extern "C" fn bt_crypto_safe_pure_account_id(
     who: Option<NonNull<AccountId32>>,
     location: Option<NonNull<PureAccountLocation>>,
     proxy_type: Slice,
@@ -412,11 +412,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_safe_pure_account_id(
     })
 }
 
-/// [`bittensor_metal_crypto_safe_pure_account_id`] with `?`.
+/// [`bt_crypto_safe_pure_account_id`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_safe_pure_account_id`].
+/// As [`bt_crypto_safe_pure_account_id`].
 unsafe fn safe_pure_account_id(
     who: Option<NonNull<AccountId32>>,
     location: Option<NonNull<PureAccountLocation>>,
@@ -481,11 +481,7 @@ mod tests {
     fn multi(accounts: AccountId32Slice, threshold: u16, output: &mut AccountId32) -> Status {
         // SAFETY: the accounts are readable and `out` is valid for a write.
         unsafe {
-            bittensor_metal_crypto_multi_account_id_derive(
-                accounts,
-                threshold,
-                Some(NonNull::from(output)),
-            )
+            bt_crypto_multi_account_id_derive(accounts, threshold, Some(NonNull::from(output)))
         }
     }
 
@@ -525,9 +521,8 @@ mod tests {
         assert_eq!(multi(overflowing, 2, &mut account), Status::InvalidArgument);
         assert_eq!(account.bytes, [MARKER; 32]);
         // SAFETY: a null output is rejected before any access.
-        let status = unsafe {
-            bittensor_metal_crypto_multi_account_id_derive(signatories(&SIGNATORIES), 2, None)
-        };
+        let status =
+            unsafe { bt_crypto_multi_account_id_derive(signatories(&SIGNATORIES), 2, None) };
         assert_eq!(status, Status::InvalidArgument);
     }
 
@@ -550,13 +545,10 @@ mod tests {
         let base = NonNull::from(&mut storage).cast::<AccountId32>();
         let overlapping = AccountId32Slice { ptr: base.as_ptr().cast_const(), len: 2 };
         // SAFETY: the output lies inside the signatories; the overlap is rejected before writes.
-        let status_1 =
-            unsafe { bittensor_metal_crypto_multi_account_id_derive(overlapping, 2, Some(base)) };
+        let status_1 = unsafe { bt_crypto_multi_account_id_derive(overlapping, 2, Some(base)) };
         assert_eq!(status_1, Status::OverlappingRanges);
         // SAFETY: `who` and the output are the same bytes; the overlap is rejected before writes.
-        let status_2 = unsafe {
-            bittensor_metal_crypto_derivative_account_id_derive(Some(base), 0, Some(base))
-        };
+        let status_2 = unsafe { bt_crypto_derivative_account_id_derive(Some(base), 0, Some(base)) };
         assert_eq!(status_2, Status::OverlappingRanges);
         assert_eq!(storage, [MARKER; 96]);
     }
@@ -567,7 +559,7 @@ mod tests {
         let mut account = AccountId32 { bytes: [MARKER; 32] };
         // SAFETY: `who` is readable and `account` is valid for a write; they are distinct.
         let status = unsafe {
-            bittensor_metal_crypto_derivative_account_id_derive(
+            bt_crypto_derivative_account_id_derive(
                 Some(NonNull::from(&who)),
                 42,
                 Some(NonNull::from(&mut account)),
@@ -588,7 +580,7 @@ mod tests {
     ) -> Status {
         // SAFETY: the inputs are readable and `out` is valid for a write; they are distinct.
         unsafe {
-            bittensor_metal_crypto_pure_account_id_derive(
+            bt_crypto_pure_account_id_derive(
                 Some(NonNull::from(who)),
                 location,
                 proxy_type,

@@ -1,13 +1,13 @@
-//! The null and overlap cases of the extension cursor exports in `c::metadata::proof_transaction`.
+//! The null and overlap cases of the extension cursor exports in `bittensor_c::metadata::proof_transaction`.
 
-use c::metadata::cursor::ProofExtensionCursor;
-use c::metadata::proof_transaction::{self, ProofTransactionExtension};
-use c::status::Status;
+use bittensor_c::metadata::cursor::ProofExtensionCursor;
+use bittensor_c::metadata::proof_transaction::{self, ProofTransactionExtension};
+use bittensor_c::status::Status;
 
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation, fixture};
 
-/// Calls `bittensor_metal_metadata_proof_transaction_extension_cursor_init` in `case` on a valid
+/// Calls `bt_metadata_proof_transaction_extension_cursor_init` in `case` on a valid
 /// frame: the proof transaction of the transaction vector.
 fn valid_metadata_proof_transaction_extension_cursor_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -17,7 +17,7 @@ fn valid_metadata_proof_transaction_extension_cursor_init(case: Case) -> Observa
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            proof_transaction::bittensor_metal_metadata_proof_transaction_extension_cursor_init(
+            proof_transaction::bt_metadata_proof_transaction_extension_cursor_init(
                 arguments.get(0),
                 arguments.get(1),
             )
@@ -46,7 +46,7 @@ fn valid_metadata_proof_transaction_extension_cursor_init_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_transaction_extension_cursor_next` in `case` on a valid
+/// Calls `bt_metadata_proof_transaction_extension_cursor_next` in `case` on a valid
 /// frame: an extension cursor over the proof transaction of the transaction vector.
 fn valid_metadata_proof_transaction_extension_cursor_next(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -54,7 +54,7 @@ fn valid_metadata_proof_transaction_extension_cursor_next(case: Case) -> Observa
     frame.initialized(|cursor| {
         // SAFETY: the frame holds the transaction, and the cursor is its region.
         unsafe {
-            proof_transaction::bittensor_metal_metadata_proof_transaction_extension_cursor_init(
+            proof_transaction::bt_metadata_proof_transaction_extension_cursor_init(
                 transaction,
                 cursor,
             )
@@ -66,7 +66,7 @@ fn valid_metadata_proof_transaction_extension_cursor_next(case: Case) -> Observa
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            proof_transaction::bittensor_metal_metadata_proof_transaction_extension_cursor_next(
+            proof_transaction::bt_metadata_proof_transaction_extension_cursor_next(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),

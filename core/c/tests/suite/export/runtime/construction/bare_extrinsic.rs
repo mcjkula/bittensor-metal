@@ -1,12 +1,12 @@
-//! The null and overlap cases of the exports in `c::runtime::construction::bare_extrinsic`.
+//! The null and overlap cases of the exports in `bittensor_c::runtime::construction::bare_extrinsic`.
 
-use c::runtime::construction;
-use c::status::Status;
+use bittensor_c::runtime::construction;
+use bittensor_c::status::Status;
 
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation, fixture};
 
-/// Calls `bittensor_metal_runtime_bare_extrinsic_encode` in `case` on a valid frame: the pinned
+/// Calls `bt_runtime_bare_extrinsic_encode` in `case` on a valid frame: the pinned
 /// metadata and the proof vector's call.
 fn valid_runtime_bare_extrinsic_encode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -19,7 +19,7 @@ fn valid_runtime_bare_extrinsic_encode(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            construction::bittensor_metal_runtime_bare_extrinsic_encode(
+            construction::bt_runtime_bare_extrinsic_encode(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),

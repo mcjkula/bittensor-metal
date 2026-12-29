@@ -1,17 +1,17 @@
-//! The null and overlap cases of the exports in `c::metadata::value::initialization`.
+//! The null and overlap cases of the exports in `bittensor_c::metadata::value::initialization`.
 
-use c::metadata::cursor::ValueCursor;
-use c::metadata::query::{
+use bittensor_c::metadata::cursor::ValueCursor;
+use bittensor_c::metadata::query::{
     MetadataConstant, MetadataRuntimeApiMethod, MetadataStorageEntry, MetadataViewFunction,
 };
-use c::metadata::value;
-use c::slice::Slice;
-use c::status::Status;
+use bittensor_c::metadata::value;
+use bittensor_c::slice::Slice;
+use bittensor_c::status::Status;
 
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation, fixture};
 
-/// Calls `bittensor_metal_metadata_value_cursor_call_init` in `case` on a valid frame: the pinned
+/// Calls `bt_metadata_value_cursor_call_init` in `case` on a valid frame: the pinned
 /// metadata and the vector's call.
 fn valid_metadata_value_cursor_call_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -23,7 +23,7 @@ fn valid_metadata_value_cursor_call_init(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            value::bittensor_metal_metadata_value_cursor_call_init(
+            value::bt_metadata_value_cursor_call_init(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -52,7 +52,7 @@ fn valid_metadata_value_cursor_call_init_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_value_cursor_constant_init` in `case` on a valid frame: the
+/// Calls `bt_metadata_value_cursor_constant_init` in `case` on a valid frame: the
 /// pinned metadata and `System.Version`.
 fn valid_metadata_value_cursor_constant_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -68,7 +68,7 @@ fn valid_metadata_value_cursor_constant_init(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            value::bittensor_metal_metadata_value_cursor_constant_init(
+            value::bt_metadata_value_cursor_constant_init(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -103,7 +103,7 @@ fn valid_metadata_value_cursor_constant_init_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_value_cursor_event_init` in `case` on a valid frame: the pinned
+/// Calls `bt_metadata_value_cursor_event_init` in `case` on a valid frame: the pinned
 /// metadata and an event of `System`.
 fn valid_metadata_value_cursor_event_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -115,7 +115,7 @@ fn valid_metadata_value_cursor_event_init(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            value::bittensor_metal_metadata_value_cursor_event_init(
+            value::bt_metadata_value_cursor_event_init(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -147,7 +147,7 @@ fn valid_metadata_value_cursor_event_init_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_value_cursor_pallet_error_init` in `case` on a valid frame: the
+/// Calls `bt_metadata_value_cursor_pallet_error_init` in `case` on a valid frame: the
 /// pinned metadata and an error of `Balances`.
 fn valid_metadata_value_cursor_pallet_error_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -159,7 +159,7 @@ fn valid_metadata_value_cursor_pallet_error_init(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            value::bittensor_metal_metadata_value_cursor_pallet_error_init(
+            value::bt_metadata_value_cursor_pallet_error_init(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -191,7 +191,7 @@ fn valid_metadata_value_cursor_pallet_error_init_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_value_cursor_runtime_api_result_init` in `case` on a valid
+/// Calls `bt_metadata_value_cursor_runtime_api_result_init` in `case` on a valid
 /// frame: the pinned metadata and a result of `AccountNonceApi.account_nonce`.
 fn valid_metadata_value_cursor_runtime_api_result_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -207,7 +207,7 @@ fn valid_metadata_value_cursor_runtime_api_result_init(case: Case) -> Observatio
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            value::bittensor_metal_metadata_value_cursor_runtime_api_result_init(
+            value::bt_metadata_value_cursor_runtime_api_result_init(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -242,7 +242,7 @@ fn valid_metadata_value_cursor_runtime_api_result_init_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_value_cursor_storage_init` in `case` on a valid frame: the
+/// Calls `bt_metadata_value_cursor_storage_init` in `case` on a valid frame: the
 /// pinned metadata and a value of `System.ParentHash`.
 fn valid_metadata_value_cursor_storage_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -258,7 +258,7 @@ fn valid_metadata_value_cursor_storage_init(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            value::bittensor_metal_metadata_value_cursor_storage_init(
+            value::bt_metadata_value_cursor_storage_init(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -290,7 +290,7 @@ fn valid_metadata_value_cursor_storage_init_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_value_cursor_type_init` in `case` on a valid frame: the pinned
+/// Calls `bt_metadata_value_cursor_type_init` in `case` on a valid frame: the pinned
 /// metadata and a `u32`.
 fn valid_metadata_value_cursor_type_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -302,7 +302,7 @@ fn valid_metadata_value_cursor_type_init(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            value::bittensor_metal_metadata_value_cursor_type_init(
+            value::bt_metadata_value_cursor_type_init(
                 arguments.get(0),
                 fixture::U32_TYPE,
                 arguments.get(2),
@@ -332,7 +332,7 @@ fn valid_metadata_value_cursor_type_init_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_value_cursor_view_function_result_init` in `case` on a valid
+/// Calls `bt_metadata_value_cursor_view_function_result_init` in `case` on a valid
 /// frame: the pinned metadata and a result of `Proxy.is_superset`.
 fn valid_metadata_value_cursor_view_function_result_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -348,7 +348,7 @@ fn valid_metadata_value_cursor_view_function_result_init(case: Case) -> Observat
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            value::bittensor_metal_metadata_value_cursor_view_function_result_init(
+            value::bt_metadata_value_cursor_view_function_result_init(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),

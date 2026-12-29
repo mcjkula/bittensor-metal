@@ -3,12 +3,12 @@
 
 use core::ptr::{self, NonNull};
 
-use c::crypto::ecdsa::EcdsaSignature;
-use c::crypto::ed25519::Ed25519Signature;
-use c::crypto::sr25519::Sr25519Signature;
-use c::shield::{ShieldEncryptedTransaction, seal};
-use c::slice::{MutSlice, Scratch};
-use c::status::Status;
+use bittensor_c::crypto::ecdsa::EcdsaSignature;
+use bittensor_c::crypto::ed25519::Ed25519Signature;
+use bittensor_c::crypto::sr25519::Sr25519Signature;
+use bittensor_c::shield::{ShieldEncryptedTransaction, seal};
+use bittensor_c::slice::{MutSlice, Scratch};
+use bittensor_c::status::Status;
 
 use crate::export::shield::admission::{self, LiveEncrypted, LiveShield};
 use crate::support::slots::{self, Ed25519Signer, Scheme, Slots};
@@ -29,7 +29,7 @@ fn call_encrypt(scheme: Scheme, pointers: &[*mut u8; 5]) -> Status {
         Scheme::Ed25519 => {
             // SAFETY: non-null pointers address live aligned slots with full extents.
             unsafe {
-                seal::bittensor_metal_shield_transaction_ed25519_encrypt(
+                seal::bt_shield_transaction_ed25519_encrypt(
                     transaction,
                     NonNull::new(pointers[1].cast()),
                     seed,
@@ -41,7 +41,7 @@ fn call_encrypt(scheme: Scheme, pointers: &[*mut u8; 5]) -> Status {
         Scheme::Sr25519 => {
             // SAFETY: as above.
             unsafe {
-                seal::bittensor_metal_shield_transaction_sr25519_encrypt(
+                seal::bt_shield_transaction_sr25519_encrypt(
                     transaction,
                     NonNull::new(pointers[1].cast()),
                     seed,
@@ -53,7 +53,7 @@ fn call_encrypt(scheme: Scheme, pointers: &[*mut u8; 5]) -> Status {
         Scheme::Ecdsa => {
             // SAFETY: as above.
             unsafe {
-                seal::bittensor_metal_shield_transaction_ecdsa_encrypt(
+                seal::bt_shield_transaction_ecdsa_encrypt(
                     transaction,
                     NonNull::new(pointers[1].cast()),
                     seed,
@@ -74,7 +74,7 @@ fn call_in_place(scheme: Scheme, pointers: &[*mut u8; 4], out_len: usize) -> Sta
         Scheme::Ed25519 => {
             // SAFETY: non-null pointers address live aligned slots with full extents.
             unsafe {
-                seal::bittensor_metal_shield_encrypted_transaction_ed25519_in_place_encode(
+                seal::bt_shield_encrypted_transaction_ed25519_in_place_encode(
                     transaction,
                     NonNull::new(pointers[1].cast()),
                     output,
@@ -85,7 +85,7 @@ fn call_in_place(scheme: Scheme, pointers: &[*mut u8; 4], out_len: usize) -> Sta
         Scheme::Sr25519 => {
             // SAFETY: as above.
             unsafe {
-                seal::bittensor_metal_shield_encrypted_transaction_sr25519_in_place_encode(
+                seal::bt_shield_encrypted_transaction_sr25519_in_place_encode(
                     transaction,
                     NonNull::new(pointers[1].cast()),
                     output,
@@ -96,7 +96,7 @@ fn call_in_place(scheme: Scheme, pointers: &[*mut u8; 4], out_len: usize) -> Sta
         Scheme::Ecdsa => {
             // SAFETY: as above.
             unsafe {
-                seal::bittensor_metal_shield_encrypted_transaction_ecdsa_in_place_encode(
+                seal::bt_shield_encrypted_transaction_ecdsa_in_place_encode(
                     transaction,
                     NonNull::new(pointers[1].cast()),
                     output,

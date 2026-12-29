@@ -1,13 +1,13 @@
-//! The null and overlap cases of the exports in `c::crypto::ss58`.
+//! The null and overlap cases of the exports in `bittensor_c::crypto::ss58`.
 
-use c::crypto::account_ids::AccountId32;
-use c::crypto::ss58;
-use c::status::Status;
+use bittensor_c::crypto::account_ids::AccountId32;
+use bittensor_c::crypto::ss58;
+use bittensor_c::status::Status;
 
 use crate::support::valid::{self, Frame};
 use crate::support::{self, Case, Observation, fixture};
 
-/// Calls `bittensor_metal_crypto_ss58_decode` in `case` on a valid frame: Alice's address.
+/// Calls `bt_crypto_ss58_decode` in `case` on a valid frame: Alice's address.
 fn valid_crypto_ss58_decode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
     frame.input(fixture::ALICE_ADDRESS);
@@ -16,13 +16,7 @@ fn valid_crypto_ss58_decode(case: Case) -> Observation {
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
-        unsafe {
-            ss58::bittensor_metal_crypto_ss58_decode(
-                arguments.get(0),
-                arguments.get(1),
-                arguments.get(2),
-            )
-        }
+        unsafe { ss58::bt_crypto_ss58_decode(arguments.get(0), arguments.get(1), arguments.get(2)) }
     })
 }
 
@@ -31,14 +25,14 @@ fn crypto_ss58_decode_returns_ok_on_a_valid_frame() {
     assert_eq!(valid_crypto_ss58_decode(Case::Present).status(), Status::Ok);
 }
 
-/// Calls `bittensor_metal_crypto_ss58_decode` in `case`.
+/// Calls `bt_crypto_ss58_decode` in `case`.
 fn crypto_ss58_decode(case: Case) -> Observation {
-    // SAFETY: `bittensor_metal_crypto_ss58_decode` touches caller memory only through its
+    // SAFETY: `bt_crypto_ss58_decode` touches caller memory only through its
     // arguments, as every export does, within a region of the frame, and the case names its
     // parameters.
     unsafe {
         support::observe::<unsafe extern "C" fn(_, _, _) -> _>(
-            ss58::bittensor_metal_crypto_ss58_decode,
+            ss58::bt_crypto_ss58_decode,
             &[1, 2],
             case,
         )
@@ -87,11 +81,11 @@ fn crypto_ss58_decode_cases() {
 
 #[test]
 fn crypto_ss58_encode_cases() {
-    // SAFETY: `ss58::bittensor_metal_crypto_ss58_encode` touches caller memory only through its arguments.
+    // SAFETY: `ss58::bt_crypto_ss58_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _) -> _>(
             "crypto_ss58_encode",
-            ss58::bittensor_metal_crypto_ss58_encode,
+            ss58::bt_crypto_ss58_encode,
             &[2, 3],
             &[
                 (Case::Null(0), Status::InvalidArgument),

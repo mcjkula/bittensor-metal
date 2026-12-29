@@ -1,9 +1,9 @@
-//! The null and overlap cases of the exports in `c::metadata::generate::proof_value`.
+//! The null and overlap cases of the exports in `bittensor_c::metadata::generate::proof_value`.
 
 use core::ptr::NonNull;
 
-use c::metadata::generate::{self, MetadataProofTypeInput};
-use c::status::Status;
+use bittensor_c::metadata::generate::{self, MetadataProofTypeInput};
+use bittensor_c::status::Status;
 
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation, fixture};
@@ -11,7 +11,7 @@ use crate::support::{self, Case, Observation, fixture};
 /// Bytes of the output for a proof.
 const PROOF_BYTES: usize = 8192;
 
-/// Calls `bittensor_metal_metadata_proof_value_encode` in `case` on a valid frame: the pinned
+/// Calls `bt_metadata_proof_value_encode` in `case` on a valid frame: the pinned
 /// metadata, the vector's call as a value of the call type, its token and the scratch the proof
 /// takes.
 fn valid_metadata_proof_value_encode(case: Case) -> Observation {
@@ -38,7 +38,7 @@ fn valid_metadata_proof_value_encode(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            generate::bittensor_metal_metadata_proof_value_encode(
+            generate::bt_metadata_proof_value_encode(
                 arguments.get(0),
                 Some(NonNull::from(&proof_input)),
                 arguments.get(5),

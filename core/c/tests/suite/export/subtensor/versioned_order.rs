@@ -1,18 +1,18 @@
-//! The null and overlap cases of the exports in `c::subtensor::versioned_order`.
+//! The null and overlap cases of the exports in `bittensor_c::subtensor::versioned_order`.
 
 use core::ptr::NonNull;
 
-use c::crypto::ed25519::Ed25519Signature;
-use c::crypto::sr25519::Sr25519Signature;
-use c::status::Status;
-use c::subtensor::versioned_order::{self, VersionedOrder};
+use bittensor_c::crypto::ed25519::Ed25519Signature;
+use bittensor_c::crypto::sr25519::Sr25519Signature;
+use bittensor_c::status::Status;
+use bittensor_c::subtensor::versioned_order::{self, VersionedOrder};
 
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation, fixture};
 
 mod value_cursor;
 
-/// Calls `bittensor_metal_subtensor_versioned_order_init` in `case` on a valid frame: the proof
+/// Calls `bt_subtensor_versioned_order_init` in `case` on a valid frame: the proof
 /// value of the first order of the vectors, its signer and its readable form.
 fn valid_subtensor_versioned_order_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -25,7 +25,7 @@ fn valid_subtensor_versioned_order_init(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            versioned_order::bittensor_metal_subtensor_versioned_order_init(
+            versioned_order::bt_subtensor_versioned_order_init(
                 arguments.get(0),
                 arguments.get(1),
                 fixture::READABLE,
@@ -64,7 +64,7 @@ fn valid_subtensor_versioned_order_init_cases() {
     );
 }
 
-/// Calls `bittensor_metal_subtensor_versioned_order_multisignature_ed25519_encode` in `case` on a
+/// Calls `bt_subtensor_versioned_order_multisignature_ed25519_encode` in `case` on a
 /// valid frame: the first order of the vectors and a signature.
 fn valid_subtensor_versioned_order_multisignature_ed25519_encode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -74,7 +74,13 @@ fn valid_subtensor_versioned_order_multisignature_ed25519_encode(case: Case) -> 
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
-        unsafe { versioned_order::bittensor_metal_subtensor_versioned_order_multisignature_ed25519_encode(arguments.get(0), arguments.get(1), arguments.get(2)) }
+        unsafe {
+            versioned_order::bt_subtensor_versioned_order_multisignature_ed25519_encode(
+                arguments.get(0),
+                arguments.get(1),
+                arguments.get(2),
+            )
+        }
     })
 }
 
@@ -104,7 +110,7 @@ fn valid_subtensor_versioned_order_multisignature_ed25519_encode_cases() {
     );
 }
 
-/// Calls `bittensor_metal_subtensor_versioned_order_multisignature_sr25519_encode` in `case` on a
+/// Calls `bt_subtensor_versioned_order_multisignature_sr25519_encode` in `case` on a
 /// valid frame: the first order of the vectors and a signature.
 fn valid_subtensor_versioned_order_multisignature_sr25519_encode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -114,7 +120,13 @@ fn valid_subtensor_versioned_order_multisignature_sr25519_encode(case: Case) -> 
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
-        unsafe { versioned_order::bittensor_metal_subtensor_versioned_order_multisignature_sr25519_encode(arguments.get(0), arguments.get(1), arguments.get(2)) }
+        unsafe {
+            versioned_order::bt_subtensor_versioned_order_multisignature_sr25519_encode(
+                arguments.get(0),
+                arguments.get(1),
+                arguments.get(2),
+            )
+        }
     })
 }
 
@@ -144,7 +156,7 @@ fn valid_subtensor_versioned_order_multisignature_sr25519_encode_cases() {
     );
 }
 
-/// Calls `bittensor_metal_subtensor_versioned_order_signing_form` in `case` on a valid frame: the
+/// Calls `bt_subtensor_versioned_order_signing_form` in `case` on a valid frame: the
 /// first order of the vectors.
 fn valid_subtensor_versioned_order_signing_form(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -154,7 +166,7 @@ fn valid_subtensor_versioned_order_signing_form(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            versioned_order::bittensor_metal_subtensor_versioned_order_signing_form(
+            versioned_order::bt_subtensor_versioned_order_signing_form(
                 arguments.get(0),
                 arguments.get(1),
             )
@@ -180,7 +192,7 @@ fn valid_subtensor_versioned_order_signing_form_cases() {
     );
 }
 
-/// Calls `bittensor_metal_subtensor_versioned_order_signing_message_encode` in `case` on a valid
+/// Calls `bt_subtensor_versioned_order_signing_message_encode` in `case` on a valid
 /// frame: the first order of the vectors.
 fn valid_subtensor_versioned_order_signing_message_encode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -191,7 +203,7 @@ fn valid_subtensor_versioned_order_signing_message_encode(case: Case) -> Observa
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            versioned_order::bittensor_metal_subtensor_versioned_order_signing_message_encode(
+            versioned_order::bt_subtensor_versioned_order_signing_message_encode(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -208,14 +220,14 @@ fn subtensor_versioned_order_signing_message_encode_returns_ok_on_a_valid_frame(
     );
 }
 
-/// Calls `bittensor_metal_subtensor_versioned_order_signing_message_encode` in `case`.
+/// Calls `bt_subtensor_versioned_order_signing_message_encode` in `case`.
 fn subtensor_versioned_order_signing_message_encode(case: Case) -> Observation {
-    // SAFETY: `bittensor_metal_subtensor_versioned_order_signing_message_encode` touches caller
+    // SAFETY: `bt_subtensor_versioned_order_signing_message_encode` touches caller
     // memory only through its arguments, as every export does, within a region of the frame, and
     // the case names its parameters.
     unsafe {
         support::observe::<unsafe extern "C" fn(_, _, _) -> _>(
-            versioned_order::bittensor_metal_subtensor_versioned_order_signing_message_encode,
+            versioned_order::bt_subtensor_versioned_order_signing_message_encode,
             &[1, 2],
             case,
         )
@@ -249,7 +261,7 @@ fn subtensor_versioned_order_signing_message_encode_cases() {
     );
 }
 
-/// Calls `bittensor_metal_subtensor_versioned_order_signing_payload_encode` in `case` on a valid
+/// Calls `bt_subtensor_versioned_order_signing_payload_encode` in `case` on a valid
 /// frame: the first order of the vectors.
 fn valid_subtensor_versioned_order_signing_payload_encode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -260,7 +272,7 @@ fn valid_subtensor_versioned_order_signing_payload_encode(case: Case) -> Observa
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            versioned_order::bittensor_metal_subtensor_versioned_order_signing_payload_encode(
+            versioned_order::bt_subtensor_versioned_order_signing_payload_encode(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -277,14 +289,14 @@ fn subtensor_versioned_order_signing_payload_encode_returns_ok_on_a_valid_frame(
     );
 }
 
-/// Calls `bittensor_metal_subtensor_versioned_order_signing_payload_encode` in `case`.
+/// Calls `bt_subtensor_versioned_order_signing_payload_encode` in `case`.
 fn subtensor_versioned_order_signing_payload_encode(case: Case) -> Observation {
-    // SAFETY: `bittensor_metal_subtensor_versioned_order_signing_payload_encode` touches caller
+    // SAFETY: `bt_subtensor_versioned_order_signing_payload_encode` touches caller
     // memory only through its arguments, as every export does, within a region of the frame, and
     // the case names its parameters.
     unsafe {
         support::observe::<unsafe extern "C" fn(_, _, _) -> _>(
-            versioned_order::bittensor_metal_subtensor_versioned_order_signing_payload_encode,
+            versioned_order::bt_subtensor_versioned_order_signing_payload_encode,
             &[1, 2],
             case,
         )

@@ -1,17 +1,17 @@
-//! The null and overlap cases of the exports in `c::rpc::response`.
+//! The null and overlap cases of the exports in `bittensor_c::rpc::response`.
 
-use c::rpc::response;
-use c::status::Status;
+use bittensor_c::rpc::response;
+use bittensor_c::status::Status;
 
 use crate::support::{self, Case};
 
 #[test]
 fn rpc_error_result_decode_cases() {
-    // SAFETY: `response::bittensor_metal_rpc_error_result_decode` touches caller memory only through its arguments.
+    // SAFETY: `response::bt_rpc_error_result_decode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "rpc_error_result_decode",
-            response::bittensor_metal_rpc_error_result_decode,
+            response::bt_rpc_error_result_decode,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -24,11 +24,11 @@ fn rpc_error_result_decode_cases() {
 
 #[test]
 fn rpc_notification_decode_cases() {
-    // SAFETY: `response::bittensor_metal_rpc_notification_decode` touches caller memory only through its arguments.
+    // SAFETY: `response::bt_rpc_notification_decode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "rpc_notification_decode",
-            response::bittensor_metal_rpc_notification_decode,
+            response::bt_rpc_notification_decode,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -41,11 +41,11 @@ fn rpc_notification_decode_cases() {
 
 #[test]
 fn rpc_response_decode_cases() {
-    // SAFETY: `response::bittensor_metal_rpc_response_decode` touches caller memory only through its arguments.
+    // SAFETY: `response::bt_rpc_response_decode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _) -> _>(
             "rpc_response_decode",
-            response::bittensor_metal_rpc_response_decode,
+            response::bt_rpc_response_decode,
             &[2],
             &[
                 (Case::Null(0), Status::InvalidArgument),

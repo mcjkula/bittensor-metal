@@ -14,11 +14,11 @@
 
 use core::ptr::{self, NonNull};
 
-use c::metadata::node::CursorNodeMutSlice;
-use c::runtime::construction::RuntimeTransactionExtensionSlice;
-use c::slice::{MutSlice, Scratch, SizeMutSlice, Slice, SliceSlice};
-use c::status::Status;
-use c::timelock::weights::{UidMutSlice, UidSlice, WeightMutSlice, WeightSlice};
+use bittensor_c::metadata::node::CursorNodeMutSlice;
+use bittensor_c::runtime::construction::RuntimeTransactionExtensionSlice;
+use bittensor_c::slice::{MutSlice, Scratch, SizeMutSlice, Slice, SliceSlice};
+use bittensor_c::status::Status;
+use bittensor_c::timelock::weights::{UidMutSlice, UidSlice, WeightMutSlice, WeightSlice};
 
 use crate::support::{self, Block, Case, Observation};
 
@@ -108,11 +108,6 @@ impl Opened {
         Self { blocks, handle, workspace }
     }
 
-    /// The first byte of the region, where the handle is.
-    fn start(&self) -> *mut u8 {
-        self.blocks.as_ptr().cast_mut().cast()
-    }
-
     /// The handle.
     pub(crate) fn handle<H>(&self) -> Option<NonNull<H>> {
         NonNull::new(self.start().cast())
@@ -121,6 +116,11 @@ impl Opened {
     /// Bytes of the workspace the handle was opened in.
     pub(crate) const fn workspace(&self) -> usize {
         self.workspace
+    }
+
+    /// The first byte of the region, where the handle is.
+    fn start(&self) -> *mut u8 {
+        self.blocks.as_ptr().cast_mut().cast()
     }
 }
 

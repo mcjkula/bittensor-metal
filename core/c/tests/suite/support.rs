@@ -8,7 +8,7 @@
 use core::ops::Range;
 use core::ptr;
 
-use c::status::Status;
+use bittensor_c::status::Status;
 
 pub(crate) mod fixture;
 pub(crate) mod live;

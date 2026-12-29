@@ -2,12 +2,12 @@
 
 use core::ptr::{self, NonNull};
 
-use metadata::cursor::Shape;
-use metadata::decode::open;
-use metadata::encoder::EncodeError;
-use metadata::encoder::cursor::Output;
-use metadata::encoder::cursor::progress::Progress;
-use metadata::value::{self, Compact, CompactKind, Scalar};
+use bittensor_metadata::cursor::Shape;
+use bittensor_metadata::decode::open;
+use bittensor_metadata::encoder::EncodeError;
+use bittensor_metadata::encoder::cursor::Output;
+use bittensor_metadata::encoder::cursor::progress::Progress;
+use bittensor_metadata::value::{self, Compact, CompactKind, Scalar};
 
 use crate::admission;
 use crate::metadata::cursor::{self, ValueEncoderCursor, ValueEncoding};
@@ -222,23 +222,26 @@ impl AdmittedEncoder {
         // SAFETY: `lent` was validated and separated from every buffer of the call.
         let mut output = unsafe { LentOutput::new(lent, self.separated) };
         let progress = state.progress();
-        let required = match progress.finalize_into(&metadata, &mut output) {
-            Ok(required) => required,
+        match progress.finalize_into(&metadata, &mut output) {
+            Ok(required) => {
+                // SAFETY: the out-parameter is admitted and separated from every buffer.
+                unsafe { admission::put(written, required) };
+                Ok(())
+            }
+            Err(EncodeError::OutputTooSmall { required }) => {
+                // SAFETY: the out-parameter is admitted and separated from every buffer.
+                unsafe { admission::put(written, required) };
+                Err(Status::OutputTooSmall)
+            }
             Err(EncodeError::Incomplete) => {
                 if let Some(field) = error_field {
                     // SAFETY: the out-parameter is admitted and separated from every buffer.
                     unsafe { admission::put(field, progress.error_field()) };
                 }
-                return Err(Status::RuntimeEncodeMismatch);
+                Err(Status::RuntimeEncodeMismatch)
             }
-            Err(failure) => return Err(encoder::encode_status(failure)),
-        };
-        // SAFETY: the out-parameter is admitted and separated from every buffer.
-        unsafe { admission::put(written, required) };
-        if lent.len != 0 && lent.len < required {
-            return Err(Status::OutputTooSmall);
+            Err(failure) => Err(encoder::encode_status(failure)),
         }
-        Ok(())
     }
 
     /// Pushes `value` in place, writes the length it needs to `written`, and leaves the cursor
@@ -258,16 +261,20 @@ impl AdmittedEncoder {
         let lent = state.output();
         // SAFETY: `lent` was validated and separated from every buffer of the call.
         let mut output = unsafe { LentOutput::new(lent, self.separated) };
-        let needed = value
-            .on_progress(state.progress_mut(), &metadata, &mut output)
-            .map_err(encoder::encode_status)?;
-        // SAFETY: the caller guarantees `written` is writable and separated.
-        unsafe { admission::put(written, needed) };
-        if lent.len != 0 && lent.len < needed {
-            return Err(Status::OutputTooSmall);
+        match value.on_progress(state.progress_mut(), &metadata, &mut output) {
+            Ok(needed) => {
+                // SAFETY: the caller guarantees `written` is writable and separated.
+                unsafe { admission::put(written, needed) };
+                state.clear_padding();
+                Ok(())
+            }
+            Err(EncodeError::OutputTooSmall { required }) => {
+                // SAFETY: the caller guarantees `written` is writable and separated.
+                unsafe { admission::put(written, required) };
+                Err(Status::OutputTooSmall)
+            }
+            Err(failure) => Err(encoder::encode_status(failure)),
         }
-        state.clear_padding();
-        Ok(())
     }
 
     /// The state the carrier holds.
@@ -285,7 +292,7 @@ impl AdmittedEncoder {
 /// # Safety
 ///
 /// The carrier is readable; when its tag names an encoder, its handle address is null or
-/// addresses a handle `bittensor_metal_metadata_init` wrote.
+/// addresses a handle `bt_metadata_init` wrote.
 #[inline]
 pub(crate) unsafe fn encoder<const LENT: usize>(
     carrier: NonNull<ValueEncoderCursor>,
@@ -333,7 +340,7 @@ pub(crate) fn written_only(out_written: Option<NonNull<usize>>) -> [Extent; CALL
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encode`].
+/// As [`bt_metadata_value_encode`].
 pub(crate) unsafe fn shape(
     cursor: Option<NonNull<ValueEncoderCursor>>,
     value: &Push<'_>,
@@ -351,7 +358,7 @@ pub(crate) unsafe fn shape(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encoder_cursor_primitive_push`].
+/// As [`bt_metadata_value_encoder_cursor_primitive_push`].
 pub(crate) unsafe fn primitive(
     cursor: Option<NonNull<ValueEncoderCursor>>,
     primitive: u8,
@@ -475,7 +482,7 @@ const fn character(value: u32) -> Result<Scalar<'static>, Status> {
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encoder_cursor_compact_push`].
+/// As [`bt_metadata_value_encoder_cursor_compact_push`].
 pub(crate) unsafe fn compact(
     cursor: Option<NonNull<ValueEncoderCursor>>,
     compact_kind: u8,
@@ -558,7 +565,7 @@ unsafe fn encoder_bit_sequence(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encoder_cursor_bit_sequence_push`].
+/// As [`bt_metadata_value_encoder_cursor_bit_sequence_push`].
 pub(crate) unsafe fn bit_sequence(
     cursor: Option<NonNull<ValueEncoderCursor>>,
     bit_sequence: Option<NonNull<BitSequenceInput>>,
@@ -601,24 +608,32 @@ unsafe fn bit_sequence_admitted(
     let lent = state.output();
     // SAFETY: `lent` was validated and separated from every buffer of the call.
     let mut output = unsafe { LentOutput::new(lent, admitted_encoder.separated) };
-    let needed = state
-        .progress_mut()
-        .push_input_into(&metadata, &Shape::BitSequence(value), 0, &mut output)
-        .map_err(encoder::encode_status)?;
-    // SAFETY: the caller guarantees `written` is writable and separated.
-    unsafe { admission::put(written, needed) };
-    if lent.len != 0 && lent.len < needed {
-        return Err(Status::OutputTooSmall);
+    match state.progress_mut().push_input_into(
+        &metadata,
+        &Shape::BitSequence(value),
+        0,
+        &mut output,
+    ) {
+        Ok(needed) => {
+            // SAFETY: the caller guarantees `written` is writable and separated.
+            unsafe { admission::put(written, needed) };
+            state.clear_padding();
+            Ok(())
+        }
+        Err(EncodeError::OutputTooSmall { required }) => {
+            // SAFETY: the caller guarantees `written` is writable and separated.
+            unsafe { admission::put(written, required) };
+            Err(Status::OutputTooSmall)
+        }
+        Err(failure) => Err(encoder::encode_status(failure)),
     }
-    state.clear_padding();
-    Ok(())
 }
 
 /// Pushes a pre-encoded value or raw array bytes.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_value_encoder_cursor_encoded_push`].
+/// As [`bt_metadata_value_encoder_cursor_encoded_push`].
 pub(crate) unsafe fn encoded(
     cursor: Option<NonNull<ValueEncoderCursor>>,
     encoded: Slice,

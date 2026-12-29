@@ -5,7 +5,7 @@
 
 use core::panic::PanicInfo;
 
-use c::panic;
+use bittensor_c::panic;
 
 /// Ends every panic path in a call that fails the link.
 #[panic_handler]

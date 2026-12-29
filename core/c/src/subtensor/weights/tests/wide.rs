@@ -25,7 +25,7 @@ fn lengths_past_u32_are_rejected_before_anything_is_read() {
         let mut output = [MARKER; hash::BLAKE2_256_BYTES];
         // SAFETY: the export rejects each length before it reads the elements.
         let status = unsafe {
-            bittensor_metal_subtensor_weights_commit_hash(
+            bt_subtensor_weights_commit_hash(
                 Some(NonNull::from(&key)),
                 Some(NonNull::from(&index)),
                 uids,

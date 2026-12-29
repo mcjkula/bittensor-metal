@@ -3,8 +3,8 @@
 
 use core::ptr::NonNull;
 
-use rpc::json::reader::ParseError;
-use rpc::request::{Request, RequestError, StorageKeys};
+use bittensor_rpc::json::reader::ParseError;
+use bittensor_rpc::request::{Request, RequestError, StorageKeys};
 
 use crate::admission;
 use crate::crypto::ecdsa::H256;
@@ -58,6 +58,7 @@ const fn request_status(failure: RequestError) -> Status {
         | RequestError::InvalidKey
         | RequestError::LengthOverflow
         | RequestError::MalformedText => Status::InvalidArgument,
+        RequestError::OutputTooSmall { required: _ } => Status::OutputTooSmall,
     }
 }
 
@@ -91,7 +92,7 @@ fn request_output(
 ///
 /// `output.out` and `output.written` are valid for writes and separated from every other buffer of
 /// the call.
-// reason: stack-frame barrier keeping `Plan` (100 bytes) out of `rpc::evm::call_request` on
+// reason: stack-frame barrier keeping `Plan` (100 bytes) out of `bittensor_rpc::evm::call_request` on
 // early-rejection calls on Cortex-M33.
 #[inline(never)]
 unsafe fn finish(request: &Request<'_>, output: &mut RequestOutput) -> Result<(), Status> {
@@ -118,7 +119,7 @@ unsafe fn finish(request: &Request<'_>, output: &mut RequestOutput) -> Result<()
 /// `at`, when not null, is valid for reads for `'call`.
 unsafe fn optional_hash<'call>(
     at: Option<NonNull<H256>>,
-) -> Option<&'call [u8; rpc::request::HASH_BYTES]> {
+) -> Option<&'call [u8; bittensor_rpc::request::HASH_BYTES]> {
     let pointer = at?;
     // SAFETY: the caller guarantees the read is valid for `'call`; `H256` has alignment 1.
     Some(&unsafe { pointer.as_ref() }.bytes)

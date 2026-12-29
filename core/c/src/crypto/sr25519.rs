@@ -4,10 +4,10 @@
 use core::fmt;
 use core::ptr::NonNull;
 
-use crypto::sr25519::{
+use bittensor_crypto::sr25519::{
     self, Keypair, KeypairError, PublicKey, SignError, SignInput, Signature, SoftDeriveError,
 };
-use crypto::suri::{self, JunctionError, PathError, UriError};
+use bittensor_crypto::suri::{self, JunctionError, PathError, UriError};
 use zeroize::Zeroizing;
 
 use crate::admission;
@@ -15,7 +15,7 @@ use crate::range::{Extent, Separated};
 use crate::slice::{self, Slice};
 use crate::status::Status;
 
-/// A secret mini-secret (`BittensorMetalSr25519MiniSecret`).
+/// A secret mini-secret (`BtSr25519MiniSecret`).
 #[repr(C)]
 pub struct Sr25519MiniSecret {
     /// The secret bytes.
@@ -28,7 +28,7 @@ impl fmt::Debug for Sr25519MiniSecret {
     }
 }
 
-/// A secret keypair: scalar, nonce and public key (`BittensorMetalSr25519Keypair`).
+/// A secret keypair: scalar, nonce and public key (`BtSr25519Keypair`).
 #[repr(C)]
 pub struct Sr25519Keypair {
     /// The secret scalar, the nonce and the public key.
@@ -41,7 +41,7 @@ impl fmt::Debug for Sr25519Keypair {
     }
 }
 
-/// Fresh entropy of one signature (`BittensorMetalSr25519SigningEntropy`).
+/// Fresh entropy of one signature (`BtSr25519SigningEntropy`).
 #[repr(C)]
 pub struct Sr25519SigningEntropy {
     /// The entropy.
@@ -54,7 +54,7 @@ impl fmt::Debug for Sr25519SigningEntropy {
     }
 }
 
-/// A compressed ristretto255 public key (`BittensorMetalSr25519PublicKey`).
+/// A compressed ristretto255 public key (`BtSr25519PublicKey`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct Sr25519PublicKey {
@@ -62,7 +62,7 @@ pub struct Sr25519PublicKey {
     pub bytes: [u8; sr25519::KEY_BYTES],
 }
 
-/// A schnorrkel signature (`BittensorMetalSr25519Signature`).
+/// A schnorrkel signature (`BtSr25519Signature`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct Sr25519Signature {
@@ -70,7 +70,7 @@ pub struct Sr25519Signature {
     pub bytes: [u8; sr25519::SIGNATURE_BYTES],
 }
 
-/// A derivation chain code (`BittensorMetalChainCode`).
+/// A derivation chain code (`BtChainCode`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct ChainCode {
@@ -78,7 +78,7 @@ pub struct ChainCode {
     pub bytes: [u8; sr25519::CHAIN_CODE_BYTES],
 }
 
-/// The signing context and message (`BittensorMetalSr25519SignInput`).
+/// The signing context and message (`BtSr25519SignInput`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct Sr25519SignInput {
@@ -193,7 +193,7 @@ const fn uri_status(failure: UriError) -> Status {
 ///
 /// `mini_secret`, when not null, is valid for a read; `out_keypair`, when not null, for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_sr25519_keypair_from_mini_secret(
+pub unsafe extern "C" fn bt_crypto_sr25519_keypair_from_mini_secret(
     mini_secret: Option<NonNull<Sr25519MiniSecret>>,
     out_keypair: Option<NonNull<Sr25519Keypair>>,
 ) -> Status {
@@ -201,11 +201,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_sr25519_keypair_from_mini_secret
     Status::from_result(unsafe { keypair_from_mini_secret(mini_secret, out_keypair) })
 }
 
-/// [`bittensor_metal_crypto_sr25519_keypair_from_mini_secret`] with `?`.
+/// [`bt_crypto_sr25519_keypair_from_mini_secret`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_sr25519_keypair_from_mini_secret`].
+/// As [`bt_crypto_sr25519_keypair_from_mini_secret`].
 unsafe fn keypair_from_mini_secret(
     mini_secret: Option<NonNull<Sr25519MiniSecret>>,
     out_keypair: Option<NonNull<Sr25519Keypair>>,
@@ -233,7 +233,7 @@ unsafe fn keypair_from_mini_secret(
 ///
 /// `uri` describes readable caller memory; `out_keypair`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_sr25519_keypair_from_uri(
+pub unsafe extern "C" fn bt_crypto_sr25519_keypair_from_uri(
     uri: Slice,
     out_keypair: Option<NonNull<Sr25519Keypair>>,
 ) -> Status {
@@ -241,11 +241,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_sr25519_keypair_from_uri(
     Status::from_result(unsafe { keypair_from_uri(uri, out_keypair) })
 }
 
-/// [`bittensor_metal_crypto_sr25519_keypair_from_uri`] with `?`.
+/// [`bt_crypto_sr25519_keypair_from_uri`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_sr25519_keypair_from_uri`].
+/// As [`bt_crypto_sr25519_keypair_from_uri`].
 unsafe fn keypair_from_uri(
     uri: Slice,
     out_keypair: Option<NonNull<Sr25519Keypair>>,
@@ -268,7 +268,7 @@ unsafe fn keypair_from_uri(
 ///
 /// `keypair`, when not null, is valid for a read; `out_public_key`, when not null, for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_sr25519_public_key(
+pub unsafe extern "C" fn bt_crypto_sr25519_public_key(
     keypair: Option<NonNull<Sr25519Keypair>>,
     out_public_key: Option<NonNull<Sr25519PublicKey>>,
 ) -> Status {
@@ -276,11 +276,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_sr25519_public_key(
     Status::from_result(unsafe { public_key(keypair, out_public_key) })
 }
 
-/// [`bittensor_metal_crypto_sr25519_public_key`] with `?`.
+/// [`bt_crypto_sr25519_public_key`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_sr25519_public_key`].
+/// As [`bt_crypto_sr25519_public_key`].
 unsafe fn public_key(
     keypair: Option<NonNull<Sr25519Keypair>>,
     out_public_key: Option<NonNull<Sr25519PublicKey>>,
@@ -306,7 +306,7 @@ unsafe fn public_key(
 /// `junction` describes readable caller memory; `out_chain_code`, when not null, is valid for a
 /// write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_junction_chain_code_derive(
+pub unsafe extern "C" fn bt_crypto_junction_chain_code_derive(
     junction: Slice,
     out_chain_code: Option<NonNull<ChainCode>>,
 ) -> Status {
@@ -314,11 +314,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_junction_chain_code_derive(
     Status::from_result(unsafe { junction_chain_code_derive(junction, out_chain_code) })
 }
 
-/// [`bittensor_metal_crypto_junction_chain_code_derive`] with `?`.
+/// [`bt_crypto_junction_chain_code_derive`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_junction_chain_code_derive`].
+/// As [`bt_crypto_junction_chain_code_derive`].
 unsafe fn junction_chain_code_derive(
     junction: Slice,
     out_chain_code: Option<NonNull<ChainCode>>,
@@ -349,7 +349,7 @@ const fn junction_status(failure: JunctionError) -> Status {
 /// `keypair`, when not null, is valid for a read; `path` describes readable caller memory;
 /// `out_keypair`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_sr25519_path_derive(
+pub unsafe extern "C" fn bt_crypto_sr25519_path_derive(
     keypair: Option<NonNull<Sr25519Keypair>>,
     path: Slice,
     out_keypair: Option<NonNull<Sr25519Keypair>>,
@@ -358,11 +358,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_sr25519_path_derive(
     Status::from_result(unsafe { path_derive(keypair, path, out_keypair) })
 }
 
-/// [`bittensor_metal_crypto_sr25519_path_derive`] with `?`.
+/// [`bt_crypto_sr25519_path_derive`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_sr25519_path_derive`].
+/// As [`bt_crypto_sr25519_path_derive`].
 unsafe fn path_derive(
     keypair: Option<NonNull<Sr25519Keypair>>,
     path: Slice,
@@ -393,7 +393,7 @@ unsafe fn path_derive(
 /// `keypair` and `chain_code`, when not null, are valid for a read; `out_keypair`, when not null,
 /// for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_sr25519_hard_derive(
+pub unsafe extern "C" fn bt_crypto_sr25519_hard_derive(
     keypair: Option<NonNull<Sr25519Keypair>>,
     chain_code: Option<NonNull<ChainCode>>,
     out_keypair: Option<NonNull<Sr25519Keypair>>,
@@ -409,7 +409,7 @@ pub unsafe extern "C" fn bittensor_metal_crypto_sr25519_hard_derive(
 /// `keypair` and `chain_code`, when not null, are valid for a read; `out_keypair`, when not null,
 /// for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_sr25519_soft_derive(
+pub unsafe extern "C" fn bt_crypto_sr25519_soft_derive(
     keypair: Option<NonNull<Sr25519Keypair>>,
     chain_code: Option<NonNull<ChainCode>>,
     out_keypair: Option<NonNull<Sr25519Keypair>>,
@@ -422,7 +422,7 @@ pub unsafe extern "C" fn bittensor_metal_crypto_sr25519_soft_derive(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_sr25519_hard_derive`].
+/// As [`bt_crypto_sr25519_hard_derive`].
 unsafe fn derive(
     keypair: Option<NonNull<Sr25519Keypair>>,
     chain_code: Option<NonNull<ChainCode>>,
@@ -478,7 +478,7 @@ const fn soft_status(failure: SoftDeriveError) -> Status {
 /// aligned, for a read of slices that describe readable caller memory; `out_signature`, when not
 /// null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_sr25519_sign(
+pub unsafe extern "C" fn bt_crypto_sr25519_sign(
     keypair: Option<NonNull<Sr25519Keypair>>,
     signing: Option<NonNull<Sr25519SignInput>>,
     entropy: Option<NonNull<Sr25519SigningEntropy>>,
@@ -488,11 +488,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_sr25519_sign(
     Status::from_result(unsafe { sign(keypair, signing, entropy, out_signature) })
 }
 
-/// [`bittensor_metal_crypto_sr25519_sign`] with `?`.
+/// [`bt_crypto_sr25519_sign`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_sr25519_sign`].
+/// As [`bt_crypto_sr25519_sign`].
 unsafe fn sign(
     keypair: Option<NonNull<Sr25519Keypair>>,
     signing: Option<NonNull<Sr25519SignInput>>,
@@ -548,7 +548,7 @@ const fn sign_status(failure: SignError) -> Status {
 /// `signature` and `public_key`, when not null, are valid for a read, and `signing`, when not
 /// null and aligned, for a read of slices that describe readable caller memory.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_sr25519_verify(
+pub unsafe extern "C" fn bt_crypto_sr25519_verify(
     signature: Option<NonNull<Sr25519Signature>>,
     public_key: Option<NonNull<Sr25519PublicKey>>,
     signing: Option<NonNull<Sr25519SignInput>>,
@@ -557,11 +557,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_sr25519_verify(
     Status::from_result(unsafe { verify(signature, public_key, signing) })
 }
 
-/// [`bittensor_metal_crypto_sr25519_verify`] with `?`.
+/// [`bt_crypto_sr25519_verify`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_sr25519_verify`].
+/// As [`bt_crypto_sr25519_verify`].
 unsafe fn verify(
     signature: Option<NonNull<Sr25519Signature>>,
     public_key: Option<NonNull<Sr25519PublicKey>>,
@@ -616,7 +616,7 @@ mod tests {
         let mut output = Sr25519Keypair { bytes: [MARKER; 96] };
         // SAFETY: both carriers are valid and distinct.
         let status = unsafe {
-            bittensor_metal_crypto_sr25519_keypair_from_mini_secret(
+            bt_crypto_sr25519_keypair_from_mini_secret(
                 Some(NonNull::from(&mini_secret)),
                 Some(NonNull::from(&mut output)),
             )
@@ -637,7 +637,7 @@ mod tests {
         let entropy = Sr25519SigningEntropy { bytes: [2; 32] };
         // SAFETY: every carrier is valid or null, and the buffers are distinct.
         unsafe {
-            bittensor_metal_crypto_sr25519_sign(
+            bt_crypto_sr25519_sign(
                 Some(NonNull::from(signer)),
                 signing,
                 Some(NonNull::from(&entropy)),
@@ -650,7 +650,7 @@ mod tests {
         let input = signing();
         // SAFETY: every carrier is valid and only read.
         unsafe {
-            bittensor_metal_crypto_sr25519_verify(
+            bt_crypto_sr25519_verify(
                 Some(NonNull::from(signature)),
                 Some(NonNull::from(public)),
                 Some(NonNull::from(&input)),
@@ -662,7 +662,7 @@ mod tests {
         let mut public = Sr25519PublicKey { bytes: [MARKER; 32] };
         // SAFETY: both carriers are valid and distinct.
         let status = unsafe {
-            bittensor_metal_crypto_sr25519_public_key(
+            bt_crypto_sr25519_public_key(
                 Some(NonNull::from(lent_keypair)),
                 Some(NonNull::from(&mut public)),
             )
@@ -672,7 +672,7 @@ mod tests {
 
     fn from_uri(uri: Slice, output: &mut Sr25519Keypair) -> Status {
         // SAFETY: the URI is readable or rejected, and the output is valid for a write.
-        unsafe { bittensor_metal_crypto_sr25519_keypair_from_uri(uri, Some(NonNull::from(output))) }
+        unsafe { bt_crypto_sr25519_keypair_from_uri(uri, Some(NonNull::from(output))) }
     }
 
     #[test]
@@ -734,7 +734,7 @@ mod tests {
         let mut child = Sr25519Keypair { bytes: [MARKER; 96] };
         // SAFETY: every carrier is valid, and the buffers are distinct.
         let status_3 = unsafe {
-            bittensor_metal_crypto_sr25519_path_derive(
+            bt_crypto_sr25519_path_derive(
                 Some(NonNull::from(&malformed)),
                 lent(b"//Alice"),
                 Some(NonNull::from(&mut child)),
@@ -771,7 +771,7 @@ mod tests {
         let entropy = Sr25519SigningEntropy { bytes: [2; 32] };
         // SAFETY: the signature lies over the sign input; the overlap is rejected before writes.
         let status = unsafe {
-            bittensor_metal_crypto_sr25519_sign(
+            bt_crypto_sr25519_sign(
                 Some(NonNull::from(&signer)),
                 Some(input),
                 Some(NonNull::from(&entropy)),
@@ -790,44 +790,29 @@ mod tests {
         let signing = Sr25519SignInput { context: bytes, message: bytes };
         // SAFETY: the output overlaps an input; the overlap is rejected before any write.
         let status_1 = unsafe {
-            bittensor_metal_crypto_sr25519_keypair_from_mini_secret(
-                Some(base.cast()),
-                Some(base.cast()),
-            )
+            bt_crypto_sr25519_keypair_from_mini_secret(Some(base.cast()), Some(base.cast()))
         };
         // SAFETY: the output overlaps an input; the overlap is rejected before any write.
-        let status_2 =
-            unsafe { bittensor_metal_crypto_sr25519_keypair_from_uri(bytes, Some(base.cast())) };
+        let status_2 = unsafe { bt_crypto_sr25519_keypair_from_uri(bytes, Some(base.cast())) };
         // SAFETY: the output overlaps an input; the overlap is rejected before any write.
-        let status_3 = unsafe {
-            bittensor_metal_crypto_sr25519_public_key(Some(base.cast()), Some(base.cast()))
-        };
+        let status_3 =
+            unsafe { bt_crypto_sr25519_public_key(Some(base.cast()), Some(base.cast())) };
         // SAFETY: the output overlaps an input; the overlap is rejected before any write.
-        let status_4 =
-            unsafe { bittensor_metal_crypto_junction_chain_code_derive(bytes, Some(base.cast())) };
+        let status_4 = unsafe { bt_crypto_junction_chain_code_derive(bytes, Some(base.cast())) };
         // SAFETY: the output overlaps an input; the overlap is rejected before any write.
-        let status_5 = unsafe {
-            bittensor_metal_crypto_sr25519_path_derive(Some(base.cast()), bytes, Some(base.cast()))
-        };
+        let status_5 =
+            unsafe { bt_crypto_sr25519_path_derive(Some(base.cast()), bytes, Some(base.cast())) };
         // SAFETY: the output overlaps an input; the overlap is rejected before any write.
         let status_6 = unsafe {
-            bittensor_metal_crypto_sr25519_hard_derive(
-                Some(base.cast()),
-                Some(base.cast()),
-                Some(base.cast()),
-            )
+            bt_crypto_sr25519_hard_derive(Some(base.cast()), Some(base.cast()), Some(base.cast()))
         };
         // SAFETY: the output overlaps an input; the overlap is rejected before any write.
         let status_7 = unsafe {
-            bittensor_metal_crypto_sr25519_soft_derive(
-                Some(base.cast()),
-                Some(base.cast()),
-                Some(base.cast()),
-            )
+            bt_crypto_sr25519_soft_derive(Some(base.cast()), Some(base.cast()), Some(base.cast()))
         };
         // SAFETY: the output overlaps an input; the overlap is rejected before any write.
         let status_8 = unsafe {
-            bittensor_metal_crypto_sr25519_sign(
+            bt_crypto_sr25519_sign(
                 Some(base.cast()),
                 Some(NonNull::from(&signing)),
                 Some(base.cast()),
@@ -846,10 +831,7 @@ mod tests {
         let output = NonNull::from(&mut storage).cast::<Sr25519Keypair>();
         // SAFETY: the mini-secret is the front of the output; the overlap is rejected before writes.
         let status = unsafe {
-            bittensor_metal_crypto_sr25519_keypair_from_mini_secret(
-                Some(output.cast()),
-                Some(output),
-            )
+            bt_crypto_sr25519_keypair_from_mini_secret(Some(output.cast()), Some(output))
         };
         assert_eq!((status, storage), (Status::OverlappingRanges, [1; 96]));
     }
@@ -862,7 +844,7 @@ mod tests {
         let output = NonNull::from(&mut parent);
         // SAFETY: the output is the parent; the overlap is rejected before writes.
         let status = unsafe {
-            bittensor_metal_crypto_sr25519_hard_derive(
+            bt_crypto_sr25519_hard_derive(
                 Some(output),
                 Some(NonNull::from(&chain_code)),
                 Some(output),
@@ -875,7 +857,7 @@ mod tests {
         let out_2 = NonNull::from(&mut child);
         // SAFETY: the chain code is the front of the output; the overlap is rejected before writes.
         let status_2 = unsafe {
-            bittensor_metal_crypto_sr25519_hard_derive(
+            bt_crypto_sr25519_hard_derive(
                 Some(NonNull::from(&other)),
                 Some(out_2.cast()),
                 Some(out_2),
@@ -892,7 +874,7 @@ mod tests {
         let output = NonNull::from(&mut parent);
         // SAFETY: the output is the parent; the overlap is rejected before writes.
         let status = unsafe {
-            bittensor_metal_crypto_sr25519_soft_derive(
+            bt_crypto_sr25519_soft_derive(
                 Some(output),
                 Some(NonNull::from(&chain_code)),
                 Some(output),
@@ -906,7 +888,7 @@ mod tests {
         let in_child = out_2.cast::<u8>().map_addr(|addr| addr.saturating_add(64));
         // SAFETY: the chain code lies inside the output; the overlap is rejected before writes.
         let status_2 = unsafe {
-            bittensor_metal_crypto_sr25519_soft_derive(
+            bt_crypto_sr25519_soft_derive(
                 Some(NonNull::from(&other)),
                 Some(in_child.cast()),
                 Some(out_2),
@@ -947,7 +929,7 @@ mod tests {
         let mut child = Sr25519Keypair { bytes: [MARKER; 96] };
         // SAFETY: every carrier is valid, and the buffers are distinct.
         let hard = unsafe {
-            bittensor_metal_crypto_sr25519_hard_derive(
+            bt_crypto_sr25519_hard_derive(
                 Some(NonNull::from(&identity)),
                 Some(NonNull::from(&chain_code)),
                 Some(NonNull::from(&mut child)),
@@ -956,7 +938,7 @@ mod tests {
         assert_eq!((hard, &child.bytes[64..]), (Status::Ok, &hard_public[..]));
         // SAFETY: as above.
         let soft = unsafe {
-            bittensor_metal_crypto_sr25519_soft_derive(
+            bt_crypto_sr25519_soft_derive(
                 Some(NonNull::from(&identity)),
                 Some(NonNull::from(&chain_code)),
                 Some(NonNull::from(&mut child)),
@@ -965,7 +947,7 @@ mod tests {
         assert_eq!((soft, &child.bytes[64..]), (Status::Ok, &soft_public[..]));
         // SAFETY: as above; the empty path reads no byte.
         let path = unsafe {
-            bittensor_metal_crypto_sr25519_path_derive(
+            bt_crypto_sr25519_path_derive(
                 Some(NonNull::from(&identity)),
                 lent(b""),
                 Some(NonNull::from(&mut child)),
@@ -981,7 +963,7 @@ mod tests {
         let mut child = Sr25519Keypair { bytes: [MARKER; 96] };
         // SAFETY: every carrier is valid, and the buffers are distinct.
         let status = unsafe {
-            bittensor_metal_crypto_sr25519_hard_derive(
+            bt_crypto_sr25519_hard_derive(
                 Some(NonNull::from(&parent)),
                 Some(NonNull::from(&chain_code)),
                 Some(NonNull::from(&mut child)),
@@ -1003,7 +985,7 @@ mod tests {
         let output = NonNull::from(&mut children).cast::<Sr25519Keypair>();
         // SAFETY: every carrier is valid, and the buffers are distinct.
         let status = unsafe {
-            bittensor_metal_crypto_sr25519_soft_derive(
+            bt_crypto_sr25519_soft_derive(
                 Some(NonNull::from(&parent)),
                 Some(NonNull::from(&chain_code)),
                 Some(output),
@@ -1025,7 +1007,7 @@ mod tests {
         let mut by_path = Sr25519Keypair { bytes: [MARKER; 96] };
         // SAFETY: every carrier is valid, and the buffers are distinct.
         let derived = unsafe {
-            bittensor_metal_crypto_sr25519_path_derive(
+            bt_crypto_sr25519_path_derive(
                 Some(NonNull::from(&parent)),
                 lent(b"//Alice/0"),
                 Some(NonNull::from(&mut by_path)),
@@ -1039,7 +1021,7 @@ mod tests {
         assert_eq!(&by_path.bytes[..], expected.expose_secret().as_flattened());
         // SAFETY: as above.
         let rejected = unsafe {
-            bittensor_metal_crypto_sr25519_path_derive(
+            bt_crypto_sr25519_path_derive(
                 Some(NonNull::from(&parent)),
                 lent(b"//Alice//"),
                 Some(NonNull::from(&mut by_path)),
@@ -1054,7 +1036,7 @@ mod tests {
         let mut chain_code = ChainCode { bytes: [MARKER; 32] };
         // SAFETY: the junction is readable and the output valid for a write; they are distinct.
         let status = unsafe {
-            bittensor_metal_crypto_junction_chain_code_derive(
+            bt_crypto_junction_chain_code_derive(
                 lent(b"Alice"),
                 Some(NonNull::from(&mut chain_code)),
             )
@@ -1064,8 +1046,7 @@ mod tests {
             (Status::Ok, suri::junction_chain_code(b"Alice").unwrap())
         );
         // SAFETY: a null output is rejected before any write.
-        let status_2 =
-            unsafe { bittensor_metal_crypto_junction_chain_code_derive(lent(b"Alice"), None) };
+        let status_2 = unsafe { bt_crypto_junction_chain_code_derive(lent(b"Alice"), None) };
         assert_eq!(status_2, Status::InvalidArgument);
     }
 
@@ -1106,7 +1087,7 @@ mod tests {
         let output = NonNull::from(&mut storage).cast::<Sr25519Keypair>();
         let uri = Slice { ptr: output.as_ptr().cast_const().cast(), len: 66 };
         // SAFETY: the output lies over the URI; the overlap is rejected before writes.
-        let status = unsafe { bittensor_metal_crypto_sr25519_keypair_from_uri(uri, Some(output)) };
+        let status = unsafe { bt_crypto_sr25519_keypair_from_uri(uri, Some(output)) };
         assert_eq!((status, storage), (Status::OverlappingRanges, before));
     }
 
@@ -1116,9 +1097,8 @@ mod tests {
         let before = parent.bytes;
         let output = NonNull::from(&mut parent);
         // SAFETY: the output is the parent; the overlap is rejected before writes.
-        let status = unsafe {
-            bittensor_metal_crypto_sr25519_path_derive(Some(output), lent(b"//Alice"), Some(output))
-        };
+        let status =
+            unsafe { bt_crypto_sr25519_path_derive(Some(output), lent(b"//Alice"), Some(output)) };
         assert_eq!((status, parent.bytes), (Status::OverlappingRanges, before));
     }
 }

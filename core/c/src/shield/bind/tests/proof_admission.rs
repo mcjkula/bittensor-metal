@@ -119,7 +119,7 @@ impl<'input> Request<'input> {
         // SAFETY: the metadata owner is live, all present buffers fit in their slots, and every
         // extent placed over another argument is rejected before any write.
         unsafe {
-            seal::bittensor_metal_shield_proof_encode(
+            seal::bt_shield_proof_encode(
                 metadata.map(NonNull::cast),
                 Some(NonNull::from(&proof_input)),
                 scratch,

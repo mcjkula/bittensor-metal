@@ -1,17 +1,17 @@
-//! The null and overlap cases of the exports in `c::crypto::ecdsa`.
+//! The null and overlap cases of the exports in `bittensor_c::crypto::ecdsa`.
 
-use c::crypto::ecdsa;
-use c::status::Status;
+use bittensor_c::crypto::ecdsa;
+use bittensor_c::status::Status;
 
 use crate::support::{self, Case};
 
 #[test]
 fn crypto_ecdsa_sign_cases() {
-    // SAFETY: `ecdsa::bittensor_metal_crypto_ecdsa_sign` touches caller memory only through its arguments.
+    // SAFETY: `ecdsa::bt_crypto_ecdsa_sign` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _) -> _>(
             "crypto_ecdsa_sign",
-            ecdsa::bittensor_metal_crypto_ecdsa_sign,
+            ecdsa::bt_crypto_ecdsa_sign,
             &[2],
             &[
                 (Case::Null(0), Status::InvalidArgument),

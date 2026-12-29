@@ -6,16 +6,16 @@ extern crate alloc;
 use alloc::vec::Vec;
 use core::{mem, ops};
 
-use crypto::{ed25519, secp256k1, sr25519};
-use metadata::proof::{verify, wire};
-use metadata::registry::{TypeDef, TypeId};
-use metadata::value::WalkError;
-use runtime::extrinsic::SigningScheme;
-use runtime::extrinsic::cursor::{CursorError, Decoder, ExtrinsicCursor, PartKind};
-use runtime::extrinsic::era::MortalEra;
-use runtime::extrinsic::signed::in_place::{self, Placed};
-use runtime::extrinsic::signed::{self, MultiSignature, Signer};
-use subtensor::signing_transaction;
+use bittensor_crypto::{ed25519, secp256k1, sr25519};
+use bittensor_metadata::proof::{verify, wire};
+use bittensor_metadata::registry::{TypeDef, TypeId};
+use bittensor_metadata::value::WalkError;
+use bittensor_runtime::cursor::{CursorError, Decoder, ExtrinsicCursor, PartKind};
+use bittensor_runtime::era::MortalEra;
+use bittensor_runtime::extrinsic::SigningScheme;
+use bittensor_runtime::signed::in_place::{self, Placed};
+use bittensor_runtime::signed::{self, MultiSignature, Signer};
+use bittensor_subtensor::signing_transaction;
 use vectors::metadata_proof::{self, OuterCall, ProofInput};
 use vectors::table::{Cell, Row};
 use vectors::{shield, signing};
@@ -31,7 +31,7 @@ use crate::subtensor::signing_transaction::profile::{SigningHashedAuthority, Sig
 /// The byte a test fills an output with, to see that a failed call leaves it.
 pub(crate) const MARKER: u8 = 0xA5;
 
-/// `BITTENSOR_METAL_SUBTENSOR_SIGNING_TRANSACTION_MORTALITY_IMMORTAL`.
+/// `BT_SUBTENSOR_SIGNING_TRANSACTION_MORTALITY_IMMORTAL`.
 const MORTALITY_IMMORTAL: u8 = 0;
 
 /// The mortal fields of an immortal transaction's view.
@@ -225,46 +225,6 @@ impl Proven {
         proven
     }
 
-    /// The workspace the init export requires.
-    fn workspace_len(&self) -> usize {
-        let [proof, call, extension, implicit] = &self.values;
-        let (mut required, mut handle) = (0_usize, None);
-        // SAFETY: every buffer outlives the call.
-        let status = unsafe {
-            open::bittensor_metal_metadata_proof_transaction_init(
-                lent(proof),
-                lent(call),
-                lent(extension),
-                lent(implicit),
-                NO_WORKSPACE,
-                Some(NonNull::from(&mut required)),
-                Some(NonNull::from(&mut handle)),
-            )
-        };
-        assert_eq!(status, Status::InsufficientWorkspace);
-        required
-    }
-
-    /// Runs the init export again in the workspace, as the test reuses one.
-    fn init(&mut self) -> Status {
-        let [proof, call, extension, implicit] = &self.values;
-        let len = self.workspace.len().saturating_mul(size_of::<u64>());
-        let room = MutSlice { ptr: self.workspace.as_mut_ptr().cast(), len };
-        let mut required = 0;
-        // SAFETY: every buffer outlives the call.
-        unsafe {
-            open::bittensor_metal_metadata_proof_transaction_init(
-                lent(proof),
-                lent(call),
-                lent(extension),
-                lent(implicit),
-                room,
-                Some(NonNull::from(&mut required)),
-                Some(NonNull::from(&mut self.handle)),
-            )
-        }
-    }
-
     /// The handle.
     pub(crate) const fn handle(&self) -> Option<NonNull<ProofTransaction>> {
         self.handle
@@ -290,14 +250,54 @@ impl Proven {
         &self.values
     }
 
+    /// The workspace.
+    pub(crate) fn workspace(&self) -> &[u64] {
+        &self.workspace
+    }
+
     /// The proof, the call and the extension and implicit values, to change.
     pub(crate) const fn values_mut(&mut self) -> &mut [Vec<u8>; 4] {
         &mut self.values
     }
 
-    /// The workspace.
-    pub(crate) fn workspace(&self) -> &[u64] {
-        &self.workspace
+    /// The workspace the init export requires.
+    fn workspace_len(&self) -> usize {
+        let [proof, call, extension, implicit] = &self.values;
+        let (mut required, mut handle) = (0_usize, None);
+        // SAFETY: every buffer outlives the call.
+        let status = unsafe {
+            open::bt_metadata_proof_transaction_init(
+                lent(proof),
+                lent(call),
+                lent(extension),
+                lent(implicit),
+                NO_WORKSPACE,
+                Some(NonNull::from(&mut required)),
+                Some(NonNull::from(&mut handle)),
+            )
+        };
+        assert_eq!(status, Status::InsufficientWorkspace);
+        required
+    }
+
+    /// Runs the init export again in the workspace, as the test reuses one.
+    fn init(&mut self) -> Status {
+        let [proof, call, extension, implicit] = &self.values;
+        let len = self.workspace.len().saturating_mul(size_of::<u64>());
+        let room = MutSlice { ptr: self.workspace.as_mut_ptr().cast(), len };
+        let mut required = 0;
+        // SAFETY: every buffer outlives the call.
+        unsafe {
+            open::bt_metadata_proof_transaction_init(
+                lent(proof),
+                lent(call),
+                lent(extension),
+                lent(implicit),
+                room,
+                Some(NonNull::from(&mut required)),
+                Some(NonNull::from(&mut self.handle)),
+            )
+        }
     }
 }
 
@@ -355,7 +355,7 @@ impl Init<'_> {
         };
         // SAFETY: every buffer outlives the call.
         unsafe {
-            bittensor_metal_subtensor_signing_transaction_init(
+            bt_subtensor_signing_transaction_init(
                 self.transaction,
                 Some(NonNull::from(&input)),
                 self.scratch,
@@ -527,20 +527,6 @@ impl Signing {
         Self::prepared(metadata_bytes, call, inputs, era, None).bound_to(account)
     }
 
-    /// The fixture measured and bound for `account`, or the status the measurement returns when
-    /// it is not `InsufficientWorkspace`.
-    pub(crate) fn bound_to(mut self, account: &AccountId32) -> Result<Self, Status> {
-        let measured = self.measure(account);
-        if measured != Status::InsufficientWorkspace {
-            return Err(measured);
-        }
-        let bound = self.bind(account);
-        if bound != Status::Ok {
-            return Err(bound);
-        }
-        Ok(self)
-    }
-
     /// The fixture before its init: the proof of `call` with the header vector's values, its
     /// era taken out for an immortal transaction, and the metadata digest put in; with `outer`,
     /// the proof also covers the `MevShield` call of a Shield transaction with those outer
@@ -565,6 +551,120 @@ impl Signing {
             Era::Immortal => Header::none(),
         };
         Self::sealed(metadata_bytes, [Vec::from(call), extension, implicit], header, inputs, outer)
+    }
+
+    /// The fixture of `values`, the proof, the call and the extension and implicit values, and
+    /// `header` before its init.
+    pub(crate) fn proved(
+        values: [Vec<u8>; 4],
+        header: Header,
+        inputs: &[CallPreimageInput],
+    ) -> Self {
+        Self {
+            proven: Proven::of(values),
+            header,
+            inputs: Vec::from(inputs),
+            workspace: Vec::new(),
+            handle: None,
+            scratch: Vec::new(),
+            measurement: UNTOUCHED,
+        }
+    }
+
+    /// Calls the init export over the fixture's proof transaction, header and preimages.
+    pub(crate) fn init(
+        &self,
+        account: &AccountId32,
+        scratch: Scratch,
+        workspace: MutSlice,
+        measurement: &mut SigningTransactionMeasurement,
+        output: Option<&mut Option<NonNull<SigningTransaction>>>,
+    ) -> Status {
+        let preimages = CallPreimageInputSlice {
+            ptr: if self.inputs.is_empty() { ptr::null() } else { self.inputs.as_ptr() },
+            len: self.inputs.len(),
+        };
+        let encoded = if self.header.encoded.is_empty() {
+            Slice { ptr: ptr::null(), len: 0 }
+        } else {
+            lent(&self.header.encoded)
+        };
+        let nodes = SliceSlice {
+            ptr: if self.header.slices.is_empty() {
+                ptr::null()
+            } else {
+                self.header.slices.as_ptr()
+            },
+            len: self.header.slices.len(),
+        };
+        let input = SigningTransactionInput {
+            account: *account,
+            encoded_header: encoded,
+            last_runtime_upgrade_proof_nodes: nodes,
+            preimage_calls: preimages,
+        };
+        // SAFETY: every buffer outlives the call.
+        unsafe {
+            bt_subtensor_signing_transaction_init(
+                self.proven.handle(),
+                Some(NonNull::from(&input)),
+                scratch,
+                workspace,
+                Some(NonNull::from(measurement)),
+                output.map(NonNull::from),
+            )
+        }
+    }
+
+    /// The fixture of the same proof transaction values, header and preimages before its init;
+    /// the proof is not generated again.
+    pub(crate) fn copied(&self) -> Self {
+        Self::proved(self.proven.values.clone(), self.header.clone(), &self.inputs)
+    }
+
+    /// The signing transaction.
+    pub(crate) const fn handle(&self) -> Option<NonNull<SigningTransaction>> {
+        self.handle
+    }
+
+    /// The proof transaction.
+    pub(crate) const fn proven(&self) -> &Proven {
+        &self.proven
+    }
+
+    /// The signing workspace.
+    pub(crate) fn workspace(&self) -> &[u64] {
+        &self.workspace
+    }
+
+    /// What the init export measured.
+    pub(crate) const fn measurement(&self) -> SigningTransactionMeasurement {
+        self.measurement
+    }
+
+    /// A fresh proof transaction over the same values, and `inputs` as the preimages.
+    pub(crate) fn rebound(&mut self, inputs: Vec<CallPreimageInput>) {
+        self.proven = Proven::of(self.proven.values.clone());
+        self.inputs = inputs;
+    }
+
+    /// The proof transaction, to change.
+    pub(crate) const fn proven_mut(&mut self) -> &mut Proven {
+        &mut self.proven
+    }
+
+    /// The fixture measured and bound for `account`, or the status the measurement returns when
+    /// it is not `InsufficientWorkspace`.
+    pub(crate) fn bound_to(mut self, account: &AccountId32) -> Result<Self, Status> {
+        let measured = self.measure(account);
+        if measured != Status::InsufficientWorkspace {
+            return Err(measured);
+        }
+        let bound = self.bind(account);
+        if bound != Status::Ok {
+            return Err(bound);
+        }
+        Ok(self)
     }
 
     /// The fixture of `values`, the call and the extension and implicit values, and `header`
@@ -598,24 +698,6 @@ impl Signing {
         assert_eq!(implicit.get(digest_at.checked_sub(1).unwrap()), Some(&1));
         *<&mut [u8; 32]>::try_from(&mut implicit[digest_at..]).unwrap() = digest;
         Self::proved([proof, call, extension, implicit], header, inputs)
-    }
-
-    /// The fixture of `values`, the proof, the call and the extension and implicit values, and
-    /// `header` before its init.
-    pub(crate) fn proved(
-        values: [Vec<u8>; 4],
-        header: Header,
-        inputs: &[CallPreimageInput],
-    ) -> Self {
-        Self {
-            proven: Proven::of(values),
-            header,
-            inputs: Vec::from(inputs),
-            workspace: Vec::new(),
-            handle: None,
-            scratch: Vec::new(),
-            measurement: UNTOUCHED,
-        }
     }
 
     /// Measures the transaction and, once it is measured, takes its workspace and scratch.
@@ -653,88 +735,6 @@ impl Signing {
             self.handle = output;
         }
         status
-    }
-
-    /// Calls the init export over the fixture's proof transaction, header and preimages.
-    pub(crate) fn init(
-        &self,
-        account: &AccountId32,
-        scratch: Scratch,
-        workspace: MutSlice,
-        measurement: &mut SigningTransactionMeasurement,
-        output: Option<&mut Option<NonNull<SigningTransaction>>>,
-    ) -> Status {
-        let preimages = CallPreimageInputSlice {
-            ptr: if self.inputs.is_empty() { ptr::null() } else { self.inputs.as_ptr() },
-            len: self.inputs.len(),
-        };
-        let encoded = if self.header.encoded.is_empty() {
-            Slice { ptr: ptr::null(), len: 0 }
-        } else {
-            lent(&self.header.encoded)
-        };
-        let nodes = SliceSlice {
-            ptr: if self.header.slices.is_empty() {
-                ptr::null()
-            } else {
-                self.header.slices.as_ptr()
-            },
-            len: self.header.slices.len(),
-        };
-        let input = SigningTransactionInput {
-            account: *account,
-            encoded_header: encoded,
-            last_runtime_upgrade_proof_nodes: nodes,
-            preimage_calls: preimages,
-        };
-        // SAFETY: every buffer outlives the call.
-        unsafe {
-            bittensor_metal_subtensor_signing_transaction_init(
-                self.proven.handle(),
-                Some(NonNull::from(&input)),
-                scratch,
-                workspace,
-                Some(NonNull::from(measurement)),
-                output.map(NonNull::from),
-            )
-        }
-    }
-
-    /// The fixture of the same proof transaction values, header and preimages before its init;
-    /// the proof is not generated again.
-    pub(crate) fn copied(&self) -> Self {
-        Self::proved(self.proven.values.clone(), self.header.clone(), &self.inputs)
-    }
-
-    /// A fresh proof transaction over the same values, and `inputs` as the preimages.
-    pub(crate) fn rebound(&mut self, inputs: Vec<CallPreimageInput>) {
-        self.proven = Proven::of(self.proven.values.clone());
-        self.inputs = inputs;
-    }
-
-    /// The signing transaction.
-    pub(crate) const fn handle(&self) -> Option<NonNull<SigningTransaction>> {
-        self.handle
-    }
-
-    /// The proof transaction.
-    pub(crate) const fn proven(&self) -> &Proven {
-        &self.proven
-    }
-
-    /// The proof transaction, to change.
-    pub(crate) const fn proven_mut(&mut self) -> &mut Proven {
-        &mut self.proven
-    }
-
-    /// The signing workspace.
-    pub(crate) fn workspace(&self) -> &[u64] {
-        &self.workspace
-    }
-
-    /// What the init export measured.
-    pub(crate) const fn measurement(&self) -> SigningTransactionMeasurement {
-        self.measurement
     }
 
     /// The signed extrinsic length of `scheme`.
@@ -916,7 +916,7 @@ pub(crate) fn bytes_of(words: &[u64]) -> Vec<u8> {
 fn the_handle_fits_transaction_end() {
     let expected = if size_of::<usize>() == 8 { 168 } else { 128 };
     assert_eq!(TRANSACTION_END, expected);
-    assert_eq!(bittensor_metal_subtensor_signing_transaction_workspace_align(), 8);
+    assert_eq!(bt_subtensor_signing_transaction_workspace_align(), 8);
 }
 
 #[test]
@@ -986,7 +986,7 @@ fn subtensor_signing_transaction_binds_its_proof_mortal_header_and_last_runtime_
     let mut reconstructed = [MARKER; 32];
     // SAFETY: the handle is one init wrote, and the output is valid for a write.
     let status = unsafe {
-        open::bittensor_metal_metadata_proof_transaction_digest(
+        open::bt_metadata_proof_transaction_digest(
             changed.handle(),
             Some(NonNull::from(&mut reconstructed).cast()),
         )
@@ -1034,10 +1034,7 @@ fn subtensor_signing_transaction_binds_its_proof_mortal_header_and_last_runtime_
     let mut returned = AccountId32 { bytes: [MARKER; 32] };
     // SAFETY: the signing transaction is one init wrote, and the output is valid for a write.
     let status_3 = unsafe {
-        bittensor_metal_subtensor_signing_transaction_account(
-            signing,
-            Some(NonNull::from(&mut returned)),
-        )
+        bt_subtensor_signing_transaction_account(signing, Some(NonNull::from(&mut returned)))
     };
     assert_eq!(status_3, Status::Ok);
     assert_eq!(returned.bytes, account.bytes);
@@ -1172,10 +1169,7 @@ pub(crate) fn view(signing: Option<NonNull<SigningTransaction>>) -> (Status, Mor
     // SAFETY: the signing transaction is one init wrote or not, and the output is valid for a
     // write.
     let status = unsafe {
-        bittensor_metal_subtensor_signing_transaction_mortality_view(
-            signing,
-            Some(NonNull::from(&mut written)),
-        )
+        bt_subtensor_signing_transaction_mortality_view(signing, Some(NonNull::from(&mut written)))
     };
     (status, written)
 }
@@ -1191,7 +1185,7 @@ pub(crate) fn encode_final(
     match signature {
         // SAFETY: every buffer outlives the call.
         TestSignature::Ed25519(bytes) => unsafe {
-            bittensor_metal_subtensor_signing_transaction_signed_extrinsic_ed25519_in_place_encode(
+            bt_subtensor_signing_transaction_signed_extrinsic_ed25519_in_place_encode(
                 signing,
                 Some(NonNull::from(bytes)),
                 output,
@@ -1200,7 +1194,7 @@ pub(crate) fn encode_final(
         },
         // SAFETY: every buffer outlives the call.
         TestSignature::Sr25519(bytes) => unsafe {
-            bittensor_metal_subtensor_signing_transaction_signed_extrinsic_sr25519_in_place_encode(
+            bt_subtensor_signing_transaction_signed_extrinsic_sr25519_in_place_encode(
                 signing,
                 Some(NonNull::from(bytes)),
                 output,
@@ -1209,7 +1203,7 @@ pub(crate) fn encode_final(
         },
         // SAFETY: every buffer outlives the call.
         TestSignature::Ecdsa(bytes) => unsafe {
-            bittensor_metal_subtensor_signing_transaction_signed_extrinsic_ecdsa_in_place_encode(
+            bt_subtensor_signing_transaction_signed_extrinsic_ecdsa_in_place_encode(
                 signing,
                 Some(NonNull::from(bytes)),
                 output,
@@ -1225,7 +1219,7 @@ pub(crate) fn message_of(signing: Option<NonNull<SigningTransaction>>) -> (Statu
     let mut len = 0_usize;
     // SAFETY: every buffer outlives the call.
     let status = unsafe {
-        bittensor_metal_subtensor_signing_transaction_signing_message_encode(
+        bt_subtensor_signing_transaction_signing_message_encode(
             signing,
             MutSlice { ptr: message.as_mut_ptr(), len: message.len() },
             Some(NonNull::from(&mut len)),
@@ -1640,7 +1634,7 @@ fn handle_of(signing: &mut Signing) -> &mut SigningHandle {
 fn account_into_workspace(signing: &mut Signing) -> Status {
     let inside = NonNull::new(signing.workspace.as_mut_ptr().cast::<AccountId32>());
     // SAFETY: the handle is one the init export wrote, and the output lies in its workspace.
-    unsafe { bittensor_metal_subtensor_signing_transaction_account(signing.handle(), inside) }
+    unsafe { bt_subtensor_signing_transaction_account(signing.handle(), inside) }
 }
 
 /// The proof transaction vector with the extrinsic version of its proof changed to 5 and the
@@ -1689,7 +1683,7 @@ fn valid_proofs_larger_than_32_kib_receive_exact_workspace_and_complete_signing(
     let mut output = proven.handle();
     // SAFETY: every buffer outlives the call.
     let status = unsafe {
-        open::bittensor_metal_metadata_proof_transaction_init(
+        open::bt_metadata_proof_transaction_init(
             lent(proof),
             lent(retained_call),
             lent(extension),
@@ -1736,7 +1730,7 @@ fn authenticated_proof_version_five_cannot_transfer_to_retained_signing() {
     };
     // SAFETY: every buffer outlives the call.
     let status = unsafe {
-        bittensor_metal_subtensor_signing_transaction_init(
+        bt_subtensor_signing_transaction_init(
             proven.handle(),
             Some(NonNull::from(&input)),
             NO_SCRATCH,
@@ -1774,7 +1768,7 @@ fn signing_transaction_rejects_an_extent_that_hides_its_retained_workspace() {
         let mut written = 0xA5_usize;
         // SAFETY: every buffer outlives the call.
         let status = unsafe {
-            bittensor_metal_subtensor_signing_transaction_signing_message_encode(
+            bt_subtensor_signing_transaction_signing_message_encode(
                 signing.handle(),
                 MutSlice { ptr: message.as_mut_ptr(), len: message.len() },
                 Some(NonNull::from(&mut written)),
@@ -1817,7 +1811,7 @@ fn signing_transaction_accepts_uninit_workspace() {
     };
     // SAFETY: every buffer outlives the call.
     let measure_status = unsafe {
-        bittensor_metal_subtensor_signing_transaction_init(
+        bt_subtensor_signing_transaction_init(
             prepared.proven.handle(),
             Some(NonNull::from(&input)),
             NO_SCRATCH,
@@ -1835,7 +1829,7 @@ fn signing_transaction_accepts_uninit_workspace() {
     let room = MutSlice { ptr: uninit_workspace.as_mut_ptr().cast(), len: required.workspace };
     // SAFETY: `uninit_workspace` and `uninit_scratch` are aligned, separated, and sized.
     let init_status = unsafe {
-        bittensor_metal_subtensor_signing_transaction_init(
+        bt_subtensor_signing_transaction_init(
             prepared.proven.handle(),
             Some(NonNull::from(&input)),
             scratch,
@@ -1941,7 +1935,7 @@ fn signing_transaction_in_place_encode_rejects_signature_in_retained_workspaces(
     ] {
         // SAFETY: handles are valid; `sig_ptr` aliases a retained workspace and must be rejected.
         let status = unsafe {
-            bittensor_metal_subtensor_signing_transaction_signed_extrinsic_ed25519_in_place_encode(
+            bt_subtensor_signing_transaction_signed_extrinsic_ed25519_in_place_encode(
                 signing.handle(),
                 sig_ptr,
                 out_slice,
@@ -1976,7 +1970,7 @@ fn signing_transaction_init_rejects_inputs_overlapping_proof_workspace() {
     };
     // SAFETY: buffers outlive the call; `encoded_header` aliases the proof workspace.
     let header_status = unsafe {
-        bittensor_metal_subtensor_signing_transaction_init(
+        bt_subtensor_signing_transaction_init(
             prepared.proven.handle(),
             Some(NonNull::from(&overlapping_header)),
             NO_SCRATCH,
@@ -1994,7 +1988,7 @@ fn signing_transaction_init_rejects_inputs_overlapping_proof_workspace() {
     );
     // SAFETY: `input_in_proof` is 8-byte aligned and aliases the proof workspace.
     let input_status = unsafe {
-        bittensor_metal_subtensor_signing_transaction_init(
+        bt_subtensor_signing_transaction_init(
             prepared.proven.handle(),
             input_in_proof,
             NO_SCRATCH,
@@ -2078,7 +2072,7 @@ fn signing_transaction_profile_encoders_ignore_uninit_inactive_authority_fields(
     let mut account = AccountId32 { bytes: [0; 32] };
     // SAFETY: buffers are distinct.
     let acct_st = unsafe {
-        crate::subtensor::authorization::hashed::bittensor_metal_subtensor_hashed_v1_account_id(
+        crate::subtensor::authorization::hashed::bt_subtensor_hashed_v1_account_id(
             3,
             Some(NonNull::from(&commit)),
             Some(NonNull::from(&mut account)),
@@ -2145,7 +2139,7 @@ fn assert_hashed_signing_authority_ignores_uninit_fields(
     let mut written: usize = 0x5A;
     // SAFETY: active fields of `hashed_auth` are initialized; buffers are distinct.
     let hashed_st = unsafe {
-        hashed::bittensor_metal_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_encode(
+        hashed::bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_encode(
             signing.handle(),
             Some(NonNull::from(&zero_addr)),
             Some(NonNull::from(&zero_sig)),
@@ -2176,7 +2170,7 @@ fn assert_pq_signing_authority_ignores_uninit_fields(signing: &Signing) {
     let mut written: usize = 0x5A;
     // SAFETY: active field of `pq_auth` is initialized; buffers are distinct.
     let pq_st = unsafe {
-        mldsa::bittensor_metal_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode(
+        mldsa::bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode(
             signing.handle(),
             Some(NonNull::from(&*zero_pq)),
             NonNull::new(p_ptr),

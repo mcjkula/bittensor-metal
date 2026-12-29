@@ -6,15 +6,15 @@
 
 use core::ptr::NonNull;
 
-use crypto::falcon::{VerifyScratch512, VerifyScratch1024};
-use runtime::extrinsic::SigningScheme;
-use runtime::extrinsic::message::Payload;
-use runtime::extrinsic::signed::{Address, AddressSigner, MultiSignature};
-use subtensor::authorization;
-use subtensor::authorization::falcon::{
+use bittensor_crypto::falcon::{VerifyScratch512, VerifyScratch1024};
+use bittensor_runtime::extrinsic::SigningScheme;
+use bittensor_runtime::message::Payload;
+use bittensor_runtime::signed::{Address, AddressSigner, MultiSignature};
+use bittensor_subtensor::authorization;
+use bittensor_subtensor::authorization::falcon::{
     self, Falcon512Mode, Falcon1024Mode, SignerAddress512Ref, SignerAddress1024Ref,
 };
-use subtensor::signing_transaction::authority;
+use bittensor_subtensor::signing_transaction::authority;
 use zeroize::Zeroize as _;
 
 use crate::admission;
@@ -36,7 +36,7 @@ use crate::subtensor::signing_transaction::{AdmittedSigning, SigningTransaction}
 /// (aligned) are readable along with any proof nodes; `scratch`, `output`, and `output_written`
 /// are writable and separated from every input and retained workspace.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_signed_extrinsic_falcon512_encode(
+pub unsafe extern "C" fn bt_subtensor_signing_transaction_signed_extrinsic_falcon512_encode(
     transaction: Option<NonNull<SigningTransaction>>,
     signer_address: Option<NonNull<Falcon512SignerAddress>>,
     authority: Option<NonNull<SigningPqAuthority>>,
@@ -57,9 +57,9 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_signed_ex
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_signing_transaction_signed_extrinsic_falcon512_encode`].
+/// As [`bt_subtensor_signing_transaction_signed_extrinsic_falcon512_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_signed_extrinsic_falcon1024_encode(
+pub unsafe extern "C" fn bt_subtensor_signing_transaction_signed_extrinsic_falcon1024_encode(
     transaction: Option<NonNull<SigningTransaction>>,
     signer_address: Option<NonNull<Falcon1024SignerAddress>>,
     authority: Option<NonNull<SigningPqAuthority>>,
@@ -193,11 +193,11 @@ unsafe fn verify_1024_with_authority(
     }
 }
 
-/// [`bittensor_metal_subtensor_signing_transaction_signed_extrinsic_falcon512_encode`] with `?`.
+/// [`bt_subtensor_signing_transaction_signed_extrinsic_falcon512_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_signing_transaction_signed_extrinsic_falcon512_encode`].
+/// As [`bt_subtensor_signing_transaction_signed_extrinsic_falcon512_encode`].
 unsafe fn encode_512(
     transaction: Option<NonNull<SigningTransaction>>,
     signer_address: Option<NonNull<Falcon512SignerAddress>>,
@@ -253,11 +253,11 @@ unsafe fn encode_512(
     unsafe { profile::write_and_consume(prepared, &signer, output, written) }
 }
 
-/// [`bittensor_metal_subtensor_signing_transaction_signed_extrinsic_falcon1024_encode`] with `?`.
+/// [`bt_subtensor_signing_transaction_signed_extrinsic_falcon1024_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_signing_transaction_signed_extrinsic_falcon1024_encode`].
+/// As [`bt_subtensor_signing_transaction_signed_extrinsic_falcon1024_encode`].
 unsafe fn encode_1024(
     transaction: Option<NonNull<SigningTransaction>>,
     signer_address: Option<NonNull<Falcon1024SignerAddress>>,

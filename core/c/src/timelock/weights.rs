@@ -2,8 +2,8 @@
 
 use core::ptr::{self, NonNull};
 
-use timelock::weights_tlock::{self, DecodeError, EncodeError, LengthError};
-use weight_types::{Uid, Weight};
+use bittensor_timelock::weights_tlock::{self, DecodeError, EncodeError, LengthError};
+use bittensor_weights::{Uid, Weight};
 
 use crate::admission;
 use crate::crypto::account_ids::AccountId32;
@@ -11,7 +11,7 @@ use crate::range::Extent;
 use crate::slice::{MutSlice, Slice};
 use crate::status::Status;
 
-/// Uids a caller lends (`BittensorMetalUidSlice`).
+/// Uids a caller lends (`BtUidSlice`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct UidSlice {
@@ -21,7 +21,7 @@ pub struct UidSlice {
     pub len: usize,
 }
 
-/// Room for uids a caller lends (`BittensorMetalUidMutSlice`).
+/// Room for uids a caller lends (`BtUidMutSlice`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct UidMutSlice {
@@ -31,7 +31,7 @@ pub struct UidMutSlice {
     pub len: usize,
 }
 
-/// Weights a caller lends (`BittensorMetalWeightSlice`).
+/// Weights a caller lends (`BtWeightSlice`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct WeightSlice {
@@ -41,7 +41,7 @@ pub struct WeightSlice {
     pub len: usize,
 }
 
-/// Room for weights a caller lends (`BittensorMetalWeightMutSlice`).
+/// Room for weights a caller lends (`BtWeightMutSlice`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct WeightMutSlice {
@@ -100,7 +100,7 @@ struct Decoded {
 /// memory; `out` describes writable caller memory; `out_written`, when not null, is valid for a
 /// write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_timelock_weights_payload_encode(
+pub unsafe extern "C" fn bt_timelock_weights_payload_encode(
     hotkey: Option<NonNull<AccountId32>>,
     uids: UidSlice,
     values: WeightSlice,
@@ -114,11 +114,11 @@ pub unsafe extern "C" fn bittensor_metal_timelock_weights_payload_encode(
     })
 }
 
-/// [`bittensor_metal_timelock_weights_payload_encode`] with `?`.
+/// [`bt_timelock_weights_payload_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_timelock_weights_payload_encode`].
+/// As [`bt_timelock_weights_payload_encode`].
 unsafe fn encode(
     call: &Encoding,
     output: MutSlice,
@@ -182,7 +182,7 @@ unsafe fn encode(
 /// `payload` describes readable caller memory; `out_uids` and `out_values` describe writable
 /// caller memory; every other out-parameter, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_timelock_weights_payload_decode(
+pub unsafe extern "C" fn bt_timelock_weights_payload_decode(
     payload: Slice,
     output_hotkey: Option<NonNull<*const AccountId32>>,
     output_uids: UidMutSlice,
@@ -207,11 +207,11 @@ pub unsafe extern "C" fn bittensor_metal_timelock_weights_payload_decode(
     })
 }
 
-/// [`bittensor_metal_timelock_weights_payload_decode`] with `?`.
+/// [`bt_timelock_weights_payload_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_timelock_weights_payload_decode`].
+/// As [`bt_timelock_weights_payload_decode`].
 unsafe fn decode(
     payload: Slice,
     out_uids: UidMutSlice,
@@ -360,7 +360,7 @@ mod tests {
         let Elements { uids, values } = *elements;
         // SAFETY: every carrier is valid or null, and the test chooses which buffers overlap.
         unsafe {
-            bittensor_metal_timelock_weights_payload_encode(
+            bt_timelock_weights_payload_encode(
                 hotkey,
                 uids,
                 values,
@@ -395,7 +395,7 @@ mod tests {
         let values = WeightMutSlice { ptr: outputs.values.as_mut_ptr(), len: value_room };
         // SAFETY: every carrier is valid and distinct.
         let status = unsafe {
-            bittensor_metal_timelock_weights_payload_decode(
+            bt_timelock_weights_payload_decode(
                 payload,
                 Some(NonNull::from(&mut outputs.hotkey)),
                 uids,
@@ -569,7 +569,7 @@ mod tests {
         for case in cases {
             // SAFETY: every carrier is valid or null, and the test chooses which buffers overlap.
             let status = unsafe {
-                bittensor_metal_timelock_weights_payload_decode(
+                bt_timelock_weights_payload_decode(
                     payload,
                     Some(NonNull::from(&mut hotkey)),
                     case.uids,

@@ -3,14 +3,16 @@
 //!
 //! Each measures what it needs first and writes the sequences only when every output holds it;
 //! on a short output the extents still reach the caller and the status is
-//! `BITTENSOR_METAL_STATUS_OUTPUT_TOO_SMALL`.
+//! `BT_STATUS_OUTPUT_TOO_SMALL`.
 
 use core::marker::PhantomData;
 use core::mem::offset_of;
 use core::ptr::NonNull;
 
-use rpc::response::results;
-use rpc::response::sequences::{self, StorageChanges};
+use bittensor_rpc::response::results;
+use bittensor_rpc::response::sequences::{
+    self, BlockDecodeError, SequenceDecodeError, StorageChangeDecodeError, StorageChanges,
+};
 
 use crate::admission;
 use crate::crypto::ecdsa::H256;
@@ -18,7 +20,7 @@ use crate::range::{Extent, Separated};
 use crate::slice::{self, ByteSequenceExtent, MutSlice, SizeMutSlice, Slice};
 use crate::status::Status;
 
-/// A Substrate header (`BittensorMetalRpcHeader`).
+/// A Substrate header (`BtRpcHeader`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct Header {
@@ -34,7 +36,7 @@ pub struct Header {
     pub digest: ByteSequenceExtent,
 }
 
-/// A Substrate block (`BittensorMetalRpcBlock`).
+/// A Substrate block (`BtRpcBlock`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct Block {
@@ -44,7 +46,7 @@ pub struct Block {
     pub extrinsics: ByteSequenceExtent,
 }
 
-/// A header and whether it is present (`BittensorMetalRpcOptionalHeader`).
+/// A header and whether it is present (`BtRpcOptionalHeader`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct OptionalHeader {
@@ -54,7 +56,7 @@ pub struct OptionalHeader {
     pub present: u8,
 }
 
-/// A block and whether it is present (`BittensorMetalRpcOptionalBlock`).
+/// A block and whether it is present (`BtRpcOptionalBlock`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct OptionalBlock {
@@ -64,7 +66,7 @@ pub struct OptionalBlock {
     pub present: u8,
 }
 
-/// Writable hashes (`BittensorMetalH256MutSlice`).
+/// Writable hashes (`BtH256MutSlice`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct H256MutSlice {
@@ -74,7 +76,7 @@ pub struct H256MutSlice {
     pub len: usize,
 }
 
-/// One storage change (`BittensorMetalRpcStorageChange`).
+/// One storage change (`BtRpcStorageChange`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct StorageChange {
@@ -88,7 +90,7 @@ pub struct StorageChange {
     pub value_present: u8,
 }
 
-/// Writable storage changes (`BittensorMetalRpcStorageChangeMutSlice`).
+/// Writable storage changes (`BtRpcStorageChangeMutSlice`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct StorageChangeMutSlice {
@@ -98,7 +100,7 @@ pub struct StorageChangeMutSlice {
     pub len: usize,
 }
 
-/// The extent of a `state_queryStorageAt` result (`BittensorMetalRpcStorageChangeExtent`).
+/// The extent of a `state_queryStorageAt` result (`BtRpcStorageChangeExtent`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct StorageChangeExtent {
@@ -110,7 +112,7 @@ pub struct StorageChangeExtent {
     pub byte_count: usize,
 }
 
-/// A `state_getReadProof` result (`BittensorMetalRpcReadProof`).
+/// A `state_getReadProof` result (`BtRpcReadProof`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct ReadProof {
@@ -225,7 +227,7 @@ impl From<sequences::Header> for Header {
 /// describe writable caller memory; `out_result`, when not null and aligned, is valid for a
 /// write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_chain_get_header_result_decode(
+pub unsafe extern "C" fn bt_rpc_chain_get_header_result_decode(
     json: Slice,
     out_digest_bytes: MutSlice,
     out_digest_lengths: SizeMutSlice,
@@ -247,7 +249,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_chain_get_header_result_decode(
 /// `json` describes readable caller memory; the byte and length outputs describe writable caller
 /// memory; `out_result`, when not null and aligned, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_chain_get_block_result_decode(
+pub unsafe extern "C" fn bt_rpc_chain_get_block_result_decode(
     json: Slice,
     output_digest_bytes: MutSlice,
     output_digest_lengths: SizeMutSlice,
@@ -278,7 +280,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_chain_get_block_result_decode(
 /// `json` describes readable caller memory; `out` and `out_lengths` describe writable caller
 /// memory; `out_extent`, when not null and aligned, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_state_get_keys_paged_result_decode(
+pub unsafe extern "C" fn bt_rpc_state_get_keys_paged_result_decode(
     json: Slice,
     output: MutSlice,
     out_lengths: SizeMutSlice,
@@ -297,7 +299,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_state_get_keys_paged_result_decode(
 /// `json` describes readable caller memory; `out_blocks`, `out_changes` and `out` describe
 /// writable caller memory; `out_extent`, when not null and aligned, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_state_query_storage_at_result_decode(
+pub unsafe extern "C" fn bt_rpc_state_query_storage_at_result_decode(
     json: Slice,
     out_blocks: H256MutSlice,
     out_changes: StorageChangeMutSlice,
@@ -320,7 +322,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_state_query_storage_at_result_decod
 /// `json` describes readable caller memory; `out` and `out_lengths` describe writable caller
 /// memory; `out_proof`, when not null and aligned, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_state_get_read_proof_result_decode(
+pub unsafe extern "C" fn bt_rpc_state_get_read_proof_result_decode(
     json: Slice,
     output: MutSlice,
     out_lengths: SizeMutSlice,
@@ -335,11 +337,35 @@ const fn holds(extent: sequences::ByteSequenceExtent, bytes: usize, lengths: usi
     bytes >= extent.byte_count && lengths >= extent.count
 }
 
-/// [`bittensor_metal_rpc_chain_get_header_result_decode`] with `?`.
+/// Maps [`SequenceDecodeError`] to its C status.
+const fn sequence_status(failure: &SequenceDecodeError) -> Status {
+    match *failure {
+        SequenceDecodeError::MalformedJson(parse) => crate::rpc::result_status(parse),
+        SequenceDecodeError::OutputTooSmall { required: _ } => Status::OutputTooSmall,
+    }
+}
+
+/// Maps [`BlockDecodeError`] to its C status.
+const fn block_status(failure: &BlockDecodeError) -> Status {
+    match *failure {
+        BlockDecodeError::MalformedJson(parse) => crate::rpc::result_status(parse),
+        BlockDecodeError::OutputTooSmall { digest: _, extrinsics: _ } => Status::OutputTooSmall,
+    }
+}
+
+/// Maps [`StorageChangeDecodeError`] to its C status.
+const fn storage_change_status(failure: &StorageChangeDecodeError) -> Status {
+    match *failure {
+        StorageChangeDecodeError::MalformedJson(parse) => crate::rpc::result_status(parse),
+        StorageChangeDecodeError::OutputTooSmall { required: _ } => Status::OutputTooSmall,
+    }
+}
+
+/// [`bt_rpc_chain_get_header_result_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_chain_get_header_result_decode`].
+/// As [`bt_rpc_chain_get_header_result_decode`].
 unsafe fn header(
     json: Slice,
     out_digest_bytes: MutSlice,
@@ -353,41 +379,49 @@ unsafe fn header(
     // SAFETY: the caller lends `json` for the call.
     let text = unsafe { admission::input(json) }?;
     admission::admitted_elements(out_digest_lengths.ptr.cast_const(), out_digest_lengths.len)?;
-    let parsed = sequences::decode_chain_get_header_result(text, None, None);
-    let Some(value) = parsed.map_err(crate::rpc::result_status)? else {
-        // Zero the full struct representation, including padding bytes.
-        // SAFETY: the out-parameter is admitted and separated from the other buffers.
-        unsafe { result.as_ptr().write_bytes(0, 1) };
-        return Ok(());
+    let value = match sequences::decode_chain_get_header_result(text, &mut [], &mut []) {
+        Ok(None) => {
+            // Zero the full struct representation, including padding bytes.
+            // SAFETY: the out-parameter is admitted and separated from the other buffers.
+            unsafe { result.as_ptr().write_bytes(0, 1) };
+            return Ok(());
+        }
+        Ok(Some(value)) => value,
+        Err(SequenceDecodeError::OutputTooSmall { required }) => {
+            if !holds(required, out_digest_bytes.len, out_digest_lengths.len) {
+                let offset = offset_of!(OptionalHeader, value.digest);
+                // SAFETY: the digest extent lies inside the admitted out-parameter, which is
+                // separated from the other buffers.
+                let field = unsafe { member(result, offset) };
+                // SAFETY: as above.
+                unsafe { admission::put(field, ByteSequenceExtent::from(required)) };
+                return Err(Status::OutputTooSmall);
+            }
+            // SAFETY: the caller lends the outputs exclusively, separated from the input, and
+            // both fit the measured extent.
+            let digests = unsafe {
+                admission::output_zeroed(out_digest_bytes, required.byte_count, separated)
+            }?;
+            // SAFETY: as above; zero is a valid `usize`.
+            let lengths = unsafe {
+                admission::zeroed_mut_slice(
+                    out_digest_lengths.ptr,
+                    out_digest_lengths.len,
+                    required.count,
+                    separated,
+                )
+            }?;
+            let Some(value) = sequences::decode_chain_get_header_result(text, digests, lengths)
+                .map_err(|failure| sequence_status(&failure))?
+            else {
+                return Err(Status::RpcResultMalformed);
+            };
+            value
+        }
+        Err(SequenceDecodeError::MalformedJson(parse)) => {
+            return Err(crate::rpc::result_status(parse));
+        }
     };
-    if !holds(value.digest, out_digest_bytes.len, out_digest_lengths.len) {
-        let offset = offset_of!(OptionalHeader, value.digest);
-        // SAFETY: the digest extent lies inside the admitted out-parameter, which is separated
-        // from the other buffers.
-        let field = unsafe { member(result, offset) };
-        // SAFETY: as above.
-        unsafe { admission::put(field, ByteSequenceExtent::from(value.digest)) };
-        return Err(Status::OutputTooSmall);
-    }
-    if value.digest.count != 0 {
-        // SAFETY: the caller lends the outputs exclusively, separated from the input, and both
-        // fit the measured extent.
-        let digests = unsafe {
-            admission::output_zeroed(out_digest_bytes, value.digest.byte_count, separated)
-        }?;
-        // SAFETY: as above; zero is a valid `usize`.
-        let lengths = unsafe {
-            admission::zeroed_mut_slice(
-                out_digest_lengths.ptr,
-                out_digest_lengths.len,
-                value.digest.count,
-                separated,
-            )
-        }?;
-        let _: Option<sequences::Header> =
-            sequences::decode_chain_get_header_result(text, Some(digests), Some(lengths))
-                .map_err(crate::rpc::result_status)?;
-    }
     // SAFETY: the out-parameter is admitted and separated from the other buffers.
     unsafe {
         admission::put(
@@ -408,11 +442,11 @@ const unsafe fn member<T, F>(base: NonNull<T>, offset: usize) -> NonNull<F> {
     unsafe { base.byte_add(offset) }.cast()
 }
 
-/// [`bittensor_metal_rpc_chain_get_block_result_decode`] with `?`.
+/// [`bt_rpc_chain_get_block_result_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_chain_get_block_result_decode`].
+/// As [`bt_rpc_chain_get_block_result_decode`].
 unsafe fn block(
     json: Slice,
     outputs: &BlockOutputs,
@@ -440,33 +474,41 @@ unsafe fn block(
         out_extrinsic_lengths.ptr.cast_const(),
         out_extrinsic_lengths.len,
     )?;
-    let parsed = sequences::decode_chain_get_block_result(text, None, None, None, None);
-    let Some(value) = parsed.map_err(crate::rpc::result_status)? else {
-        // Zero the full struct representation, including padding bytes.
-        // SAFETY: the out-parameter is admitted and separated from the other buffers.
-        unsafe { result.as_ptr().write_bytes(0, 1) };
-        return Ok(());
-    };
-    if !holds(value.header.digest, out_digest_bytes.len, out_digest_lengths.len)
-        || !holds(value.extrinsics, out_extrinsic_bytes.len, out_extrinsic_lengths.len)
-    {
-        let digest_offset = offset_of!(OptionalBlock, value.header.digest);
-        let extrinsics_offset = offset_of!(OptionalBlock, value.extrinsics);
-        // SAFETY: both extents lie inside the admitted out-parameter, which is separated from
-        // the other buffers.
-        let digest_field = unsafe { member(result, digest_offset) };
-        // SAFETY: as above.
-        let extrinsics_field = unsafe { member(result, extrinsics_offset) };
-        // SAFETY: as above.
-        unsafe { admission::put(digest_field, ByteSequenceExtent::from(value.header.digest)) };
-        // SAFETY: as above.
-        unsafe { admission::put(extrinsics_field, ByteSequenceExtent::from(value.extrinsics)) };
-        return Err(Status::OutputTooSmall);
-    }
-    if value.header.digest.count != 0 || value.extrinsics.count != 0 {
-        // SAFETY: the caller lends the outputs exclusively, separated from every other buffer.
-        unsafe { write_block(text, &value, outputs, separated) }?;
-    }
+    let value =
+        match sequences::decode_chain_get_block_result(text, &mut [], &mut [], &mut [], &mut []) {
+            Ok(None) => {
+                // Zero the full struct representation, including padding bytes.
+                // SAFETY: the out-parameter is admitted and separated from the other buffers.
+                unsafe { result.as_ptr().write_bytes(0, 1) };
+                return Ok(());
+            }
+            Ok(Some(value)) => value,
+            Err(BlockDecodeError::OutputTooSmall { digest, extrinsics }) => {
+                if !holds(digest, out_digest_bytes.len, out_digest_lengths.len)
+                    || !holds(extrinsics, out_extrinsic_bytes.len, out_extrinsic_lengths.len)
+                {
+                    let digest_offset = offset_of!(OptionalBlock, value.header.digest);
+                    let extrinsics_offset = offset_of!(OptionalBlock, value.extrinsics);
+                    // SAFETY: both extents lie inside the admitted out-parameter, which is separated
+                    // from the other buffers.
+                    let digest_field = unsafe { member(result, digest_offset) };
+                    // SAFETY: as above.
+                    let extrinsics_field = unsafe { member(result, extrinsics_offset) };
+                    // SAFETY: as above.
+                    unsafe { admission::put(digest_field, ByteSequenceExtent::from(digest)) };
+                    // SAFETY: as above.
+                    unsafe {
+                        admission::put(extrinsics_field, ByteSequenceExtent::from(extrinsics))
+                    };
+                    return Err(Status::OutputTooSmall);
+                }
+                // SAFETY: the caller lends the outputs exclusively, separated from every other buffer.
+                unsafe { write_block(text, digest, extrinsics, outputs, separated) }?
+            }
+            Err(BlockDecodeError::MalformedJson(parse)) => {
+                return Err(crate::rpc::result_status(parse));
+            }
+        };
     let complete = Block {
         header: Header::from(value.header),
         extrinsics: ByteSequenceExtent::from(value.extrinsics),
@@ -484,52 +526,55 @@ unsafe fn block(
 /// `separated`.
 unsafe fn write_block(
     text: &[u8],
-    value: &sequences::Block,
+    digest: sequences::ByteSequenceExtent,
+    extrinsics_extent: sequences::ByteSequenceExtent,
     outputs: &BlockOutputs,
     separated: Separated,
-) -> Result<(), Status> {
+) -> Result<sequences::Block, Status> {
     // SAFETY: the caller lends the outputs exclusively, separated from every other buffer.
-    let digests = unsafe {
-        admission::output_zeroed(outputs.digest_bytes, value.header.digest.byte_count, separated)
-    }?;
+    let digests =
+        unsafe { admission::output_zeroed(outputs.digest_bytes, digest.byte_count, separated) }?;
     // SAFETY: as above; zero is a valid `usize`.
     let digest_lengths = unsafe {
         admission::zeroed_mut_slice(
             outputs.digest_lengths.ptr,
             outputs.digest_lengths.len,
-            value.header.digest.count,
+            digest.count,
             separated,
         )
     }?;
     // SAFETY: as above.
     let extrinsics = unsafe {
-        admission::output_zeroed(outputs.extrinsic_bytes, value.extrinsics.byte_count, separated)
+        admission::output_zeroed(outputs.extrinsic_bytes, extrinsics_extent.byte_count, separated)
     }?;
     // SAFETY: as above; zero is a valid `usize`.
     let extrinsic_lengths = unsafe {
         admission::zeroed_mut_slice(
             outputs.extrinsic_lengths.ptr,
             outputs.extrinsic_lengths.len,
-            value.extrinsics.count,
+            extrinsics_extent.count,
             separated,
         )
     }?;
-    let _: Option<sequences::Block> = sequences::decode_chain_get_block_result(
+    let Some(decoded) = sequences::decode_chain_get_block_result(
         text,
-        Some(digests),
-        Some(digest_lengths),
-        Some(extrinsics),
-        Some(extrinsic_lengths),
+        digests,
+        digest_lengths,
+        extrinsics,
+        extrinsic_lengths,
     )
-    .map_err(crate::rpc::result_status)?;
-    Ok(())
+    .map_err(|failure| block_status(&failure))?
+    else {
+        return Err(Status::RpcResultMalformed);
+    };
+    Ok(decoded)
 }
 
-/// [`bittensor_metal_rpc_state_get_keys_paged_result_decode`] with `?`.
+/// [`bt_rpc_state_get_keys_paged_result_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_state_get_keys_paged_result_decode`].
+/// As [`bt_rpc_state_get_keys_paged_result_decode`].
 unsafe fn keys_paged(
     json: Slice,
     output: MutSlice,
@@ -542,34 +587,43 @@ unsafe fn keys_paged(
     // SAFETY: the caller lends `json` for the call.
     let text = unsafe { admission::input(json) }?;
     admission::admitted_elements(out_lengths.ptr.cast_const(), out_lengths.len)?;
-    let keys = sequences::decode_state_get_keys_paged_result(text, None, None)
-        .map_err(crate::rpc::result_status)?;
-    if !holds(keys, output.len, out_lengths.len) {
-        // SAFETY: the out-parameter is admitted and separated from the other buffers.
-        unsafe { admission::put(extent, ByteSequenceExtent::from(keys)) };
-        return Err(Status::OutputTooSmall);
-    }
-    if keys.count != 0 {
-        // SAFETY: the caller lends the outputs exclusively, separated from the input.
-        let bytes = unsafe { admission::output_zeroed(output, keys.byte_count, separated) }?;
-        // SAFETY: as above; zero is a valid `usize`.
-        let lengths = unsafe {
-            admission::zeroed_mut_slice(out_lengths.ptr, out_lengths.len, keys.count, separated)
-        }?;
-        let _: sequences::ByteSequenceExtent =
-            sequences::decode_state_get_keys_paged_result(text, Some(bytes), Some(lengths))
-                .map_err(crate::rpc::result_status)?;
-    }
+    let keys = match sequences::decode_state_get_keys_paged_result(text, &mut [], &mut []) {
+        Ok(keys) => keys,
+        Err(SequenceDecodeError::OutputTooSmall { required }) => {
+            if !holds(required, output.len, out_lengths.len) {
+                // SAFETY: the out-parameter is admitted and separated from the other buffers.
+                unsafe { admission::put(extent, ByteSequenceExtent::from(required)) };
+                return Err(Status::OutputTooSmall);
+            }
+            // SAFETY: the caller lends the outputs exclusively, separated from the input.
+            let bytes =
+                unsafe { admission::output_zeroed(output, required.byte_count, separated) }?;
+            // SAFETY: as above; zero is a valid `usize`.
+            let lengths = unsafe {
+                admission::zeroed_mut_slice(
+                    out_lengths.ptr,
+                    out_lengths.len,
+                    required.count,
+                    separated,
+                )
+            }?;
+            sequences::decode_state_get_keys_paged_result(text, bytes, lengths)
+                .map_err(|failure| sequence_status(&failure))?
+        }
+        Err(SequenceDecodeError::MalformedJson(parse)) => {
+            return Err(crate::rpc::result_status(parse));
+        }
+    };
     // SAFETY: the out-parameter is admitted and separated from the other buffers.
     unsafe { admission::put(extent, ByteSequenceExtent::from(keys)) };
     Ok(())
 }
 
-/// [`bittensor_metal_rpc_state_query_storage_at_result_decode`] with `?`.
+/// [`bt_rpc_state_query_storage_at_result_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_state_query_storage_at_result_decode`].
+/// As [`bt_rpc_state_query_storage_at_result_decode`].
 unsafe fn query_storage_at(
     json: Slice,
     out_blocks: H256MutSlice,
@@ -585,54 +639,65 @@ unsafe fn query_storage_at(
     let text = unsafe { admission::input(json) }?;
     admission::admitted_elements(out_blocks.ptr.cast_const(), out_blocks.len)?;
     admission::admitted_elements(out_changes.ptr.cast_const(), out_changes.len)?;
-    let counts =
-        sequences::decode_state_query_storage_at_result::<LentChanges<'_>>(text, None, None, None)
-            .map_err(crate::rpc::result_status)?;
+    let mut empty_changes =
+        LentChanges { start: NonNull::dangling().as_ptr(), len: 0, call: PhantomData };
+    let counts = match sequences::decode_state_query_storage_at_result(
+        text,
+        &mut [],
+        &mut empty_changes,
+        &mut [],
+    ) {
+        Ok(counts) => counts,
+        Err(StorageChangeDecodeError::OutputTooSmall { required }) => {
+            let value = StorageChangeExtent {
+                block_count: required.block_count,
+                change_count: required.change_count,
+                byte_count: required.byte_count,
+            };
+            let fits = out_blocks.len >= value.block_count
+                && out_changes.len >= value.change_count
+                && output.len >= value.byte_count;
+            if !fits {
+                // SAFETY: the out-parameter is admitted and separated from the other buffers.
+                unsafe { admission::put(extent, value) };
+                return Err(Status::OutputTooSmall);
+            }
+            // SAFETY: `H256` has alignment 1 and the same layout as `[u8; HASH_BYTES]`; zero is
+            // valid.
+            let blocks = unsafe {
+                admission::zeroed_mut_slice(
+                    out_blocks.ptr.cast::<[u8; results::HASH_BYTES]>(),
+                    out_blocks.len,
+                    value.block_count,
+                    separated,
+                )
+            }?;
+            let mut changes =
+                LentChanges { start: out_changes.ptr, len: value.change_count, call: PhantomData };
+            // SAFETY: the caller lends `out` exclusively, separated from the input.
+            let bytes = unsafe { admission::output_zeroed(output, value.byte_count, separated) }?;
+            sequences::decode_state_query_storage_at_result(text, blocks, &mut changes, bytes)
+                .map_err(|failure| storage_change_status(&failure))?
+        }
+        Err(StorageChangeDecodeError::MalformedJson(parse)) => {
+            return Err(crate::rpc::result_status(parse));
+        }
+    };
     let value = StorageChangeExtent {
         block_count: counts.block_count,
         change_count: counts.change_count,
         byte_count: counts.byte_count,
     };
-    let fits = out_blocks.len >= value.block_count
-        && out_changes.len >= value.change_count
-        && output.len >= value.byte_count;
-    if !fits {
-        // SAFETY: the out-parameter is admitted and separated from the other buffers.
-        unsafe { admission::put(extent, value) };
-        return Err(Status::OutputTooSmall);
-    }
-    if value.block_count != 0 || value.change_count != 0 || value.byte_count != 0 {
-        // SAFETY: `H256` has alignment 1 and the same layout as `[u8; HASH_BYTES]`; zero is valid.
-        let blocks = unsafe {
-            admission::zeroed_mut_slice(
-                out_blocks.ptr.cast::<[u8; results::HASH_BYTES]>(),
-                out_blocks.len,
-                value.block_count,
-                separated,
-            )
-        }?;
-        let mut changes =
-            LentChanges { start: out_changes.ptr, len: value.change_count, call: PhantomData };
-        // SAFETY: the caller lends `out` exclusively, separated from the input.
-        let bytes = unsafe { admission::output_zeroed(output, value.byte_count, separated) }?;
-        let _: sequences::StorageChangeExtent = sequences::decode_state_query_storage_at_result(
-            text,
-            Some(blocks),
-            Some(&mut changes),
-            Some(bytes),
-        )
-        .map_err(crate::rpc::result_status)?;
-    }
     // SAFETY: the out-parameter is admitted and separated from the other buffers.
     unsafe { admission::put(extent, value) };
     Ok(())
 }
 
-/// [`bittensor_metal_rpc_state_get_read_proof_result_decode`] with `?`.
+/// [`bt_rpc_state_get_read_proof_result_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_state_get_read_proof_result_decode`].
+/// As [`bt_rpc_state_get_read_proof_result_decode`].
 unsafe fn read_proof(
     json: Slice,
     output: MutSlice,
@@ -645,32 +710,36 @@ unsafe fn read_proof(
     // SAFETY: the caller lends `json` for the call.
     let text = unsafe { admission::input(json) }?;
     admission::admitted_elements(out_lengths.ptr.cast_const(), out_lengths.len)?;
-    let value = sequences::decode_state_get_read_proof_result(text, None, None)
-        .map_err(crate::rpc::result_status)?;
-    if !holds(value.proof, output.len, out_lengths.len) {
-        // SAFETY: the proof extent lies inside the admitted out-parameter, which is separated
-        // from the other buffers.
-        let field = unsafe { member(proof, offset_of!(ReadProof, proof)) };
-        // SAFETY: as above.
-        unsafe { admission::put(field, ByteSequenceExtent::from(value.proof)) };
-        return Err(Status::OutputTooSmall);
-    }
-    if value.proof.count != 0 {
-        // SAFETY: the caller lends the outputs exclusively, separated from the input.
-        let bytes = unsafe { admission::output_zeroed(output, value.proof.byte_count, separated) }?;
-        // SAFETY: as above; zero is a valid `usize`.
-        let lengths = unsafe {
-            admission::zeroed_mut_slice(
-                out_lengths.ptr,
-                out_lengths.len,
-                value.proof.count,
-                separated,
-            )
-        }?;
-        let _: sequences::ReadProof =
-            sequences::decode_state_get_read_proof_result(text, Some(bytes), Some(lengths))
-                .map_err(crate::rpc::result_status)?;
-    }
+    let value = match sequences::decode_state_get_read_proof_result(text, &mut [], &mut []) {
+        Ok(value) => value,
+        Err(SequenceDecodeError::OutputTooSmall { required }) => {
+            if !holds(required, output.len, out_lengths.len) {
+                // SAFETY: the proof extent lies inside the admitted out-parameter, which is
+                // separated from the other buffers.
+                let field = unsafe { member(proof, offset_of!(ReadProof, proof)) };
+                // SAFETY: as above.
+                unsafe { admission::put(field, ByteSequenceExtent::from(required)) };
+                return Err(Status::OutputTooSmall);
+            }
+            // SAFETY: the caller lends the outputs exclusively, separated from the input.
+            let bytes =
+                unsafe { admission::output_zeroed(output, required.byte_count, separated) }?;
+            // SAFETY: as above; zero is a valid `usize`.
+            let lengths = unsafe {
+                admission::zeroed_mut_slice(
+                    out_lengths.ptr,
+                    out_lengths.len,
+                    required.count,
+                    separated,
+                )
+            }?;
+            sequences::decode_state_get_read_proof_result(text, bytes, lengths)
+                .map_err(|failure| sequence_status(&failure))?
+        }
+        Err(SequenceDecodeError::MalformedJson(parse)) => {
+            return Err(crate::rpc::result_status(parse));
+        }
+    };
     let complete =
         ReadProof { at: H256 { bytes: value.at }, proof: ByteSequenceExtent::from(value.proof) };
     // SAFETY: the out-parameter is admitted and separated from the other buffers.

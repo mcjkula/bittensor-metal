@@ -4,7 +4,7 @@
 
 use core::ptr::NonNull;
 
-use subtensor::evm_aliases::{self, AliasError};
+use bittensor_subtensor::evm_aliases::{self, AliasError};
 
 use crate::admission;
 use crate::crypto::account_ids::AccountId32;
@@ -21,14 +21,14 @@ pub const EVM_BINDING_LEGACY: u8 = 0;
 /// Binding kind for a present `HashedAccounts::EvmAliases` entry (permanently bound native owner).
 pub const EVM_BINDING_BOUND: u8 = 1;
 
-/// Resolved `HashedAccounts::EvmAliases` binding (`BittensorMetalSubtensorEvmAccountBinding`).
+/// Resolved `HashedAccounts::EvmAliases` binding (`BtSubtensorEvmAccountBinding`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct EvmAccountBinding {
     /// Active 32-byte native `AccountId32`.
     pub account_id: AccountId32,
-    /// `BITTENSOR_METAL_SUBTENSOR_EVM_BINDING_LEGACY` (`0`) or
-    /// `BITTENSOR_METAL_SUBTENSOR_EVM_BINDING_BOUND` (`1`).
+    /// `BT_SUBTENSOR_EVM_BINDING_LEGACY` (`0`) or
+    /// `BT_SUBTENSOR_EVM_BINDING_BOUND` (`1`).
     pub kind: u8,
 }
 
@@ -44,7 +44,7 @@ const _: () = assert!(
 ///
 /// `address`, when not null, is readable; `output_key`, when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_evm_alias_storage_key(
+pub unsafe extern "C" fn bt_subtensor_evm_alias_storage_key(
     address: Option<NonNull<H160>>,
     output_key: Option<NonNull<[u8; evm_aliases::STORAGE_KEY_BYTES]>>,
 ) -> Status {
@@ -60,7 +60,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_evm_alias_storage_key(
 /// `state_root` and `address`, when not null, are readable; `proof_nodes` and every node lend
 /// readable bytes; `output_binding`, when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_evm_alias_verify_binding(
+pub unsafe extern "C" fn bt_subtensor_evm_alias_verify_binding(
     state_root: Option<NonNull<H256>>,
     address: Option<NonNull<H160>>,
     proof_nodes: SliceSlice,
@@ -79,11 +79,11 @@ const fn alias_status(failure: AliasError) -> Status {
     }
 }
 
-/// [`bittensor_metal_subtensor_evm_alias_storage_key`] with `?`.
+/// [`bt_subtensor_evm_alias_storage_key`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_evm_alias_storage_key`].
+/// As [`bt_subtensor_evm_alias_storage_key`].
 unsafe fn storage_key(
     address: Option<NonNull<H160>>,
     output_key: Option<NonNull<[u8; evm_aliases::STORAGE_KEY_BYTES]>>,
@@ -100,11 +100,11 @@ unsafe fn storage_key(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_evm_alias_verify_binding`] with `?`.
+/// [`bt_subtensor_evm_alias_verify_binding`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_evm_alias_verify_binding`].
+/// As [`bt_subtensor_evm_alias_verify_binding`].
 unsafe fn verify_binding(
     state_root: Option<NonNull<H256>>,
     address: Option<NonNull<H160>>,
@@ -153,8 +153,8 @@ mod tests {
     use alloc::vec::Vec;
     use core::mem;
 
-    use metadata::trie::node;
-    use scale::compact;
+    use bittensor_metadata::trie::node;
+    use bittensor_scale::compact;
 
     use super::*;
     use crate::slice::Slice;
@@ -167,7 +167,7 @@ mod tests {
         let mut key_uninit = mem::MaybeUninit::<[u8; 68]>::uninit();
         // SAFETY: buffers are distinct.
         let key_status = unsafe {
-            bittensor_metal_subtensor_evm_alias_storage_key(
+            bt_subtensor_evm_alias_storage_key(
                 Some(NonNull::from(&address)),
                 NonNull::new(key_uninit.as_mut_ptr()),
             )
@@ -191,7 +191,7 @@ mod tests {
         let mut binding_uninit = mem::MaybeUninit::<EvmAccountBinding>::uninit();
         // SAFETY: buffers are distinct.
         let bound_status = unsafe {
-            bittensor_metal_subtensor_evm_alias_verify_binding(
+            bt_subtensor_evm_alias_verify_binding(
                 Some(NonNull::from(&root)),
                 Some(NonNull::from(&address)),
                 proof,
@@ -212,7 +212,7 @@ mod tests {
         let mut legacy = EvmAccountBinding { account_id: AccountId32 { bytes: [0; 32] }, kind: 9 };
         // SAFETY: buffers are distinct.
         let legacy_status = unsafe {
-            bittensor_metal_subtensor_evm_alias_verify_binding(
+            bt_subtensor_evm_alias_verify_binding(
                 Some(NonNull::from(&empty_root)),
                 Some(NonNull::from(&address)),
                 empty_proof,

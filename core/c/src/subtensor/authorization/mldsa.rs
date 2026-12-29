@@ -4,13 +4,13 @@
 
 use core::ptr::NonNull;
 
-use crypto::mldsa::{KeyDecodeError, SigningKey};
-use subtensor::authorization::DerivedSeed;
-use subtensor::authorization::mldsa::{
+use bittensor_crypto::mldsa::{KeyDecodeError, SigningKey};
+use bittensor_subtensor::authorization::DerivedSeed;
+use bittensor_subtensor::authorization::mldsa::{
     self, DeriveError, MlDsaProfile, ParseError, SignError, SignRequest, SignerAddressRef,
     VerifyError,
 };
-use subtensor::authorization::pq_descriptor::PqDescriptor;
+use bittensor_subtensor::authorization::pq_descriptor::PqDescriptor;
 use zeroize::Zeroize as _;
 
 use crate::admission;
@@ -31,7 +31,7 @@ use crate::subtensor::authorization::{
 ///
 /// `public_key`, when not null, is readable; `output_commitment`, when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_mldsa65_commitment(
+pub unsafe extern "C" fn bt_subtensor_mldsa65_commitment(
     public_key: Option<NonNull<MlDsa65PublicKey>>,
     output_commitment: Option<NonNull<PqCommitment>>,
 ) -> Status {
@@ -47,7 +47,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_mldsa65_commitment(
 /// `initial_commitment`, when not null, is readable; `output_account_id`, when not null, is
 /// writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_mldsa65_account_id(
+pub unsafe extern "C" fn bt_subtensor_mldsa65_account_id(
     profile: u8,
     initial_commitment: Option<NonNull<PqCommitment>>,
     output_account_id: Option<NonNull<AccountId32>>,
@@ -62,7 +62,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_mldsa65_account_id(
 ///
 /// `master`, when not null, is readable; `output_seed`, when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_mldsa65_derive_seed(
+pub unsafe extern "C" fn bt_subtensor_mldsa65_derive_seed(
     master: Option<NonNull<SubtensorMasterSeed>>,
     profile: u8,
     role: u8,
@@ -74,14 +74,14 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_mldsa65_derive_seed(
 }
 
 /// Signs an ML-DSA-65 authorization proof into `output_signer_address` (`5,367` bytes), using
-/// `scratch` (`bittensor_metal_crypto_mldsa65_sign_scratch_len()`), which is wiped.
+/// `scratch` (`bt_crypto_mldsa65_sign_scratch_len()`), which is wiped.
 ///
 /// # Safety
 ///
 /// Every pointer, when not null (and aligned for `request`), is valid for its role and separated
 /// from writable buffers.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_mldsa65_sign(
+pub unsafe extern "C" fn bt_subtensor_mldsa65_sign(
     secret_key: Option<NonNull<MlDsa65SecretKey>>,
     public_key: Option<NonNull<MlDsa65PublicKey>>,
     request: Option<NonNull<PqSignRequest>>,
@@ -96,7 +96,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_mldsa65_sign(
 }
 
 /// Verifies a 5,367-byte ML-DSA-65 `*signer_address` over `*transaction` using `scratch`
-/// (`bittensor_metal_crypto_mldsa65_verify_scratch_len()`).
+/// (`bt_crypto_mldsa65_verify_scratch_len()`).
 ///
 /// Pass a null `authority` for stateless fixed profile `5` verification, or a non-null
 /// `*authority` for stateful authorization verification.
@@ -106,7 +106,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_mldsa65_sign(
 /// Every pointer, when not null (and aligned for `transaction` and `authority`), is valid for its
 /// role and separated from `scratch`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_mldsa65_verify(
+pub unsafe extern "C" fn bt_subtensor_mldsa65_verify(
     signer_address: Option<NonNull<MlDsa65SignerAddress>>,
     transaction: Option<NonNull<RuntimeTransaction>>,
     authority: Option<NonNull<PqAuthority>>,
@@ -147,11 +147,13 @@ const fn sign_status(failure: SignError) -> Status {
         | SignError::InvalidNextCommitment
         | SignError::InvalidStatelessAuthority
         | SignError::PayloadTooLarge
-        | SignError::Sign(crypto::mldsa::SignError::ContextTooLong) => Status::InvalidArgument,
+        | SignError::Sign(bittensor_crypto::mldsa::SignError::ContextTooLong) => {
+            Status::InvalidArgument
+        }
         SignError::PublicKeyMismatch
         | SignError::Sign(
-            crypto::mldsa::SignError::InvalidSecretKey
-            | crypto::mldsa::SignError::RejectionLimitExceeded,
+            bittensor_crypto::mldsa::SignError::InvalidSecretKey
+            | bittensor_crypto::mldsa::SignError::RejectionLimitExceeded,
         ) => Status::CryptoMalformed,
     }
 }
@@ -166,11 +168,11 @@ const fn derive_status(failure: DeriveError) -> Status {
     }
 }
 
-/// [`bittensor_metal_subtensor_mldsa65_commitment`] with `?`.
+/// [`bt_subtensor_mldsa65_commitment`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_mldsa65_commitment`].
+/// As [`bt_subtensor_mldsa65_commitment`].
 unsafe fn commitment(
     public_key: Option<NonNull<MlDsa65PublicKey>>,
     output_commitment: Option<NonNull<PqCommitment>>,
@@ -187,11 +189,11 @@ unsafe fn commitment(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_mldsa65_account_id`] with `?`.
+/// [`bt_subtensor_mldsa65_account_id`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_mldsa65_account_id`].
+/// As [`bt_subtensor_mldsa65_account_id`].
 unsafe fn account_id(
     profile: u8,
     initial_commitment: Option<NonNull<PqCommitment>>,
@@ -212,11 +214,11 @@ unsafe fn account_id(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_mldsa65_derive_seed`] with `?`.
+/// [`bt_subtensor_mldsa65_derive_seed`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_mldsa65_derive_seed`].
+/// As [`bt_subtensor_mldsa65_derive_seed`].
 unsafe fn derive_seed(
     master: Option<NonNull<SubtensorMasterSeed>>,
     profile: u8,
@@ -238,11 +240,11 @@ unsafe fn derive_seed(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_mldsa65_sign`] with `?`.
+/// [`bt_subtensor_mldsa65_sign`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_mldsa65_sign`].
+/// As [`bt_subtensor_mldsa65_sign`].
 unsafe fn sign(
     secret_key: Option<NonNull<MlDsa65SecretKey>>,
     public_key: Option<NonNull<MlDsa65PublicKey>>,
@@ -307,11 +309,11 @@ unsafe fn sign(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_mldsa65_verify`] with `?`.
+/// [`bt_subtensor_mldsa65_verify`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_mldsa65_verify`].
+/// As [`bt_subtensor_mldsa65_verify`].
 unsafe fn verify(
     signer_address: Option<NonNull<MlDsa65SignerAddress>>,
     transaction: Option<NonNull<RuntimeTransaction>>,

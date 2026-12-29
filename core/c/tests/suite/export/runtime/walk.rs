@@ -1,12 +1,12 @@
-//! The null and overlap cases of the exports in `c::runtime::walk`.
+//! The null and overlap cases of the exports in `bittensor_c::runtime::walk`.
 
-use c::runtime::walk::{self, ExtrinsicCursor, ExtrinsicPart};
-use c::status::Status;
+use bittensor_c::runtime::walk::{self, ExtrinsicCursor, ExtrinsicPart};
+use bittensor_c::status::Status;
 
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation, fixture};
 
-/// Calls `bittensor_metal_runtime_extrinsic_cursor_init` in `case` on a valid frame: the pinned
+/// Calls `bt_runtime_extrinsic_cursor_init` in `case` on a valid frame: the pinned
 /// metadata and the bare extrinsic of the proof vector's call.
 fn valid_runtime_extrinsic_cursor_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -19,7 +19,7 @@ fn valid_runtime_extrinsic_cursor_init(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            walk::bittensor_metal_runtime_extrinsic_cursor_init(
+            walk::bt_runtime_extrinsic_cursor_init(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -48,7 +48,7 @@ fn valid_runtime_extrinsic_cursor_init_cases() {
     );
 }
 
-/// Calls `bittensor_metal_runtime_extrinsic_cursor_next` in `case` on a valid frame: a cursor over
+/// Calls `bt_runtime_extrinsic_cursor_next` in `case` on a valid frame: a cursor over
 /// the bare extrinsic of the proof vector's call.
 fn valid_runtime_extrinsic_cursor_next(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -58,7 +58,7 @@ fn valid_runtime_extrinsic_cursor_next(case: Case) -> Observation {
     let encoded = frame.hold(&extrinsic);
     frame.initialized(|cursor| {
         // SAFETY: the frame holds the metadata and the extrinsic, and the cursor is its region.
-        unsafe { walk::bittensor_metal_runtime_extrinsic_cursor_init(metadata, encoded, cursor) }
+        unsafe { walk::bt_runtime_extrinsic_cursor_init(metadata, encoded, cursor) }
     });
     frame.outputs::<ExtrinsicPart>(1);
     frame.outputs::<u8>(1);
@@ -66,7 +66,7 @@ fn valid_runtime_extrinsic_cursor_next(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            walk::bittensor_metal_runtime_extrinsic_cursor_next(
+            walk::bt_runtime_extrinsic_cursor_next(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -99,7 +99,7 @@ fn valid_runtime_extrinsic_cursor_next_cases() {
     );
 }
 
-/// Calls `bittensor_metal_runtime_proof_extrinsic_cursor_init` in `case` on a valid frame: the
+/// Calls `bt_runtime_proof_extrinsic_cursor_init` in `case` on a valid frame: the
 /// proof transaction of the transaction vector and the bare extrinsic of its call.
 fn valid_runtime_proof_extrinsic_cursor_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -112,7 +112,7 @@ fn valid_runtime_proof_extrinsic_cursor_init(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            walk::bittensor_metal_runtime_proof_extrinsic_cursor_init(
+            walk::bt_runtime_proof_extrinsic_cursor_init(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),

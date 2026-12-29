@@ -4,12 +4,12 @@
 use core::fmt;
 use core::ptr::NonNull;
 
-use crypto::hash::sha2;
-use timelock::aes_gcm;
-use timelock::bls12_381::field::{self, InverseError};
-use timelock::bls12_381::group::{self, g2};
-use timelock::ibe::{self, CiphertextLenError, DecryptError, EncryptError};
-use timelock::quicknet::{self, RoundTimeError, VerifyError};
+use bittensor_crypto::hash::sha2;
+use bittensor_timelock::aes_gcm;
+use bittensor_timelock::bls12_381::field::{self, InverseError};
+use bittensor_timelock::bls12_381::group::{self, g2};
+use bittensor_timelock::ibe::{self, CiphertextLenError, DecryptError, EncryptError};
+use bittensor_timelock::quicknet::{self, RoundTimeError, VerifyError};
 
 use crate::admission;
 use crate::status::Status;
@@ -18,7 +18,7 @@ pub mod encryption;
 pub mod scratch;
 pub mod weights;
 
-/// A drand public key, a compressed G2 point (`BittensorMetalDrandPublicKey`).
+/// A drand public key, a compressed G2 point (`BtDrandPublicKey`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct DrandPublicKey {
@@ -26,7 +26,7 @@ pub struct DrandPublicKey {
     pub bytes: [u8; g2::COMPRESSED_BYTES],
 }
 
-/// A drand signature, a compressed G1 point (`BittensorMetalDrandSignature`).
+/// A drand signature, a compressed G1 point (`BtDrandSignature`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct DrandSignature {
@@ -34,7 +34,7 @@ pub struct DrandSignature {
     pub bytes: [u8; field::FP_BYTES],
 }
 
-/// The randomness of a drand pulse (`BittensorMetalDrandRandomness`).
+/// The randomness of a drand pulse (`BtDrandRandomness`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct DrandRandomness {
@@ -42,7 +42,7 @@ pub struct DrandRandomness {
     pub bytes: [u8; sha2::SHA256_DIGEST_BYTES],
 }
 
-/// One drand Quicknet pulse (`BittensorMetalDrandPulse`).
+/// One drand Quicknet pulse (`BtDrandPulse`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct DrandPulse {
@@ -56,7 +56,7 @@ pub struct DrandPulse {
     pub randomness: DrandRandomness,
 }
 
-/// The secrets of one timelock encryption (`BittensorMetalTimelockEncryptionEntropy`).
+/// The secrets of one timelock encryption (`BtTimelockEncryptionEntropy`).
 #[repr(C)]
 pub struct EncryptionEntropy {
     /// The `FullIdent` scalar, little-endian.
@@ -94,43 +94,43 @@ const _: () = assert!(
 
 /// Returns the timelock encryption scratch size in bytes.
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_timelock_scratch_len() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_timelock_scratch_len() -> usize {
     scratch::SCRATCH_BYTES
 }
 
 /// Returns the timelock encryption scratch alignment in bytes.
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_timelock_scratch_align() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_timelock_scratch_align() -> usize {
     scratch::SCRATCH_ALIGNMENT
 }
 
 /// Returns the timelock decryption scratch size in bytes.
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_timelock_decrypt_scratch_len() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_timelock_decrypt_scratch_len() -> usize {
     scratch::DECRYPT_SCRATCH_BYTES
 }
 
 /// Returns the timelock decryption scratch alignment in bytes.
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_timelock_decrypt_scratch_align() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_timelock_decrypt_scratch_align() -> usize {
     scratch::SCRATCH_ALIGNMENT
 }
 
 /// Returns the timelock pulse verification scratch size in bytes.
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_timelock_pulse_scratch_len() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_timelock_pulse_scratch_len() -> usize {
     scratch::PULSE_SCRATCH_BYTES
 }
 
 /// Returns the timelock pulse verification scratch alignment in bytes.
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_timelock_pulse_scratch_align() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_timelock_pulse_scratch_align() -> usize {
     scratch::SCRATCH_ALIGNMENT
 }
 
@@ -140,7 +140,7 @@ pub const extern "C" fn bittensor_metal_timelock_pulse_scratch_align() -> usize 
 ///
 /// `output_round`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_timelock_round_derive(
+pub unsafe extern "C" fn bt_timelock_round_derive(
     unix_seconds: u64,
     output_round: Option<NonNull<u64>>,
 ) -> Status {
@@ -148,11 +148,11 @@ pub unsafe extern "C" fn bittensor_metal_timelock_round_derive(
     Status::from_result(unsafe { round_derive(unix_seconds, output_round) })
 }
 
-/// [`bittensor_metal_timelock_round_derive`] with `?`.
+/// [`bt_timelock_round_derive`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_timelock_round_derive`].
+/// As [`bt_timelock_round_derive`].
 unsafe fn round_derive(
     unix_seconds: u64,
     output_round: Option<NonNull<u64>>,
@@ -169,7 +169,7 @@ unsafe fn round_derive(
 ///
 /// `out_unix_seconds`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_timelock_round_time_derive(
+pub unsafe extern "C" fn bt_timelock_round_time_derive(
     round: u64,
     out_unix_seconds: Option<NonNull<u64>>,
 ) -> Status {
@@ -177,11 +177,11 @@ pub unsafe extern "C" fn bittensor_metal_timelock_round_time_derive(
     Status::from_result(unsafe { round_time_derive(round, out_unix_seconds) })
 }
 
-/// [`bittensor_metal_timelock_round_time_derive`] with `?`.
+/// [`bt_timelock_round_time_derive`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_timelock_round_time_derive`].
+/// As [`bt_timelock_round_time_derive`].
 unsafe fn round_time_derive(
     round: u64,
     out_unix_seconds: Option<NonNull<u64>>,
@@ -202,7 +202,7 @@ unsafe fn round_time_derive(
 ///
 /// `out_required`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_timelock_ciphertext_size(
+pub unsafe extern "C" fn bt_timelock_ciphertext_size(
     plaintext_length: usize,
     out_required: Option<NonNull<usize>>,
 ) -> Status {
@@ -210,11 +210,11 @@ pub unsafe extern "C" fn bittensor_metal_timelock_ciphertext_size(
     Status::from_result(unsafe { ciphertext_size(plaintext_length, out_required) })
 }
 
-/// [`bittensor_metal_timelock_ciphertext_size`] with `?`.
+/// [`bt_timelock_ciphertext_size`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_timelock_ciphertext_size`].
+/// As [`bt_timelock_ciphertext_size`].
 unsafe fn ciphertext_size(
     plaintext_length: usize,
     out_required: Option<NonNull<usize>>,
@@ -298,53 +298,49 @@ mod tests {
     use alloc::{format, vec};
     use core::mem;
 
-    use timelock::bls12_381::group::DecodeError;
-    use timelock::ibe::CiphertextError;
-    use timelock::ibe::memory::{DecryptMemory as _, EncryptMemory as _};
+    use bittensor_timelock::bls12_381::group::DecodeError;
+    use bittensor_timelock::ibe::CiphertextError;
+    use bittensor_timelock::ibe::memory::{DecryptMemory as _, EncryptMemory as _};
 
     use super::*;
     use crate::slice::Scratch;
     use crate::timelock::scratch::{self, LentEncryptScratch, LentPhases};
 
-    /// The quicknet genesis time, `BITTENSOR_METAL_TIMELOCK_QUICKNET_GENESIS_TIME`.
+    /// The quicknet genesis time, `BT_TIMELOCK_QUICKNET_GENESIS_TIME`.
     const GENESIS: u64 = 1_692_803_367;
     const UNTOUCHED: u64 = 0xA5A5;
 
     fn round_of(unix_seconds: u64) -> (Status, u64) {
         let mut output = UNTOUCHED;
         // SAFETY: the output is valid for a write.
-        let status = unsafe {
-            bittensor_metal_timelock_round_derive(unix_seconds, Some(NonNull::from(&mut output)))
-        };
+        let status =
+            unsafe { bt_timelock_round_derive(unix_seconds, Some(NonNull::from(&mut output))) };
         (status, output)
     }
 
     fn time_of(round: u64) -> (Status, u64) {
         let mut output = UNTOUCHED;
         // SAFETY: the output is valid for a write.
-        let status = unsafe {
-            bittensor_metal_timelock_round_time_derive(round, Some(NonNull::from(&mut output)))
-        };
+        let status =
+            unsafe { bt_timelock_round_time_derive(round, Some(NonNull::from(&mut output))) };
         (status, output)
     }
 
     fn size_of_ciphertext(len: usize) -> (Status, usize) {
         let mut output = 0xA5A5_usize;
         // SAFETY: the output is valid for a write.
-        let status = unsafe {
-            bittensor_metal_timelock_ciphertext_size(len, Some(NonNull::from(&mut output)))
-        };
+        let status = unsafe { bt_timelock_ciphertext_size(len, Some(NonNull::from(&mut output))) };
         (status, output)
     }
 
     #[test]
     fn scratch_sizes_and_alignments_are_the_header_constants() {
-        assert_eq!(bittensor_metal_timelock_scratch_len(), scratch::SCRATCH_BYTES);
-        assert_eq!(bittensor_metal_timelock_decrypt_scratch_len(), scratch::DECRYPT_SCRATCH_BYTES);
-        assert_eq!(bittensor_metal_timelock_pulse_scratch_len(), scratch::PULSE_SCRATCH_BYTES);
-        assert_eq!(bittensor_metal_timelock_scratch_align(), scratch::SCRATCH_ALIGNMENT);
-        assert_eq!(bittensor_metal_timelock_decrypt_scratch_align(), scratch::SCRATCH_ALIGNMENT);
-        assert_eq!(bittensor_metal_timelock_pulse_scratch_align(), scratch::SCRATCH_ALIGNMENT);
+        assert_eq!(bt_timelock_scratch_len(), scratch::SCRATCH_BYTES);
+        assert_eq!(bt_timelock_decrypt_scratch_len(), scratch::DECRYPT_SCRATCH_BYTES);
+        assert_eq!(bt_timelock_pulse_scratch_len(), scratch::PULSE_SCRATCH_BYTES);
+        assert_eq!(bt_timelock_scratch_align(), scratch::SCRATCH_ALIGNMENT);
+        assert_eq!(bt_timelock_decrypt_scratch_align(), scratch::SCRATCH_ALIGNMENT);
+        assert_eq!(bt_timelock_pulse_scratch_align(), scratch::SCRATCH_ALIGNMENT);
     }
 
     #[test]
@@ -364,11 +360,11 @@ mod tests {
     #[test]
     fn rounds_reject_a_null_output() {
         // SAFETY: a null output is rejected before any write.
-        let round = unsafe { bittensor_metal_timelock_round_derive(GENESIS, None) };
+        let round = unsafe { bt_timelock_round_derive(GENESIS, None) };
         // SAFETY: as above.
-        let time = unsafe { bittensor_metal_timelock_round_time_derive(1, None) };
+        let time = unsafe { bt_timelock_round_time_derive(1, None) };
         // SAFETY: as above.
-        let size = unsafe { bittensor_metal_timelock_ciphertext_size(2, None) };
+        let size = unsafe { bt_timelock_ciphertext_size(2, None) };
         assert_eq!([round, time, size], [Status::InvalidArgument; 3]);
     }
 

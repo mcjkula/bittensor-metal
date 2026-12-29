@@ -1,11 +1,11 @@
-//! The null and overlap cases of the exports in `c::metadata::open`.
+//! The null and overlap cases of the exports in `bittensor_c::metadata::open`.
 
 use core::ptr::NonNull;
 
-use c::metadata::handle::{Metadata, ProofTransaction};
-use c::metadata::open;
-use c::slice::{MutSlice, Slice};
-use c::status::Status;
+use bittensor_c::metadata::handle::{Metadata, ProofTransaction};
+use bittensor_c::metadata::open;
+use bittensor_c::slice::{MutSlice, Slice};
+use bittensor_c::status::Status;
 use vectors::signing;
 use vectors::table::Row;
 
@@ -14,7 +14,7 @@ use crate::support::{self, Case, Observation, fixture};
 
 mod proof_value;
 
-/// Calls `bittensor_metal_metadata_init` in `case` on a valid frame: the pinned metadata and a
+/// Calls `bt_metadata_init` in `case` on a valid frame: the pinned metadata and a
 /// workspace of the size it takes.
 fn valid_metadata_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -27,7 +27,7 @@ fn valid_metadata_init(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            open::bittensor_metal_metadata_init(
+            open::bt_metadata_init(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -44,11 +44,11 @@ fn metadata_init_returns_ok_on_a_valid_frame() {
 
 #[test]
 fn metadata_init_cases() {
-    // SAFETY: `open::bittensor_metal_metadata_init` touches caller memory only through its arguments.
+    // SAFETY: `open::bt_metadata_init` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _) -> _>(
             "metadata_init",
-            open::bittensor_metal_metadata_init,
+            open::bt_metadata_init,
             &[1, 2, 3],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -73,7 +73,7 @@ fn metadata_init_returns_invalid_argument_for_a_null_out_metadata() {
     assert_eq!(valid_metadata_init(Case::Null(3)), support::untouched(Status::InvalidArgument));
 }
 
-/// Calls `bittensor_metal_metadata_proof_transaction_digest` in `case` on a valid frame: the proof
+/// Calls `bt_metadata_proof_transaction_digest` in `case` on a valid frame: the proof
 /// transaction of the transaction vector.
 fn valid_metadata_proof_transaction_digest(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -82,12 +82,7 @@ fn valid_metadata_proof_transaction_digest(case: Case) -> Observation {
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
-        unsafe {
-            open::bittensor_metal_metadata_proof_transaction_digest(
-                arguments.get(0),
-                arguments.get(1),
-            )
-        }
+        unsafe { open::bt_metadata_proof_transaction_digest(arguments.get(0), arguments.get(1)) }
     })
 }
 
@@ -109,7 +104,7 @@ fn valid_metadata_proof_transaction_digest_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_transaction_init` in `case` on a valid frame: the
+/// Calls `bt_metadata_proof_transaction_init` in `case` on a valid frame: the
 /// transaction vector and a workspace of the size it takes.
 fn valid_metadata_proof_transaction_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -124,7 +119,7 @@ fn valid_metadata_proof_transaction_init(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            open::bittensor_metal_metadata_proof_transaction_init(
+            open::bt_metadata_proof_transaction_init(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -144,11 +139,11 @@ fn metadata_proof_transaction_init_returns_ok_on_a_valid_frame() {
 
 #[test]
 fn metadata_proof_transaction_init_cases() {
-    // SAFETY: `open::bittensor_metal_metadata_proof_transaction_init` touches caller memory only through its arguments.
+    // SAFETY: `open::bt_metadata_proof_transaction_init` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _, _, _, _) -> _>(
             "metadata_proof_transaction_init",
-            open::bittensor_metal_metadata_proof_transaction_init,
+            open::bt_metadata_proof_transaction_init,
             &[4, 5, 6],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -188,7 +183,7 @@ fn metadata_proof_transaction_init_returns_invalid_argument_for_a_null_out_trans
     );
 }
 
-/// Calls `bittensor_metal_metadata_spec_version` in `case` on a valid frame: the pinned metadata.
+/// Calls `bt_metadata_spec_version` in `case` on a valid frame: the pinned metadata.
 fn valid_metadata_spec_version(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
     fixture::metadata(&mut frame);
@@ -196,7 +191,7 @@ fn valid_metadata_spec_version(case: Case) -> Observation {
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
-        unsafe { open::bittensor_metal_metadata_spec_version(arguments.get(0), arguments.get(1)) }
+        unsafe { open::bt_metadata_spec_version(arguments.get(0), arguments.get(1)) }
     })
 }
 
@@ -218,7 +213,7 @@ fn valid_metadata_spec_version_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_ss58_prefix` in `case` on a valid frame: the pinned metadata.
+/// Calls `bt_metadata_ss58_prefix` in `case` on a valid frame: the pinned metadata.
 fn valid_metadata_ss58_prefix(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
     fixture::metadata(&mut frame);
@@ -226,7 +221,7 @@ fn valid_metadata_ss58_prefix(case: Case) -> Observation {
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
-        unsafe { open::bittensor_metal_metadata_ss58_prefix(arguments.get(0), arguments.get(1)) }
+        unsafe { open::bt_metadata_ss58_prefix(arguments.get(0), arguments.get(1)) }
     })
 }
 
@@ -248,7 +243,7 @@ fn valid_metadata_ss58_prefix_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_transaction_version` in `case` on a valid frame: the pinned
+/// Calls `bt_metadata_transaction_version` in `case` on a valid frame: the pinned
 /// metadata.
 fn valid_metadata_transaction_version(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -257,9 +252,7 @@ fn valid_metadata_transaction_version(case: Case) -> Observation {
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
-        unsafe {
-            open::bittensor_metal_metadata_transaction_version(arguments.get(0), arguments.get(1))
-        }
+        unsafe { open::bt_metadata_transaction_version(arguments.get(0), arguments.get(1)) }
     })
 }
 
@@ -303,7 +296,7 @@ fn metadata_proof_transaction_init_rejects_swapped_rfc0078_mode_and_option_indic
         // SAFETY: all input slices point to live `Vec` storage and the out-pointers come from
         // live exclusive references.
         let measure_status = unsafe {
-            open::bittensor_metal_metadata_proof_transaction_init(
+            open::bt_metadata_proof_transaction_init(
                 Slice { ptr: proof.as_ptr(), len: proof.len() },
                 Slice { ptr: call.as_ptr(), len: call.len() },
                 Slice { ptr: extension.as_ptr(), len: extension.len() },
@@ -322,7 +315,7 @@ fn metadata_proof_transaction_init_rejects_swapped_rfc0078_mode_and_option_indic
         // SAFETY: `workspace_words` is 8-byte aligned and holds at least `needed` bytes; all
         // input slices and out-pointers come from live references.
         let status = unsafe {
-            open::bittensor_metal_metadata_proof_transaction_init(
+            open::bt_metadata_proof_transaction_init(
                 Slice { ptr: proof.as_ptr(), len: proof.len() },
                 Slice { ptr: call.as_ptr(), len: call.len() },
                 Slice { ptr: extension.as_ptr(), len: extension.len() },

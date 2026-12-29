@@ -1,13 +1,12 @@
-//! The null and overlap cases of `bittensor_metal_rpc_state_get_keys_paged_request_encode`.
+//! The null and overlap cases of `bt_rpc_state_get_keys_paged_request_encode`.
 
-use c::crypto::ecdsa::H256;
-use c::rpc::request;
-use c::status::Status;
+use bittensor_c::rpc::request;
+use bittensor_c::status::Status;
 
 use crate::support::valid::{self, Frame};
 use crate::support::{self, Case, Observation};
 
-/// Calls `bittensor_metal_rpc_state_get_keys_paged_request_encode` in `case` on a valid frame: a
+/// Calls `bt_rpc_state_get_keys_paged_request_encode` in `case` on a valid frame: a
 /// prefix, a start key and a block hash, with an output that holds the request without one of them.
 fn valid_rpc_state_get_keys_paged_request_encode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -15,7 +14,7 @@ fn valid_rpc_state_get_keys_paged_request_encode(case: Case) -> Observation {
     frame.scalar();
     let start_key = frame.hold(&[0x26, 0xAA, 1]);
     frame.value(start_key);
-    frame.value(H256 { bytes: [0x11; 32] });
+    frame.value(bittensor_c::crypto::ecdsa::H256 { bytes: [0x11; 32] });
     frame.scalar();
     frame.output(150);
     frame.outputs::<usize>(1);
@@ -23,7 +22,7 @@ fn valid_rpc_state_get_keys_paged_request_encode(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            request::bittensor_metal_rpc_state_get_keys_paged_request_encode(
+            request::bt_rpc_state_get_keys_paged_request_encode(
                 arguments.get(0),
                 4,
                 arguments.get(2),
@@ -46,11 +45,11 @@ fn rpc_state_get_keys_paged_request_encode_returns_output_too_small_on_a_valid_f
 
 #[test]
 fn rpc_state_get_keys_paged_request_encode_cases() {
-    // SAFETY: `request::bittensor_metal_rpc_state_get_keys_paged_request_encode` touches caller memory only through its arguments.
+    // SAFETY: `request::bt_rpc_state_get_keys_paged_request_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _, _, _, _) -> _>(
             "rpc_state_get_keys_paged_request_encode",
-            request::bittensor_metal_rpc_state_get_keys_paged_request_encode,
+            request::bt_rpc_state_get_keys_paged_request_encode,
             &[5, 6],
             &[
                 (Case::Null(0), Status::InvalidArgument),

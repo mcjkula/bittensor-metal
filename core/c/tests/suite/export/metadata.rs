@@ -1,4 +1,4 @@
-//! The null and overlap cases of the exports in `c::metadata`.
+//! The null and overlap cases of the exports in `bittensor_c::metadata`.
 
 mod encoder;
 mod generate;

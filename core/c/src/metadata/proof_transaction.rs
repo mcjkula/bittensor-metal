@@ -7,9 +7,9 @@
 use core::mem::offset_of;
 use core::ptr::{self, NonNull};
 
-use metadata::decode::QueryError;
-use metadata::registry::TypeId;
-use metadata::registry::path::Path;
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::registry::TypeId;
+use bittensor_metadata::registry::path::Path;
 
 use crate::admission;
 use crate::metadata::cursor::{
@@ -32,10 +32,10 @@ const ID_GAP: usize = if WIDE { 4 } else { 0 };
 /// Bytes after the version of an extrinsic metadata up to its alignment, kept zero.
 const VERSION_TAIL: usize = size_of::<usize>() - size_of::<u8>();
 
-/// `BITTENSOR_METAL_TRUE`.
+/// `BT_BOOL_TRUE`.
 const TRUE: u8 = 1;
 
-/// `BITTENSOR_METAL_FALSE`.
+/// `BT_BOOL_FALSE`.
 const FALSE: u8 = 0;
 
 /// The source byte of a value cursor over the call.
@@ -47,7 +47,7 @@ const EXTENSION_SOURCE: u8 = 1;
 /// The source byte of a value cursor over an implicit extension value.
 const IMPLICIT_SOURCE: u8 = 2;
 
-/// The header's `BittensorMetalMetadataProofTransactionExtrinsicMetadata`.
+/// The header's `BtMetadataProofTransactionExtrinsicMetadata`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct ProofTransactionExtrinsicMetadata {
@@ -70,10 +70,10 @@ pub struct ProofTransactionExtrinsicMetadata {
 const _: () = assert!(
     size_of::<ProofTransactionExtrinsicMetadata>() == if WIDE { 32 } else { 20 }
         && align_of::<ProofTransactionExtrinsicMetadata>() == align_of::<usize>(),
-    "BittensorMetalMetadataProofTransactionExtrinsicMetadata layout",
+    "BtMetadataProofTransactionExtrinsicMetadata layout",
 );
 
-/// The header's `BittensorMetalMetadataProofTransactionExtension`: one extension's identifier,
+/// The header's `BtMetadataProofTransactionExtension`: one extension's identifier,
 /// values and types.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
@@ -93,7 +93,7 @@ pub struct ProofTransactionExtension {
 const _: () = assert!(
     size_of::<ProofTransactionExtension>() == 3 * size_of::<Slice>() + 2 * size_of::<u32>()
         && align_of::<ProofTransactionExtension>() == align_of::<usize>(),
-    "BittensorMetalMetadataProofTransactionExtension layout",
+    "BtMetadataProofTransactionExtension layout",
 );
 
 /// Which part of a proof transaction a value cursor reads.
@@ -168,9 +168,9 @@ impl TransactionPart {
             return unsafe { admission::input(bound.call()) };
         }
         let part = if self.source == PartSource::Implicit {
-            metadata::proof::parts::ExtensionPart::Implicit
+            bittensor_metadata::proof::parts::ExtensionPart::Implicit
         } else {
-            metadata::proof::parts::ExtensionPart::Explicit
+            bittensor_metadata::proof::parts::ExtensionPart::Explicit
         };
         // SAFETY: the caller guarantees the proof transaction buffers stay as init left them.
         let Ok((_, bytes)) = unsafe { bound.extension_value_at(index, part) }? else {
@@ -215,10 +215,10 @@ impl ProofTransactionExtension {
 ///
 /// # Safety
 ///
-/// `transaction`, when not null, is a handle `bittensor_metal_metadata_proof_transaction_init`
+/// `transaction`, when not null, is a handle `bt_metadata_proof_transaction_init`
 /// wrote, whose buffers are unchanged; `out_spec_name`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_spec_name(
+pub unsafe extern "C" fn bt_metadata_proof_transaction_spec_name(
     transaction: Option<NonNull<ProofTransaction>>,
     out_spec_name: Option<NonNull<Slice>>,
 ) -> Status {
@@ -232,9 +232,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_spec_name(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_spec_name`].
+/// As [`bt_metadata_proof_transaction_spec_name`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_spec_version(
+pub unsafe extern "C" fn bt_metadata_proof_transaction_spec_version(
     transaction: Option<NonNull<ProofTransaction>>,
     out_spec_version: Option<NonNull<u32>>,
 ) -> Status {
@@ -249,9 +249,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_spec_version
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_spec_name`].
+/// As [`bt_metadata_proof_transaction_spec_name`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_base58_prefix(
+pub unsafe extern "C" fn bt_metadata_proof_transaction_base58_prefix(
     transaction: Option<NonNull<ProofTransaction>>,
     out_base58_prefix: Option<NonNull<u16>>,
 ) -> Status {
@@ -265,9 +265,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_base58_prefi
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_spec_name`].
+/// As [`bt_metadata_proof_transaction_spec_name`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_decimals(
+pub unsafe extern "C" fn bt_metadata_proof_transaction_decimals(
     transaction: Option<NonNull<ProofTransaction>>,
     out_decimals: Option<NonNull<u8>>,
 ) -> Status {
@@ -281,9 +281,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_decimals(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_spec_name`].
+/// As [`bt_metadata_proof_transaction_spec_name`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_token_symbol(
+pub unsafe extern "C" fn bt_metadata_proof_transaction_token_symbol(
     transaction: Option<NonNull<ProofTransaction>>,
     out_token_symbol: Option<NonNull<Slice>>,
 ) -> Status {
@@ -298,9 +298,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_token_symbol
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_spec_name`].
+/// As [`bt_metadata_proof_transaction_spec_name`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_extrinsic_metadata(
+pub unsafe extern "C" fn bt_metadata_proof_transaction_extrinsic_metadata(
     transaction: Option<NonNull<ProofTransaction>>,
     out_extrinsic_metadata: Option<NonNull<ProofTransactionExtrinsicMetadata>>,
 ) -> Status {
@@ -312,9 +312,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_extrinsic_me
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_spec_name`].
+/// As [`bt_metadata_proof_transaction_spec_name`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_call(
+pub unsafe extern "C" fn bt_metadata_proof_transaction_call(
     transaction: Option<NonNull<ProofTransaction>>,
     output_call: Option<NonNull<Slice>>,
 ) -> Status {
@@ -326,9 +326,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_call(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_spec_name`].
+/// As [`bt_metadata_proof_transaction_spec_name`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_extension(
+pub unsafe extern "C" fn bt_metadata_proof_transaction_extension(
     transaction: Option<NonNull<ProofTransaction>>,
     output_extension: Option<NonNull<Slice>>,
 ) -> Status {
@@ -342,9 +342,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_extension(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_spec_name`].
+/// As [`bt_metadata_proof_transaction_spec_name`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_implicit(
+pub unsafe extern "C" fn bt_metadata_proof_transaction_implicit(
     transaction: Option<NonNull<ProofTransaction>>,
     output_implicit: Option<NonNull<Slice>>,
 ) -> Status {
@@ -358,10 +358,10 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_implicit(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_spec_name`], with `out_cursor` for the
+/// As [`bt_metadata_proof_transaction_spec_name`], with `out_cursor` for the
 /// output.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_extension_cursor_init(
+pub unsafe extern "C" fn bt_metadata_proof_transaction_extension_cursor_init(
     transaction: Option<NonNull<ProofTransaction>>,
     out_cursor: Option<NonNull<ProofExtensionCursor>>,
 ) -> Status {
@@ -377,7 +377,7 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_extension_cu
 /// `cursor`, when not null and aligned, is a cursor the init export wrote, whose transaction is
 /// unchanged; the out-parameters, when not null, are valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_extension_cursor_next(
+pub unsafe extern "C" fn bt_metadata_proof_transaction_extension_cursor_next(
     cursor: Option<NonNull<ProofExtensionCursor>>,
     out_extension: Option<NonNull<ProofTransactionExtension>>,
     out_has_value: Option<NonNull<u8>>,
@@ -390,9 +390,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_extension_cu
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_extension_cursor_init`].
+/// As [`bt_metadata_proof_transaction_extension_cursor_init`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_value_cursor_call_init(
+pub unsafe extern "C" fn bt_metadata_proof_transaction_value_cursor_call_init(
     transaction: Option<NonNull<ProofTransaction>>,
     out_cursor: Option<NonNull<ValueCursor>>,
 ) -> Status {
@@ -405,9 +405,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_value_cursor
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_extension_cursor_init`].
+/// As [`bt_metadata_proof_transaction_extension_cursor_init`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_value_cursor_extension_init(
+pub unsafe extern "C" fn bt_metadata_proof_transaction_value_cursor_extension_init(
     transaction: Option<NonNull<ProofTransaction>>,
     extension_index: usize,
     output_cursor: Option<NonNull<ValueCursor>>,
@@ -423,9 +423,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_value_cursor
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_extension_cursor_init`].
+/// As [`bt_metadata_proof_transaction_extension_cursor_init`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_value_cursor_implicit_init(
+pub unsafe extern "C" fn bt_metadata_proof_transaction_value_cursor_implicit_init(
     transaction: Option<NonNull<ProofTransaction>>,
     extension_index: usize,
     output_cursor: Option<NonNull<ValueCursor>>,
@@ -441,9 +441,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_value_cursor
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_extension_cursor_init`].
+/// As [`bt_metadata_proof_transaction_extension_cursor_init`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_type_path_cursor_type_init(
+pub unsafe extern "C" fn bt_metadata_proof_transaction_type_path_cursor_type_init(
     transaction: Option<NonNull<ProofTransaction>>,
     type_id: u32,
     out_cursor: Option<NonNull<TypePathCursor>>,
@@ -465,7 +465,7 @@ pub(crate) const fn proof_path_status(failure: QueryError) -> Status {
 /// # Safety
 ///
 /// `carrier`, when not null and aligned, addresses a workspace that
-/// `bittensor_metal_metadata_proof_transaction_init` filled.
+/// `bt_metadata_proof_transaction_init` filled.
 #[inline]
 pub(crate) unsafe fn admitted_transaction<const WRITABLE: usize>(
     carrier: Option<NonNull<ProofTransaction>>,
@@ -528,7 +528,7 @@ pub(crate) unsafe fn admitted_transaction_slices(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_spec_name`].
+/// As [`bt_metadata_proof_transaction_spec_name`].
 unsafe fn report<T, F: FnOnce(&AdmittedProofTransaction) -> T>(
     carrier: Option<NonNull<ProofTransaction>>,
     output: Option<NonNull<T>>,
@@ -546,7 +546,7 @@ unsafe fn report<T, F: FnOnce(&AdmittedProofTransaction) -> T>(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_spec_name`].
+/// As [`bt_metadata_proof_transaction_spec_name`].
 unsafe fn lend<F: FnOnce(&AdmittedProofTransaction) -> Slice>(
     carrier: Option<NonNull<ProofTransaction>>,
     output: Option<NonNull<Slice>>,
@@ -566,7 +566,7 @@ unsafe fn lend<F: FnOnce(&AdmittedProofTransaction) -> Slice>(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_spec_name`].
+/// As [`bt_metadata_proof_transaction_spec_name`].
 unsafe fn lend_bytes<'call>(
     carrier: Option<NonNull<ProofTransaction>>,
     output: Option<NonNull<Slice>>,
@@ -586,7 +586,7 @@ unsafe fn lend_bytes<'call>(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_extrinsic_metadata`].
+/// As [`bt_metadata_proof_transaction_extrinsic_metadata`].
 unsafe fn extrinsic_metadata(
     carrier: Option<NonNull<ProofTransaction>>,
     output: Option<NonNull<ProofTransactionExtrinsicMetadata>>,
@@ -623,7 +623,7 @@ unsafe fn extrinsic_metadata(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_extension_cursor_init`].
+/// As [`bt_metadata_proof_transaction_extension_cursor_init`].
 unsafe fn extension_cursor_init(
     carrier: Option<NonNull<ProofTransaction>>,
     output: Option<NonNull<ProofExtensionCursor>>,
@@ -648,7 +648,7 @@ unsafe fn extension_cursor_init(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_extension_cursor_next`].
+/// As [`bt_metadata_proof_transaction_extension_cursor_next`].
 unsafe fn extension_cursor_next(
     cursor: Option<NonNull<ProofExtensionCursor>>,
     out_extension: Option<NonNull<ProofTransactionExtension>>,
@@ -688,7 +688,7 @@ unsafe fn extension_cursor_next(
     let implicit = unsafe { admission::input(bound.implicit()) }?;
     // SAFETY: as above.
     let workspace = unsafe { bound.proof_workspace_bytes() }?;
-    let item = metadata::proof::parts::extension_at(
+    let item = bittensor_metadata::proof::parts::extension_at(
         proof,
         extension,
         implicit,
@@ -716,7 +716,7 @@ unsafe fn extension_cursor_next(
 #[inline]
 pub(crate) unsafe fn write_extension(
     extension_out: NonNull<ProofTransactionExtension>,
-    item: &metadata::proof::parts::TransactionExtension<'_>,
+    item: &bittensor_metadata::proof::parts::TransactionExtension<'_>,
 ) {
     let output = extension_out.as_ptr();
     // SAFETY: `extension_out` is admitted aligned, writable and separated.
@@ -745,7 +745,7 @@ pub(crate) unsafe fn write_extension(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_value_cursor_call_init`].
+/// As [`bt_metadata_proof_transaction_value_cursor_call_init`].
 unsafe fn value_cursor_init(
     carrier: Option<NonNull<ProofTransaction>>,
     start: PartStart,
@@ -762,12 +762,14 @@ unsafe fn value_cursor_init(
         }
         PartStart::Extension(index) | PartStart::Implicit(index) => {
             let (part_kind, source_kind) = match start {
-                PartStart::Implicit(_) => {
-                    (metadata::proof::parts::ExtensionPart::Implicit, PartSource::Implicit)
-                }
-                PartStart::Extension(_) | PartStart::Call => {
-                    (metadata::proof::parts::ExtensionPart::Explicit, PartSource::Extension)
-                }
+                PartStart::Implicit(_) => (
+                    bittensor_metadata::proof::parts::ExtensionPart::Implicit,
+                    PartSource::Implicit,
+                ),
+                PartStart::Extension(_) | PartStart::Call => (
+                    bittensor_metadata::proof::parts::ExtensionPart::Explicit,
+                    PartSource::Extension,
+                ),
             };
             // SAFETY: the handle is admitted and its buffers stay as init left them.
             let Ok((ty, value)) = unsafe { bound.extension_value_at(index, part_kind) }? else {
@@ -796,7 +798,7 @@ unsafe fn value_cursor_init(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_type_path_cursor_type_init`].
+/// As [`bt_metadata_proof_transaction_type_path_cursor_type_init`].
 unsafe fn type_path_init(
     carrier: Option<NonNull<ProofTransaction>>,
     type_id: TypeId,
@@ -842,10 +844,10 @@ mod tests {
     use core::slice;
     use std::sync;
 
-    use metadata::proof::parts::Parts;
-    use metadata::proof::{verify, wire};
-    use metadata::registry::reference;
-    use scale::compact;
+    use bittensor_metadata::proof::parts::Parts;
+    use bittensor_metadata::proof::{verify, wire};
+    use bittensor_metadata::registry::reference;
+    use bittensor_scale::compact;
     use vectors::metadata_proof;
 
     use super::*;
@@ -960,7 +962,7 @@ mod tests {
             let (mut required, mut handle) = (0_usize, None);
             // SAFETY: every buffer outlives the call.
             let status = unsafe {
-                open::bittensor_metal_metadata_proof_transaction_init(
+                open::bt_metadata_proof_transaction_init(
                     lent(proof),
                     lent(call),
                     lent(extension),
@@ -1021,7 +1023,7 @@ mod tests {
     fn next(cursor: &mut Carrier, node: &mut CursorNode, has_value: &mut u8) -> Status {
         // SAFETY: every buffer outlives the call; the cursor is tested as given.
         unsafe {
-            value::bittensor_metal_metadata_value_cursor_next(
+            value::bt_value_cursor_next(
                 cursor.as_ptr(),
                 Some(NonNull::from(node)),
                 Some(NonNull::from(has_value)),
@@ -1037,7 +1039,7 @@ mod tests {
             let mut has_value = FALSE;
             // SAFETY: every buffer outlives the call; the cursor is one an init wrote.
             let status = unsafe {
-                path::bittensor_metal_metadata_type_path_cursor_next(
+                path::bt_type_path_cursor_next(
                     cursor.as_ptr(),
                     Some(NonNull::from(&mut segment)),
                     Some(NonNull::from(&mut has_value)),
@@ -1055,7 +1057,7 @@ mod tests {
     fn path_init(bound: &Bound, type_id: u32, cursor: &mut Carrier) -> Status {
         // SAFETY: every buffer outlives the call; the handle is one init wrote.
         unsafe {
-            bittensor_metal_metadata_proof_transaction_type_path_cursor_type_init(
+            bt_metadata_proof_transaction_type_path_cursor_type_init(
                 bound.handle(),
                 type_id,
                 cursor.as_ptr(),
@@ -1079,7 +1081,7 @@ mod tests {
         let mut has_value = tests::MARKER;
         // SAFETY: every buffer outlives the call; the cursor is tested as given.
         let status = unsafe {
-            path::bittensor_metal_metadata_type_path_cursor_next(
+            path::bt_type_path_cursor_next(
                 cursor.as_ptr(),
                 Some(NonNull::from(&mut segment)),
                 Some(NonNull::from(&mut has_value)),
@@ -1096,7 +1098,7 @@ mod tests {
         let mut has_value = tests::MARKER;
         // SAFETY: every buffer outlives the call; the cursor is tested as given.
         let status = unsafe {
-            bittensor_metal_metadata_proof_transaction_extension_cursor_next(
+            bt_metadata_proof_transaction_extension_cursor_next(
                 cursor.as_ptr(),
                 row.as_ptr(),
                 Some(NonNull::from(&mut has_value)),
@@ -1114,7 +1116,7 @@ mod tests {
         let mut has_value = tests::MARKER;
         // SAFETY: every buffer outlives the call; the cursor is tested as given.
         let status = unsafe {
-            bittensor_metal_metadata_proof_transaction_extension_cursor_next(
+            bt_metadata_proof_transaction_extension_cursor_next(
                 walk.as_ptr(),
                 row.as_ptr(),
                 Some(NonNull::from(&mut has_value)),
@@ -1127,8 +1129,8 @@ mod tests {
     /// every node's type.
     fn walk_extension_values(bound: &Bound, index: usize) {
         let starts: [ExtensionStart; 2] = [
-            bittensor_metal_metadata_proof_transaction_value_cursor_extension_init,
-            bittensor_metal_metadata_proof_transaction_value_cursor_implicit_init,
+            bt_metadata_proof_transaction_value_cursor_extension_init,
+            bt_metadata_proof_transaction_value_cursor_implicit_init,
         ];
         for start in starts {
             let mut cursor = Carrier::of::<ValueCursor>(0);
@@ -1152,10 +1154,7 @@ mod tests {
         let mut cursor = Carrier::of::<ValueCursor>(0);
         // SAFETY: the handle is one init wrote; the output is valid for a write.
         let status = unsafe {
-            bittensor_metal_metadata_proof_transaction_value_cursor_call_init(
-                bound.handle(),
-                cursor.as_ptr(),
-            )
+            bt_metadata_proof_transaction_value_cursor_call_init(bound.handle(), cursor.as_ptr())
         };
         assert_eq!(status, Status::Ok);
         cursor
@@ -1194,7 +1193,7 @@ mod tests {
         let (mut required, mut handle) = (UNREPORTED, NonNull::new(ptr::without_provenance_mut(8)));
         // SAFETY: every buffer outlives the call.
         let status = unsafe {
-            open::bittensor_metal_metadata_proof_transaction_init(
+            open::bt_metadata_proof_transaction_init(
                 lent(proof),
                 lent(call),
                 lent(extension),
@@ -1211,23 +1210,22 @@ mod tests {
     #[test]
     fn a_proof_transaction_reports_what_its_proof_commits_to() {
         let bound = Bound::shared();
-        let version = read(bound, 0, bittensor_metal_metadata_proof_transaction_spec_version);
+        let version = read(bound, 0, bt_metadata_proof_transaction_spec_version);
         assert_eq!(version, (Status::Ok, SPEC_VERSION));
-        let prefix = read(bound, 0, bittensor_metal_metadata_proof_transaction_base58_prefix);
+        let prefix = read(bound, 0, bt_metadata_proof_transaction_base58_prefix);
         assert_eq!(prefix, (Status::Ok, SS58_PREFIX));
-        let decimals = read(bound, 0, bittensor_metal_metadata_proof_transaction_decimals);
+        let decimals = read(bound, 0, bt_metadata_proof_transaction_decimals);
         assert_eq!(decimals, (Status::Ok, DECIMALS));
         let empty = Slice { ptr: ptr::null(), len: 0 };
-        let (name_status, name) =
-            read(bound, empty, bittensor_metal_metadata_proof_transaction_spec_name);
+        let (name_status, name) = read(bound, empty, bt_metadata_proof_transaction_spec_name);
         assert_eq!((name_status, bytes_of(name)), (Status::Ok, &b"node-subtensor"[..]));
         let (symbol_status, symbol) =
-            read(bound, empty, bittensor_metal_metadata_proof_transaction_token_symbol);
+            read(bound, empty, bt_metadata_proof_transaction_token_symbol);
         assert_eq!((symbol_status, bytes_of(symbol)), (Status::Ok, &b"TAO"[..]));
         let lenders: [Lender; 3] = [
-            bittensor_metal_metadata_proof_transaction_call,
-            bittensor_metal_metadata_proof_transaction_extension,
-            bittensor_metal_metadata_proof_transaction_implicit,
+            bt_metadata_proof_transaction_call,
+            bt_metadata_proof_transaction_extension,
+            bt_metadata_proof_transaction_implicit,
         ];
         // reason: the three lenders lend the call, extension and implicit values, in that order.
         for (lender, value) in lenders.into_iter().zip(&bound.values[1..]) {
@@ -1238,10 +1236,7 @@ mod tests {
         let mut extrinsic = Carrier::of::<ProofTransactionExtrinsicMetadata>(tests::MARKER);
         // SAFETY: the handle is one init wrote; the output is valid for a write.
         let extrinsic_status = unsafe {
-            bittensor_metal_metadata_proof_transaction_extrinsic_metadata(
-                bound.handle(),
-                extrinsic.as_ptr(),
-            )
+            bt_metadata_proof_transaction_extrinsic_metadata(bound.handle(), extrinsic.as_ptr())
         };
         assert_eq!(extrinsic_status, Status::Ok);
         let measured = verify::measure(&bound.values[0]).unwrap();
@@ -1284,9 +1279,8 @@ mod tests {
             for index in 0..len {
                 let output = NonNull::new(start.wrapping_add(index).cast_mut());
                 // SAFETY: the output lies in a retained buffer; the export rejects it unwritten.
-                let status = unsafe {
-                    bittensor_metal_metadata_proof_transaction_decimals(bound.handle(), output)
-                };
+                let status =
+                    unsafe { bt_metadata_proof_transaction_decimals(bound.handle(), output) };
                 assert_eq!(status, Status::OverlappingRanges);
             }
         }
@@ -1325,10 +1319,7 @@ mod tests {
         let mut skipped = FALSE;
         // SAFETY: every buffer outlives the call; the cursor is one an init wrote.
         let skip = unsafe {
-            value::bittensor_metal_metadata_value_cursor_skip(
-                skipping.as_ptr(),
-                Some(NonNull::from(&mut skipped)),
-            )
+            value::bt_value_cursor_skip(skipping.as_ptr(), Some(NonNull::from(&mut skipped)))
         };
         assert_eq!((skip, skipped), (Status::Ok, TRUE));
         let mut batched = call_cursor(bound);
@@ -1337,7 +1328,7 @@ mod tests {
         let room = CursorNodeMutSlice { ptr: slots.as_mut_ptr(), len: BATCH };
         // SAFETY: every buffer outlives the call; the cursor is one an init wrote.
         let batch = unsafe {
-            value::bittensor_metal_metadata_value_cursor_next_many(
+            value::bt_value_cursor_next_many(
                 batched.as_ptr(),
                 room,
                 Some(NonNull::from(&mut written)),
@@ -1353,10 +1344,7 @@ mod tests {
         let mut walk = Carrier::of::<ProofExtensionCursor>(tests::MARKER);
         // SAFETY: the handle is one init wrote; the output is valid for a write.
         let status = unsafe {
-            bittensor_metal_metadata_proof_transaction_extension_cursor_init(
-                bound.handle(),
-                walk.as_ptr(),
-            )
+            bt_metadata_proof_transaction_extension_cursor_init(bound.handle(), walk.as_ptr())
         };
         assert_eq!(status, Status::Ok);
         let (extension, implicit) = (&bound.values[2], &bound.values[3]);
@@ -1393,7 +1381,7 @@ mod tests {
             let mut cursor = Carrier::of::<ValueCursor>(tests::MARKER);
             // SAFETY: as above.
             let started = unsafe {
-                bittensor_metal_metadata_proof_transaction_value_cursor_extension_init(
+                bt_metadata_proof_transaction_value_cursor_extension_init(
                     bound.handle(),
                     index,
                     cursor.as_ptr(),
@@ -1419,7 +1407,7 @@ mod tests {
         let mut digest = [tests::MARKER; 32];
         // SAFETY: the moved copy is readable; the export rejects it.
         let digest_status = unsafe {
-            open::bittensor_metal_metadata_proof_transaction_digest(
+            open::bt_metadata_proof_transaction_digest(
                 moved.as_ptr(),
                 Some(NonNull::from(&mut digest)),
             )
@@ -1428,10 +1416,7 @@ mod tests {
         let mut untouched = Carrier::of::<ValueCursor>(tests::MARKER);
         // SAFETY: as above.
         let moved_init = unsafe {
-            bittensor_metal_metadata_proof_transaction_value_cursor_call_init(
-                moved.as_ptr(),
-                untouched.as_ptr(),
-            )
+            bt_metadata_proof_transaction_value_cursor_call_init(moved.as_ptr(), untouched.as_ptr())
         };
         assert_eq!(moved_init, Status::InvalidArgument);
         assert_eq!(untouched, Carrier::of::<ValueCursor>(tests::MARKER));
@@ -1443,10 +1428,7 @@ mod tests {
         let mut extensions = Carrier::of::<ProofExtensionCursor>(0);
         // SAFETY: as above.
         let extensions_started = unsafe {
-            bittensor_metal_metadata_proof_transaction_extension_cursor_init(
-                bound.handle(),
-                extensions.as_ptr(),
-            )
+            bt_metadata_proof_transaction_extension_cursor_init(bound.handle(), extensions.as_ptr())
         };
         assert_eq!(extensions_started, Status::Ok);
         for word in [0, bound.address().checked_add(1).unwrap(), moved_address] {
@@ -1476,7 +1458,7 @@ mod tests {
         let mut node = CursorNode::ZERO;
         let mut has_value = tests::MARKER;
         assert_eq!(next(&mut call, &mut node, &mut has_value), Status::Consumed);
-        let decimals = read(&bound, 0, bittensor_metal_metadata_proof_transaction_decimals);
+        let decimals = read(&bound, 0, bt_metadata_proof_transaction_decimals);
         assert_eq!(decimals.0, Status::Consumed);
         let mut path = Carrier::of::<TypePathCursor>(tests::MARKER);
         assert_eq!(path_init(&bound, 0, &mut path), Status::Consumed);

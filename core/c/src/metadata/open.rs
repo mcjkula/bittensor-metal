@@ -3,19 +3,19 @@
 
 use core::ptr::NonNull;
 
-use metadata::decode::header::HeaderError;
-use metadata::decode::opened::Opened;
-use metadata::decode::{OpenError, open};
-use metadata::proof::parts::Parts;
-use metadata::proof::transaction::{Transaction, TransactionValues};
-use metadata::proof::verify::{self, Measurement};
-use metadata::proof::{ProofError, value};
-use metadata::registry::TypeId;
+use bittensor_metadata::decode::header::HeaderError;
+use bittensor_metadata::decode::opened::Opened;
+use bittensor_metadata::decode::{OpenError, open};
+use bittensor_metadata::proof::parts::Parts;
+use bittensor_metadata::proof::transaction::{Transaction, TransactionValues};
+use bittensor_metadata::proof::verify::{self, Measurement};
+use bittensor_metadata::proof::{ProofError, value};
+use bittensor_metadata::registry::TypeId;
 
 use crate::admission;
 use crate::metadata::handle::{
-    self, Metadata, MetadataHandle, ProofTransaction, ProofTransactionHandle, ProofValueCursor,
-    ProofValueHandle,
+    self, Metadata, MetadataHandle, ProofTransaction, ProofTransactionHandle, ProofValueHandle,
+    ProofValueHeader,
 };
 use crate::metadata::{proof_transaction, proof_value};
 use crate::range::{Extent, Separated};
@@ -34,22 +34,22 @@ const PROOF_VALUE_VALUES: usize = 2;
 
 /// Returns the alignment a metadata workspace needs.
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_metadata_workspace_align() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_metadata_workspace_align() -> usize {
     handle::WORKSPACE_ALIGNMENT
 }
 
 /// Returns the alignment a proof transaction workspace needs.
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_metadata_proof_transaction_workspace_align() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_metadata_proof_transaction_workspace_align() -> usize {
     handle::WORKSPACE_ALIGNMENT
 }
 
 /// Returns the alignment a proof value workspace needs.
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_metadata_proof_value_workspace_align() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_metadata_proof_value_workspace_align() -> usize {
     handle::WORKSPACE_ALIGNMENT
 }
 
@@ -63,7 +63,7 @@ pub const extern "C" fn bittensor_metal_metadata_proof_value_workspace_align() -
 /// out-parameters, when not null, are valid for a write. The metadata bytes and the workspace
 /// stay unchanged while the handle is used.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_init(
+pub unsafe extern "C" fn bt_metadata_init(
     metadata_bytes: Slice,
     workspace: MutSlice,
     out_required: Option<NonNull<usize>>,
@@ -84,7 +84,7 @@ pub unsafe extern "C" fn bittensor_metal_metadata_init(
 /// out-parameters, when not null, are valid for a write. Every buffer stays unchanged while the
 /// handle is used.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_init(
+pub unsafe extern "C" fn bt_metadata_proof_transaction_init(
     proof: Slice,
     call: Slice,
     extension: Slice,
@@ -113,12 +113,12 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_init(
 /// out-parameters, when not null, are valid for a write. Every buffer stays unchanged while the
 /// handle is used.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_value_init(
+pub unsafe extern "C" fn bt_metadata_proof_value_init(
     envelope: Slice,
     encoded_value: Slice,
     workspace: MutSlice,
     out_required: Option<NonNull<usize>>,
-    out_value: Option<NonNull<Option<NonNull<ProofValueCursor>>>>,
+    out_value: Option<NonNull<Option<NonNull<ProofValueHandle>>>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
     Status::from_result(unsafe {
@@ -130,10 +130,10 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_value_init(
 ///
 /// # Safety
 ///
-/// `metadata`, when not null, is a handle `bittensor_metal_metadata_init` wrote; `out_prefix`,
+/// `metadata`, when not null, is a handle `bt_metadata_init` wrote; `out_prefix`,
 /// when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_ss58_prefix(
+pub unsafe extern "C" fn bt_metadata_ss58_prefix(
     metadata: Option<NonNull<Metadata>>,
     output_prefix: Option<NonNull<u16>>,
 ) -> Status {
@@ -145,9 +145,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_ss58_prefix(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_ss58_prefix`].
+/// As [`bt_metadata_ss58_prefix`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_spec_version(
+pub unsafe extern "C" fn bt_metadata_spec_version(
     metadata: Option<NonNull<Metadata>>,
     output_version: Option<NonNull<u32>>,
 ) -> Status {
@@ -159,9 +159,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_spec_version(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_ss58_prefix`].
+/// As [`bt_metadata_ss58_prefix`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_transaction_version(
+pub unsafe extern "C" fn bt_metadata_transaction_version(
     metadata: Option<NonNull<Metadata>>,
     output_version: Option<NonNull<u32>>,
 ) -> Status {
@@ -173,10 +173,10 @@ pub unsafe extern "C" fn bittensor_metal_metadata_transaction_version(
 ///
 /// # Safety
 ///
-/// `transaction`, when not null, is a handle `bittensor_metal_metadata_proof_transaction_init`
+/// `transaction`, when not null, is a handle `bt_metadata_proof_transaction_init`
 /// wrote; `out_digest`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_digest(
+pub unsafe extern "C" fn bt_metadata_proof_transaction_digest(
     transaction: Option<NonNull<ProofTransaction>>,
     out_digest: Option<NonNull<[u8; DIGEST_BYTES]>>,
 ) -> Status {
@@ -188,11 +188,11 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_transaction_digest(
 ///
 /// # Safety
 ///
-/// `value`, when not null, is a handle `bittensor_metal_metadata_proof_value_init` wrote;
+/// `value`, when not null, is a handle `bt_metadata_proof_value_init` wrote;
 /// `out_digest`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_proof_value_digest(
-    value: Option<NonNull<ProofValueCursor>>,
+pub unsafe extern "C" fn bt_metadata_proof_value_digest(
+    value: Option<NonNull<ProofValueHandle>>,
     out_digest: Option<NonNull<[u8; DIGEST_BYTES]>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
@@ -203,7 +203,7 @@ pub unsafe extern "C" fn bittensor_metal_metadata_proof_value_digest(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_init`].
+/// As [`bt_metadata_init`].
 unsafe fn init_metadata(
     metadata_bytes: Slice,
     workspace: MutSlice,
@@ -293,7 +293,7 @@ fn separate_transaction_init(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_init`].
+/// As [`bt_metadata_proof_transaction_init`].
 unsafe fn init_transaction(
     slices: &[Slice; TRANSACTION_VALUES],
     workspace: MutSlice,
@@ -378,7 +378,7 @@ fn separate_value_init(
     slices: &[Slice; PROOF_VALUE_VALUES],
     workspace: MutSlice,
     out_required: Option<NonNull<usize>>,
-    out_value: Option<NonNull<Option<NonNull<ProofValueCursor>>>>,
+    out_value: Option<NonNull<Option<NonNull<ProofValueHandle>>>>,
 ) -> Result<Separated, Status> {
     let &[envelope, encoded] = slices;
     let writable = [workspace.extent(), Extent::pointee(out_required), Extent::pointee(out_value)];
@@ -389,12 +389,12 @@ fn separate_value_init(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_value_init`].
+/// As [`bt_metadata_proof_value_init`].
 unsafe fn init_value(
     slices: &[Slice; PROOF_VALUE_VALUES],
     workspace: MutSlice,
     out_required: Option<NonNull<usize>>,
-    out_value: Option<NonNull<Option<NonNull<ProofValueCursor>>>>,
+    out_value: Option<NonNull<Option<NonNull<ProofValueHandle>>>>,
 ) -> Result<(), Status> {
     let separated = separate_value_init(slices, workspace, out_required, out_value)?;
     let &[envelope, encoded] = slices;
@@ -457,7 +457,7 @@ unsafe fn verify_and_write_value<'measured>(
     let proof_offset = u32::try_from(envelope.len().saturating_sub(decoded.proof.len()))
         .map_err(|_overflow| Status::MetadataMalformed)?;
     // SAFETY: `proof_workspace` verified alignment and length for `ProofValueHandle`.
-    let verified = unsafe { ProofValueHandle::verified_slot_mut(head) };
+    let verified = unsafe { ProofValueHeader::verified_slot_mut(head) };
     let root = value::verify_measured_into(
         decoded.proof,
         decoded.root_per_id,
@@ -471,7 +471,7 @@ unsafe fn verify_and_write_value<'measured>(
     let destination = head.as_mut_ptr();
     // SAFETY: `proof_workspace` verified alignment and length for `ProofValueHandle`.
     unsafe {
-        ProofValueHandle::write_header_at(
+        ProofValueHeader::write_header_at(
             destination,
             total,
             envelope,
@@ -514,7 +514,7 @@ pub(crate) fn write_value_measured<'used>(
         .get(usize::try_from(proof_offset).unwrap_or(envelope.len())..)
         .ok_or(ProofError::InvalidEnvelope)?;
     // SAFETY: alignment and length of `head` were verified above.
-    let verified = unsafe { ProofValueHandle::verified_slot_mut(head) };
+    let verified = unsafe { ProofValueHeader::verified_slot_mut(head) };
     let root =
         value::verify_measured_into(proof, root_per_id, measurement, encoded, rest, verified)?;
     let digest = *verified.digest();
@@ -522,7 +522,7 @@ pub(crate) fn write_value_measured<'used>(
     let destination = head.as_mut_ptr();
     // SAFETY: `head` holds `PROOF_VALUE_HANDLE_BYTES` aligned writable bytes.
     unsafe {
-        ProofValueHandle::write_header_at(
+        ProofValueHeader::write_header_at(
             destination,
             total,
             envelope,
@@ -562,7 +562,7 @@ const fn transaction_version(opened: &Opened) -> u32 {
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_ss58_prefix`].
+/// As [`bt_metadata_ss58_prefix`].
 unsafe fn report<T, F: FnOnce(&Opened) -> T>(
     carrier: Option<NonNull<Metadata>>,
     output: Option<NonNull<T>>,
@@ -582,7 +582,7 @@ unsafe fn report<T, F: FnOnce(&Opened) -> T>(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_transaction_digest`].
+/// As [`bt_metadata_proof_transaction_digest`].
 unsafe fn transaction_digest(
     carrier: Option<NonNull<ProofTransaction>>,
     output: Option<NonNull<[u8; DIGEST_BYTES]>>,
@@ -600,9 +600,9 @@ unsafe fn transaction_digest(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_proof_value_digest`].
+/// As [`bt_metadata_proof_value_digest`].
 unsafe fn value_digest(
-    carrier: Option<NonNull<ProofValueCursor>>,
+    carrier: Option<NonNull<ProofValueHandle>>,
     output: Option<NonNull<[u8; DIGEST_BYTES]>>,
 ) -> Result<(), Status> {
     // SAFETY: the caller guarantees a handle the init export wrote.
@@ -653,10 +653,10 @@ mod tests {
     use alloc::vec::Vec;
     use core::{mem, ptr};
 
-    use metadata::decode::census;
-    use metadata::registry::reference::TypeRef;
-    use metadata::value::Resolver as _;
-    use scale::compact;
+    use bittensor_metadata::decode::census;
+    use bittensor_metadata::registry::reference::TypeRef;
+    use bittensor_metadata::value::Resolver as _;
+    use bittensor_scale::compact;
     use vectors::metadata_proof;
 
     use super::*;
@@ -717,7 +717,7 @@ mod tests {
         let mut required = usize::MAX;
         // SAFETY: every buffer outlives the call.
         let status = unsafe {
-            bittensor_metal_metadata_init(
+            bt_metadata_init(
                 lent(bytes),
                 workspace,
                 Some(NonNull::from(&mut required)),
@@ -730,7 +730,7 @@ mod tests {
     /// Reads the runtime version through `handle`, into `out`.
     fn spec_version(handle: Option<NonNull<Metadata>>, output: NonNull<u32>) -> Status {
         // SAFETY: the handle is tested as given; `out` is valid for a write.
-        unsafe { bittensor_metal_metadata_spec_version(handle, Some(output)) }
+        unsafe { bt_metadata_spec_version(handle, Some(output)) }
     }
 
     #[test]
@@ -773,9 +773,8 @@ mod tests {
         assert_eq!(handle.map(NonNull::cast), NonNull::new(workspace.as_mut_ptr()));
         let mut prefix = 0_u16;
         // SAFETY: the handle is one init wrote; the output is valid for a write.
-        let prefix_status = unsafe {
-            bittensor_metal_metadata_ss58_prefix(handle, Some(NonNull::from(&mut prefix)))
-        };
+        let prefix_status =
+            unsafe { bt_metadata_ss58_prefix(handle, Some(NonNull::from(&mut prefix))) };
         assert_eq!((prefix_status, prefix), (Status::Ok, SS58_PREFIX));
         let mut version = 0_u32;
         assert_eq!(spec_version(handle, NonNull::from(&mut version)), Status::Ok);
@@ -783,8 +782,7 @@ mod tests {
         let mut transaction = 0_u32;
         let output = Some(NonNull::from(&mut transaction));
         // SAFETY: as above.
-        let transaction_status =
-            unsafe { bittensor_metal_metadata_transaction_version(handle, output) };
+        let transaction_status = unsafe { bt_metadata_transaction_version(handle, output) };
         assert_eq!(
             (transaction_status, transaction),
             (Status::Ok, subtensor_metadata::TRANSACTION_VERSION)
@@ -810,11 +808,11 @@ mod tests {
         assert_eq!(spec_version(moved_handle, output), Status::InvalidArgument);
         let inside_handle = NonNull::new(base.wrapping_add(8)).map(NonNull::cast::<u32>);
         // SAFETY: the output lies inside the handle; the export rejects the overlap.
-        let overlapped = unsafe { bittensor_metal_metadata_spec_version(handle, inside_handle) };
+        let overlapped = unsafe { bt_metadata_spec_version(handle, inside_handle) };
         assert_eq!(overlapped, Status::OverlappingRanges);
         let in_tables = NonNull::new(base.wrapping_add(total - 8)).map(NonNull::cast::<u32>);
         // SAFETY: the output lies inside the tables; the export rejects the overlap.
-        let in_tables_status = unsafe { bittensor_metal_metadata_spec_version(handle, in_tables) };
+        let in_tables_status = unsafe { bt_metadata_spec_version(handle, in_tables) };
         assert_eq!(in_tables_status, Status::OverlappingRanges);
         assert_eq!(spec_version(handle, output), Status::Ok);
         // SAFETY: the handle is one init wrote.
@@ -845,7 +843,7 @@ mod tests {
         let (mut required, mut handle) = (0_usize, None);
         // SAFETY: every buffer outlives the call.
         let status = unsafe {
-            bittensor_metal_metadata_proof_transaction_init(
+            bt_metadata_proof_transaction_init(
                 lent(&proof),
                 lent(&call),
                 lent(&extension),
@@ -859,10 +857,7 @@ mod tests {
         let mut output = [0_u8; DIGEST_BYTES];
         // SAFETY: the handle is one init wrote; `out` is valid for a write.
         let read = unsafe {
-            bittensor_metal_metadata_proof_transaction_digest(
-                handle,
-                Some(NonNull::from(&mut output)),
-            )
+            bt_metadata_proof_transaction_digest(handle, Some(NonNull::from(&mut output)))
         };
         assert_eq!((read, output), (Status::Ok, digest));
         let owner = base.wrapping_add(handle::PROOF_TRANSACTION_HANDLE_BYTES);
@@ -873,10 +868,7 @@ mod tests {
             unsafe { owner.write(byte) };
             // SAFETY: as above.
             let owned_read = unsafe {
-                bittensor_metal_metadata_proof_transaction_digest(
-                    handle,
-                    Some(NonNull::from(&mut output)),
-                )
+                bt_metadata_proof_transaction_digest(handle, Some(NonNull::from(&mut output)))
             };
             assert_eq!(owned_read, expected);
         }
@@ -901,7 +893,7 @@ mod tests {
         let (mut required, mut handle) = (0_usize, None);
         // SAFETY: every buffer outlives the call.
         let status = unsafe {
-            bittensor_metal_metadata_proof_value_init(
+            bt_metadata_proof_value_init(
                 lent(&envelope),
                 lent(&call),
                 lent_mut(&mut workspace, 0, total),
@@ -912,9 +904,8 @@ mod tests {
         assert_eq!((status, required), (Status::Ok, total));
         let mut output = [0_u8; DIGEST_BYTES];
         // SAFETY: the handle is one init wrote; `out` is valid for a write.
-        let read = unsafe {
-            bittensor_metal_metadata_proof_value_digest(handle, Some(NonNull::from(&mut output)))
-        };
+        let read =
+            unsafe { bt_metadata_proof_value_digest(handle, Some(NonNull::from(&mut output))) };
         assert_eq!((read, output), (Status::Ok, digest));
     }
 
@@ -935,9 +926,7 @@ mod tests {
         let out_required = required.map(|_| NonNull::from(&mut size));
         let out_handle = handle.map(NonNull::from);
         // SAFETY: every argument is null or valid for the call.
-        let status = unsafe {
-            bittensor_metal_metadata_init(lent(bytes), workspace, out_required, out_handle)
-        };
+        let status = unsafe { bt_metadata_init(lent(bytes), workspace, out_required, out_handle) };
         (status, required.map(|_| size))
     }
 
@@ -947,9 +936,7 @@ mod tests {
         let handle = NonNull::new(forged.as_mut_ptr().cast::<Metadata>());
         let mut prefix = UNTOUCHED_PREFIX;
         // SAFETY: the forged handle is readable; the output is valid for a write.
-        let status = unsafe {
-            bittensor_metal_metadata_ss58_prefix(handle, Some(NonNull::from(&mut prefix)))
-        };
+        let status = unsafe { bt_metadata_ss58_prefix(handle, Some(NonNull::from(&mut prefix))) };
         assert_eq!((status, prefix), (Status::InvalidArgument, UNTOUCHED_PREFIX));
     }
 
@@ -1019,24 +1006,20 @@ mod tests {
         );
         let mut prefix = 0_u16;
         // SAFETY: the handle is one init wrote; the output is valid for a write.
-        let read = unsafe {
-            bittensor_metal_metadata_ss58_prefix(handle, Some(NonNull::from(&mut prefix)))
-        };
+        let read = unsafe { bt_metadata_ss58_prefix(handle, Some(NonNull::from(&mut prefix))) };
         assert_eq!((read, prefix), (Status::Ok, SS58_PREFIX));
         let table_word = NonNull::new(
             workspace.as_mut_ptr().cast::<u8>().wrapping_add(handle::METADATA_HANDLE_BYTES),
         );
         // SAFETY: the output lies inside the tables; the export rejects the overlap.
-        let in_tables =
-            unsafe { bittensor_metal_metadata_ss58_prefix(handle, table_word.map(NonNull::cast)) };
+        let in_tables = unsafe { bt_metadata_ss58_prefix(handle, table_word.map(NonNull::cast)) };
         assert_eq!(in_tables, Status::OverlappingRanges);
         let mut copied = workspace.clone();
         let copied_handle = NonNull::new(copied.as_mut_ptr().cast::<Metadata>());
         let mut untouched = UNTOUCHED_PREFIX;
         // SAFETY: the copied handle is readable; the output is valid for a write.
-        let moved = unsafe {
-            bittensor_metal_metadata_ss58_prefix(copied_handle, Some(NonNull::from(&mut untouched)))
-        };
+        let moved =
+            unsafe { bt_metadata_ss58_prefix(copied_handle, Some(NonNull::from(&mut untouched))) };
         assert_eq!((moved, untouched), (Status::InvalidArgument, UNTOUCHED_PREFIX));
     }
 
@@ -1062,7 +1045,7 @@ mod tests {
         let whole = lent_mut(&mut workspace, 0, total);
         // SAFETY: the size lies inside the workspace; the export rejects the overlap.
         let overlapped = unsafe {
-            bittensor_metal_metadata_init(
+            bt_metadata_init(
                 lent(subtensor_metadata::METADATA),
                 whole,
                 inside,
@@ -1097,7 +1080,7 @@ mod tests {
             let empty = Slice { ptr: ptr::null(), len: 0 };
             // SAFETY: every buffer outlives the call.
             let status = unsafe {
-                bittensor_metal_metadata_proof_transaction_init(
+                bt_metadata_proof_transaction_init(
                     lent(&proof),
                     lent(&call),
                     empty,
@@ -1126,7 +1109,7 @@ mod tests {
         let room = MutSlice { ptr: raw_workspace.as_mut_ptr().cast(), len: total };
         // SAFETY: `raw_workspace` is aligned, separated, and sized for `total` bytes.
         let status = unsafe {
-            bittensor_metal_metadata_init(
+            bt_metadata_init(
                 lent(subtensor_metadata::METADATA),
                 room,
                 Some(NonNull::from(&mut required)),
@@ -1145,14 +1128,16 @@ mod tests {
             .find(|&id| {
                 matches!(
                     view.type_def(TypeId::new(id)),
-                    Ok(metadata::registry::TypeDef::Primitive(metadata::registry::Primitive::U8))
+                    Ok(bittensor_metadata::registry::TypeDef::Primitive(
+                        bittensor_metadata::registry::Primitive::U8,
+                    ))
                 )
             })
             .unwrap();
         let value = [42_u8];
         // SAFETY: `handle` is initialized and `cursor` is aligned writable storage.
         let cursor_init = unsafe {
-            crate::metadata::value::bittensor_metal_metadata_value_cursor_type_init(
+            crate::metadata::value::bt_metadata_value_cursor_type_init(
                 handle,
                 u8_ty,
                 lent(&value),
@@ -1169,7 +1154,7 @@ mod tests {
         };
         // SAFETY: `cursor` is initialized and `nodes` holds 4 uninitialized `CursorNode` slots.
         let stepped = unsafe {
-            crate::metadata::value::bittensor_metal_metadata_value_cursor_next_many(
+            crate::metadata::value::bt_value_cursor_next_many(
                 NonNull::new(cursor.as_mut_ptr()),
                 nodes_slice,
                 Some(NonNull::from(&mut count)),
@@ -1204,9 +1189,8 @@ mod tests {
         let mut prefix = UNTOUCHED_PREFIX;
         let forged_handle = NonNull::new(forged.as_mut_ptr().cast::<Metadata>());
         // SAFETY: forged handle is readable; oversized `table_bytes` is rejected.
-        let rejected = unsafe {
-            bittensor_metal_metadata_ss58_prefix(forged_handle, Some(NonNull::from(&mut prefix)))
-        };
+        let rejected =
+            unsafe { bt_metadata_ss58_prefix(forged_handle, Some(NonNull::from(&mut prefix))) };
         assert_eq!((rejected, prefix), (Status::InvalidArgument, UNTOUCHED_PREFIX));
     }
 }

@@ -1,15 +1,17 @@
 //! Status mappings for signing transaction failures.
 
-use metadata::decode::QueryError;
-use metadata::proof::ProofError;
-use metadata::registry::wire::ViewError;
-use metadata::schema::SchemaError;
-use metadata::trie::{IndexError, TrieError};
-use runtime::extrinsic::encoding::{EncodingError, GenesisError, VariantError};
-use runtime::extrinsic::signed::in_place::InPlaceError;
-use subtensor::call_preimage::{DistinctError, PreimageError, RelationError};
-use subtensor::signing_transaction::{HeaderError, MortalityError, PrepareError, SigningError};
-use subtensor::storage_value::LookupError;
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::proof::ProofError;
+use bittensor_metadata::registry::wire::ViewError;
+use bittensor_metadata::schema::SchemaError;
+use bittensor_metadata::trie::{IndexError, TrieError};
+use bittensor_runtime::encoding::{EncodingError, GenesisError, VariantError};
+use bittensor_runtime::signed::in_place::InPlaceError;
+use bittensor_subtensor::call_preimage::{DistinctError, PreimageError, RelationError};
+use bittensor_subtensor::signing_transaction::{
+    HeaderError, MortalityError, PrepareError, SigningError,
+};
+use bittensor_subtensor::storage_value::LookupError;
 
 use crate::status::Status;
 
@@ -181,8 +183,8 @@ pub(crate) const fn signing(failure: SigningError) -> Status {
 }
 
 /// The status of a signed extrinsic that is not written in place.
-pub(crate) const fn in_place(failure: &InPlaceError) -> Status {
-    match *failure {
+pub(crate) const fn in_place(failure: InPlaceError) -> Status {
+    match failure {
         InPlaceError::StagingMismatch | InPlaceError::OutsideOutput => Status::InvalidArgument,
         InPlaceError::TooLarge => Status::RuntimeEncodeMismatch,
         InPlaceError::OutputTooSmall { required: _ } => Status::OutputTooSmall,

@@ -4,8 +4,8 @@ use core::mem::offset_of;
 use core::ptr::{self, NonNull};
 use core::slice;
 
-use crypto::{hash, ss58};
-use subtensor::signing_transaction::MortalHeader;
+use bittensor_crypto::{hash, ss58};
+use bittensor_subtensor::signing_transaction::MortalHeader;
 
 use crate::admission;
 use crate::crypto::account_ids::AccountId32;
@@ -29,7 +29,7 @@ const _: () = assert!(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_signing_transaction_mortality_view`].
+/// As [`bt_subtensor_signing_transaction_mortality_view`].
 pub(crate) unsafe fn mortality(
     transaction: Option<NonNull<SigningTransaction>>,
     out_mortality: Option<NonNull<MortalityView>>,
@@ -136,7 +136,7 @@ unsafe fn write_mortal(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_signing_transaction_account`].
+/// As [`bt_subtensor_signing_transaction_account`].
 pub(crate) unsafe fn account_of(
     transaction: Option<NonNull<SigningTransaction>>,
     out_account: Option<NonNull<AccountId32>>,
@@ -155,7 +155,7 @@ pub(crate) unsafe fn account_of(
 ///
 /// `admitted_signing` is located and `out_account`, when not null, is writable.
 // reason: stack-frame barrier keeping `separate_from_slices` and copy spills off
-// consumed-handle rejections of `bittensor_metal_subtensor_signing_transaction_account`.
+// consumed-handle rejections of `bt_subtensor_signing_transaction_account`.
 #[inline(never)]
 unsafe fn copy_account_admitted(
     admitted_signing: &AdmittedSigning,

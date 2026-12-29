@@ -2,10 +2,10 @@
 
 use core::ptr::{self, NonNull};
 
-use scale::compact;
+use bittensor_scale::compact;
 #[cfg(target_endian = "big")]
-use scale::primitive::Primitive;
-use scale::sequence::{self, ElementsError, StrError};
+use bittensor_scale::primitive::Primitive;
+use bittensor_scale::sequence::{self, ElementsError, StrError};
 
 use crate::admission;
 use crate::range::{Extent, Separated, SingleCheck};
@@ -476,7 +476,7 @@ unsafe fn decode_swapped_sequence<T: Primitive>(
 /// `value` describes readable caller memory, `output` writable caller memory, and `output_written`,
 /// when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_scale_string_encode(
+pub unsafe extern "C" fn bt_scale_string_encode(
     value: Slice,
     output: MutSlice,
     output_written: Option<NonNull<usize>>,
@@ -485,11 +485,11 @@ pub unsafe extern "C" fn bittensor_metal_scale_string_encode(
     Status::from_result(unsafe { string_encode(value, output, output_written) })
 }
 
-/// [`bittensor_metal_scale_string_encode`] with `?`.
+/// [`bt_scale_string_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_scale_string_encode`].
+/// As [`bt_scale_string_encode`].
 unsafe fn string_encode(
     value: Slice,
     output: MutSlice,
@@ -524,7 +524,7 @@ unsafe fn string_encode(
 /// `value` describes readable caller memory, `output` writable caller memory, and `output_written`,
 /// when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_scale_bytes_encode(
+pub unsafe extern "C" fn bt_scale_bytes_encode(
     value: Slice,
     output: MutSlice,
     output_written: Option<NonNull<usize>>,
@@ -533,11 +533,11 @@ pub unsafe extern "C" fn bittensor_metal_scale_bytes_encode(
     Status::from_result(unsafe { bytes_encode(value, output, output_written) })
 }
 
-/// [`bittensor_metal_scale_bytes_encode`] with `?`.
+/// [`bt_scale_bytes_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_scale_bytes_encode`].
+/// As [`bt_scale_bytes_encode`].
 unsafe fn bytes_encode(
     value: Slice,
     output: MutSlice,
@@ -549,7 +549,7 @@ unsafe fn bytes_encode(
     })
 }
 
-/// Decodes a byte sequence with `decode` into a slice of `encoded` via a `BittensorMetalSlice`
+/// Decodes a byte sequence with `decode` into a slice of `encoded` via a `BtSlice`
 /// out-parameter.
 ///
 /// # Safety
@@ -586,7 +586,7 @@ unsafe fn decode_slice<F: FnOnce(&[u8]) -> Result<(Slice, &[u8]), Status>>(
 /// `encoded` describes readable caller memory; `output_value` and `output_consumed`, when not null,
 /// are valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_scale_string_decode(
+pub unsafe extern "C" fn bt_scale_string_decode(
     encoded: Slice,
     output_value: Option<NonNull<Slice>>,
     output_consumed: Option<NonNull<usize>>,
@@ -602,7 +602,7 @@ pub unsafe extern "C" fn bittensor_metal_scale_string_decode(
 /// `encoded` describes readable caller memory; `output_value` and `output_consumed`, when not null,
 /// are valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_scale_bytes_decode(
+pub unsafe extern "C" fn bt_scale_bytes_decode(
     encoded: Slice,
     output_value: Option<NonNull<Slice>>,
     output_consumed: Option<NonNull<usize>>,
@@ -633,7 +633,7 @@ fn lent_bytes(bytes: &[u8]) -> Result<(Slice, &[u8]), Status> {
 /// `values` addresses readable elements; `output` describes writable caller memory and
 /// `output_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_scale_bool_sequence_encode(
+pub unsafe extern "C" fn bt_scale_bool_sequence_encode(
     values: BoolSlice,
     output: MutSlice,
     output_written: Option<NonNull<usize>>,
@@ -642,11 +642,11 @@ pub unsafe extern "C" fn bittensor_metal_scale_bool_sequence_encode(
     Status::from_result(unsafe { bool_sequence_encode(values, output, output_written) })
 }
 
-/// [`bittensor_metal_scale_bool_sequence_encode`] with `?`.
+/// [`bt_scale_bool_sequence_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_scale_bool_sequence_encode`].
+/// As [`bt_scale_bool_sequence_encode`].
 unsafe fn bool_sequence_encode(
     values: BoolSlice,
     output: MutSlice,
@@ -675,7 +675,7 @@ unsafe fn bool_sequence_encode(
 /// `encoded` describes readable caller memory; `output_values` addresses writable elements;
 /// `output_length` and `output_consumed`, when not null, are valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_scale_bool_sequence_decode(
+pub unsafe extern "C" fn bt_scale_bool_sequence_decode(
     encoded: Slice,
     output_values: BoolMutSlice,
     output_length: Option<NonNull<usize>>,
@@ -687,11 +687,11 @@ pub unsafe extern "C" fn bittensor_metal_scale_bool_sequence_decode(
     })
 }
 
-/// [`bittensor_metal_scale_bool_sequence_decode`] with `?`.
+/// [`bt_scale_bool_sequence_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_scale_bool_sequence_decode`].
+/// As [`bt_scale_bool_sequence_decode`].
 unsafe fn bool_sequence_decode(
     encoded: Slice,
     output_values: BoolMutSlice,
@@ -709,7 +709,7 @@ unsafe fn bool_sequence_decode(
     let output_length = admission::admitted(output_length)?;
     let output_consumed = admission::admitted(output_consumed)?;
     let (elements, rest) = sequence::decode_bools(bytes).map_err(elements_failure)?;
-    let payload = elements.wires().as_flattened();
+    let payload = elements.as_bytes();
     if payload.len() > output_values.len {
         // SAFETY: the pointer is admitted, and the caller guarantees it is valid for a write.
         unsafe { admission::put(output_length, payload.len()) };
@@ -735,7 +735,7 @@ unsafe fn bool_sequence_decode(
 /// `values` addresses readable elements; `output` describes writable caller memory and
 /// `output_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_scale_char_sequence_encode(
+pub unsafe extern "C" fn bt_scale_char_sequence_encode(
     values: U32Slice,
     output: MutSlice,
     output_written: Option<NonNull<usize>>,
@@ -744,11 +744,11 @@ pub unsafe extern "C" fn bittensor_metal_scale_char_sequence_encode(
     Status::from_result(unsafe { char_sequence_encode(values, output, output_written) })
 }
 
-/// [`bittensor_metal_scale_char_sequence_encode`] with `?`.
+/// [`bt_scale_char_sequence_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_scale_char_sequence_encode`].
+/// As [`bt_scale_char_sequence_encode`].
 unsafe fn char_sequence_encode(
     values: U32Slice,
     output: MutSlice,
@@ -833,7 +833,7 @@ unsafe fn write_validated_chars(
 /// `encoded` describes readable caller memory; `out_values` addresses writable elements;
 /// `out_length` and `out_consumed`, when not null, are valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_scale_char_sequence_decode(
+pub unsafe extern "C" fn bt_scale_char_sequence_decode(
     encoded: Slice,
     output_values: U32MutSlice,
     output_length: Option<NonNull<usize>>,
@@ -845,11 +845,11 @@ pub unsafe extern "C" fn bittensor_metal_scale_char_sequence_decode(
     })
 }
 
-/// [`bittensor_metal_scale_char_sequence_decode`] with `?`.
+/// [`bt_scale_char_sequence_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_scale_char_sequence_decode`].
+/// As [`bt_scale_char_sequence_decode`].
 unsafe fn char_sequence_decode(
     encoded: Slice,
     output_values: U32MutSlice,
@@ -888,7 +888,7 @@ unsafe fn char_sequence_decode(
 /// Copies decoded Unicode scalars into `slots` on little-endian targets.
 #[cfg(target_endian = "little")]
 #[expect(clippy::needless_pass_by_ref_mut, reason = "big-endian counterpart iterates elements")]
-fn copy_decoded_chars(elements: &mut sequence::Elements<'_, u32>, slots: UnalignedOutput<'_, u32>) {
+fn copy_decoded_chars(elements: &mut sequence::CharElements<'_>, slots: UnalignedOutput<'_, u32>) {
     let payload = elements.wires().as_flattened();
     let target = slots.into_mut_ptr().cast::<u8>();
     if !payload.is_empty() {
@@ -900,23 +900,23 @@ fn copy_decoded_chars(elements: &mut sequence::Elements<'_, u32>, slots: Unalign
 
 /// Writes decoded Unicode scalars into `slots` on big-endian targets.
 #[cfg(target_endian = "big")]
-fn copy_decoded_chars(elements: &mut sequence::Elements<'_, u32>, slots: UnalignedOutput<'_, u32>) {
-    let _: usize = slots.write(elements);
+fn copy_decoded_chars(elements: &mut sequence::CharElements<'_>, slots: UnalignedOutput<'_, u32>) {
+    let _: usize = slots.write(elements.map(u32::from));
 }
 
 byte_sequence_exports! {
-    bittensor_metal_scale_i8_sequence_encode, bittensor_metal_scale_i8_sequence_decode, I8Slice, I8MutSlice, i8;
-    bittensor_metal_scale_u128_sequence_encode, bittensor_metal_scale_u128_sequence_decode, U128Slice, U128MutSlice, crate::scale::U128;
-    bittensor_metal_scale_i128_sequence_encode, bittensor_metal_scale_i128_sequence_decode, I128Slice, I128MutSlice, crate::scale::I128;
-    bittensor_metal_scale_u256_sequence_encode, bittensor_metal_scale_u256_sequence_decode, U256Slice, U256MutSlice, crate::scale::U256;
-    bittensor_metal_scale_i256_sequence_encode, bittensor_metal_scale_i256_sequence_decode, I256Slice, I256MutSlice, crate::scale::I256;
+    bt_scale_i8_sequence_encode, bt_scale_i8_sequence_decode, I8Slice, I8MutSlice, i8;
+    bt_scale_u128_sequence_encode, bt_scale_u128_sequence_decode, U128Slice, U128MutSlice, crate::scale::U128;
+    bt_scale_i128_sequence_encode, bt_scale_i128_sequence_decode, I128Slice, I128MutSlice, crate::scale::I128;
+    bt_scale_u256_sequence_encode, bt_scale_u256_sequence_decode, U256Slice, U256MutSlice, crate::scale::U256;
+    bt_scale_i256_sequence_encode, bt_scale_i256_sequence_decode, I256Slice, I256MutSlice, crate::scale::I256;
 }
 
 integer_sequence_exports! {
-    bittensor_metal_scale_u16_sequence_encode, bittensor_metal_scale_u16_sequence_decode, U16Slice, U16MutSlice, u16;
-    bittensor_metal_scale_u32_sequence_encode, bittensor_metal_scale_u32_sequence_decode, U32Slice, U32MutSlice, u32;
-    bittensor_metal_scale_u64_sequence_encode, bittensor_metal_scale_u64_sequence_decode, U64Slice, U64MutSlice, u64;
-    bittensor_metal_scale_i16_sequence_encode, bittensor_metal_scale_i16_sequence_decode, I16Slice, I16MutSlice, u16;
-    bittensor_metal_scale_i32_sequence_encode, bittensor_metal_scale_i32_sequence_decode, I32Slice, I32MutSlice, u32;
-    bittensor_metal_scale_i64_sequence_encode, bittensor_metal_scale_i64_sequence_decode, I64Slice, I64MutSlice, u64;
+    bt_scale_u16_sequence_encode, bt_scale_u16_sequence_decode, U16Slice, U16MutSlice, u16;
+    bt_scale_u32_sequence_encode, bt_scale_u32_sequence_decode, U32Slice, U32MutSlice, u32;
+    bt_scale_u64_sequence_encode, bt_scale_u64_sequence_decode, U64Slice, U64MutSlice, u64;
+    bt_scale_i16_sequence_encode, bt_scale_i16_sequence_decode, I16Slice, I16MutSlice, u16;
+    bt_scale_i32_sequence_encode, bt_scale_i32_sequence_decode, I32Slice, I32MutSlice, u32;
+    bt_scale_i64_sequence_encode, bt_scale_i64_sequence_decode, I64Slice, I64MutSlice, u64;
 }

@@ -4,8 +4,8 @@
 use core::fmt;
 use core::ptr::NonNull;
 
-use rpc::request::{self, Request};
-use rpc::response::results;
+use bittensor_rpc::request::{self, Request};
+use bittensor_rpc::response::results;
 
 use crate::admission;
 use crate::crypto::ecdsa::H256;
@@ -30,7 +30,7 @@ pub const BLOCK_SAFE: u8 = 5;
 /// `kind` of the latest finalized block.
 pub const BLOCK_FINALIZED: u8 = 6;
 
-/// The binary fields of one `eth_call` or `eth_estimateGas` (`BittensorMetalRpcEvmCall`).
+/// The binary fields of one `eth_call` or `eth_estimateGas` (`BtRpcEvmCall`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct EvmCall {
@@ -66,7 +66,7 @@ pub union BlockSelector {
     pub hash: HashSelector,
 }
 
-/// One Frontier block selector (`BittensorMetalRpcBlockNumberOrHash`).
+/// One Frontier block selector (`BtRpcBlockNumberOrHash`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct BlockNumberOrHash {
@@ -107,7 +107,7 @@ impl fmt::Debug for BlockSelector {
 /// `address` and `block`, when not null, are valid for a read; `out` describes writable caller
 /// memory; `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_eth_get_transaction_count_request_encode(
+pub unsafe extern "C" fn bt_rpc_eth_get_transaction_count_request_encode(
     address: Option<NonNull<H160>>,
     block: Option<NonNull<BlockNumberOrHash>>,
     id: u64,
@@ -124,7 +124,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_eth_get_transaction_count_request_e
 ///
 /// `out` describes writable caller memory; `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_eth_gas_price_request_encode(
+pub unsafe extern "C" fn bt_rpc_eth_gas_price_request_encode(
     id: u64,
     output: MutSlice,
     out_written: Option<NonNull<usize>>,
@@ -143,7 +143,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_eth_gas_price_request_encode(
 /// read; `out` describes writable caller memory; `out_written`, when not null, is valid for a
 /// write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_eth_estimate_gas_request_encode(
+pub unsafe extern "C" fn bt_rpc_eth_estimate_gas_request_encode(
     call: Option<NonNull<EvmCall>>,
     block: Option<NonNull<BlockNumberOrHash>>,
     id: u64,
@@ -160,9 +160,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_eth_estimate_gas_request_encode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_eth_estimate_gas_request_encode`].
+/// As [`bt_rpc_eth_estimate_gas_request_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_eth_call_request_encode(
+pub unsafe extern "C" fn bt_rpc_eth_call_request_encode(
     call: Option<NonNull<EvmCall>>,
     block: Option<NonNull<BlockNumberOrHash>>,
     id: u64,
@@ -182,7 +182,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_eth_call_request_encode(
 /// `signed_transaction` describes readable caller memory; `out` describes writable caller
 /// memory; `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_eth_send_raw_transaction_request_encode(
+pub unsafe extern "C" fn bt_rpc_eth_send_raw_transaction_request_encode(
     signed_transaction: Slice,
     id: u64,
     output: MutSlice,
@@ -207,7 +207,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_eth_send_raw_transaction_request_en
 /// `json` describes readable caller memory; `out_quantity_le`, when not null, is valid for a
 /// write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_eth_get_transaction_count_result_decode(
+pub unsafe extern "C" fn bt_rpc_eth_get_transaction_count_result_decode(
     json: Slice,
     out_quantity_le: Option<NonNull<U256>>,
 ) -> Status {
@@ -219,9 +219,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_eth_get_transaction_count_result_de
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_eth_get_transaction_count_result_decode`].
+/// As [`bt_rpc_eth_get_transaction_count_result_decode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_eth_gas_price_result_decode(
+pub unsafe extern "C" fn bt_rpc_eth_gas_price_result_decode(
     json: Slice,
     out_quantity_le: Option<NonNull<U256>>,
 ) -> Status {
@@ -233,9 +233,9 @@ pub unsafe extern "C" fn bittensor_metal_rpc_eth_gas_price_result_decode(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_eth_get_transaction_count_result_decode`].
+/// As [`bt_rpc_eth_get_transaction_count_result_decode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_eth_estimate_gas_result_decode(
+pub unsafe extern "C" fn bt_rpc_eth_estimate_gas_result_decode(
     json: Slice,
     out_quantity_le: Option<NonNull<U256>>,
 ) -> Status {
@@ -251,7 +251,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_eth_estimate_gas_result_decode(
 /// `json` describes readable caller memory; `out` describes writable caller memory;
 /// `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_eth_call_result_decode(
+pub unsafe extern "C" fn bt_rpc_eth_call_result_decode(
     json: Slice,
     output: MutSlice,
     out_written: Option<NonNull<usize>>,
@@ -273,7 +273,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_eth_call_result_decode(
 ///
 /// `json` describes readable caller memory; `out_hash`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_eth_send_raw_transaction_result_decode(
+pub unsafe extern "C" fn bt_rpc_eth_send_raw_transaction_result_decode(
     json: Slice,
     out_hash: Option<NonNull<H256>>,
 ) -> Status {
@@ -332,11 +332,11 @@ const fn address(value: &OptionalH160) -> Result<Option<[u8; request::ADDRESS_BY
     }
 }
 
-/// [`bittensor_metal_rpc_eth_get_transaction_count_request_encode`] with `?`.
+/// [`bt_rpc_eth_get_transaction_count_request_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_eth_get_transaction_count_request_encode`].
+/// As [`bt_rpc_eth_get_transaction_count_request_encode`].
 unsafe fn transaction_count(
     address: Option<NonNull<H160>>,
     selector: Option<NonNull<BlockNumberOrHash>>,
@@ -366,7 +366,7 @@ unsafe fn transaction_count(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_eth_estimate_gas_request_encode`].
+/// As [`bt_rpc_eth_estimate_gas_request_encode`].
 unsafe fn call_request(
     build: CallRequest,
     call: Option<NonNull<EvmCall>>,
@@ -416,7 +416,7 @@ unsafe fn call_request(
 ///
 /// `fields`, `selector` and `data` are validated and readable; `output` is separated.
 // reason: keeps 280+ bytes of `EvmCall`, `BlockNumberOrHash` and `Request` off early-rejection
-// calls of `bittensor_metal_rpc_eth_call_request_encode` on Cortex-M33 (PR2).
+// calls of `bt_rpc_eth_call_request_encode` on Cortex-M33 (PR2).
 #[inline(never)]
 unsafe fn finish_call_request(
     build: CallRequest,
@@ -442,7 +442,7 @@ unsafe fn finish_call_request(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_eth_get_transaction_count_result_decode`].
+/// As [`bt_rpc_eth_get_transaction_count_result_decode`].
 unsafe fn quantity(json: Slice, out_quantity_le: Option<NonNull<U256>>) -> Result<(), Status> {
     let _: Separated = admission::separate([Extent::pointee(out_quantity_le)], [json.extent()])?;
     let output = admission::admitted(out_quantity_le)?;

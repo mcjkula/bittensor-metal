@@ -1,10 +1,10 @@
-//! The null and overlap cases of the exports in `c::metadata::query`.
+//! The null and overlap cases of the exports in `bittensor_c::metadata::query`.
 
-use c::metadata::query::{
+use bittensor_c::metadata::query::{
     self, MetadataCall, MetadataConstant, MetadataRuntimeApiMethod, MetadataStorageEntry,
 };
-use c::slice::Slice;
-use c::status::Status;
+use bittensor_c::slice::Slice;
+use bittensor_c::status::Status;
 
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation, fixture};
@@ -12,7 +12,7 @@ use crate::support::{self, Case, Observation, fixture};
 /// The type id of `DigestItem` in the pinned metadata.
 const DIGEST_ITEM_TYPE: u32 = 18;
 
-/// Calls `bittensor_metal_metadata_call_type_id` in `case` on a valid frame: the pinned metadata
+/// Calls `bt_metadata_call_type_id` in `case` on a valid frame: the pinned metadata
 /// and `System.remark`.
 fn valid_metadata_call_type_id(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -25,11 +25,7 @@ fn valid_metadata_call_type_id(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            query::bittensor_metal_metadata_call_type_id(
-                arguments.get(0),
-                arguments.get(1),
-                arguments.get(2),
-            )
+            query::bt_metadata_call_type_id(arguments.get(0), arguments.get(1), arguments.get(2))
         }
     })
 }
@@ -54,7 +50,7 @@ fn valid_metadata_call_type_id_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_constant_type_id` in `case` on a valid frame: the pinned
+/// Calls `bt_metadata_constant_type_id` in `case` on a valid frame: the pinned
 /// metadata and `System.Version`.
 fn valid_metadata_constant_type_id(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -69,7 +65,7 @@ fn valid_metadata_constant_type_id(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            query::bittensor_metal_metadata_constant_type_id(
+            query::bt_metadata_constant_type_id(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -98,7 +94,7 @@ fn valid_metadata_constant_type_id_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_pallet_error_type_id` in `case` on a valid frame: the pinned
+/// Calls `bt_metadata_pallet_error_type_id` in `case` on a valid frame: the pinned
 /// metadata and `System`.
 fn valid_metadata_pallet_error_type_id(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -109,7 +105,7 @@ fn valid_metadata_pallet_error_type_id(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            query::bittensor_metal_metadata_pallet_error_type_id(
+            query::bt_metadata_pallet_error_type_id(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -138,7 +134,7 @@ fn valid_metadata_pallet_error_type_id_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_pallet_event_type_id` in `case` on a valid frame: the pinned
+/// Calls `bt_metadata_pallet_event_type_id` in `case` on a valid frame: the pinned
 /// metadata and `System`.
 fn valid_metadata_pallet_event_type_id(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -149,7 +145,7 @@ fn valid_metadata_pallet_event_type_id(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            query::bittensor_metal_metadata_pallet_event_type_id(
+            query::bt_metadata_pallet_event_type_id(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -178,7 +174,7 @@ fn valid_metadata_pallet_event_type_id_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_pallet_name` in `case` on a valid frame: the pinned metadata and
+/// Calls `bt_metadata_pallet_name` in `case` on a valid frame: the pinned metadata and
 /// the pallet at index 0.
 fn valid_metadata_pallet_name(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -188,9 +184,7 @@ fn valid_metadata_pallet_name(case: Case) -> Observation {
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
-        unsafe {
-            query::bittensor_metal_metadata_pallet_name(arguments.get(0), 0, arguments.get(2))
-        }
+        unsafe { query::bt_metadata_pallet_name(arguments.get(0), 0, arguments.get(2)) }
     })
 }
 
@@ -212,7 +206,7 @@ fn valid_metadata_pallet_name_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_runtime_api_method_type_id` in `case` on a valid frame: the
+/// Calls `bt_metadata_runtime_api_method_type_id` in `case` on a valid frame: the
 /// pinned metadata and `AccountNonceApi.account_nonce`.
 fn valid_metadata_runtime_api_method_type_id(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -227,7 +221,7 @@ fn valid_metadata_runtime_api_method_type_id(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            query::bittensor_metal_metadata_runtime_api_method_type_id(
+            query::bt_metadata_runtime_api_method_type_id(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -256,7 +250,7 @@ fn valid_metadata_runtime_api_method_type_id_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_storage_entry_type_id` in `case` on a valid frame: the pinned
+/// Calls `bt_metadata_storage_entry_type_id` in `case` on a valid frame: the pinned
 /// metadata and `Balances.TotalIssuance`.
 fn valid_metadata_storage_entry_type_id(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -271,7 +265,7 @@ fn valid_metadata_storage_entry_type_id(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            query::bittensor_metal_metadata_storage_entry_type_id(
+            query::bt_metadata_storage_entry_type_id(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -300,7 +294,7 @@ fn valid_metadata_storage_entry_type_id_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_variant_index` in `case` on a valid frame: the pinned metadata
+/// Calls `bt_metadata_variant_index` in `case` on a valid frame: the pinned metadata
 /// and the variant `Other` of its `DigestItem`.
 fn valid_metadata_variant_index(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -312,7 +306,7 @@ fn valid_metadata_variant_index(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            query::bittensor_metal_metadata_variant_index(
+            query::bt_metadata_variant_index(
                 arguments.get(0),
                 DIGEST_ITEM_TYPE,
                 arguments.get(2),
@@ -342,7 +336,7 @@ fn valid_metadata_variant_index_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_variant_name` in `case` on a valid frame: the pinned metadata
+/// Calls `bt_metadata_variant_name` in `case` on a valid frame: the pinned metadata
 /// and the variant 0 of its `DigestItem`.
 fn valid_metadata_variant_name(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -354,12 +348,7 @@ fn valid_metadata_variant_name(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            query::bittensor_metal_metadata_variant_name(
-                arguments.get(0),
-                DIGEST_ITEM_TYPE,
-                0,
-                arguments.get(3),
-            )
+            query::bt_metadata_variant_name(arguments.get(0), DIGEST_ITEM_TYPE, 0, arguments.get(3))
         }
     })
 }

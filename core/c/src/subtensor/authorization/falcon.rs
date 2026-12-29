@@ -5,12 +5,12 @@
 
 use core::ptr::NonNull;
 
-use subtensor::authorization::DerivedSeed;
-use subtensor::authorization::falcon::{
+use bittensor_subtensor::authorization::DerivedSeed;
+use bittensor_subtensor::authorization::falcon::{
     self, DeriveError, Falcon512Mode, Falcon1024Mode, ParseError, Sign512Request, Sign1024Request,
     SignError, SignerAddress512Ref, SignerAddress1024Ref, VerifyError,
 };
-use subtensor::authorization::pq_descriptor::PqDescriptor;
+use bittensor_subtensor::authorization::pq_descriptor::PqDescriptor;
 use zeroize::Zeroize as _;
 
 use crate::admission;
@@ -33,7 +33,7 @@ use crate::subtensor::authorization::{
 ///
 /// `public_key`, when not null, is readable; `output_commitment`, when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_falcon512_commitment(
+pub unsafe extern "C" fn bt_subtensor_falcon512_commitment(
     profile: u8,
     public_key: Option<NonNull<Falcon512PublicKey>>,
     output_commitment: Option<NonNull<PqCommitment>>,
@@ -50,7 +50,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_falcon512_commitment(
 /// `initial_commitment`, when not null, is readable; `output_account_id`, when not null, is
 /// writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_falcon512_account_id(
+pub unsafe extern "C" fn bt_subtensor_falcon512_account_id(
     profile: u8,
     initial_commitment: Option<NonNull<PqCommitment>>,
     output_account_id: Option<NonNull<AccountId32>>,
@@ -65,7 +65,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_falcon512_account_id(
 ///
 /// `master`, when not null, is readable; `output_seed`, when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_falcon512_derive_seed(
+pub unsafe extern "C" fn bt_subtensor_falcon512_derive_seed(
     master: Option<NonNull<SubtensorMasterSeed>>,
     profile: u8,
     role: u8,
@@ -77,14 +77,14 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_falcon512_derive_seed(
 }
 
 /// Signs a Falcon-512 authorization proof into `output_signer_address` (`1,669` bytes), using
-/// `scratch` (`bittensor_metal_crypto_falcon512_sign_scratch_len()`), which is wiped.
+/// `scratch` (`bt_crypto_falcon512_sign_scratch_len()`), which is wiped.
 ///
 /// # Safety
 ///
 /// Every pointer, when not null (and aligned for `request`), is valid for its role and separated
 /// from writable buffers.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_falcon512_sign(
+pub unsafe extern "C" fn bt_subtensor_falcon512_sign(
     seed: Option<NonNull<SubtensorDerivedSeed>>,
     secret_key: Option<NonNull<Falcon512SecretKey>>,
     public_key: Option<NonNull<Falcon512PublicKey>>,
@@ -100,7 +100,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_falcon512_sign(
 }
 
 /// Verifies a 1,669-byte Falcon-512 `*signer_address` over `*transaction` using `scratch`
-/// (`bittensor_metal_crypto_falcon512_verify_scratch_len()`).
+/// (`bt_crypto_falcon512_verify_scratch_len()`).
 ///
 /// Pass a null `authority` for stateless fixed profile `7` verification, or a non-null
 /// `*authority` for stateful authorization verification.
@@ -110,7 +110,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_falcon512_sign(
 /// Every pointer, when not null (and aligned for `transaction` and `authority`), is valid for its
 /// role and separated from `scratch`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_falcon512_verify(
+pub unsafe extern "C" fn bt_subtensor_falcon512_verify(
     signer_address: Option<NonNull<Falcon512SignerAddress>>,
     transaction: Option<NonNull<RuntimeTransaction>>,
     authority: Option<NonNull<PqAuthority>>,
@@ -126,7 +126,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_falcon512_verify(
 ///
 /// `public_key`, when not null, is readable; `output_commitment`, when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_falcon1024_commitment(
+pub unsafe extern "C" fn bt_subtensor_falcon1024_commitment(
     profile: u8,
     public_key: Option<NonNull<Falcon1024PublicKey>>,
     output_commitment: Option<NonNull<PqCommitment>>,
@@ -143,7 +143,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_falcon1024_commitment(
 /// `initial_commitment`, when not null, is readable; `output_account_id`, when not null, is
 /// writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_falcon1024_account_id(
+pub unsafe extern "C" fn bt_subtensor_falcon1024_account_id(
     profile: u8,
     initial_commitment: Option<NonNull<PqCommitment>>,
     output_account_id: Option<NonNull<AccountId32>>,
@@ -158,7 +158,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_falcon1024_account_id(
 ///
 /// `master`, when not null, is readable; `output_seed`, when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_falcon1024_derive_seed(
+pub unsafe extern "C" fn bt_subtensor_falcon1024_derive_seed(
     master: Option<NonNull<SubtensorMasterSeed>>,
     profile: u8,
     role: u8,
@@ -170,14 +170,14 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_falcon1024_derive_seed(
 }
 
 /// Signs a Falcon-1024 authorization proof into `output_signer_address` (`3,179` bytes), using
-/// `scratch` (`bittensor_metal_crypto_falcon1024_sign_scratch_len()`), which is wiped.
+/// `scratch` (`bt_crypto_falcon1024_sign_scratch_len()`), which is wiped.
 ///
 /// # Safety
 ///
 /// Every pointer, when not null (and aligned for `request`), is valid for its role and separated
 /// from writable buffers.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_falcon1024_sign(
+pub unsafe extern "C" fn bt_subtensor_falcon1024_sign(
     seed: Option<NonNull<SubtensorDerivedSeed>>,
     secret_key: Option<NonNull<Falcon1024SecretKey>>,
     public_key: Option<NonNull<Falcon1024PublicKey>>,
@@ -193,7 +193,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_falcon1024_sign(
 }
 
 /// Verifies a 3,179-byte Falcon-1024 `*signer_address` over `*transaction` using `scratch`
-/// (`bittensor_metal_crypto_falcon1024_verify_scratch_len()`).
+/// (`bt_crypto_falcon1024_verify_scratch_len()`).
 ///
 /// Pass a null `authority` for stateless fixed profile `9` verification, or a non-null
 /// `*authority` for stateful authorization verification.
@@ -203,7 +203,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_falcon1024_sign(
 /// Every pointer, when not null (and aligned for `transaction` and `authority`), is valid for its
 /// role and separated from `scratch`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_falcon1024_verify(
+pub unsafe extern "C" fn bt_subtensor_falcon1024_verify(
     signer_address: Option<NonNull<Falcon1024SignerAddress>>,
     transaction: Option<NonNull<RuntimeTransaction>>,
     authority: Option<NonNull<PqAuthority>>,
@@ -262,11 +262,11 @@ const fn derive_status(failure: DeriveError) -> Status {
     }
 }
 
-/// [`bittensor_metal_subtensor_falcon512_commitment`] with `?`.
+/// [`bt_subtensor_falcon512_commitment`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_falcon512_commitment`].
+/// As [`bt_subtensor_falcon512_commitment`].
 unsafe fn commitment_512(
     profile: u8,
     public_key: Option<NonNull<Falcon512PublicKey>>,
@@ -285,11 +285,11 @@ unsafe fn commitment_512(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_falcon512_account_id`] with `?`.
+/// [`bt_subtensor_falcon512_account_id`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_falcon512_account_id`].
+/// As [`bt_subtensor_falcon512_account_id`].
 unsafe fn account_id_512(
     profile: u8,
     initial_commitment: Option<NonNull<PqCommitment>>,
@@ -309,11 +309,11 @@ unsafe fn account_id_512(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_falcon512_derive_seed`] with `?`.
+/// [`bt_subtensor_falcon512_derive_seed`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_falcon512_derive_seed`].
+/// As [`bt_subtensor_falcon512_derive_seed`].
 unsafe fn derive_seed_512(
     master: Option<NonNull<SubtensorMasterSeed>>,
     profile: u8,
@@ -336,11 +336,11 @@ unsafe fn derive_seed_512(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_falcon512_sign`] with `?`.
+/// [`bt_subtensor_falcon512_sign`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_falcon512_sign`].
+/// As [`bt_subtensor_falcon512_sign`].
 unsafe fn sign_512(
     seed: Option<NonNull<SubtensorDerivedSeed>>,
     secret_key: Option<NonNull<Falcon512SecretKey>>,
@@ -407,11 +407,11 @@ unsafe fn sign_512(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_falcon512_verify`] with `?`.
+/// [`bt_subtensor_falcon512_verify`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_falcon512_verify`].
+/// As [`bt_subtensor_falcon512_verify`].
 unsafe fn verify_512(
     signer_address: Option<NonNull<Falcon512SignerAddress>>,
     transaction: Option<NonNull<RuntimeTransaction>>,
@@ -462,11 +462,11 @@ unsafe fn verify_512(
     outcome.map_err(verify_status)
 }
 
-/// [`bittensor_metal_subtensor_falcon1024_commitment`] with `?`.
+/// [`bt_subtensor_falcon1024_commitment`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_falcon1024_commitment`].
+/// As [`bt_subtensor_falcon1024_commitment`].
 unsafe fn commitment_1024(
     profile: u8,
     public_key: Option<NonNull<Falcon1024PublicKey>>,
@@ -485,11 +485,11 @@ unsafe fn commitment_1024(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_falcon1024_account_id`] with `?`.
+/// [`bt_subtensor_falcon1024_account_id`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_falcon1024_account_id`].
+/// As [`bt_subtensor_falcon1024_account_id`].
 unsafe fn account_id_1024(
     profile: u8,
     initial_commitment: Option<NonNull<PqCommitment>>,
@@ -509,11 +509,11 @@ unsafe fn account_id_1024(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_falcon1024_derive_seed`] with `?`.
+/// [`bt_subtensor_falcon1024_derive_seed`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_falcon1024_derive_seed`].
+/// As [`bt_subtensor_falcon1024_derive_seed`].
 unsafe fn derive_seed_1024(
     master: Option<NonNull<SubtensorMasterSeed>>,
     profile: u8,
@@ -536,11 +536,11 @@ unsafe fn derive_seed_1024(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_falcon1024_sign`] with `?`.
+/// [`bt_subtensor_falcon1024_sign`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_falcon1024_sign`].
+/// As [`bt_subtensor_falcon1024_sign`].
 unsafe fn sign_1024(
     seed: Option<NonNull<SubtensorDerivedSeed>>,
     secret_key: Option<NonNull<Falcon1024SecretKey>>,
@@ -608,11 +608,11 @@ unsafe fn sign_1024(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_falcon1024_verify`] with `?`.
+/// [`bt_subtensor_falcon1024_verify`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_falcon1024_verify`].
+/// As [`bt_subtensor_falcon1024_verify`].
 unsafe fn verify_1024(
     signer_address: Option<NonNull<Falcon1024SignerAddress>>,
     transaction: Option<NonNull<RuntimeTransaction>>,

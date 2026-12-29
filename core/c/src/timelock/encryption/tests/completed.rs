@@ -72,7 +72,7 @@ fn decryption_erases_the_scratch_on_success() {
     };
     // SAFETY: every carrier is valid, and no two buffers overlap.
     let status = unsafe {
-        bittensor_metal_timelock_decrypt(
+        bt_timelock_decrypt(
             Some(NonNull::from(&drand_pulse)),
             lent(&ciphertext),
             scratch,
@@ -92,7 +92,7 @@ fn pulse_verification_erases_the_scratch_on_success() {
     let scratch = buffers.pointers().scratch(0, scratch::PULSE_SCRATCH_BYTES);
     // SAFETY: every carrier is valid, and no two buffers overlap.
     let status = unsafe {
-        bittensor_metal_timelock_pulse_verify(
+        bt_timelock_pulse_verify(
             Some(NonNull::from(&pulse.key)),
             Some(NonNull::from(&pulse.signature)),
             pulse.round,
@@ -116,7 +116,7 @@ fn timelock_encrypt_and_decrypt_accept_uninit_output_and_preserve_output_on_fail
         Scratch { ptr: raw_enc_scratch.as_mut_ptr().cast(), len: scratch::SCRATCH_BYTES };
     // SAFETY: uninitialized scratch and output buffers are separated from all inputs.
     let enc_status = unsafe {
-        bittensor_metal_timelock_encrypt(
+        bt_timelock_encrypt(
             Some(NonNull::from(&pulse.key)),
             lent(&[0x42, 0x43]),
             pulse.round,
@@ -144,7 +144,7 @@ fn timelock_encrypt_and_decrypt_accept_uninit_output_and_preserve_output_on_fail
         Scratch { ptr: raw_dec_scratch.as_mut_ptr().cast(), len: scratch::DECRYPT_SCRATCH_BYTES };
     // SAFETY: uninitialized scratch and output buffers are separated from all inputs.
     let dec_status = unsafe {
-        bittensor_metal_timelock_decrypt(
+        bt_timelock_decrypt(
             Some(NonNull::from(&drand_pulse)),
             lent(ct),
             dec_scratch,
@@ -167,7 +167,7 @@ fn timelock_encrypt_and_decrypt_accept_uninit_output_and_preserve_output_on_fail
     let mut bad_written = UNTOUCHED;
     // SAFETY: buffers are separated.
     let bad_status = unsafe {
-        bittensor_metal_timelock_decrypt(
+        bt_timelock_decrypt(
             Some(NonNull::from(&drand_pulse)),
             lent(&tampered),
             dec_scratch,

@@ -7,10 +7,10 @@
 use core::mem::offset_of;
 use core::ptr::{self, NonNull};
 
-use metadata::decode::QueryError;
-use metadata::registry::wire::ViewError;
-use metadata::value::WalkError;
-use runtime::extrinsic::cursor::{self, CursorError, Part, PartKind, ProofParts};
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::registry::wire::ViewError;
+use bittensor_metadata::value::WalkError;
+use bittensor_runtime::cursor::{self, CursorError, Part, PartKind, ProofParts};
 
 use crate::admission;
 use crate::metadata::handle::{
@@ -21,13 +21,13 @@ use crate::range::{Extent, Separated};
 use crate::slice::{self, Slice};
 use crate::status::Status;
 
-/// Bytes of `BittensorMetalExtrinsicCursor`.
+/// Bytes of `BtExtrinsicCursor`.
 pub const EXTRINSIC_CURSOR_BYTES: usize = 48;
 
-/// Alignment of `BittensorMetalExtrinsicCursor`.
+/// Alignment of `BtExtrinsicCursor`.
 const EXTRINSIC_CURSOR_ALIGNMENT: usize = 8;
 
-/// Words of `BittensorMetalExtrinsicCursor`, for provenance-preserving storage.
+/// Words of `BtExtrinsicCursor`, for provenance-preserving storage.
 pub(crate) const EXTRINSIC_CURSOR_WORDS: usize = EXTRINSIC_CURSOR_BYTES / size_of::<*const ()>();
 
 /// The tag of a stored extrinsic cursor.
@@ -39,19 +39,19 @@ const OWNER_METADATA: u32 = 1;
 /// The owner of a cursor over a proof transaction's extrinsic.
 const OWNER_PROOF_TRANSACTION: u32 = 2;
 
-/// `BITTENSOR_METAL_EXTRINSIC_PART_ADDRESS`.
+/// `BT_EXTRINSIC_PART_ADDRESS`.
 pub const EXTRINSIC_PART_ADDRESS: u8 = 0;
 
-/// `BITTENSOR_METAL_EXTRINSIC_PART_SIGNATURE`.
+/// `BT_EXTRINSIC_PART_SIGNATURE`.
 pub const EXTRINSIC_PART_SIGNATURE: u8 = 1;
 
-/// `BITTENSOR_METAL_EXTRINSIC_PART_EXTENSION`.
+/// `BT_EXTRINSIC_PART_EXTENSION`.
 pub const EXTRINSIC_PART_EXTENSION: u8 = 2;
 
-/// `BITTENSOR_METAL_EXTRINSIC_PART_CALL`.
+/// `BT_EXTRINSIC_PART_CALL`.
 pub const EXTRINSIC_PART_CALL: u8 = 3;
 
-/// The header's `BittensorMetalExtrinsicPart`.
+/// The header's `BtExtrinsicPart`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct ExtrinsicPart {
@@ -73,7 +73,7 @@ const PART_TAIL: usize = 3;
 const _: () = assert!(
     size_of::<ExtrinsicPart>() == 2 * size_of::<Slice>() + size_of::<u32>() + 1 + PART_TAIL
         && align_of::<ExtrinsicPart>() == align_of::<usize>(),
-    "BittensorMetalExtrinsicPart layout",
+    "BtExtrinsicPart layout",
 );
 
 impl ExtrinsicPart {
@@ -87,7 +87,7 @@ impl ExtrinsicPart {
     };
 }
 
-/// The header's `BittensorMetalExtrinsicCursor`: caller storage for one extrinsic cursor.
+/// The header's `BtExtrinsicCursor`: caller storage for one extrinsic cursor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C, align(8))]
 pub struct ExtrinsicCursor {
@@ -100,7 +100,7 @@ const _: () = assert!(
     size_of::<ExtrinsicCursor>() == EXTRINSIC_CURSOR_BYTES
         && align_of::<ExtrinsicCursor>() == EXTRINSIC_CURSOR_ALIGNMENT
         && size_of::<*const ()>() == size_of::<usize>(),
-    "BittensorMetalExtrinsicCursor layout",
+    "BtExtrinsicCursor layout",
 );
 
 /// The state a cursor keeps in caller storage, integers and addresses only: the tag, the
@@ -142,11 +142,11 @@ const _: () = assert!(
 ///
 /// # Safety
 ///
-/// `metadata`, when not null and aligned, is a handle `bittensor_metal_metadata_init` wrote,
+/// `metadata`, when not null and aligned, is a handle `bt_metadata_init` wrote,
 /// whose bytes are unchanged; `encoded` lends readable bytes; `out_cursor`, when not null and
 /// aligned, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_runtime_extrinsic_cursor_init(
+pub unsafe extern "C" fn bt_runtime_extrinsic_cursor_init(
     metadata: Option<NonNull<Metadata>>,
     encoded: Slice,
     out_cursor: Option<NonNull<ExtrinsicCursor>>,
@@ -163,7 +163,7 @@ pub unsafe extern "C" fn bittensor_metal_runtime_extrinsic_cursor_init(
 /// extrinsic, when an init export wrote it, are unchanged; `out_part`, when not null and
 /// aligned, and `out_has_value`, when not null, are valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_runtime_extrinsic_cursor_next(
+pub unsafe extern "C" fn bt_runtime_extrinsic_cursor_next(
     cursor: Option<NonNull<ExtrinsicCursor>>,
     out_part: Option<NonNull<ExtrinsicPart>>,
     out_has_value: Option<NonNull<u8>>,
@@ -178,11 +178,11 @@ pub unsafe extern "C" fn bittensor_metal_runtime_extrinsic_cursor_next(
 /// # Safety
 ///
 /// `transaction`, when not null and aligned, is a workspace
-/// `bittensor_metal_metadata_proof_transaction_init` filled, whose borrowed bytes are unchanged;
+/// `bt_metadata_proof_transaction_init` filled, whose borrowed bytes are unchanged;
 /// `encoded` lends readable bytes; `out_cursor`, when not null and aligned, is valid for a
 /// write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_runtime_proof_extrinsic_cursor_init(
+pub unsafe extern "C" fn bt_runtime_proof_extrinsic_cursor_init(
     transaction: Option<NonNull<ProofTransaction>>,
     encoded: Slice,
     out_cursor: Option<NonNull<ExtrinsicCursor>>,
@@ -195,7 +195,7 @@ pub unsafe extern "C" fn bittensor_metal_runtime_proof_extrinsic_cursor_init(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_extrinsic_cursor_init`].
+/// As [`bt_runtime_extrinsic_cursor_init`].
 unsafe fn cursor_init(
     metadata: Option<NonNull<Metadata>>,
     encoded: Slice,
@@ -224,7 +224,7 @@ unsafe fn cursor_init(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_proof_extrinsic_cursor_init`].
+/// As [`bt_runtime_proof_extrinsic_cursor_init`].
 unsafe fn proof_cursor_init(
     transaction: Option<NonNull<ProofTransaction>>,
     encoded: Slice,
@@ -270,7 +270,7 @@ const unsafe fn publish(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_runtime_extrinsic_cursor_next`].
+/// As [`bt_runtime_extrinsic_cursor_next`].
 unsafe fn cursor_next(
     cursor: Option<NonNull<ExtrinsicCursor>>,
     out_part: Option<NonNull<ExtrinsicPart>>,
@@ -400,7 +400,7 @@ unsafe fn admit_proof_step(
 ///
 /// As [`step_metadata`], with a proof transaction owner handle.
 // reason: stack-frame barrier separating the proof transaction step frame from 1 sibling
-// metadata arm inside bittensor_metal_runtime_extrinsic_cursor_next on Cortex-M33.
+// metadata arm inside bt_runtime_extrinsic_cursor_next on Cortex-M33.
 #[inline(never)]
 unsafe fn step_proof_transaction(
     mut state: NonNull<ExtrinsicWalk>,

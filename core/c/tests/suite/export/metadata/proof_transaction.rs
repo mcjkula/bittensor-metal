@@ -1,9 +1,9 @@
-//! The null and overlap cases of the exports in `c::metadata::proof_transaction`.
+//! The null and overlap cases of the exports in `bittensor_c::metadata::proof_transaction`.
 
-use c::metadata::cursor::{TypePathCursor, ValueCursor};
-use c::metadata::proof_transaction::{self, ProofTransactionExtrinsicMetadata};
-use c::slice::Slice;
-use c::status::Status;
+use bittensor_c::metadata::cursor::{TypePathCursor, ValueCursor};
+use bittensor_c::metadata::proof_transaction::{self, ProofTransactionExtrinsicMetadata};
+use bittensor_c::slice::Slice;
+use bittensor_c::status::Status;
 
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation, fixture};
@@ -13,7 +13,7 @@ mod extension_cursor;
 /// A type id the proof of the transaction vector holds.
 const PROVED_TYPE: u32 = 0;
 
-/// Calls `bittensor_metal_metadata_proof_transaction_base58_prefix` in `case` on a valid frame: the
+/// Calls `bt_metadata_proof_transaction_base58_prefix` in `case` on a valid frame: the
 /// proof transaction of the transaction vector.
 fn valid_metadata_proof_transaction_base58_prefix(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -23,7 +23,7 @@ fn valid_metadata_proof_transaction_base58_prefix(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            proof_transaction::bittensor_metal_metadata_proof_transaction_base58_prefix(
+            proof_transaction::bt_metadata_proof_transaction_base58_prefix(
                 arguments.get(0),
                 arguments.get(1),
             )
@@ -49,7 +49,7 @@ fn valid_metadata_proof_transaction_base58_prefix_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_transaction_call` in `case` on a valid frame: the proof
+/// Calls `bt_metadata_proof_transaction_call` in `case` on a valid frame: the proof
 /// transaction of the transaction vector.
 fn valid_metadata_proof_transaction_call(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -59,7 +59,7 @@ fn valid_metadata_proof_transaction_call(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            proof_transaction::bittensor_metal_metadata_proof_transaction_call(
+            proof_transaction::bt_metadata_proof_transaction_call(
                 arguments.get(0),
                 arguments.get(1),
             )
@@ -85,7 +85,7 @@ fn valid_metadata_proof_transaction_call_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_transaction_decimals` in `case` on a valid frame: the
+/// Calls `bt_metadata_proof_transaction_decimals` in `case` on a valid frame: the
 /// proof transaction of the transaction vector.
 fn valid_metadata_proof_transaction_decimals(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -95,7 +95,7 @@ fn valid_metadata_proof_transaction_decimals(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            proof_transaction::bittensor_metal_metadata_proof_transaction_decimals(
+            proof_transaction::bt_metadata_proof_transaction_decimals(
                 arguments.get(0),
                 arguments.get(1),
             )
@@ -121,7 +121,7 @@ fn valid_metadata_proof_transaction_decimals_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_transaction_extension` in `case` on a valid frame: the
+/// Calls `bt_metadata_proof_transaction_extension` in `case` on a valid frame: the
 /// proof transaction of the transaction vector.
 fn valid_metadata_proof_transaction_extension(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -131,7 +131,7 @@ fn valid_metadata_proof_transaction_extension(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            proof_transaction::bittensor_metal_metadata_proof_transaction_extension(
+            proof_transaction::bt_metadata_proof_transaction_extension(
                 arguments.get(0),
                 arguments.get(1),
             )
@@ -157,7 +157,7 @@ fn valid_metadata_proof_transaction_extension_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_transaction_extrinsic_metadata` in `case` on a valid
+/// Calls `bt_metadata_proof_transaction_extrinsic_metadata` in `case` on a valid
 /// frame: the proof transaction of the transaction vector.
 fn valid_metadata_proof_transaction_extrinsic_metadata(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -167,7 +167,7 @@ fn valid_metadata_proof_transaction_extrinsic_metadata(case: Case) -> Observatio
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            proof_transaction::bittensor_metal_metadata_proof_transaction_extrinsic_metadata(
+            proof_transaction::bt_metadata_proof_transaction_extrinsic_metadata(
                 arguments.get(0),
                 arguments.get(1),
             )
@@ -196,7 +196,7 @@ fn valid_metadata_proof_transaction_extrinsic_metadata_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_transaction_implicit` in `case` on a valid frame: the
+/// Calls `bt_metadata_proof_transaction_implicit` in `case` on a valid frame: the
 /// proof transaction of the transaction vector.
 fn valid_metadata_proof_transaction_implicit(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -206,7 +206,7 @@ fn valid_metadata_proof_transaction_implicit(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            proof_transaction::bittensor_metal_metadata_proof_transaction_implicit(
+            proof_transaction::bt_metadata_proof_transaction_implicit(
                 arguments.get(0),
                 arguments.get(1),
             )
@@ -232,7 +232,7 @@ fn valid_metadata_proof_transaction_implicit_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_transaction_spec_name` in `case` on a valid frame: the
+/// Calls `bt_metadata_proof_transaction_spec_name` in `case` on a valid frame: the
 /// proof transaction of the transaction vector.
 fn valid_metadata_proof_transaction_spec_name(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -242,7 +242,7 @@ fn valid_metadata_proof_transaction_spec_name(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            proof_transaction::bittensor_metal_metadata_proof_transaction_spec_name(
+            proof_transaction::bt_metadata_proof_transaction_spec_name(
                 arguments.get(0),
                 arguments.get(1),
             )
@@ -268,7 +268,7 @@ fn valid_metadata_proof_transaction_spec_name_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_transaction_spec_version` in `case` on a valid frame: the
+/// Calls `bt_metadata_proof_transaction_spec_version` in `case` on a valid frame: the
 /// proof transaction of the transaction vector.
 fn valid_metadata_proof_transaction_spec_version(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -278,7 +278,7 @@ fn valid_metadata_proof_transaction_spec_version(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            proof_transaction::bittensor_metal_metadata_proof_transaction_spec_version(
+            proof_transaction::bt_metadata_proof_transaction_spec_version(
                 arguments.get(0),
                 arguments.get(1),
             )
@@ -304,7 +304,7 @@ fn valid_metadata_proof_transaction_spec_version_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_transaction_token_symbol` in `case` on a valid frame: the
+/// Calls `bt_metadata_proof_transaction_token_symbol` in `case` on a valid frame: the
 /// proof transaction of the transaction vector.
 fn valid_metadata_proof_transaction_token_symbol(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -314,7 +314,7 @@ fn valid_metadata_proof_transaction_token_symbol(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            proof_transaction::bittensor_metal_metadata_proof_transaction_token_symbol(
+            proof_transaction::bt_metadata_proof_transaction_token_symbol(
                 arguments.get(0),
                 arguments.get(1),
             )
@@ -340,7 +340,7 @@ fn valid_metadata_proof_transaction_token_symbol_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_transaction_type_path_cursor_type_init` in `case` on a
+/// Calls `bt_metadata_proof_transaction_type_path_cursor_type_init` in `case` on a
 /// valid frame: the proof transaction of the transaction vector and a type its proof holds.
 fn valid_metadata_proof_transaction_type_path_cursor_type_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -350,7 +350,13 @@ fn valid_metadata_proof_transaction_type_path_cursor_type_init(case: Case) -> Ob
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
-        unsafe { proof_transaction::bittensor_metal_metadata_proof_transaction_type_path_cursor_type_init(arguments.get(0), PROVED_TYPE, arguments.get(2)) }
+        unsafe {
+            proof_transaction::bt_metadata_proof_transaction_type_path_cursor_type_init(
+                arguments.get(0),
+                PROVED_TYPE,
+                arguments.get(2),
+            )
+        }
     })
 }
 
@@ -375,7 +381,7 @@ fn valid_metadata_proof_transaction_type_path_cursor_type_init_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_transaction_value_cursor_call_init` in `case` on a valid
+/// Calls `bt_metadata_proof_transaction_value_cursor_call_init` in `case` on a valid
 /// frame: the proof transaction of the transaction vector.
 fn valid_metadata_proof_transaction_value_cursor_call_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -385,7 +391,7 @@ fn valid_metadata_proof_transaction_value_cursor_call_init(case: Case) -> Observ
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            proof_transaction::bittensor_metal_metadata_proof_transaction_value_cursor_call_init(
+            proof_transaction::bt_metadata_proof_transaction_value_cursor_call_init(
                 arguments.get(0),
                 arguments.get(1),
             )
@@ -414,7 +420,7 @@ fn valid_metadata_proof_transaction_value_cursor_call_init_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_transaction_value_cursor_extension_init` in `case` on a
+/// Calls `bt_metadata_proof_transaction_value_cursor_extension_init` in `case` on a
 /// valid frame: the proof transaction of the transaction vector and its first extension.
 fn valid_metadata_proof_transaction_value_cursor_extension_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -424,7 +430,13 @@ fn valid_metadata_proof_transaction_value_cursor_extension_init(case: Case) -> O
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
-        unsafe { proof_transaction::bittensor_metal_metadata_proof_transaction_value_cursor_extension_init(arguments.get(0), 0, arguments.get(2)) }
+        unsafe {
+            proof_transaction::bt_metadata_proof_transaction_value_cursor_extension_init(
+                arguments.get(0),
+                0,
+                arguments.get(2),
+            )
+        }
     })
 }
 
@@ -449,7 +461,7 @@ fn valid_metadata_proof_transaction_value_cursor_extension_init_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_transaction_value_cursor_implicit_init` in `case` on a
+/// Calls `bt_metadata_proof_transaction_value_cursor_implicit_init` in `case` on a
 /// valid frame: the proof transaction of the transaction vector and its first extension.
 fn valid_metadata_proof_transaction_value_cursor_implicit_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -459,7 +471,13 @@ fn valid_metadata_proof_transaction_value_cursor_implicit_init(case: Case) -> Ob
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
-        unsafe { proof_transaction::bittensor_metal_metadata_proof_transaction_value_cursor_implicit_init(arguments.get(0), 0, arguments.get(2)) }
+        unsafe {
+            proof_transaction::bt_metadata_proof_transaction_value_cursor_implicit_init(
+                arguments.get(0),
+                0,
+                arguments.get(2),
+            )
+        }
     })
 }
 

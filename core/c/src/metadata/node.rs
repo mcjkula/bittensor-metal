@@ -1,4 +1,4 @@
-//! The value node a cursor publishes: the header's `BittensorMetalCursorNode` and the value,
+//! The value node a cursor publishes: the header's `BtCursorNode` and the value,
 //! primitive and bit sequence it holds.
 //!
 //! Every byte of a node is a field, padding included, so a written node is zero-initialized with
@@ -8,9 +8,9 @@ use core::mem::{MaybeUninit, offset_of};
 use core::ptr::{self, NonNull};
 use core::{fmt, slice};
 
-use metadata::cursor::{Node, Shape};
-use metadata::registry::bits::{BitOrder, BitStore};
-use metadata::value::{self, CompactKind, Scalar};
+use bittensor_metadata::cursor::{Node, Shape};
+use bittensor_metadata::registry::bits::{BitOrder, BitStore};
+use bittensor_metadata::value::{self, CompactKind, Scalar};
 
 use crate::range::Separated;
 use crate::slice::{MutSlice, Slice};
@@ -26,136 +26,136 @@ const PRIMITIVE_BYTES: usize = value::BYTES_256;
 /// is four bytes wide.
 const BIT_SEQUENCE_GAP: usize = if WIDE { 4 } else { 0 };
 
-/// Bytes of `BittensorMetalBitSequence`.
+/// Bytes of `BtBitSequence`.
 const BIT_SEQUENCE_BYTES: usize = if WIDE { 32 } else { 20 };
 
-/// Offset of the borrowed bits in `BittensorMetalBitSequence`.
+/// Offset of the borrowed bits in `BtBitSequence`.
 const BIT_SEQUENCE_BYTES_OFFSET: usize = if WIDE { 16 } else { 12 };
 
-/// Bytes of `BittensorMetalBitSequenceFormat`.
+/// Bytes of `BtBitSequenceFormat`.
 const BIT_SEQUENCE_FORMAT_BYTES: usize = 2;
 
-/// Bytes of `BittensorMetalValueNode`.
+/// Bytes of `BtValueNode`.
 const VALUE_BYTES: usize = 40;
 
-/// Offset of the first union of `BittensorMetalValueNode`.
+/// Offset of the first union of `BtValueNode`.
 const DETAIL_OFFSET: usize = 5;
 
-/// Offset of the second union of `BittensorMetalValueNode`.
+/// Offset of the second union of `BtValueNode`.
 const PAYLOAD_OFFSET: usize = 8;
 
-/// Bytes of `BittensorMetalCursorNode`.
+/// Bytes of `BtCursorNode`.
 const NODE_BYTES: usize = if WIDE { 112 } else { 80 };
 
-/// Offset of the type id in `BittensorMetalCursorNode`.
+/// Offset of the type id in `BtCursorNode`.
 const NODE_TYPE_ID_OFFSET: usize = if WIDE { 104 } else { 72 };
 
 /// Bytes after a node's depth, up to its alignment.
 const NODE_TAIL: usize = 3;
 
-/// `BITTENSOR_METAL_VALUE_KIND_COMPOSITE`.
+/// `BT_VALUE_KIND_COMPOSITE`.
 pub(crate) const KIND_COMPOSITE: u8 = 0;
 
-/// `BITTENSOR_METAL_VALUE_KIND_VARIANT`.
+/// `BT_VALUE_KIND_VARIANT`.
 pub(crate) const KIND_VARIANT: u8 = 1;
 
-/// `BITTENSOR_METAL_VALUE_KIND_SEQUENCE`.
+/// `BT_VALUE_KIND_SEQUENCE`.
 pub(crate) const KIND_SEQUENCE: u8 = 2;
 
-/// `BITTENSOR_METAL_VALUE_KIND_ARRAY`.
+/// `BT_VALUE_KIND_ARRAY`.
 pub(crate) const KIND_ARRAY: u8 = 3;
 
-/// `BITTENSOR_METAL_VALUE_KIND_TUPLE`.
+/// `BT_VALUE_KIND_TUPLE`.
 pub(crate) const KIND_TUPLE: u8 = 4;
 
-/// `BITTENSOR_METAL_VALUE_KIND_PRIMITIVE`.
+/// `BT_VALUE_KIND_PRIMITIVE`.
 pub(crate) const KIND_PRIMITIVE: u8 = 5;
 
-/// `BITTENSOR_METAL_VALUE_KIND_COMPACT`.
+/// `BT_VALUE_KIND_COMPACT`.
 pub(crate) const KIND_COMPACT: u8 = 6;
 
-/// `BITTENSOR_METAL_VALUE_KIND_BIT_SEQUENCE`.
+/// `BT_VALUE_KIND_BIT_SEQUENCE`.
 pub(crate) const KIND_BIT_SEQUENCE: u8 = 7;
 
-/// `BITTENSOR_METAL_PRIMITIVE_KIND_BOOL`.
+/// `BT_PRIMITIVE_KIND_BOOL`.
 pub(crate) const PRIMITIVE_BOOL: u8 = 0;
 
-/// `BITTENSOR_METAL_PRIMITIVE_KIND_STRING`.
+/// `BT_PRIMITIVE_KIND_STRING`.
 pub(crate) const PRIMITIVE_STRING: u8 = 1;
 
-/// `BITTENSOR_METAL_PRIMITIVE_KIND_U8`.
+/// `BT_PRIMITIVE_KIND_U8`.
 pub(crate) const PRIMITIVE_U8: u8 = 2;
 
-/// `BITTENSOR_METAL_PRIMITIVE_KIND_U16`.
+/// `BT_PRIMITIVE_KIND_U16`.
 pub(crate) const PRIMITIVE_U16: u8 = 3;
 
-/// `BITTENSOR_METAL_PRIMITIVE_KIND_U32`.
+/// `BT_PRIMITIVE_KIND_U32`.
 pub(crate) const PRIMITIVE_U32: u8 = 4;
 
-/// `BITTENSOR_METAL_PRIMITIVE_KIND_U64`.
+/// `BT_PRIMITIVE_KIND_U64`.
 pub(crate) const PRIMITIVE_U64: u8 = 5;
 
-/// `BITTENSOR_METAL_PRIMITIVE_KIND_U128`.
+/// `BT_PRIMITIVE_KIND_U128`.
 pub(crate) const PRIMITIVE_U128: u8 = 6;
 
-/// `BITTENSOR_METAL_PRIMITIVE_KIND_U256`.
+/// `BT_PRIMITIVE_KIND_U256`.
 pub(crate) const PRIMITIVE_U256: u8 = 7;
 
-/// `BITTENSOR_METAL_PRIMITIVE_KIND_I8`.
+/// `BT_PRIMITIVE_KIND_I8`.
 pub(crate) const PRIMITIVE_I8: u8 = 8;
 
-/// `BITTENSOR_METAL_PRIMITIVE_KIND_I16`.
+/// `BT_PRIMITIVE_KIND_I16`.
 pub(crate) const PRIMITIVE_I16: u8 = 9;
 
-/// `BITTENSOR_METAL_PRIMITIVE_KIND_I32`.
+/// `BT_PRIMITIVE_KIND_I32`.
 pub(crate) const PRIMITIVE_I32: u8 = 10;
 
-/// `BITTENSOR_METAL_PRIMITIVE_KIND_I64`.
+/// `BT_PRIMITIVE_KIND_I64`.
 pub(crate) const PRIMITIVE_I64: u8 = 11;
 
-/// `BITTENSOR_METAL_PRIMITIVE_KIND_I128`.
+/// `BT_PRIMITIVE_KIND_I128`.
 pub(crate) const PRIMITIVE_I128: u8 = 12;
 
-/// `BITTENSOR_METAL_PRIMITIVE_KIND_I256`.
+/// `BT_PRIMITIVE_KIND_I256`.
 pub(crate) const PRIMITIVE_I256: u8 = 13;
 
-/// `BITTENSOR_METAL_PRIMITIVE_KIND_CHAR`.
+/// `BT_PRIMITIVE_KIND_CHAR`.
 pub(crate) const PRIMITIVE_CHAR: u8 = 14;
 
-/// `BITTENSOR_METAL_COMPACT_KIND_UNIT`.
+/// `BT_COMPACT_KIND_UNIT`.
 pub(crate) const COMPACT_UNIT: u8 = 0;
 
-/// `BITTENSOR_METAL_COMPACT_KIND_U8`.
+/// `BT_COMPACT_KIND_U8`.
 pub(crate) const COMPACT_U8: u8 = 1;
 
-/// `BITTENSOR_METAL_COMPACT_KIND_U16`.
+/// `BT_COMPACT_KIND_U16`.
 pub(crate) const COMPACT_U16: u8 = 2;
 
-/// `BITTENSOR_METAL_COMPACT_KIND_U32`.
+/// `BT_COMPACT_KIND_U32`.
 pub(crate) const COMPACT_U32: u8 = 3;
 
-/// `BITTENSOR_METAL_COMPACT_KIND_U64`.
+/// `BT_COMPACT_KIND_U64`.
 pub(crate) const COMPACT_U64: u8 = 4;
 
-/// `BITTENSOR_METAL_COMPACT_KIND_U128`.
+/// `BT_COMPACT_KIND_U128`.
 pub(crate) const COMPACT_U128: u8 = 5;
 
-/// `BITTENSOR_METAL_BIT_STORE_U8`: the width in bits.
+/// `BT_BIT_STORE_U8`: the width in bits.
 pub(crate) const STORE_U8: u8 = 8;
 
-/// `BITTENSOR_METAL_BIT_STORE_U16`.
+/// `BT_BIT_STORE_U16`.
 pub(crate) const STORE_U16: u8 = 16;
 
-/// `BITTENSOR_METAL_BIT_STORE_U32`.
+/// `BT_BIT_STORE_U32`.
 pub(crate) const STORE_U32: u8 = 32;
 
-/// `BITTENSOR_METAL_BIT_STORE_U64`.
+/// `BT_BIT_STORE_U64`.
 pub(crate) const STORE_U64: u8 = 64;
 
-/// `BITTENSOR_METAL_BIT_ORDER_LSB0`.
+/// `BT_BIT_ORDER_LSB0`.
 pub(crate) const ORDER_LSB0: u8 = 0;
 
-/// `BITTENSOR_METAL_BIT_ORDER_MSB0`.
+/// `BT_BIT_ORDER_MSB0`.
 pub(crate) const ORDER_MSB0: u8 = 1;
 
 /// An absent name or bytes: a null pointer and no length.
@@ -164,23 +164,23 @@ const ABSENT: Slice = Slice { ptr: ptr::null(), len: 0 };
 /// The zeroed primitive, from which a primitive payload is set.
 const ZERO_PRIMITIVE: Primitive = Primitive { u256: [0; value::BYTES_256] };
 
-/// The header's `BittensorMetalBitSequenceFormat`.
+/// The header's `BtBitSequenceFormat`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct BitSequenceFormat {
     /// Bits of a store: 8, 16, 32 or 64.
     pub store: u8,
-    /// `BITTENSOR_METAL_BIT_ORDER_LSB0` or `BITTENSOR_METAL_BIT_ORDER_MSB0`.
+    /// `BT_BIT_ORDER_LSB0` or `BT_BIT_ORDER_MSB0`.
     pub order: u8,
 }
 
 const _: () = assert!(
     size_of::<BitSequenceFormat>() == BIT_SEQUENCE_FORMAT_BYTES
         && align_of::<BitSequenceFormat>() == 1,
-    "BittensorMetalBitSequenceFormat layout",
+    "BtBitSequenceFormat layout",
 );
 
-/// The header's `BittensorMetalBitSequence`.
+/// The header's `BtBitSequence`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct BitSequence {
@@ -200,10 +200,10 @@ const _: () = assert!(
     size_of::<BitSequence>() == BIT_SEQUENCE_BYTES
         && align_of::<BitSequence>() == align_of::<usize>()
         && offset_of!(BitSequence, bytes) == BIT_SEQUENCE_BYTES_OFFSET,
-    "BittensorMetalBitSequence layout",
+    "BtBitSequence layout",
 );
 
-/// The header's `BittensorMetalPrimitive`: the primitive the kind selects.
+/// The header's `BtPrimitive`: the primitive the kind selects.
 #[derive(Clone, Copy)]
 #[repr(C)]
 pub union Primitive {
@@ -243,10 +243,10 @@ pub union Primitive {
 
 const _: () = assert!(
     size_of::<Primitive>() == PRIMITIVE_BYTES && align_of::<Primitive>() == align_of::<u64>(),
-    "BittensorMetalPrimitive layout",
+    "BtPrimitive layout",
 );
 
-/// The first anonymous union of `BittensorMetalValueNode`: the detail the kind selects.
+/// The first anonymous union of `BtValueNode`: the detail the kind selects.
 #[derive(Clone, Copy)]
 #[repr(C)]
 pub union KindDetail {
@@ -262,10 +262,10 @@ pub union KindDetail {
 
 const _: () = assert!(
     size_of::<KindDetail>() == BIT_SEQUENCE_FORMAT_BYTES && align_of::<KindDetail>() == 1,
-    "the first union of BittensorMetalValueNode",
+    "the first union of BtValueNode",
 );
 
-/// The second anonymous union of `BittensorMetalValueNode`: the payload the kind selects.
+/// The second anonymous union of `BtValueNode`: the payload the kind selects.
 #[derive(Clone, Copy)]
 #[repr(C)]
 pub union Payload {
@@ -277,10 +277,10 @@ pub union Payload {
 
 const _: () = assert!(
     size_of::<Payload>() == PRIMITIVE_BYTES && align_of::<Payload>() == align_of::<u64>(),
-    "the second union of BittensorMetalValueNode",
+    "the second union of BtValueNode",
 );
 
-/// The header's `BittensorMetalValueNode`: a value's kind, children and payload.
+/// The header's `BtValueNode`: a value's kind, children and payload.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct ValueNode {
@@ -301,10 +301,10 @@ const _: () = assert!(
         && align_of::<ValueNode>() == align_of::<u64>()
         && offset_of!(ValueNode, detail) == DETAIL_OFFSET
         && offset_of!(ValueNode, payload) == PAYLOAD_OFFSET,
-    "BittensorMetalValueNode layout",
+    "BtValueNode layout",
 );
 
-/// The header's `BittensorMetalCursorNode`: one value a cursor visits.
+/// The header's `BtCursorNode`: one value a cursor visits.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct CursorNode {
@@ -331,10 +331,10 @@ const _: () = assert!(
         && align_of::<CursorNode>() == align_of::<u64>()
         && offset_of!(CursorNode, encoded) == VALUE_BYTES
         && offset_of!(CursorNode, type_id) == NODE_TYPE_ID_OFFSET,
-    "BittensorMetalCursorNode layout",
+    "BtCursorNode layout",
 );
 
-/// The header's `BittensorMetalCursorNodeMutSlice`: room for nodes the caller lends.
+/// The header's `BtCursorNodeMutSlice`: room for nodes the caller lends.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct CursorNodeMutSlice {
@@ -347,7 +347,7 @@ pub struct CursorNodeMutSlice {
 const _: () = assert!(
     size_of::<CursorNodeMutSlice>() == size_of::<Slice>()
         && align_of::<CursorNodeMutSlice>() == align_of::<usize>(),
-    "BittensorMetalCursorNodeMutSlice layout",
+    "BtCursorNodeMutSlice layout",
 );
 
 impl fmt::Debug for Primitive {
@@ -409,7 +409,7 @@ impl UninitCursorNode {
     ///
     /// # Safety
     ///
-    /// `nodes` came from `metadata::value::staging` (non-null, aligned for `CursorNode`, whole
+    /// `nodes` came from `bittensor_metadata::value::staging` (non-null, aligned for `CursorNode`, whole
     /// multiple of `size_of::<CursorNode>()`, `<= isize::MAX`), and `separated` proves exclusive
     /// write access for `'call`.
     #[expect(
@@ -453,7 +453,7 @@ impl UninitCursorNode {
 }
 
 /// An admitted writable destination for one [`CursorNode`], used with
-/// [`metadata::cursor::progress::Progress::next_node_into`].
+/// [`bittensor_metadata::cursor::progress::Progress::next_node_into`].
 pub(crate) struct NodeSlot(NonNull<CursorNode>);
 
 impl NodeSlot {
@@ -706,7 +706,7 @@ const fn borrowed(bytes: &[u8]) -> Slice {
     Slice { ptr: bytes.as_ptr(), len: bytes.len() }
 }
 
-/// The `BITTENSOR_METAL_PRIMITIVE_KIND_*` of `scalar`.
+/// The `BT_PRIMITIVE_KIND_*` of `scalar`.
 const fn primitive_kind(scalar: &Scalar<'_>) -> u8 {
     match *scalar {
         Scalar::Bool(_) => PRIMITIVE_BOOL,
@@ -727,7 +727,7 @@ const fn primitive_kind(scalar: &Scalar<'_>) -> u8 {
     }
 }
 
-/// The `BITTENSOR_METAL_COMPACT_KIND_*` of `kind`.
+/// The `BT_COMPACT_KIND_*` of `kind`.
 const fn compact_kind(kind: CompactKind) -> u8 {
     match kind {
         CompactKind::Unit => COMPACT_UNIT,
@@ -739,7 +739,7 @@ const fn compact_kind(kind: CompactKind) -> u8 {
     }
 }
 
-/// The `BITTENSOR_METAL_BIT_STORE_*` of `store`: its width in bits.
+/// The `BT_BIT_STORE_*` of `store`: its width in bits.
 const fn store_bits(store: BitStore) -> u8 {
     match store {
         BitStore::U8 => STORE_U8,
@@ -749,7 +749,7 @@ const fn store_bits(store: BitStore) -> u8 {
     }
 }
 
-/// The `BITTENSOR_METAL_BIT_ORDER_*` of `order`.
+/// The `BT_BIT_ORDER_*` of `order`.
 const fn order_index(order: BitOrder) -> u8 {
     match order {
         BitOrder::Lsb0 => ORDER_LSB0,
@@ -759,8 +759,8 @@ const fn order_index(order: BitOrder) -> u8 {
 
 #[cfg(test)]
 mod tests {
-    use metadata::registry::{TypeId, bits};
-    use metadata::value::{self, Compact};
+    use bittensor_metadata::registry::{TypeId, bits};
+    use bittensor_metadata::value::{self, Compact};
 
     use super::*;
     use crate::admission;

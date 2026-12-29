@@ -7,8 +7,8 @@
 use core::fmt;
 use core::ptr::NonNull;
 
-use subtensor::authorization::pq_descriptor::{self, PqDescriptorError};
-use subtensor::authorization::{self, DerivedSeed, MasterSeed};
+use bittensor_subtensor::authorization::pq_descriptor::{self, PqDescriptorError};
+use bittensor_subtensor::authorization::{self, DerivedSeed, MasterSeed};
 
 use crate::crypto::account_ids::AccountId32;
 use crate::runtime::RuntimeTransaction;
@@ -22,7 +22,7 @@ pub mod receiving;
 #[cfg(test)]
 mod tests;
 
-/// A secret 32-byte master recovery seed (`BittensorMetalSubtensorMasterSeed`).
+/// A secret 32-byte master recovery seed (`BtSubtensorMasterSeed`).
 #[repr(C)]
 pub struct SubtensorMasterSeed {
     /// Secret 32-byte master seed.
@@ -35,7 +35,7 @@ impl fmt::Debug for SubtensorMasterSeed {
     }
 }
 
-/// A secret 32-byte per-generation derived seed (`BittensorMetalSubtensorDerivedSeed`).
+/// A secret 32-byte per-generation derived seed (`BtSubtensorDerivedSeed`).
 #[repr(C)]
 pub struct SubtensorDerivedSeed {
     /// Secret 32-byte derived seed.
@@ -48,13 +48,7 @@ impl fmt::Debug for SubtensorDerivedSeed {
     }
 }
 
-/// Explicit zero-padding bytes in [`HashedAuthority`] and [`PqAuthority`].
-const AUTHORITY_RESERVED_BYTES: usize = 6;
-
-/// Explicit zero-padding bytes in [`PqSignRequest`].
-const SIGN_REQUEST_RESERVED_BYTES: usize = 7;
-
-/// Secret 32-byte Falcon hedging randomness (`BittensorMetalSubtensorFalconRandomness`).
+/// Secret 32-byte Falcon hedging randomness (`BtSubtensorFalconRandomness`).
 #[repr(C)]
 pub struct FalconRandomness {
     /// Secret 32-byte hedging randomness.
@@ -67,7 +61,7 @@ impl fmt::Debug for FalconRandomness {
     }
 }
 
-/// A 32-byte Hashed v1 public-key commitment (`BittensorMetalSubtensorHashedCommitment`).
+/// A 32-byte Hashed v1 public-key commitment (`BtSubtensorHashedCommitment`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct HashedCommitment {
@@ -75,7 +69,7 @@ pub struct HashedCommitment {
     pub bytes: [u8; authorization::hashed::COMMITMENT_BYTES],
 }
 
-/// A 34-byte encoded Hashed v1 account descriptor (`BittensorMetalSubtensorHashedDescriptor`).
+/// A 34-byte encoded Hashed v1 account descriptor (`BtSubtensorHashedDescriptor`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct HashedDescriptor {
@@ -83,7 +77,7 @@ pub struct HashedDescriptor {
     pub bytes: [u8; authorization::hashed::DESCRIPTOR_BYTES],
 }
 
-/// A 106-byte encoded Hashed v1 `SignerAddress` (`BittensorMetalSubtensorHashedSignerAddress`).
+/// A 106-byte encoded Hashed v1 `SignerAddress` (`BtSubtensorHashedSignerAddress`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct HashedSignerAddress {
@@ -91,8 +85,7 @@ pub struct HashedSignerAddress {
     pub bytes: [u8; authorization::hashed::SIGNER_ADDRESS_BYTES],
 }
 
-/// A 138-byte `BTHMSG01` Hashed v1 message envelope
-/// (`BittensorMetalSubtensorHashedMessageEnvelope`).
+/// A 138-byte `BTHMSG01` Hashed v1 message envelope (`BtSubtensorHashedMessageEnvelope`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct HashedMessageEnvelope {
@@ -100,7 +93,7 @@ pub struct HashedMessageEnvelope {
     pub bytes: [u8; authorization::message::ENVELOPE_BYTES],
 }
 
-/// A 64-byte post-quantum public-key commitment (`BittensorMetalSubtensorPqCommitment`).
+/// A 64-byte post-quantum public-key commitment (`BtSubtensorPqCommitment`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct PqCommitment {
@@ -108,7 +101,7 @@ pub struct PqCommitment {
     pub bytes: [u8; pq_descriptor::COMMITMENT_BYTES],
 }
 
-/// A 66-byte encoded post-quantum account descriptor (`BittensorMetalSubtensorPqDescriptor`).
+/// A 66-byte encoded post-quantum account descriptor (`BtSubtensorPqDescriptor`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct PqDescriptor {
@@ -116,8 +109,7 @@ pub struct PqDescriptor {
     pub bytes: [u8; pq_descriptor::DESCRIPTOR_BYTES],
 }
 
-/// A 5,367-byte encoded ML-DSA-65 `SignerAddress`
-/// (`BittensorMetalSubtensorMlDsa65SignerAddress`).
+/// A 5,367-byte encoded ML-DSA-65 `SignerAddress` (`BtSubtensorMlDsa65SignerAddress`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct MlDsa65SignerAddress {
@@ -125,8 +117,7 @@ pub struct MlDsa65SignerAddress {
     pub bytes: [u8; authorization::mldsa::SIGNER_ADDRESS_BYTES],
 }
 
-/// A 1,669-byte encoded Falcon-512 `SignerAddress`
-/// (`BittensorMetalSubtensorFalcon512SignerAddress`).
+/// A 1,669-byte encoded Falcon-512 `SignerAddress` (`BtSubtensorFalcon512SignerAddress`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct Falcon512SignerAddress {
@@ -134,8 +125,7 @@ pub struct Falcon512SignerAddress {
     pub bytes: [u8; authorization::falcon::SIGNER_ADDRESS_BYTES_512],
 }
 
-/// A 3,179-byte encoded Falcon-1024 `SignerAddress`
-/// (`BittensorMetalSubtensorFalcon1024SignerAddress`).
+/// A 3,179-byte encoded Falcon-1024 `SignerAddress` (`BtSubtensorFalcon1024SignerAddress`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct Falcon1024SignerAddress {
@@ -144,7 +134,7 @@ pub struct Falcon1024SignerAddress {
 }
 
 /// Caller-supplied authority fields for Hashed v1 signing
-/// (`BittensorMetalSubtensorHashedSigningAuthority`).
+/// (`BtSubtensorHashedSigningAuthority`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct HashedSigningAuthority {
@@ -156,21 +146,19 @@ pub struct HashedSigningAuthority {
     pub next_commitment: HashedCommitment,
 }
 
-/// Independently trusted Hashed v1 authority state (`BittensorMetalSubtensorHashedAuthority`).
+/// Independently trusted Hashed v1 authority state (`BtSubtensorHashedVerifyAuthority`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
-pub struct HashedAuthority {
+pub struct HashedVerifyAuthority {
     /// Active signing generation.
     pub generation: u64,
     /// Encoded 34-byte Hashed v1 descriptor.
     pub descriptor: HashedDescriptor,
     /// Expected 32-byte key commitment at `generation`.
     pub expected_commitment: HashedCommitment,
-    /// Explicit zero padding.
-    pub reserved: [u8; AUTHORITY_RESERVED_BYTES],
 }
 
-/// Independently trusted post-quantum authority state (`BittensorMetalSubtensorPqAuthority`).
+/// Independently trusted post-quantum authority state (`BtSubtensorPqAuthority`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct PqAuthority {
@@ -180,12 +168,10 @@ pub struct PqAuthority {
     pub descriptor: PqDescriptor,
     /// Expected 64-byte key commitment at `generation`.
     pub expected_commitment: PqCommitment,
-    /// Explicit zero padding.
-    pub reserved: [u8; AUTHORITY_RESERVED_BYTES],
 }
 
 /// Signing request inputs for ML-DSA-65, Falcon-512, and Falcon-1024 authorization proofs
-/// (`BittensorMetalSubtensorPqSignRequest`).
+/// (`BtSubtensorPqSignRequest`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct PqSignRequest {
@@ -199,9 +185,11 @@ pub struct PqSignRequest {
     pub next_commitment: PqCommitment,
     /// Profile wire algorithm tag (`4..=9`).
     pub profile: u8,
-    /// Explicit zero padding.
-    pub reserved: [u8; SIGN_REQUEST_RESERVED_BYTES],
 }
+
+/// Alignment of [`PqSignRequest`].
+const PQ_SIGN_REQUEST_ALIGN: usize =
+    if align_of::<u64>() > align_of::<usize>() { align_of::<u64>() } else { align_of::<usize>() };
 
 const _: () = assert!(
     size_of::<SubtensorMasterSeed>() == authorization::MASTER_SEED_BYTES
@@ -219,17 +207,19 @@ const _: () = assert!(
         && size_of::<Falcon512SignerAddress>() == authorization::falcon::SIGNER_ADDRESS_BYTES_512
         && size_of::<Falcon1024SignerAddress>() == authorization::falcon::SIGNER_ADDRESS_BYTES_1024
         && size_of::<HashedSigningAuthority>() == 72
-        && size_of::<HashedAuthority>() == 80
-        && size_of::<PqAuthority>() == 144
+        && size_of::<HashedVerifyAuthority>()
+            == (8_usize + 34 + 32).next_multiple_of(align_of::<u64>())
+        && size_of::<PqAuthority>() == (8_usize + 66 + 64).next_multiple_of(align_of::<u64>())
         && size_of::<PqSignRequest>()
-            == size_of::<u64>() + size_of::<RuntimeTransaction>() + 32 + 64 + 8
+            == (size_of::<u64>() + size_of::<RuntimeTransaction>() + 32 + 64 + 1)
+                .next_multiple_of(PQ_SIGN_REQUEST_ALIGN)
         && align_of::<SubtensorMasterSeed>() == 1
         && align_of::<SubtensorDerivedSeed>() == 1
         && align_of::<HashedSigningAuthority>() == align_of::<u64>()
-        && align_of::<HashedAuthority>() == align_of::<u64>()
+        && align_of::<HashedVerifyAuthority>() == align_of::<u64>()
         && align_of::<PqAuthority>() == align_of::<u64>()
-        && align_of::<PqSignRequest>() == align_of::<u64>(),
-    "Subtensor authorization carrier layouts have no implicit padding",
+        && align_of::<PqSignRequest>() == PQ_SIGN_REQUEST_ALIGN,
+    "Subtensor authorization carrier layouts match C ABI",
 );
 
 /// Borrows a caller's master seed in place as [`MasterSeed`].

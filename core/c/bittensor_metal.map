@@ -1,6 +1,0 @@
-BITTENSOR_METAL_0 {
-    global:
-        bittensor_metal_*;
-    local:
-        *;
-};

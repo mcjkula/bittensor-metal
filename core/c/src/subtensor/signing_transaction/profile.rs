@@ -5,19 +5,19 @@
 
 use core::ptr::NonNull;
 
-use crypto::hash;
-use runtime::extrinsic::SigningScheme;
-use runtime::extrinsic::message::Payload;
-use runtime::extrinsic::signed::{self, AddressSigner, PartsError};
-use subtensor::authorization::Profile;
-use subtensor::signing_transaction::authority::AuthorityError;
+use bittensor_crypto::hash;
+use bittensor_runtime::extrinsic::SigningScheme;
+use bittensor_runtime::message::Payload;
+use bittensor_runtime::signed::{self, AddressSigner, PartsError};
+use bittensor_subtensor::authorization::Profile;
+use bittensor_subtensor::signing_transaction::authority::AuthorityError;
 
 use crate::admission;
 use crate::metadata::storage::{self, LentNodes};
 use crate::range::{Extent, Separated};
 use crate::slice::{MutSlice, Slice, SliceSlice, UnalignedElements};
 use crate::status::Status;
-use crate::subtensor::authorization::{HashedAuthority, PqAuthority};
+use crate::subtensor::authorization::{HashedVerifyAuthority, PqAuthority};
 use crate::subtensor::signing_transaction::{self, AdmittedSigning, SigningTransaction, status};
 
 /// Authority supplied directly as an independently trusted record.
@@ -30,48 +30,46 @@ pub const SIGNING_AUTHORITY_STORAGE_PROOF: u8 = 1;
 /// Stateless off-curve fixed post-quantum authority (profiles `5`, `7`, and `9`).
 pub const SIGNING_AUTHORITY_STATELESS_FIXED: u8 = 2;
 
-/// Explicit zero-padding bytes trailing [`SigningHashedAuthority::kind`] and
-/// [`SigningPqAuthority::kind`].
-const AUTHORITY_RESERVED_BYTES: usize = 7;
-
 /// Authority carrier for Hashed v1 retained signing-transaction encoders
-/// (`BittensorMetalSubtensorSigningHashedAuthority`).
+/// (`BtSubtensorSigningHashedAuthority`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct SigningHashedAuthority {
-    /// `BITTENSOR_METAL_SUBTENSOR_SIGNING_AUTHORITY_TRUSTED` (`0`) or `..._STORAGE_PROOF` (`1`).
-    pub kind: u8,
-    /// Explicit zero padding.
-    pub reserved: [u8; AUTHORITY_RESERVED_BYTES],
     /// Trusted authority record (used when `kind == 0`).
-    pub trusted: HashedAuthority,
+    pub trusted: HashedVerifyAuthority,
     /// `HashedAccounts::Accounts` trie proof nodes (used when `kind == 1`).
     pub proof_nodes: SliceSlice,
+    /// `BT_SUBTENSOR_SIGNING_AUTHORITY_TRUSTED` (`0`) or `..._STORAGE_PROOF` (`1`).
+    pub kind: u8,
 }
 
 /// Authority carrier for post-quantum retained signing-transaction encoders
-/// (`BittensorMetalSubtensorSigningPqAuthority`).
+/// (`BtSubtensorSigningPqAuthority`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct SigningPqAuthority {
-    /// `..._TRUSTED` (`0`), `..._STORAGE_PROOF` (`1`), or `..._STATELESS_FIXED` (`2`).
-    pub kind: u8,
-    /// Explicit zero padding.
-    pub reserved: [u8; AUTHORITY_RESERVED_BYTES],
     /// Trusted authority record (used when `kind == 0`).
     pub trusted: PqAuthority,
     /// `HashedAccounts::MlDsaAccounts` trie proof nodes (used when `kind == 1`).
     pub proof_nodes: SliceSlice,
+    /// `..._TRUSTED` (`0`), `..._STORAGE_PROOF` (`1`), or `..._STATELESS_FIXED` (`2`).
+    pub kind: u8,
 }
+
+/// Alignment of [`SigningHashedAuthority`] and [`SigningPqAuthority`].
+const SIGNING_AUTHORITY_ALIGN: usize =
+    if align_of::<u64>() > align_of::<usize>() { align_of::<u64>() } else { align_of::<usize>() };
 
 const _: () = assert!(
     size_of::<SigningHashedAuthority>()
-        == 8 + size_of::<HashedAuthority>() + size_of::<SliceSlice>()
+        == (size_of::<HashedVerifyAuthority>() + size_of::<SliceSlice>() + 1)
+            .next_multiple_of(SIGNING_AUTHORITY_ALIGN)
         && size_of::<SigningPqAuthority>()
-            == 8 + size_of::<PqAuthority>() + size_of::<SliceSlice>()
-        && align_of::<SigningHashedAuthority>() == align_of::<u64>()
-        && align_of::<SigningPqAuthority>() == align_of::<u64>(),
-    "signing-transaction authority carriers have no implicit padding",
+            == (size_of::<PqAuthority>() + size_of::<SliceSlice>() + 1)
+                .next_multiple_of(SIGNING_AUTHORITY_ALIGN)
+        && align_of::<SigningHashedAuthority>() == SIGNING_AUTHORITY_ALIGN
+        && align_of::<SigningPqAuthority>() == SIGNING_AUTHORITY_ALIGN,
+    "signing-transaction authority carriers match C ABI layout",
 );
 
 /// Computes the exact byte length of the `MultiAddress::Raw` signed extrinsic for `transaction`
@@ -82,7 +80,7 @@ const _: () = assert!(
 /// `transaction`, when not null and aligned, addresses a signing transaction its init export
 /// wrote; `output_len`, when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_profile_extrinsic_len(
+pub unsafe extern "C" fn bt_subtensor_signing_transaction_profile_extrinsic_len(
     transaction: Option<NonNull<SigningTransaction>>,
     profile: u8,
     output_len: Option<NonNull<usize>>,
@@ -185,7 +183,7 @@ pub(crate) unsafe fn prepare_raw<'call>(
     }
     // SAFETY: the proof transaction and its buffers stay as init left them.
     let tx = unsafe { admitted.transaction() }?;
-    let raw_tag = subtensor::signing_transaction::raw_address_tag_of(&tx)
+    let raw_tag = bittensor_subtensor::signing_transaction::raw_address_tag_of(&tx)
         .map_err(status::prepare)?
         .ok_or(Status::RuntimeMetadataMismatch)?;
     // SAFETY: the proof transaction's call, extension, and implicit slices stay readable.
@@ -265,11 +263,11 @@ pub(crate) unsafe fn write_and_consume(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_signing_transaction_profile_extrinsic_len`] with `?`.
+/// [`bt_subtensor_signing_transaction_profile_extrinsic_len`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_signing_transaction_profile_extrinsic_len`].
+/// As [`bt_subtensor_signing_transaction_profile_extrinsic_len`].
 unsafe fn extrinsic_len(
     transaction: Option<NonNull<SigningTransaction>>,
     profile: u8,
@@ -282,7 +280,7 @@ unsafe fn extrinsic_len(
         signing_transaction::admit_signing(transaction, [Extent::pointee(Some(output))], [])
     }?;
     let bound = admitted.proof_transaction();
-    let len = subtensor::signing_transaction::profile_extrinsic_len(
+    let len = bittensor_subtensor::signing_transaction::profile_extrinsic_len(
         profile,
         bound.extension().len,
         bound.call().len,

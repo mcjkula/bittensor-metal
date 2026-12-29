@@ -198,45 +198,25 @@ impl Carried {
             Self::Legacy(carrier) => {
                 // SAFETY: the carrier lends live buffers, and the caller passes valid outputs.
                 unsafe {
-                    transaction::bittensor_metal_evm_legacy_transaction_sign(
-                        at(carrier),
-                        key,
-                        output,
-                        written,
-                    )
+                    transaction::bt_evm_legacy_transaction_sign(at(carrier), key, output, written)
                 }
             }
             Self::Eip2930(carrier) => {
                 // SAFETY: as above.
                 unsafe {
-                    transaction::bittensor_metal_evm_eip2930_transaction_sign(
-                        at(carrier),
-                        key,
-                        output,
-                        written,
-                    )
+                    transaction::bt_evm_eip2930_transaction_sign(at(carrier), key, output, written)
                 }
             }
             Self::Eip1559(carrier) => {
                 // SAFETY: as above.
                 unsafe {
-                    transaction::bittensor_metal_evm_eip1559_transaction_sign(
-                        at(carrier),
-                        key,
-                        output,
-                        written,
-                    )
+                    transaction::bt_evm_eip1559_transaction_sign(at(carrier), key, output, written)
                 }
             }
             Self::Eip7702(carrier) => {
                 // SAFETY: as above.
                 unsafe {
-                    transaction::bittensor_metal_evm_eip7702_transaction_sign(
-                        at(carrier),
-                        key,
-                        output,
-                        written,
-                    )
+                    transaction::bt_evm_eip7702_transaction_sign(at(carrier), key, output, written)
                 }
             }
         }
@@ -250,39 +230,19 @@ impl Carried {
         let status = match self {
             Self::Legacy(carrier) => {
                 // SAFETY: the carrier lends live buffers, and the output is valid.
-                unsafe {
-                    transaction::bittensor_metal_evm_legacy_transaction_signing_hash(
-                        at(carrier),
-                        output,
-                    )
-                }
+                unsafe { transaction::bt_evm_legacy_transaction_signing_hash(at(carrier), output) }
             }
             Self::Eip2930(carrier) => {
                 // SAFETY: as above.
-                unsafe {
-                    transaction::bittensor_metal_evm_eip2930_transaction_signing_hash(
-                        at(carrier),
-                        output,
-                    )
-                }
+                unsafe { transaction::bt_evm_eip2930_transaction_signing_hash(at(carrier), output) }
             }
             Self::Eip1559(carrier) => {
                 // SAFETY: as above.
-                unsafe {
-                    transaction::bittensor_metal_evm_eip1559_transaction_signing_hash(
-                        at(carrier),
-                        output,
-                    )
-                }
+                unsafe { transaction::bt_evm_eip1559_transaction_signing_hash(at(carrier), output) }
             }
             Self::Eip7702(carrier) => {
                 // SAFETY: as above.
-                unsafe {
-                    transaction::bittensor_metal_evm_eip7702_transaction_signing_hash(
-                        at(carrier),
-                        output,
-                    )
-                }
+                unsafe { transaction::bt_evm_eip7702_transaction_signing_hash(at(carrier), output) }
             }
         };
         (status, hash.bytes)
@@ -301,7 +261,7 @@ impl Carried {
             Self::Legacy(carrier) => {
                 // SAFETY: the carrier lends live buffers, and the caller passes valid outputs.
                 unsafe {
-                    transaction::bittensor_metal_evm_legacy_transaction_signed_encode(
+                    transaction::bt_evm_legacy_transaction_signed_encode(
                         at(carrier),
                         signature,
                         output,
@@ -312,7 +272,7 @@ impl Carried {
             Self::Eip2930(carrier) => {
                 // SAFETY: as above.
                 unsafe {
-                    transaction::bittensor_metal_evm_eip2930_transaction_signed_encode(
+                    transaction::bt_evm_eip2930_transaction_signed_encode(
                         at(carrier),
                         signature,
                         output,
@@ -323,7 +283,7 @@ impl Carried {
             Self::Eip1559(carrier) => {
                 // SAFETY: as above.
                 unsafe {
-                    transaction::bittensor_metal_evm_eip1559_transaction_signed_encode(
+                    transaction::bt_evm_eip1559_transaction_signed_encode(
                         at(carrier),
                         signature,
                         output,
@@ -334,7 +294,7 @@ impl Carried {
             Self::Eip7702(carrier) => {
                 // SAFETY: as above.
                 unsafe {
-                    transaction::bittensor_metal_evm_eip7702_transaction_signed_encode(
+                    transaction::bt_evm_eip7702_transaction_signed_encode(
                         at(carrier),
                         signature,
                         output,
@@ -456,9 +416,8 @@ fn row_signature(row: &Row) -> EcdsaSignature {
 fn recover_sender(signed: Slice) -> (Status, [u8; h160::ADDRESS_BYTES]) {
     let mut sender = H160 { bytes: [MARKER; h160::ADDRESS_BYTES] };
     // SAFETY: the input is live, and the output is valid.
-    let status = unsafe {
-        transaction::bittensor_metal_evm_transaction_sender_recover(signed, at_mut(&mut sender))
-    };
+    let status =
+        unsafe { transaction::bt_evm_transaction_sender_recover(signed, at_mut(&mut sender)) };
     (status, sender.bytes)
 }
 
@@ -469,8 +428,7 @@ fn address_of_public_key(
 ) -> (Status, [u8; h160::ADDRESS_BYTES]) {
     let mut address = H160 { bytes: [MARKER; h160::ADDRESS_BYTES] };
     // SAFETY: both pointers are valid and distinct.
-    let status =
-        unsafe { bittensor_metal_evm_h160_from_public_key(at(public_key), at_mut(&mut address)) };
+    let status = unsafe { bt_evm_h160_from_public_key(at(public_key), at_mut(&mut address)) };
     (status, address.bytes)
 }
 
@@ -479,8 +437,7 @@ fn address_of_public_key(
 fn address_of_private_key(key: &EcdsaPrivateKey) -> (Status, [u8; h160::ADDRESS_BYTES]) {
     let mut address = H160 { bytes: [MARKER; h160::ADDRESS_BYTES] };
     // SAFETY: both pointers are valid and distinct.
-    let status =
-        unsafe { bittensor_metal_evm_h160_from_private_key(at(key), at_mut(&mut address)) };
+    let status = unsafe { bt_evm_h160_from_private_key(at(key), at_mut(&mut address)) };
     (status, address.bytes)
 }
 
@@ -489,8 +446,7 @@ fn address_of_private_key(key: &EcdsaPrivateKey) -> (Status, [u8; h160::ADDRESS_
 fn account_of(address: &H160) -> (Status, [u8; 32]) {
     let mut account = AccountId32 { bytes: [MARKER; 32] };
     // SAFETY: both pointers are valid and distinct.
-    let status =
-        unsafe { bittensor_metal_evm_account_id_from_h160(at(address), at_mut(&mut account)) };
+    let status = unsafe { bt_evm_account_id_from_h160(at(address), at_mut(&mut account)) };
     (status, account.bytes)
 }
 
@@ -499,8 +455,7 @@ fn account_of(address: &H160) -> (Status, [u8; 32]) {
 fn quantity_of(big_endian: &[u8]) -> (Status, [u8; 32]) {
     let mut value = U256 { bytes: [MARKER; 32] };
     // SAFETY: both buffers are valid and distinct.
-    let status =
-        unsafe { bittensor_metal_evm_u256_from_big_endian(lent(big_endian), at_mut(&mut value)) };
+    let status = unsafe { bt_evm_u256_from_big_endian(lent(big_endian), at_mut(&mut value)) };
     (status, value.bytes)
 }
 
@@ -510,9 +465,7 @@ fn ecdsa_sign(key: &EcdsaPrivateKey, message_hash: &[u8; 32]) -> (Status, [u8; 6
     let hash = H256 { bytes: *message_hash };
     let mut signature = EcdsaSignature { bytes: [MARKER; 65] };
     // SAFETY: every pointer is valid, and the output is distinct.
-    let status = unsafe {
-        ecdsa::bittensor_metal_crypto_ecdsa_sign(at(key), at(&hash), at_mut(&mut signature))
-    };
+    let status = unsafe { ecdsa::bt_crypto_ecdsa_sign(at(key), at(&hash), at_mut(&mut signature)) };
     (status, signature.bytes)
 }
 
@@ -525,16 +478,15 @@ fn encode_access_list(
     written: Option<NonNull<usize>>,
 ) -> Status {
     // SAFETY: the tests pass live inputs, and outputs that are valid or rejected.
-    unsafe { bittensor_metal_evm_access_list_encode(addresses, keys, counts, output, written) }
+    unsafe { bt_evm_access_list_encode(addresses, keys, counts, output, written) }
 }
 
 /// The status of the association hash export, and the hash it leaves over a marked output.
 fn association_hash_of(hotkey: &AccountId32, block_number: u64) -> (Status, [u8; 32]) {
     let mut hash = H256 { bytes: [MARKER; 32] };
     // SAFETY: both pointers are valid and distinct.
-    let status = unsafe {
-        bittensor_metal_evm_association_message_hash(at(hotkey), block_number, at_mut(&mut hash))
-    };
+    let status =
+        unsafe { bt_evm_association_message_hash(at(hotkey), block_number, at_mut(&mut hash)) };
     (status, hash.bytes)
 }
 
@@ -544,12 +496,7 @@ fn associate(hotkey: &AccountId32, block_number: u64, key: &EcdsaPrivateKey) -> 
     let mut signature = EcdsaSignature { bytes: [MARKER; 65] };
     // SAFETY: every pointer is valid, and the output is distinct.
     let status = unsafe {
-        bittensor_metal_evm_association_sign(
-            at(hotkey),
-            block_number,
-            at(key),
-            at_mut(&mut signature),
-        )
+        bt_evm_association_sign(at(hotkey), block_number, at(key), at_mut(&mut signature))
     };
     (status, signature.bytes)
 }
@@ -564,12 +511,7 @@ fn recover_association(
     let mut address = H160 { bytes: [MARKER; h160::ADDRESS_BYTES] };
     // SAFETY: every pointer is valid, and the output is distinct.
     let status = unsafe {
-        bittensor_metal_evm_association_recover(
-            at(hotkey),
-            block_number,
-            at(signature),
-            at_mut(&mut address),
-        )
+        bt_evm_association_recover(at(hotkey), block_number, at(signature), at_mut(&mut address))
     };
     (status, address.bytes)
 }
@@ -725,12 +667,7 @@ fn a_private_key_inside_the_output_is_rejected_before_writes() {
     let mut written = 0xDEAD_usize;
     // SAFETY: the overlap is rejected before any read of the key or write.
     let status = unsafe {
-        transaction::bittensor_metal_evm_legacy_transaction_sign(
-            at(&carrier),
-            key,
-            output,
-            at_mut(&mut written),
-        )
+        transaction::bt_evm_legacy_transaction_sign(at(&carrier), key, output, at_mut(&mut written))
     };
     assert_eq!((status, frame, written), (Status::OverlappingRanges, before, 0xDEAD));
 }
@@ -954,9 +891,8 @@ fn typed_admission_reports_alignment_before_any_write() {
     let shifted = NonNull::new(storage.as_ptr().wrapping_byte_add(1).cast_mut());
     let mut hash = H256 { bytes: [MARKER; 32] };
     // SAFETY: the misaligned pointer is rejected before any read.
-    let status = unsafe {
-        transaction::bittensor_metal_evm_legacy_transaction_signing_hash(shifted, at_mut(&mut hash))
-    };
+    let status =
+        unsafe { transaction::bt_evm_legacy_transaction_signing_hash(shifted, at_mut(&mut hash)) };
     assert_eq!((status, hash.bytes), (Status::MisalignedBuffer, [MARKER; 32]));
 }
 
@@ -1092,7 +1028,7 @@ fn fixed_outputs_overlapping_their_inputs_are_rejected() {
     let output = NonNull::new(frame_slice.ptr.cast::<H160>());
     // SAFETY: the overlap is rejected before any write.
     let recovered = unsafe {
-        transaction::bittensor_metal_evm_transaction_sender_recover(
+        transaction::bt_evm_transaction_sender_recover(
             Slice { ptr: frame_slice.ptr, len: 20 },
             output,
         )
@@ -1104,12 +1040,7 @@ fn fixed_outputs_overlapping_their_inputs_are_rejected() {
     let signature_at = at_mut(&mut signature);
     // SAFETY: the overlap is rejected before any write.
     let associated = unsafe {
-        bittensor_metal_evm_association_recover(
-            at(&hotkey),
-            1,
-            signature_at,
-            signature_at.map(NonNull::cast),
-        )
+        bt_evm_association_recover(at(&hotkey), 1, signature_at, signature_at.map(NonNull::cast))
     };
     assert_eq!(associated, Status::OverlappingRanges);
 }
@@ -1129,7 +1060,7 @@ fn outputs_aliasing_signed_encode_and_access_list_inputs_are_rejected() {
     {
         // SAFETY: the overlap is rejected before any write.
         let attached = unsafe {
-            transaction::bittensor_metal_evm_legacy_transaction_signed_encode(
+            transaction::bt_evm_legacy_transaction_signed_encode(
                 at(&carrier),
                 signature,
                 output,
@@ -1140,7 +1071,7 @@ fn outputs_aliasing_signed_encode_and_access_list_inputs_are_rejected() {
     }
     // SAFETY: the overlap is rejected before any write.
     let attached = unsafe {
-        transaction::bittensor_metal_evm_eip1559_transaction_signed_encode(
+        transaction::bt_evm_eip1559_transaction_signed_encode(
             at(&list_alias),
             signature,
             region(base, 128, 128),
@@ -1208,13 +1139,13 @@ fn evm_exports_accept_uninit_outputs() {
     let mut raw_u256 = mem::MaybeUninit::<U256>::uninit();
     // SAFETY: `raw_u256` is writable and separated from the input bytes.
     let u256_status = unsafe {
-        bittensor_metal_evm_u256_from_big_endian(
+        bt_evm_u256_from_big_endian(
             Slice { ptr: [1_u8, 2].as_ptr(), len: 2 },
             NonNull::new(raw_u256.as_mut_ptr()),
         )
     };
     assert_eq!(u256_status, Status::Ok);
-    // SAFETY: initialized by `bittensor_metal_evm_u256_from_big_endian`.
+    // SAFETY: initialized by `bt_evm_u256_from_big_endian`.
     let parsed = unsafe { raw_u256.assume_init() };
     assert_eq!(parsed.bytes[0], 2);
     assert_eq!(parsed.bytes[1], 1);
@@ -1225,15 +1156,10 @@ fn evm_exports_accept_uninit_outputs() {
     let hotkey = AccountId32 { bytes: [0x11; 32] };
     // SAFETY: `raw_sig` is writable and separated from `key` and `hotkey`.
     let assoc_status = unsafe {
-        bittensor_metal_evm_association_sign(
-            at(&hotkey),
-            1,
-            at(&key),
-            NonNull::new(raw_sig.as_mut_ptr()),
-        )
+        bt_evm_association_sign(at(&hotkey), 1, at(&key), NonNull::new(raw_sig.as_mut_ptr()))
     };
     assert_eq!(assoc_status, Status::Ok);
-    // SAFETY: initialized by `bittensor_metal_evm_association_sign`.
+    // SAFETY: initialized by `bt_evm_association_sign`.
     let _assoc_sig = unsafe { raw_sig.assume_init() };
 }
 
@@ -1255,7 +1181,7 @@ fn evm_signed_encode_accepts_uninit_output() {
     let mut raw_hash = mem::MaybeUninit::<H256>::uninit();
     // SAFETY: `raw_hash` is writable and separated from `tx`.
     let hash_status = unsafe {
-        transaction::bittensor_metal_evm_legacy_transaction_signing_hash(
+        transaction::bt_evm_legacy_transaction_signing_hash(
             at(&tx),
             NonNull::new(raw_hash.as_mut_ptr()),
         )
@@ -1266,11 +1192,7 @@ fn evm_signed_encode_accepts_uninit_output() {
     let mut raw_tx_sig = mem::MaybeUninit::<EcdsaSignature>::uninit();
     // SAFETY: `raw_tx_sig` is writable and separated from `key` and `hash`.
     let sig_status = unsafe {
-        ecdsa::bittensor_metal_crypto_ecdsa_sign(
-            at(&key),
-            at(&hash),
-            NonNull::new(raw_tx_sig.as_mut_ptr()),
-        )
+        ecdsa::bt_crypto_ecdsa_sign(at(&key), at(&hash), NonNull::new(raw_tx_sig.as_mut_ptr()))
     };
     assert_eq!(sig_status, Status::Ok);
     // SAFETY: initialized by `ecdsa_sign`.
@@ -1278,7 +1200,7 @@ fn evm_signed_encode_accepts_uninit_output() {
     let mut raw_signed = [mem::MaybeUninit::<u8>::uninit(); SIGNED_CAPACITY];
     // SAFETY: `raw_signed` holds `SIGNED_CAPACITY` writable bytes separated from `tx` and `sig`.
     let signed_status = unsafe {
-        transaction::bittensor_metal_evm_legacy_transaction_signed_encode(
+        transaction::bt_evm_legacy_transaction_signed_encode(
             at(&tx),
             at(&sig),
             MutSlice { ptr: raw_signed.as_mut_ptr().cast(), len: raw_signed.len() },
@@ -1358,7 +1280,7 @@ fn evm_sign_accepts_uninit_output_and_uninit_absent_optional_h160() {
     let mut written = 0_usize;
     // SAFETY: `raw_tx` has all active fields initialized; `raw_out` is separated and writable.
     let status = unsafe {
-        transaction::bittensor_metal_evm_legacy_transaction_sign(
+        transaction::bt_evm_legacy_transaction_sign(
             NonNull::new(base),
             at(&key),
             MutSlice { ptr: raw_out.as_mut_ptr().cast(), len: raw_out.len() },
@@ -1376,7 +1298,7 @@ fn evm_sign_accepts_uninit_output_and_uninit_absent_optional_h160() {
     let mut bad_written = 0xDEAD_usize;
     // SAFETY: `raw_tx` remains valid with active fields initialized; `sentinel` is separated.
     let bad_status = unsafe {
-        transaction::bittensor_metal_evm_legacy_transaction_sign(
+        transaction::bt_evm_legacy_transaction_sign(
             NonNull::new(base),
             at(&bad_key),
             writable(&mut sentinel),

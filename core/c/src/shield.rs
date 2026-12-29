@@ -10,9 +10,9 @@
 use core::fmt;
 use core::ptr::NonNull;
 
-use shield::aead;
-use shield::ciphertext::{self, EncryptError, UnshieldError};
-use shield::kem::{self, DecapsulationKeyError, EncapsulationKeyError};
+use bittensor_shield::aead;
+use bittensor_shield::ciphertext::{self, EncryptError, UnshieldError};
+use bittensor_shield::kem::{self, DecapsulationKeyError, EncapsulationKeyError};
 
 use crate::admission;
 use crate::crypto::account_ids::AccountId32;
@@ -42,7 +42,7 @@ const _: () = assert!(
     "the scratch is SHIELD_SCRATCH_BYTES at its alignment",
 );
 
-/// The header's `BittensorMetalShieldEncapsulationKey`.
+/// The header's `BtShieldEncapsulationKey`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct ShieldEncapsulationKey {
@@ -50,14 +50,14 @@ pub struct ShieldEncapsulationKey {
     pub bytes: [u8; kem::ENCAPSULATION_KEY_BYTES],
 }
 
-/// The header's `BittensorMetalShieldDecapsulationKey`.
+/// The header's `BtShieldDecapsulationKey`.
 #[repr(C)]
 pub struct ShieldDecapsulationKey {
     /// The encoded key.
     pub bytes: [u8; kem::DECAPSULATION_KEY_BYTES],
 }
 
-/// The header's `BittensorMetalShieldKeygenSeed`.
+/// The header's `BtShieldKeygenSeed`.
 #[repr(C)]
 pub struct ShieldKeygenSeed {
     /// The key seed.
@@ -66,7 +66,7 @@ pub struct ShieldKeygenSeed {
     pub rejection_seed: [u8; kem::SEED_BYTES],
 }
 
-/// The header's `BittensorMetalShieldEncryptSeed`.
+/// The header's `BtShieldEncryptSeed`.
 #[repr(C)]
 pub struct ShieldEncryptSeed {
     /// The encapsulation randomness.
@@ -75,7 +75,7 @@ pub struct ShieldEncryptSeed {
     pub nonce: [u8; aead::NONCE_BYTES],
 }
 
-/// The header's `BittensorMetalShieldOuterTransactionInput`.
+/// The header's `BtShieldOuterTransactionInput`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct ShieldOuterTransactionInput {
@@ -92,7 +92,7 @@ pub struct ShieldOuterTransactionInput {
     pub account: AccountId32,
 }
 
-/// The header's `BittensorMetalShieldTransactionMeasurement`.
+/// The header's `BtShieldTransactionMeasurement`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct ShieldTransactionMeasurement {
@@ -102,7 +102,7 @@ pub struct ShieldTransactionMeasurement {
     pub final_extrinsic_max: usize,
 }
 
-/// The header's `BittensorMetalShieldTransaction`, which C knows only by its address.
+/// The header's `BtShieldTransaction`, which C knows only by its address.
 #[derive(Debug)]
 #[repr(C)]
 pub struct ShieldTransaction {
@@ -110,7 +110,7 @@ pub struct ShieldTransaction {
     opaque: [u8; 0],
 }
 
-/// The header's `BittensorMetalShieldEncryptedTransaction`, which C knows only by its address.
+/// The header's `BtShieldEncryptedTransaction`, which C knows only by its address.
 #[derive(Debug)]
 #[repr(C)]
 pub struct ShieldEncryptedTransaction {
@@ -151,36 +151,36 @@ impl fmt::Debug for ShieldEncryptSeed {
 
 /// Returns the Shield scratch size in bytes.
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_shield_scratch_len() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_shield_scratch_len() -> usize {
     SHIELD_SCRATCH_BYTES
 }
 
 /// Returns the Shield scratch alignment in bytes.
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_shield_scratch_align() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_shield_scratch_align() -> usize {
     SHIELD_SCRATCH_ALIGNMENT
 }
 
 /// Returns the Shield transaction workspace alignment in bytes.
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_shield_transaction_workspace_align() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_shield_transaction_workspace_align() -> usize {
     SHIELD_TRANSACTION_WORKSPACE_ALIGNMENT
 }
 
 /// Returns the maximum Shield carrier ciphertext size in bytes (`32,768`).
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_shield_ciphertext_max_bytes() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_shield_ciphertext_max_bytes() -> usize {
     ciphertext::MAX_CIPHERTEXT_BYTES
 }
 
 /// Returns the maximum Shield encrypted call ciphertext size in bytes (`8,192`).
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_shield_call_max_bytes() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_shield_call_max_bytes() -> usize {
     ciphertext::MAX_CALL_BYTES
 }
 
@@ -190,7 +190,7 @@ pub const extern "C" fn bittensor_metal_shield_call_max_bytes() -> usize {
 ///
 /// `out_required`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_ciphertext_size(
+pub unsafe extern "C" fn bt_shield_ciphertext_size(
     plaintext_length: usize,
     out_required: Option<NonNull<usize>>,
 ) -> Status {
@@ -198,11 +198,11 @@ pub unsafe extern "C" fn bittensor_metal_shield_ciphertext_size(
     Status::from_result(unsafe { ciphertext_size(plaintext_length, out_required) })
 }
 
-/// [`bittensor_metal_shield_ciphertext_size`] with `?`.
+/// [`bt_shield_ciphertext_size`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_ciphertext_size`].
+/// As [`bt_shield_ciphertext_size`].
 unsafe fn ciphertext_size(
     plaintext_length: usize,
     out_required: Option<NonNull<usize>>,
@@ -222,7 +222,7 @@ unsafe fn ciphertext_size(
 /// `seed`, when not null, is valid for a read; the scratch, when its pointer is not null, for
 /// writes of its length; the outputs, when not null, for writes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_keygen(
+pub unsafe extern "C" fn bt_shield_keygen(
     seed: Option<NonNull<ShieldKeygenSeed>>,
     scratch: Scratch,
     out_encapsulation_key: Option<NonNull<ShieldEncapsulationKey>>,
@@ -234,11 +234,11 @@ pub unsafe extern "C" fn bittensor_metal_shield_keygen(
     })
 }
 
-/// [`bittensor_metal_shield_keygen`] with `?`.
+/// [`bt_shield_keygen`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_keygen`].
+/// As [`bt_shield_keygen`].
 unsafe fn keygen(
     seed: Option<NonNull<ShieldKeygenSeed>>,
     scratch: Scratch,
@@ -278,81 +278,62 @@ unsafe fn keygen(
     Ok(())
 }
 
-/// Checks that `*encapsulation_key` is canonical, with `scratch` as working memory, which is
-/// wiped.
+/// Checks that `*encapsulation_key` is canonical.
 ///
 /// # Safety
 ///
-/// `encapsulation_key`, when not null, is valid for a read; the scratch, when its pointer is not
-/// null, for writes of its length.
+/// `encapsulation_key`, when not null, is valid for a read.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_encapsulation_key_validate(
+pub unsafe extern "C" fn bt_shield_encapsulation_key_validate(
     encapsulation_key: Option<NonNull<ShieldEncapsulationKey>>,
-    scratch: Scratch,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe { encapsulation_key_validate(encapsulation_key, scratch) })
+    Status::from_result(unsafe { encapsulation_key_validate(encapsulation_key) })
 }
 
-/// [`bittensor_metal_shield_encapsulation_key_validate`] with `?`.
+/// [`bt_shield_encapsulation_key_validate`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_encapsulation_key_validate`].
+/// As [`bt_shield_encapsulation_key_validate`].
 unsafe fn encapsulation_key_validate(
     encapsulation_key: Option<NonNull<ShieldEncapsulationKey>>,
-    scratch: Scratch,
 ) -> Result<(), Status> {
     let key = admission::admitted(encapsulation_key)?;
-    let mut working = admit_kem_scratch(scratch)?;
-    let _: Separated = admission::separate([scratch.extent()], [Extent::pointee(Some(key))])?;
-    // SAFETY: the pointer is admitted and separated from the scratch; the carrier needs no
-    // alignment.
+    // SAFETY: the pointer is admitted and readable; the carrier needs no alignment.
     let key = unsafe { key.as_ref() };
-    // SAFETY: the ML-KEM scratch is admitted at its alignment and separated from the key; zeroing
-    // initializes only `kem::Scratch`.
-    unsafe { working.as_ptr().write_bytes(0, 1) };
-    // SAFETY: the ML-KEM scratch is now initialized and exclusively lent.
-    let working = unsafe { working.as_mut() };
-    kem::validate_encapsulation_key(&key.bytes, working).map_err(encapsulation_key_status)
+    let _: &[u8; kem::ENCAPSULATION_KEY_BYTES] =
+        kem::validate_encapsulation_key(&key.bytes).map_err(encapsulation_key_status)?;
+    Ok(())
 }
 
-/// Checks that `*decapsulation_key` is valid, with `scratch` as working memory, which is wiped.
+/// Checks that `*decapsulation_key` is valid.
 ///
 /// # Safety
 ///
-/// `decapsulation_key`, when not null, is valid for a read; the scratch, when its pointer is not
-/// null, for writes of its length.
+/// `decapsulation_key`, when not null, is valid for a read.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_decapsulation_key_validate(
+pub unsafe extern "C" fn bt_shield_decapsulation_key_validate(
     decapsulation_key: Option<NonNull<ShieldDecapsulationKey>>,
-    scratch: Scratch,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe { decapsulation_key_validate(decapsulation_key, scratch) })
+    Status::from_result(unsafe { decapsulation_key_validate(decapsulation_key) })
 }
 
-/// [`bittensor_metal_shield_decapsulation_key_validate`] with `?`.
+/// [`bt_shield_decapsulation_key_validate`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_decapsulation_key_validate`].
+/// As [`bt_shield_decapsulation_key_validate`].
 unsafe fn decapsulation_key_validate(
     decapsulation_key: Option<NonNull<ShieldDecapsulationKey>>,
-    scratch: Scratch,
 ) -> Result<(), Status> {
     let key = admission::admitted(decapsulation_key)?;
-    let mut working = admit_kem_scratch(scratch)?;
-    let _: Separated = admission::separate([scratch.extent()], [Extent::pointee(Some(key))])?;
-    // SAFETY: the pointer is admitted and separated from the scratch; the carrier needs no
-    // alignment.
+    // SAFETY: the pointer is admitted and readable; the carrier needs no alignment.
     let key = unsafe { key.as_ref() };
-    // SAFETY: the ML-KEM scratch is admitted at its alignment and separated from the key; zeroing
-    // initializes only `kem::Scratch`.
-    unsafe { working.as_ptr().write_bytes(0, 1) };
-    // SAFETY: the ML-KEM scratch is now initialized and exclusively lent.
-    let working = unsafe { working.as_mut() };
-    kem::validate_decapsulation_key(&key.bytes, working).map_err(decapsulation_key_status)
+    let _: &[u8; kem::DECAPSULATION_KEY_BYTES] =
+        kem::validate_decapsulation_key(&key.bytes).map_err(decapsulation_key_status)?;
+    Ok(())
 }
 
 /// Seals `plaintext` to `*encapsulation_key` under `*seed` into `out`, and writes its length to
@@ -363,7 +344,7 @@ unsafe fn decapsulation_key_validate(
 /// `encapsulation_key` and `seed`, when not null, are valid for reads; the slices for their
 /// lengths; `out_written`, when not null, for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_encrypt(
+pub unsafe extern "C" fn bt_shield_encrypt(
     encapsulation_key: Option<NonNull<ShieldEncapsulationKey>>,
     plaintext: Slice,
     seed: Option<NonNull<ShieldEncryptSeed>>,
@@ -377,11 +358,11 @@ pub unsafe extern "C" fn bittensor_metal_shield_encrypt(
     })
 }
 
-/// [`bittensor_metal_shield_encrypt`] with `?`.
+/// [`bt_shield_encrypt`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_encrypt`].
+/// As [`bt_shield_encrypt`].
 unsafe fn encrypt(
     encapsulation_key: Option<NonNull<ShieldEncapsulationKey>>,
     plaintext: Slice,
@@ -417,12 +398,13 @@ unsafe fn encrypt(
     unsafe { working.as_ptr().write_bytes(0, 1) };
     // SAFETY: the scratch is now initialized and exclusively lent.
     let working = unsafe { working.as_mut() };
-    kem::validate_encapsulation_key(&key.bytes, working.kem()).map_err(encapsulation_key_status)?;
+    let validated_key =
+        kem::validate_encapsulation_key(&key.bytes).map_err(encapsulation_key_status)?;
     // SAFETY: the output is separated from every buffer of the call and holds `required` bytes;
     // the key has been validated so `encrypt` cannot fail with `InvalidKey` and clobber `output`.
     let sealed = unsafe { admission::output_zeroed(output, required, separated) }?;
     let len = match ciphertext::encrypt(
-        &key.bytes,
+        validated_key,
         message,
         &seed.encapsulation_seed,
         &seed.nonce,
@@ -451,7 +433,7 @@ unsafe fn encrypt(
 /// `decapsulation_key`, when not null, is valid for a read; the slices for their lengths;
 /// `out_written`, when not null, for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_unshield(
+pub unsafe extern "C" fn bt_shield_unshield(
     decapsulation_key: Option<NonNull<ShieldDecapsulationKey>>,
     encoded_ciphertext: Slice,
     scratch: Scratch,
@@ -464,11 +446,11 @@ pub unsafe extern "C" fn bittensor_metal_shield_unshield(
     })
 }
 
-/// [`bittensor_metal_shield_unshield`] with `?`.
+/// [`bt_shield_unshield`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_unshield`].
+/// As [`bt_shield_unshield`].
 unsafe fn unshield(
     decapsulation_key: Option<NonNull<ShieldDecapsulationKey>>,
     encoded_ciphertext: Slice,

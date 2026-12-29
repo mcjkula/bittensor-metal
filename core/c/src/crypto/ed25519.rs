@@ -4,8 +4,8 @@
 use core::fmt;
 use core::ptr::NonNull;
 
-use crypto::ed25519::{self, PublicKey, Seed, SignError, Signature, VerifyError};
-use crypto::suri::{self, HardPathError, SeedUriError, UriError};
+use bittensor_crypto::ed25519::{self, PublicKey, Seed, SignError, Signature, VerifyError};
+use bittensor_crypto::suri::{self, HardPathError, SeedUriError, UriError};
 use zeroize::Zeroizing;
 
 use crate::admission;
@@ -14,7 +14,7 @@ use crate::range::{Extent, Separated};
 use crate::slice::Slice;
 use crate::status::Status;
 
-/// A secret ed25519 seed (`BittensorMetalEd25519Seed`).
+/// A secret ed25519 seed (`BtEd25519Seed`).
 #[repr(C)]
 pub struct Ed25519Seed {
     /// The secret bytes.
@@ -27,7 +27,7 @@ impl fmt::Debug for Ed25519Seed {
     }
 }
 
-/// A compressed Edwards public key (`BittensorMetalEd25519PublicKey`).
+/// A compressed Edwards public key (`BtEd25519PublicKey`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct Ed25519PublicKey {
@@ -35,7 +35,7 @@ pub struct Ed25519PublicKey {
     pub bytes: [u8; ed25519::PUBLIC_KEY_BYTES],
 }
 
-/// An ed25519 signature (`BittensorMetalEd25519Signature`).
+/// An ed25519 signature (`BtEd25519Signature`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct Ed25519Signature {
@@ -106,7 +106,7 @@ const fn uri_status(failure: SeedUriError) -> Status {
 ///
 /// `seed`, when not null, is valid for a read; `out_public_key`, when not null, for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_ed25519_public_key_derive(
+pub unsafe extern "C" fn bt_crypto_ed25519_public_key_derive(
     seed: Option<NonNull<Ed25519Seed>>,
     out_public_key: Option<NonNull<Ed25519PublicKey>>,
 ) -> Status {
@@ -114,11 +114,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_ed25519_public_key_derive(
     Status::from_result(unsafe { public_key_derive(seed, out_public_key) })
 }
 
-/// [`bittensor_metal_crypto_ed25519_public_key_derive`] with `?`.
+/// [`bt_crypto_ed25519_public_key_derive`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_ed25519_public_key_derive`].
+/// As [`bt_crypto_ed25519_public_key_derive`].
 unsafe fn public_key_derive(
     seed: Option<NonNull<Ed25519Seed>>,
     out_public_key: Option<NonNull<Ed25519PublicKey>>,
@@ -143,7 +143,7 @@ unsafe fn public_key_derive(
 /// `seed` and `chain_code`, when not null, are valid for a read; `out_seed`, when not null, for
 /// a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_ed25519_hard_derive(
+pub unsafe extern "C" fn bt_crypto_ed25519_hard_derive(
     seed: Option<NonNull<Ed25519Seed>>,
     chain_code: Option<NonNull<ChainCode>>,
     out_seed: Option<NonNull<Ed25519Seed>>,
@@ -152,11 +152,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_ed25519_hard_derive(
     Status::from_result(unsafe { hard_derive(seed, chain_code, out_seed) })
 }
 
-/// [`bittensor_metal_crypto_ed25519_hard_derive`] with `?`.
+/// [`bt_crypto_ed25519_hard_derive`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_ed25519_hard_derive`].
+/// As [`bt_crypto_ed25519_hard_derive`].
 unsafe fn hard_derive(
     seed: Option<NonNull<Ed25519Seed>>,
     chain_code: Option<NonNull<ChainCode>>,
@@ -191,7 +191,7 @@ unsafe fn hard_derive(
 ///
 /// `uri` describes readable caller memory; `out_seed`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_ed25519_seed_from_uri(
+pub unsafe extern "C" fn bt_crypto_ed25519_seed_from_uri(
     uri: Slice,
     out_seed: Option<NonNull<Ed25519Seed>>,
 ) -> Status {
@@ -199,11 +199,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_ed25519_seed_from_uri(
     Status::from_result(unsafe { seed_from_uri(uri, out_seed) })
 }
 
-/// [`bittensor_metal_crypto_ed25519_seed_from_uri`] with `?`.
+/// [`bt_crypto_ed25519_seed_from_uri`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_ed25519_seed_from_uri`].
+/// As [`bt_crypto_ed25519_seed_from_uri`].
 unsafe fn seed_from_uri(uri: Slice, out_seed: Option<NonNull<Ed25519Seed>>) -> Result<(), Status> {
     let output = admission::admitted(out_seed)?;
     let _: Separated = admission::separate([Extent::pointee(Some(output))], [uri.extent()])?;
@@ -224,7 +224,7 @@ unsafe fn seed_from_uri(uri: Slice, out_seed: Option<NonNull<Ed25519Seed>>) -> R
 /// `seed`, when not null, is valid for a read; `path` describes readable caller memory;
 /// `out_seed`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_ed25519_path_derive(
+pub unsafe extern "C" fn bt_crypto_ed25519_path_derive(
     seed: Option<NonNull<Ed25519Seed>>,
     path: Slice,
     out_seed: Option<NonNull<Ed25519Seed>>,
@@ -233,11 +233,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_ed25519_path_derive(
     Status::from_result(unsafe { path_derive(seed, path, out_seed) })
 }
 
-/// [`bittensor_metal_crypto_ed25519_path_derive`] with `?`.
+/// [`bt_crypto_ed25519_path_derive`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_ed25519_path_derive`].
+/// As [`bt_crypto_ed25519_path_derive`].
 unsafe fn path_derive(
     seed: Option<NonNull<Ed25519Seed>>,
     path: Slice,
@@ -269,7 +269,7 @@ unsafe fn path_derive(
 /// `seed`, when not null, is valid for a read; `message` describes readable caller memory;
 /// `out_signature`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_ed25519_sign(
+pub unsafe extern "C" fn bt_crypto_ed25519_sign(
     seed: Option<NonNull<Ed25519Seed>>,
     message: Slice,
     out_signature: Option<NonNull<Ed25519Signature>>,
@@ -278,11 +278,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_ed25519_sign(
     Status::from_result(unsafe { sign(seed, message, out_signature) })
 }
 
-/// [`bittensor_metal_crypto_ed25519_sign`] with `?`.
+/// [`bt_crypto_ed25519_sign`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_ed25519_sign`].
+/// As [`bt_crypto_ed25519_sign`].
 unsafe fn sign(
     seed: Option<NonNull<Ed25519Seed>>,
     message: Slice,
@@ -320,7 +320,7 @@ const fn sign_status(failure: SignError) -> Status {
 /// `signature` and `public_key`, when not null, are valid for a read; `message` describes
 /// readable caller memory.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_ed25519_verify(
+pub unsafe extern "C" fn bt_crypto_ed25519_verify(
     signature: Option<NonNull<Ed25519Signature>>,
     public_key: Option<NonNull<Ed25519PublicKey>>,
     message: Slice,
@@ -329,11 +329,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_ed25519_verify(
     Status::from_result(unsafe { verify(signature, public_key, message) })
 }
 
-/// [`bittensor_metal_crypto_ed25519_verify`] with `?`.
+/// [`bt_crypto_ed25519_verify`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_ed25519_verify`].
+/// As [`bt_crypto_ed25519_verify`].
 unsafe fn verify(
     signature: Option<NonNull<Ed25519Signature>>,
     public_key: Option<NonNull<Ed25519PublicKey>>,
@@ -368,14 +368,14 @@ const fn verify_status(failure: VerifyError) -> Status {
 }
 
 /// Writes to `output_is_small_order` whether `*public_key` is one of the 14 small-order
-/// Edwards25519 encodings (`BITTENSOR_METAL_TRUE` or `BITTENSOR_METAL_FALSE`).
+/// Edwards25519 encodings (`BT_BOOL_TRUE` or `BT_BOOL_FALSE`).
 ///
 /// # Safety
 ///
 /// `public_key`, when not null, is valid for a read; `output_is_small_order`, when not null, for
 /// a write of one byte.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_ed25519_is_small_order_encoding(
+pub unsafe extern "C" fn bt_crypto_ed25519_is_small_order_encoding(
     public_key: Option<NonNull<Ed25519PublicKey>>,
     output_is_small_order: Option<NonNull<u8>>,
 ) -> Status {
@@ -383,11 +383,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_ed25519_is_small_order_encoding(
     Status::from_result(unsafe { is_small_order_encoding(public_key, output_is_small_order) })
 }
 
-/// [`bittensor_metal_crypto_ed25519_is_small_order_encoding`] with `?`.
+/// [`bt_crypto_ed25519_is_small_order_encoding`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_ed25519_is_small_order_encoding`].
+/// As [`bt_crypto_ed25519_is_small_order_encoding`].
 unsafe fn is_small_order_encoding(
     public_key: Option<NonNull<Ed25519PublicKey>>,
     output_is_small_order: Option<NonNull<u8>>,
@@ -430,9 +430,8 @@ mod tests {
     fn from_uri(uri: Slice) -> (Status, [u8; ed25519::SEED_BYTES]) {
         let mut output = Ed25519Seed { bytes: [MARKER; ed25519::SEED_BYTES] };
         // SAFETY: the URI is readable or rejected, and the output is valid for a write.
-        let status = unsafe {
-            bittensor_metal_crypto_ed25519_seed_from_uri(uri, Some(NonNull::from(&mut output)))
-        };
+        let status =
+            unsafe { bt_crypto_ed25519_seed_from_uri(uri, Some(NonNull::from(&mut output))) };
         (status, output.bytes)
     }
 
@@ -441,7 +440,7 @@ mod tests {
         let mut output = Ed25519Seed { bytes: [MARKER; ed25519::SEED_BYTES] };
         // SAFETY: every carrier is valid, and the buffers are distinct.
         let status = unsafe {
-            bittensor_metal_crypto_ed25519_path_derive(
+            bt_crypto_ed25519_path_derive(
                 Some(NonNull::from(parent)),
                 lent(path),
                 Some(NonNull::from(&mut output)),
@@ -454,7 +453,7 @@ mod tests {
     fn verify_with(signature: &Ed25519Signature, public: &Ed25519PublicKey) -> Status {
         // SAFETY: every carrier is valid and only read.
         unsafe {
-            bittensor_metal_crypto_ed25519_verify(
+            bt_crypto_ed25519_verify(
                 Some(NonNull::from(signature)),
                 Some(NonNull::from(public)),
                 lent(MESSAGE),
@@ -470,7 +469,7 @@ mod tests {
         let mut public = Ed25519PublicKey { bytes: [MARKER; ed25519::PUBLIC_KEY_BYTES] };
         // SAFETY: both carriers are valid and distinct.
         let status_1 = unsafe {
-            bittensor_metal_crypto_ed25519_public_key_derive(
+            bt_crypto_ed25519_public_key_derive(
                 Some(NonNull::from(&lent_seed)),
                 Some(NonNull::from(&mut public)),
             )
@@ -480,7 +479,7 @@ mod tests {
         let mut signature = Ed25519Signature { bytes: [MARKER; ed25519::SIGNATURE_BYTES] };
         // SAFETY: every carrier is valid, and the buffers are distinct.
         let status_2 = unsafe {
-            bittensor_metal_crypto_ed25519_sign(
+            bt_crypto_ed25519_sign(
                 Some(NonNull::from(&lent_seed)),
                 lent(MESSAGE),
                 Some(NonNull::from(&mut signature)),
@@ -498,7 +497,7 @@ mod tests {
         let mut child = Ed25519Seed { bytes: [MARKER; ed25519::SEED_BYTES] };
         // SAFETY: every carrier is valid, and the buffers are distinct.
         let status_3 = unsafe {
-            bittensor_metal_crypto_ed25519_hard_derive(
+            bt_crypto_ed25519_hard_derive(
                 Some(NonNull::from(&lent_seed)),
                 Some(NonNull::from(&code)),
                 Some(NonNull::from(&mut child)),
@@ -550,13 +549,12 @@ mod tests {
         signature.bytes[ed25519::SIGNATURE_BYTES - 1] = 0xFF;
         assert_eq!(verify_with(&signature, &public), Status::CryptoMalformed);
         // SAFETY: the null pointer is rejected before any read.
-        let status = unsafe {
-            bittensor_metal_crypto_ed25519_verify(None, Some(NonNull::from(&public)), lent(MESSAGE))
-        };
+        let status =
+            unsafe { bt_crypto_ed25519_verify(None, Some(NonNull::from(&public)), lent(MESSAGE)) };
         assert_eq!(status, Status::InvalidArgument);
         // SAFETY: the null message is rejected before any read.
         let missing = unsafe {
-            bittensor_metal_crypto_ed25519_verify(
+            bt_crypto_ed25519_verify(
                 Some(NonNull::from(&signature)),
                 Some(NonNull::from(&public)),
                 Slice { ptr: ptr::null(), len: 1 },
@@ -571,28 +569,20 @@ mod tests {
         let base = NonNull::from(&mut storage).cast::<u8>();
         let bytes = Slice { ptr: base.as_ptr().cast_const(), len: 32 };
         // SAFETY: the output overlaps an input; the overlap is rejected before any write.
-        let status_1 = unsafe {
-            bittensor_metal_crypto_ed25519_public_key_derive(Some(base.cast()), Some(base.cast()))
-        };
+        let status_1 =
+            unsafe { bt_crypto_ed25519_public_key_derive(Some(base.cast()), Some(base.cast())) };
         // SAFETY: the output overlaps an input; the overlap is rejected before any write.
         let status_2 = unsafe {
-            bittensor_metal_crypto_ed25519_hard_derive(
-                Some(base.cast()),
-                Some(base.cast()),
-                Some(base.cast()),
-            )
+            bt_crypto_ed25519_hard_derive(Some(base.cast()), Some(base.cast()), Some(base.cast()))
         };
         // SAFETY: the output overlaps an input; the overlap is rejected before any write.
-        let status_3 =
-            unsafe { bittensor_metal_crypto_ed25519_seed_from_uri(bytes, Some(base.cast())) };
+        let status_3 = unsafe { bt_crypto_ed25519_seed_from_uri(bytes, Some(base.cast())) };
         // SAFETY: the output overlaps an input; the overlap is rejected before any write.
-        let status_4 = unsafe {
-            bittensor_metal_crypto_ed25519_path_derive(Some(base.cast()), bytes, Some(base.cast()))
-        };
+        let status_4 =
+            unsafe { bt_crypto_ed25519_path_derive(Some(base.cast()), bytes, Some(base.cast())) };
         // SAFETY: the output overlaps an input; the overlap is rejected before any write.
-        let status_5 = unsafe {
-            bittensor_metal_crypto_ed25519_sign(Some(base.cast()), bytes, Some(base.cast()))
-        };
+        let status_5 =
+            unsafe { bt_crypto_ed25519_sign(Some(base.cast()), bytes, Some(base.cast())) };
         for status in [status_1, status_2, status_3, status_4, status_5] {
             assert_eq!(status, Status::OverlappingRanges);
         }
@@ -605,18 +595,17 @@ mod tests {
         let mut output = Ed25519Seed { bytes: [MARKER; ed25519::SEED_BYTES] };
         // SAFETY: the null chain code is rejected before any access.
         let status_1 = unsafe {
-            bittensor_metal_crypto_ed25519_hard_derive(
+            bt_crypto_ed25519_hard_derive(
                 Some(NonNull::from(&lent_seed)),
                 None,
                 Some(NonNull::from(&mut output)),
             )
         };
         // SAFETY: the null output is rejected before any access.
-        let status_2 = unsafe {
-            bittensor_metal_crypto_ed25519_public_key_derive(Some(NonNull::from(&lent_seed)), None)
-        };
+        let status_2 =
+            unsafe { bt_crypto_ed25519_public_key_derive(Some(NonNull::from(&lent_seed)), None) };
         // SAFETY: the null seed is rejected before any access.
-        let status_3 = unsafe { bittensor_metal_crypto_ed25519_sign(None, lent(MESSAGE), None) };
+        let status_3 = unsafe { bt_crypto_ed25519_sign(None, lent(MESSAGE), None) };
         for status in [status_1, status_2, status_3] {
             assert_eq!(status, Status::InvalidArgument);
         }

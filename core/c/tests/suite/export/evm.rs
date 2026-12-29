@@ -1,8 +1,8 @@
-//! The null and overlap cases of the exports in `c::evm`.
+//! The null and overlap cases of the exports in `bittensor_c::evm`.
 
-use c::evm;
-use c::scale::U256;
-use c::status::Status;
+use bittensor_c::evm;
+use bittensor_c::scale::U256;
+use bittensor_c::status::Status;
 
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation};
@@ -11,11 +11,11 @@ mod transaction;
 
 #[test]
 fn evm_access_list_encode_cases() {
-    // SAFETY: `evm::bittensor_metal_evm_access_list_encode` touches caller memory only through its arguments.
+    // SAFETY: `evm::bt_evm_access_list_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _, _) -> _>(
             "evm_access_list_encode",
-            evm::bittensor_metal_evm_access_list_encode,
+            evm::bt_evm_access_list_encode,
             &[3, 4],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -38,11 +38,11 @@ fn evm_access_list_encode_cases() {
 
 #[test]
 fn evm_account_id_from_h160_cases() {
-    // SAFETY: `evm::bittensor_metal_evm_account_id_from_h160` touches caller memory only through its arguments.
+    // SAFETY: `evm::bt_evm_account_id_from_h160` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "evm_account_id_from_h160",
-            evm::bittensor_metal_evm_account_id_from_h160,
+            evm::bt_evm_account_id_from_h160,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -55,11 +55,11 @@ fn evm_account_id_from_h160_cases() {
 
 #[test]
 fn evm_association_message_hash_cases() {
-    // SAFETY: `evm::bittensor_metal_evm_association_message_hash` touches caller memory only through its arguments.
+    // SAFETY: `evm::bt_evm_association_message_hash` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _) -> _>(
             "evm_association_message_hash",
-            evm::bittensor_metal_evm_association_message_hash,
+            evm::bt_evm_association_message_hash,
             &[2],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -72,11 +72,11 @@ fn evm_association_message_hash_cases() {
 
 #[test]
 fn evm_association_recover_cases() {
-    // SAFETY: `evm::bittensor_metal_evm_association_recover` touches caller memory only through its arguments.
+    // SAFETY: `evm::bt_evm_association_recover` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _) -> _>(
             "evm_association_recover",
-            evm::bittensor_metal_evm_association_recover,
+            evm::bt_evm_association_recover,
             &[3],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -91,11 +91,11 @@ fn evm_association_recover_cases() {
 
 #[test]
 fn evm_association_sign_cases() {
-    // SAFETY: `evm::bittensor_metal_evm_association_sign` touches caller memory only through its arguments.
+    // SAFETY: `evm::bt_evm_association_sign` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _) -> _>(
             "evm_association_sign",
-            evm::bittensor_metal_evm_association_sign,
+            evm::bt_evm_association_sign,
             &[3],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -110,11 +110,11 @@ fn evm_association_sign_cases() {
 
 #[test]
 fn evm_h160_from_private_key_cases() {
-    // SAFETY: `evm::bittensor_metal_evm_h160_from_private_key` touches caller memory only through its arguments.
+    // SAFETY: `evm::bt_evm_h160_from_private_key` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "evm_h160_from_private_key",
-            evm::bittensor_metal_evm_h160_from_private_key,
+            evm::bt_evm_h160_from_private_key,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -127,11 +127,11 @@ fn evm_h160_from_private_key_cases() {
 
 #[test]
 fn evm_h160_from_public_key_cases() {
-    // SAFETY: `evm::bittensor_metal_evm_h160_from_public_key` touches caller memory only through its arguments.
+    // SAFETY: `evm::bt_evm_h160_from_public_key` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "evm_h160_from_public_key",
-            evm::bittensor_metal_evm_h160_from_public_key,
+            evm::bt_evm_h160_from_public_key,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -142,7 +142,7 @@ fn evm_h160_from_public_key_cases() {
     }
 }
 
-/// Calls `bittensor_metal_evm_u256_from_big_endian` in `case` on a valid frame: a 32-byte value.
+/// Calls `bt_evm_u256_from_big_endian` in `case` on a valid frame: a 32-byte value.
 fn valid_evm_u256_from_big_endian(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
     frame.input(&[1; 32]);
@@ -150,7 +150,7 @@ fn valid_evm_u256_from_big_endian(case: Case) -> Observation {
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
-        unsafe { evm::bittensor_metal_evm_u256_from_big_endian(arguments.get(0), arguments.get(1)) }
+        unsafe { evm::bt_evm_u256_from_big_endian(arguments.get(0), arguments.get(1)) }
     })
 }
 
@@ -161,11 +161,11 @@ fn evm_u256_from_big_endian_returns_ok_on_a_valid_frame() {
 
 #[test]
 fn evm_u256_from_big_endian_cases() {
-    // SAFETY: `evm::bittensor_metal_evm_u256_from_big_endian` touches caller memory only through its arguments.
+    // SAFETY: `evm::bt_evm_u256_from_big_endian` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "evm_u256_from_big_endian",
-            evm::bittensor_metal_evm_u256_from_big_endian,
+            evm::bt_evm_u256_from_big_endian,
             &[1],
             &[(Case::Null(0), Status::InvalidArgument), (Case::Null(1), Status::InvalidArgument)],
         );

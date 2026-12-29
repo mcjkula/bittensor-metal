@@ -1,17 +1,17 @@
-//! The null and overlap cases of the exports in `c::evm::transaction::eip7702`.
+//! The null and overlap cases of the exports in `bittensor_c::evm::transaction::eip7702`.
 
-use c::evm::transaction;
-use c::status::Status;
+use bittensor_c::evm::transaction;
+use bittensor_c::status::Status;
 
 use crate::support::{self, Case};
 
 #[test]
 fn evm_eip7702_transaction_sign_cases() {
-    // SAFETY: `transaction::bittensor_metal_evm_eip7702_transaction_sign` touches caller memory only through its arguments.
+    // SAFETY: `transaction::bt_evm_eip7702_transaction_sign` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _) -> _>(
             "evm_eip7702_transaction_sign",
-            transaction::bittensor_metal_evm_eip7702_transaction_sign,
+            transaction::bt_evm_eip7702_transaction_sign,
             &[2, 3],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -31,11 +31,11 @@ fn evm_eip7702_transaction_sign_cases() {
 
 #[test]
 fn evm_eip7702_transaction_signed_encode_cases() {
-    // SAFETY: `transaction::bittensor_metal_evm_eip7702_transaction_signed_encode` touches caller memory only through its arguments.
+    // SAFETY: `transaction::bt_evm_eip7702_transaction_signed_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _) -> _>(
             "evm_eip7702_transaction_signed_encode",
-            transaction::bittensor_metal_evm_eip7702_transaction_signed_encode,
+            transaction::bt_evm_eip7702_transaction_signed_encode,
             &[2, 3],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -55,11 +55,11 @@ fn evm_eip7702_transaction_signed_encode_cases() {
 
 #[test]
 fn evm_eip7702_transaction_signing_hash_cases() {
-    // SAFETY: `transaction::bittensor_metal_evm_eip7702_transaction_signing_hash` touches caller memory only through its arguments.
+    // SAFETY: `transaction::bt_evm_eip7702_transaction_signing_hash` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "evm_eip7702_transaction_signing_hash",
-            transaction::bittensor_metal_evm_eip7702_transaction_signing_hash,
+            transaction::bt_evm_eip7702_transaction_signing_hash,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),

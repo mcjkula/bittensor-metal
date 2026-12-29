@@ -2,7 +2,7 @@
 
 use core::ptr::NonNull;
 
-use rpc::json::hex::{self, EncodeError};
+use bittensor_rpc::json::hex::{self, EncodeError};
 
 use crate::admission;
 use crate::range::Extent;
@@ -17,7 +17,7 @@ use crate::status::Status;
 /// `value` describes readable caller memory; `out` describes writable caller memory;
 /// `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_hex_encode(
+pub unsafe extern "C" fn bt_rpc_hex_encode(
     value: Slice,
     output: MutSlice,
     out_written: Option<NonNull<usize>>,
@@ -34,7 +34,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_hex_encode(
 /// `text` describes readable caller memory; `out` describes writable caller memory;
 /// `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_hex_decode(
+pub unsafe extern "C" fn bt_rpc_hex_decode(
     text: Slice,
     output: MutSlice,
     out_written: Option<NonNull<usize>>,
@@ -43,11 +43,11 @@ pub unsafe extern "C" fn bittensor_metal_rpc_hex_decode(
     Status::from_result(unsafe { decode(text, output, out_written) })
 }
 
-/// [`bittensor_metal_rpc_hex_encode`] with `?`.
+/// [`bt_rpc_hex_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_hex_encode`].
+/// As [`bt_rpc_hex_encode`].
 unsafe fn encode(
     value: Slice,
     output: MutSlice,
@@ -76,11 +76,11 @@ unsafe fn encode(
     }
 }
 
-/// [`bittensor_metal_rpc_hex_decode`] with `?`.
+/// [`bt_rpc_hex_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_hex_decode`].
+/// As [`bt_rpc_hex_decode`].
 unsafe fn decode(
     text: Slice,
     output: MutSlice,

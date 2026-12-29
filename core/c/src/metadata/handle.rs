@@ -10,13 +10,13 @@
 use core::mem::offset_of;
 use core::ptr::NonNull;
 
-use metadata::decode::open;
-use metadata::decode::opened::Opened;
-use metadata::proof::transaction::{Transaction, TransactionValues};
-use metadata::proof::verified::Verified;
-use metadata::proof::verify::LeafView;
-use metadata::proof::{ProofError, parts};
-use metadata::registry::TypeId;
+use bittensor_metadata::decode::open;
+use bittensor_metadata::decode::opened::Opened;
+use bittensor_metadata::proof::transaction::{Transaction, TransactionValues};
+use bittensor_metadata::proof::verified::Verified;
+use bittensor_metadata::proof::verify::LeafView;
+use bittensor_metadata::proof::{ProofError, parts};
+use bittensor_metadata::registry::TypeId;
 
 use crate::admission;
 use crate::range::{Extent, Range, RangesError, Separated, SingleCheck};
@@ -30,7 +30,7 @@ pub const METADATA_HANDLE_BYTES: usize = size_of::<MetadataHandle>();
 pub const PROOF_TRANSACTION_HANDLE_BYTES: usize = size_of::<ProofTransactionHandle>();
 
 /// Bytes of the proof value handle header ahead of its owner byte.
-pub const PROOF_VALUE_HANDLE_BYTES: usize = size_of::<ProofValueHandle>();
+pub const PROOF_VALUE_HANDLE_BYTES: usize = size_of::<ProofValueHeader>();
 
 const _: () = assert!(
     METADATA_HANDLE_BYTES != PROOF_TRANSACTION_HANDLE_BYTES
@@ -39,8 +39,8 @@ const _: () = assert!(
     "each handle type ends at a distinct offset",
 );
 
-/// Alignment of every handle and of the workspace that holds it, as the header's
-/// Alignment returned by `bittensor_metal_metadata*_workspace_align`.
+/// Alignment of every handle and of the workspace that holds it, returned by
+/// `bt_metadata*_workspace_align`.
 pub const WORKSPACE_ALIGNMENT: usize = align_of::<usize>();
 
 /// Ranges a metadata handle retains: the handle, the metadata bytes and the tables.
@@ -61,7 +61,7 @@ const RETAINED: u8 = 1;
 /// The owner byte of a proof whose values a cursor has consumed.
 const CONSUMED: u8 = 2;
 
-/// The header's `BittensorMetalMetadata`, which C knows only by its address.
+/// The header's `BtMetadata`, which C knows only by its address.
 #[derive(Debug)]
 #[repr(C)]
 pub struct Metadata {
@@ -69,7 +69,7 @@ pub struct Metadata {
     opaque: [u8; 0],
 }
 
-/// The header's `BittensorMetalMetadataProofTransaction`, which C knows only by its address.
+/// The header's `BtMetadataProofTransaction`, which C knows only by its address.
 #[derive(Debug)]
 #[repr(C)]
 pub struct ProofTransaction {
@@ -77,10 +77,10 @@ pub struct ProofTransaction {
     opaque: [u8; 0],
 }
 
-/// The header's `BittensorMetalMetadataProofValueCursor`, which C knows only by its address.
+/// The header's `BtMetadataProofValue`, which C knows only by its address.
 #[derive(Debug)]
 #[repr(C)]
-pub struct ProofValueCursor {
+pub struct ProofValueHandle {
     /// No byte C may read.
     opaque: [u8; 0],
 }
@@ -88,7 +88,7 @@ pub struct ProofValueCursor {
 const _: () = assert!(
     size_of::<Metadata>() == 0
         && size_of::<ProofTransaction>() == 0
-        && size_of::<ProofValueCursor>() == 0,
+        && size_of::<ProofValueHandle>() == 0,
     "C knows each handle only by its address",
 );
 
@@ -149,7 +149,7 @@ const _: () = assert!(
 /// The address-bound proof value handle stored at the start of its workspace.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
-pub(crate) struct ProofValueHandle {
+pub(crate) struct ProofValueHeader {
     /// The handle's own address, which a moved or forged handle does not hold.
     address: *const u8,
     /// The owner byte, [`PROOF_VALUE_HANDLE_BYTES`] past the handle, which a handle of another
@@ -170,14 +170,14 @@ pub(crate) struct ProofValueHandle {
 }
 
 const _: () = assert!(
-    size_of::<ProofValueHandle>()
+    size_of::<ProofValueHeader>()
         == 3 * size_of::<usize>()
             + 2 * size_of::<Slice>()
             + size_of::<TypeId>()
             + size_of::<u32>()
             + size_of::<Verified>()
-        && size_of::<ProofValueHandle>() == PROOF_VALUE_HANDLE_BYTES
-        && align_of::<ProofValueHandle>() == WORKSPACE_ALIGNMENT,
+        && size_of::<ProofValueHeader>() == PROOF_VALUE_HANDLE_BYTES
+        && align_of::<ProofValueHeader>() == WORKSPACE_ALIGNMENT,
     "a proof value handle fits PROOF_VALUE_HANDLE_BYTES",
 );
 
@@ -267,7 +267,7 @@ impl ProofTransactionHandle {
     }
 }
 
-impl ProofValueHandle {
+impl ProofValueHeader {
     /// Zeroes and borrows the [`Verified`] field directly inside an aligned `head` slice so
     /// verification writes into the workspace without staging a 104-byte stack slot.
     ///
@@ -776,7 +776,7 @@ impl AdmittedProofValueCursor {
     ///
     /// # Safety
     ///
-    /// `address` is non-null and addresses a verified [`ProofValueHandle`].
+    /// `address` is non-null and addresses a verified [`ProofValueHeader`].
     pub(crate) const unsafe fn from_verified(address: *const u8) -> Self {
         // SAFETY: the caller guarantees `address` is non-null and addresses a verified handle.
         Self { address: unsafe { NonNull::new_unchecked(address.cast_mut()) } }
@@ -933,10 +933,10 @@ impl AdmittedProofValueCursor {
     }
 
     /// The handle, in the workspace the caller lends.
-    const fn handle(&self) -> &ProofValueHandle {
+    const fn handle(&self) -> &ProofValueHeader {
         // SAFETY: `admit_proof_value` found the handle aligned in the workspace, which the caller
         // lends for the call; every field takes every bit pattern, and no call writes it.
-        unsafe { self.address.cast::<ProofValueHandle>().as_ref() }
+        unsafe { self.address.cast::<ProofValueHeader>().as_ref() }
     }
 
     /// Reads the proof slice from the envelope using the recorded `proof_offset`.
@@ -1024,7 +1024,7 @@ pub(crate) unsafe fn admit_metadata(
 /// # Safety
 ///
 /// `carrier`, when not null and aligned, addresses a workspace that
-/// `bittensor_metal_metadata_proof_transaction_init` filled.
+/// `bt_metadata_proof_transaction_init` filled.
 pub(crate) unsafe fn admit_proof_transaction(
     carrier: Option<NonNull<ProofTransaction>>,
 ) -> Result<AdmittedProofTransaction, Status> {
@@ -1090,14 +1090,14 @@ pub(crate) unsafe fn admit_retained_proof_transaction(
 /// # Safety
 ///
 /// `carrier`, when not null and aligned, addresses a workspace that
-/// `bittensor_metal_metadata_proof_value_init` filled.
+/// `bt_metadata_proof_value_init` filled.
 pub(crate) unsafe fn admit_proof_value(
-    carrier: Option<NonNull<ProofValueCursor>>,
+    carrier: Option<NonNull<ProofValueHandle>>,
 ) -> Result<AdmittedProofValueCursor, Status> {
     let address = located(carrier, PROOF_VALUE_HANDLE_BYTES)?;
     // SAFETY: `located` checked the alignment and the extent; the caller guarantees the bytes
     // are readable, and every field of the handle takes every bit pattern.
-    let handle = unsafe { address.cast::<ProofValueHandle>().as_ref() };
+    let handle = unsafe { address.cast::<ProofValueHeader>().as_ref() };
     let workspace_len = handle.workspace_len;
     if isize::try_from(workspace_len).is_err()
         || Range::try_new(address.addr().get(), workspace_len).is_err()

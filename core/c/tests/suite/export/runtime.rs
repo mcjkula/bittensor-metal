@@ -1,4 +1,4 @@
-//! The null and overlap cases of the exports in `c::runtime`.
+//! The null and overlap cases of the exports in `bittensor_c::runtime`.
 
 mod construction;
 mod mortality;

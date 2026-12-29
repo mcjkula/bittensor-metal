@@ -1,15 +1,15 @@
-//! The null and overlap cases of the exports in `c::metadata::value`.
+//! The null and overlap cases of the exports in `bittensor_c::metadata::value`.
 
-use c::metadata::node::CursorNode;
-use c::metadata::value;
-use c::status::Status;
+use bittensor_c::metadata::node::CursorNode;
+use bittensor_c::metadata::value;
+use bittensor_c::status::Status;
 
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation, fixture};
 
 mod initialization;
 
-/// Calls `bittensor_metal_metadata_value_cursor_next` in `case` on a valid frame: a value cursor
+/// Calls `bt_value_cursor_next` in `case` on a valid frame: a value cursor
 /// over a `u32`.
 fn valid_metadata_value_cursor_next(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -19,13 +19,7 @@ fn valid_metadata_value_cursor_next(case: Case) -> Observation {
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
-        unsafe {
-            value::bittensor_metal_metadata_value_cursor_next(
-                arguments.get(0),
-                arguments.get(1),
-                arguments.get(2),
-            )
-        }
+        unsafe { value::bt_value_cursor_next(arguments.get(0), arguments.get(1), arguments.get(2)) }
     })
 }
 
@@ -53,7 +47,7 @@ fn valid_metadata_value_cursor_next_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_value_cursor_next_many` in `case` on a valid frame: a value
+/// Calls `bt_value_cursor_next_many` in `case` on a valid frame: a value
 /// cursor over a `u32`.
 fn valid_metadata_value_cursor_next_many(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -65,7 +59,7 @@ fn valid_metadata_value_cursor_next_many(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            value::bittensor_metal_metadata_value_cursor_next_many(
+            value::bt_value_cursor_next_many(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -106,7 +100,7 @@ fn valid_metadata_value_cursor_next_many_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_value_cursor_skip` in `case` on a valid frame: a value cursor
+/// Calls `bt_value_cursor_skip` in `case` on a valid frame: a value cursor
 /// over a `u32`.
 fn valid_metadata_value_cursor_skip(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -115,9 +109,7 @@ fn valid_metadata_value_cursor_skip(case: Case) -> Observation {
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
-        unsafe {
-            value::bittensor_metal_metadata_value_cursor_skip(arguments.get(0), arguments.get(1))
-        }
+        unsafe { value::bt_value_cursor_skip(arguments.get(0), arguments.get(1)) }
     })
 }
 

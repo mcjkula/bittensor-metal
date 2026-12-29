@@ -1,16 +1,16 @@
-//! The null and overlap cases of the exports in `c::runtime::signers`.
+//! The null and overlap cases of the exports in `bittensor_c::runtime::signers`.
 
 use core::ptr::NonNull;
 
-use c::crypto::ecdsa::EcdsaPrivateKey;
-use c::crypto::sr25519::Sr25519SigningEntropy;
-use c::runtime::{RuntimeTransaction, signers};
-use c::status::Status;
+use bittensor_c::crypto::ecdsa::EcdsaPrivateKey;
+use bittensor_c::crypto::sr25519::Sr25519SigningEntropy;
+use bittensor_c::runtime::{RuntimeTransaction, signers};
+use bittensor_c::status::Status;
 
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation, fixture};
 
-/// Calls `bittensor_metal_runtime_extrinsic_ecdsa_sign` in `case` on a valid frame: the pinned
+/// Calls `bt_runtime_extrinsic_ecdsa_sign` in `case` on a valid frame: the pinned
 /// metadata, the transaction of the proof vector and a key.
 fn valid_runtime_extrinsic_ecdsa_sign(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -25,7 +25,7 @@ fn valid_runtime_extrinsic_ecdsa_sign(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            signers::bittensor_metal_runtime_extrinsic_ecdsa_sign(
+            signers::bt_runtime_extrinsic_ecdsa_sign(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -72,7 +72,7 @@ fn valid_runtime_extrinsic_ecdsa_sign_cases() {
     );
 }
 
-/// Calls `bittensor_metal_runtime_extrinsic_ed25519_sign` in `case` on a valid frame: the pinned
+/// Calls `bt_runtime_extrinsic_ed25519_sign` in `case` on a valid frame: the pinned
 /// metadata, the transaction of the proof vector and a seed.
 fn valid_runtime_extrinsic_ed25519_sign(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -87,7 +87,7 @@ fn valid_runtime_extrinsic_ed25519_sign(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            signers::bittensor_metal_runtime_extrinsic_ed25519_sign(
+            signers::bt_runtime_extrinsic_ed25519_sign(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -134,7 +134,7 @@ fn valid_runtime_extrinsic_ed25519_sign_cases() {
     );
 }
 
-/// Calls `bittensor_metal_runtime_extrinsic_sr25519_sign` in `case` on a valid frame: the pinned
+/// Calls `bt_runtime_extrinsic_sr25519_sign` in `case` on a valid frame: the pinned
 /// metadata, the transaction of the proof vector, a keypair and entropy.
 fn valid_runtime_extrinsic_sr25519_sign(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -155,7 +155,7 @@ fn valid_runtime_extrinsic_sr25519_sign(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            signers::bittensor_metal_runtime_extrinsic_sr25519_sign(
+            signers::bt_runtime_extrinsic_sr25519_sign(
                 arguments.get(0),
                 Some(NonNull::from(&transaction)),
                 arguments.get(4),

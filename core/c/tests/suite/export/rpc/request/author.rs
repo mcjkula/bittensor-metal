@@ -1,17 +1,17 @@
-//! The null and overlap cases of the exports in `c::rpc::request::author`.
+//! The null and overlap cases of the exports in `bittensor_c::rpc::request::author`.
 
-use c::rpc::request;
-use c::status::Status;
+use bittensor_c::rpc::request;
+use bittensor_c::status::Status;
 
 use crate::support::{self, Case};
 
 #[test]
 fn rpc_author_submit_and_watch_extrinsic_request_encode_cases() {
-    // SAFETY: `request::bittensor_metal_rpc_author_submit_and_watch_extrinsic_request_encode` touches caller memory only through its arguments.
+    // SAFETY: `request::bt_rpc_author_submit_and_watch_extrinsic_request_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _) -> _>(
             "rpc_author_submit_and_watch_extrinsic_request_encode",
-            request::bittensor_metal_rpc_author_submit_and_watch_extrinsic_request_encode,
+            request::bt_rpc_author_submit_and_watch_extrinsic_request_encode,
             &[2, 3],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -28,11 +28,11 @@ fn rpc_author_submit_and_watch_extrinsic_request_encode_cases() {
 
 #[test]
 fn rpc_author_submit_extrinsic_request_encode_cases() {
-    // SAFETY: `request::bittensor_metal_rpc_author_submit_extrinsic_request_encode` touches caller memory only through its arguments.
+    // SAFETY: `request::bt_rpc_author_submit_extrinsic_request_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _) -> _>(
             "rpc_author_submit_extrinsic_request_encode",
-            request::bittensor_metal_rpc_author_submit_extrinsic_request_encode,
+            request::bt_rpc_author_submit_extrinsic_request_encode,
             &[2, 3],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -49,11 +49,11 @@ fn rpc_author_submit_extrinsic_request_encode_cases() {
 
 #[test]
 fn rpc_author_unwatch_extrinsic_request_encode_cases() {
-    // SAFETY: `request::bittensor_metal_rpc_author_unwatch_extrinsic_request_encode` touches caller memory only through its arguments.
+    // SAFETY: `request::bt_rpc_author_unwatch_extrinsic_request_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _) -> _>(
             "rpc_author_unwatch_extrinsic_request_encode",
-            request::bittensor_metal_rpc_author_unwatch_extrinsic_request_encode,
+            request::bt_rpc_author_unwatch_extrinsic_request_encode,
             &[2, 3],
             &[
                 (Case::Null(0), Status::InvalidArgument),

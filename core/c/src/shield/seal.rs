@@ -5,19 +5,19 @@
 
 use core::ptr::{self, NonNull};
 
-use crypto::{hash, ss58, wipe};
-use metadata::decode::QueryError;
-use metadata::proof::generate::{Generator, TransactionParts};
-use metadata::proof::merkle;
-use metadata::registry::wire::ViewError;
-use metadata::schema::SchemaError;
-use runtime::extrinsic::encoding::{EncodingError, VariantError};
-use runtime::extrinsic::message::{self, Payload, TransactionMessageError};
-use runtime::extrinsic::sign::VerifyError;
-use runtime::extrinsic::signed::{self, MultiSignature, Signer, in_place};
-use shield::ciphertext;
-use shield::proof::{self, CallInputError};
-use shield::transaction::{self, SealError};
+use bittensor_crypto::{hash, ss58, wipe};
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::proof::generate::{Generator, TransactionParts};
+use bittensor_metadata::proof::merkle;
+use bittensor_metadata::registry::wire::ViewError;
+use bittensor_metadata::schema::SchemaError;
+use bittensor_runtime::encoding::{EncodingError, VariantError};
+use bittensor_runtime::message::{self, Payload, TransactionMessageError};
+use bittensor_runtime::sign::VerifyError;
+use bittensor_runtime::signed::{self, MultiSignature, Signer, in_place};
+use bittensor_shield::ciphertext;
+use bittensor_shield::proof::{self, CallInputError};
+use bittensor_shield::transaction::{self, SealError};
 
 use crate::admission;
 use crate::crypto::ecdsa::EcdsaSignature;
@@ -34,7 +34,7 @@ use crate::slice::{self, MutSlice, Scratch, Slice};
 use crate::status::Status;
 use crate::subtensor::signing_transaction::{self, encode};
 
-/// The header's `BittensorMetalShieldProofInput`.
+/// The header's `BtShieldProofInput`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct ShieldProofInput {
@@ -57,14 +57,14 @@ pub struct ShieldProofInput {
 const _: () = assert!(
     size_of::<ShieldProofInput>() == 6 * size_of::<Slice>() + size_of::<usize>()
         && align_of::<ShieldProofInput>() == align_of::<usize>(),
-    "BittensorMetalShieldProofInput layout",
+    "BtShieldProofInput layout",
 );
 
 /// The call, extension, implicit, outer extension, outer implicit and token symbol slices.
 const PROOF_VALUES: usize = 6;
 
 /// Words of stack below the encrypt exports' frames that [`encrypt_signed`] reaches on the
-/// Cortex-M33, which [`timing::wipe_stack`] clears once the inner extrinsic is sealed or refused.
+/// Cortex-M33, which [`bittensor_timing::wipe_stack`] clears once the inner extrinsic is sealed or refused.
 const ENCRYPT_STACK_WORDS: usize = 1838;
 
 /// Writes the RFC-0078 proof of a transaction whose call is then sealed into
@@ -73,12 +73,12 @@ const ENCRYPT_STACK_WORDS: usize = 1838;
 ///
 /// # Safety
 ///
-/// `metadata`, when not null and aligned, is a handle `bittensor_metal_metadata_init` wrote,
+/// `metadata`, when not null and aligned, is a handle `bt_metadata_init` wrote,
 /// whose buffers are unchanged; `input`, when not null and aligned, is readable along with its
 /// slices, `out` and the scratch lend bytes for writing, and the out-parameters, when not null,
 /// are valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_proof_encode(
+pub unsafe extern "C" fn bt_shield_proof_encode(
     metadata: Option<NonNull<Metadata>>,
     input: Option<NonNull<ShieldProofInput>>,
     scratch: Scratch,
@@ -103,11 +103,11 @@ pub unsafe extern "C" fn bittensor_metal_shield_proof_encode(
     })
 }
 
-/// [`bittensor_metal_shield_proof_encode`] with `?`.
+/// [`bt_shield_proof_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_proof_encode`].
+/// As [`bt_shield_proof_encode`].
 unsafe fn proof_encode(
     carrier: Option<NonNull<Metadata>>,
     input_ptr: Option<NonNull<ShieldProofInput>>,
@@ -155,7 +155,7 @@ unsafe fn proof_encode(
 ///
 /// The metadata handle's buffers stay readable and `admitted_outputs` are separated and writable.
 // reason: stack-frame barrier keeping the 350-byte Generator frame out of early-rejection calls
-// of bittensor_metal_shield_proof_encode on Cortex-M33.
+// of bt_shield_proof_encode on Cortex-M33.
 #[inline(never)]
 unsafe fn generate_and_write_shield_proof(
     bound: &AdmittedMetadata,
@@ -198,7 +198,7 @@ unsafe fn generate_and_write_shield_proof(
 /// when its pointer is not null, for writes of its length; `out_encrypted`, when not null, for a
 /// write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_ed25519_encrypt(
+pub unsafe extern "C" fn bt_shield_transaction_ed25519_encrypt(
     carrier: Option<NonNull<ShieldTransaction>>,
     signature: Option<NonNull<Ed25519Signature>>,
     seed: Option<NonNull<ShieldEncryptSeed>>,
@@ -209,13 +209,13 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_ed25519_encrypt(
     Status::from_result(unsafe { encrypt(carrier, signature, seed, scratch, out_encrypted) })
 }
 
-/// As [`bittensor_metal_shield_transaction_ed25519_encrypt`], for an sr25519 signature.
+/// As [`bt_shield_transaction_ed25519_encrypt`], for an sr25519 signature.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_ed25519_encrypt`].
+/// As [`bt_shield_transaction_ed25519_encrypt`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_sr25519_encrypt(
+pub unsafe extern "C" fn bt_shield_transaction_sr25519_encrypt(
     carrier: Option<NonNull<ShieldTransaction>>,
     signature: Option<NonNull<Sr25519Signature>>,
     seed: Option<NonNull<ShieldEncryptSeed>>,
@@ -226,13 +226,13 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_sr25519_encrypt(
     Status::from_result(unsafe { encrypt(carrier, signature, seed, scratch, out_encrypted) })
 }
 
-/// As [`bittensor_metal_shield_transaction_ed25519_encrypt`], for an ECDSA signature.
+/// As [`bt_shield_transaction_ed25519_encrypt`], for an ECDSA signature.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_ed25519_encrypt`].
+/// As [`bt_shield_transaction_ed25519_encrypt`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_ecdsa_encrypt(
+pub unsafe extern "C" fn bt_shield_transaction_ecdsa_encrypt(
     carrier: Option<NonNull<ShieldTransaction>>,
     signature: Option<NonNull<EcdsaSignature>>,
     seed: Option<NonNull<ShieldEncryptSeed>>,
@@ -252,7 +252,7 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_ecdsa_encrypt(
 /// stay; `out`, when its pointer is not null, is writable for its length, and `out_written`,
 /// when not null, valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_encrypted_transaction_outer_signing_message_encode(
+pub unsafe extern "C" fn bt_shield_encrypted_transaction_outer_signing_message_encode(
     carrier: Option<NonNull<ShieldEncryptedTransaction>>,
     output: MutSlice,
     out_written: Option<NonNull<usize>>,
@@ -270,7 +270,7 @@ pub unsafe extern "C" fn bittensor_metal_shield_encrypted_transaction_outer_sign
 /// stay; `signature`, when not null, is valid for a read; `out`, when its pointer is not null, is
 /// writable for its length; `out_written`, when not null, valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_encrypted_transaction_ed25519_in_place_encode(
+pub unsafe extern "C" fn bt_shield_encrypted_transaction_ed25519_in_place_encode(
     carrier: Option<NonNull<ShieldEncryptedTransaction>>,
     signature: Option<NonNull<Ed25519Signature>>,
     output: MutSlice,
@@ -280,14 +280,14 @@ pub unsafe extern "C" fn bittensor_metal_shield_encrypted_transaction_ed25519_in
     Status::from_result(unsafe { encode_final(carrier, signature, output, out_written) })
 }
 
-/// As [`bittensor_metal_shield_encrypted_transaction_ed25519_in_place_encode`], for an sr25519
+/// As [`bt_shield_encrypted_transaction_ed25519_in_place_encode`], for an sr25519
 /// signature.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_encrypted_transaction_ed25519_in_place_encode`].
+/// As [`bt_shield_encrypted_transaction_ed25519_in_place_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_encrypted_transaction_sr25519_in_place_encode(
+pub unsafe extern "C" fn bt_shield_encrypted_transaction_sr25519_in_place_encode(
     carrier: Option<NonNull<ShieldEncryptedTransaction>>,
     signature: Option<NonNull<Sr25519Signature>>,
     output: MutSlice,
@@ -297,14 +297,14 @@ pub unsafe extern "C" fn bittensor_metal_shield_encrypted_transaction_sr25519_in
     Status::from_result(unsafe { encode_final(carrier, signature, output, out_written) })
 }
 
-/// As [`bittensor_metal_shield_encrypted_transaction_ed25519_in_place_encode`], for an ECDSA
+/// As [`bt_shield_encrypted_transaction_ed25519_in_place_encode`], for an ECDSA
 /// signature.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_encrypted_transaction_ed25519_in_place_encode`].
+/// As [`bt_shield_encrypted_transaction_ed25519_in_place_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_encrypted_transaction_ecdsa_in_place_encode(
+pub unsafe extern "C" fn bt_shield_encrypted_transaction_ecdsa_in_place_encode(
     carrier: Option<NonNull<ShieldEncryptedTransaction>>,
     signature: Option<NonNull<EcdsaSignature>>,
     output: MutSlice,
@@ -318,7 +318,7 @@ pub unsafe extern "C" fn bittensor_metal_shield_encrypted_transaction_ecdsa_in_p
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_ed25519_encrypt`].
+/// As [`bt_shield_transaction_ed25519_encrypt`].
 unsafe fn encrypt<T: SchemeSignature + Copy + 'static>(
     carrier: Option<NonNull<ShieldTransaction>>,
     signature: Option<NonNull<T>>,
@@ -332,7 +332,7 @@ unsafe fn encrypt<T: SchemeSignature + Copy + 'static>(
     let signature = match admission::admitted(signature) {
         Ok(signature) => signature,
         Err(status) => {
-            timing::wipe_stack::<ENCRYPT_STACK_WORDS>();
+            bittensor_timing::wipe_stack::<ENCRYPT_STACK_WORDS>();
             return Err(status);
         }
     };
@@ -344,7 +344,7 @@ unsafe fn encrypt<T: SchemeSignature + Copy + 'static>(
         unsafe { encrypt_signed(carrier, carried, signature_extent, seed, scratch, out_encrypted) };
     // The copies of the signature and of the signer's account, parts of the inner extrinsic, stay
     // in the dead frames of the calls, whether the extrinsic is sealed or refused.
-    timing::wipe_stack::<ENCRYPT_STACK_WORDS>();
+    bittensor_timing::wipe_stack::<ENCRYPT_STACK_WORDS>();
     encrypted
 }
 
@@ -353,7 +353,7 @@ unsafe fn encrypt<T: SchemeSignature + Copy + 'static>(
 /// # Safety
 ///
 /// `signature` addresses a readable alignment-1 signature for `signature_extent`; all other
-/// guarantees are as [`bittensor_metal_shield_transaction_ed25519_encrypt`].
+/// guarantees are as [`bt_shield_transaction_ed25519_encrypt`].
 // reason: stack-wipe barrier keeping its frame below the caller's wiped region and collapsing 3
 // signature schemes into 1 body on Cortex-M33.
 #[inline(never)]
@@ -423,7 +423,7 @@ unsafe fn seal(
     };
     let inner =
         transition.get_mut(..shield.inner_extrinsic_max()).ok_or(Status::InvalidArgument)?;
-    let verified = subtensor::signing_transaction::verify_with(payload, |message| {
+    let verified = bittensor_subtensor::signing_transaction::verify_with(payload, |message| {
         carried.verify(&account, message)
     })
     .map_err(signing_transaction::status::signing);
@@ -473,7 +473,7 @@ fn write_sealed(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_encrypted_transaction_outer_signing_message_encode`].
+/// As [`bt_shield_encrypted_transaction_outer_signing_message_encode`].
 unsafe fn outer_signing_message(
     carrier: Option<NonNull<ShieldEncryptedTransaction>>,
     output: MutSlice,
@@ -527,7 +527,7 @@ unsafe fn outer_payload<'call>(shield: &AdmittedShield) -> Result<Payload<'call>
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_encrypted_transaction_ed25519_in_place_encode`].
+/// As [`bt_shield_encrypted_transaction_ed25519_in_place_encode`].
 unsafe fn encode_final<T: SchemeSignature + Copy>(
     carrier: Option<NonNull<ShieldEncryptedTransaction>>,
     signature: Option<NonNull<T>>,
@@ -639,7 +639,7 @@ unsafe fn verify_and_write_final(
     let (call_slice, extension_slice) = {
         // SAFETY: the transaction's buffers stay as init and encrypt left them.
         let payload = unsafe { outer_payload(shield) }?;
-        subtensor::signing_transaction::verify_with(&payload, |message| {
+        bittensor_subtensor::signing_transaction::verify_with(&payload, |message| {
             verify(multi, &account, message)
         })
         .map_err(signing_transaction::status::signing)?;
@@ -671,7 +671,7 @@ unsafe fn verify_and_write_final(
             signature: multi,
         };
         let len = in_place::write_constructed(&signer, &extension, &call, staging, room)
-            .map_err(|failure| signing_transaction::status::in_place(&failure))?;
+            .map_err(signing_transaction::status::in_place)?;
         wipe::bytes(staging);
         len
     };

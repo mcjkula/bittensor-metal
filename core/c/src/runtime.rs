@@ -6,15 +6,15 @@
 
 use core::ptr::NonNull;
 
-use crypto::ss58;
-use metadata::decode::QueryError;
-use metadata::registry::wire::ViewError;
-use metadata::schema::SchemaError;
-use metadata::value::WalkError;
-use runtime::extrinsic::encoding::{TagError, VariantError};
-use runtime::extrinsic::message::{Payload, SignedExtensionsError};
-use runtime::extrinsic::sign::{self, VerifyError};
-use runtime::extrinsic::signed::MultiSignature;
+use bittensor_crypto::ss58;
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::registry::wire::ViewError;
+use bittensor_metadata::schema::SchemaError;
+use bittensor_metadata::value::WalkError;
+use bittensor_runtime::encoding::{TagError, VariantError};
+use bittensor_runtime::message::{Payload, SignedExtensionsError};
+use bittensor_runtime::sign::{self, VerifyError};
+use bittensor_runtime::signed::MultiSignature;
 
 use crate::admission;
 use crate::crypto::ecdsa::EcdsaSignature;
@@ -29,10 +29,10 @@ pub mod mortality;
 pub mod signers;
 pub mod walk;
 
-/// `BITTENSOR_METAL_TRUE`.
+/// `BT_BOOL_TRUE`.
 pub(crate) const TRUE: u8 = 1;
 
-/// `BITTENSOR_METAL_FALSE`.
+/// `BT_BOOL_FALSE`.
 pub(crate) const FALSE: u8 = 0;
 
 /// A header signature of one scheme, which an extrinsic carries as a `MultiSignature`.
@@ -147,7 +147,7 @@ impl SchemeSignature for EcdsaSignature {
 /// The slices of a transaction a caller lends: the call and the two value encodings.
 const LENT_SLICES: usize = 3;
 
-/// The call and values of a transaction a caller lends (`BittensorMetalRuntimeTransaction`).
+/// The call and values of a transaction a caller lends (`BtRuntimeTransaction`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct RuntimeTransaction {
@@ -162,7 +162,7 @@ pub struct RuntimeTransaction {
 const _: () = assert!(
     size_of::<RuntimeTransaction>() == 3 * size_of::<Slice>()
         && align_of::<RuntimeTransaction>() == align_of::<usize>(),
-    "BittensorMetalRuntimeTransaction layout",
+    "BtRuntimeTransaction layout",
 );
 
 impl RuntimeTransaction {

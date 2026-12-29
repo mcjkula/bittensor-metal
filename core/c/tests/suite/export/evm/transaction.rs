@@ -1,7 +1,7 @@
-//! The null and overlap cases of the exports in `c::evm::transaction`.
+//! The null and overlap cases of the exports in `bittensor_c::evm::transaction`.
 
-use c::evm::transaction;
-use c::status::Status;
+use bittensor_c::evm::transaction;
+use bittensor_c::status::Status;
 
 use crate::support::{self, Case};
 
@@ -12,11 +12,11 @@ mod legacy;
 
 #[test]
 fn evm_transaction_sender_recover_cases() {
-    // SAFETY: `transaction::bittensor_metal_evm_transaction_sender_recover` touches caller memory only through its arguments.
+    // SAFETY: `transaction::bt_evm_transaction_sender_recover` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "evm_transaction_sender_recover",
-            transaction::bittensor_metal_evm_transaction_sender_recover,
+            transaction::bt_evm_transaction_sender_recover,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),

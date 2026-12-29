@@ -5,7 +5,9 @@
 use core::fmt;
 use core::ptr::NonNull;
 
-use crypto::mldsa::{self, ContextError, KeygenScratch, SignError, SignScratch, VerifyScratch};
+use bittensor_crypto::mldsa::{
+    self, ContextError, KeygenScratch, SignError, SignScratch, VerifyScratch,
+};
 
 use crate::admission;
 use crate::range::{Extent, Separated};
@@ -30,7 +32,7 @@ pub const VERIFY_SCRATCH_BYTES: usize = size_of::<VerifyScratch>();
 /// Alignment of scratch for ML-DSA-65 verification.
 pub const VERIFY_SCRATCH_ALIGNMENT: usize = align_of::<VerifyScratch>();
 
-/// A secret 32-byte ML-DSA-65 key-generation seed (`BittensorMetalMlDsa65Seed`).
+/// A secret 32-byte ML-DSA-65 key-generation seed (`BtMlDsa65Seed`).
 #[repr(C)]
 pub struct MlDsa65Seed {
     /// The secret seed `xi`.
@@ -43,7 +45,7 @@ impl fmt::Debug for MlDsa65Seed {
     }
 }
 
-/// Secret 32-byte per-signature hedging randomness (`BittensorMetalMlDsa65Randomness`).
+/// Secret 32-byte per-signature hedging randomness (`BtMlDsa65Randomness`).
 #[repr(C)]
 pub struct MlDsa65Randomness {
     /// Hedging randomness `rnd` (all zeros for deterministic signing).
@@ -56,7 +58,7 @@ impl fmt::Debug for MlDsa65Randomness {
     }
 }
 
-/// An encoded 1,952-byte ML-DSA-65 public key (`BittensorMetalMlDsa65PublicKey`).
+/// An encoded 1,952-byte ML-DSA-65 public key (`BtMlDsa65PublicKey`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct MlDsa65PublicKey {
@@ -64,7 +66,7 @@ pub struct MlDsa65PublicKey {
     pub bytes: [u8; mldsa::PUBLIC_KEY_BYTES],
 }
 
-/// A secret 4,032-byte ML-DSA-65 secret key (`BittensorMetalMlDsa65SecretKey`).
+/// A secret 4,032-byte ML-DSA-65 secret key (`BtMlDsa65SecretKey`).
 #[repr(C)]
 pub struct MlDsa65SecretKey {
     /// The FIPS 204 encoding `rho || K || tr || s1 || s2 || t0`.
@@ -77,7 +79,7 @@ impl fmt::Debug for MlDsa65SecretKey {
     }
 }
 
-/// An encoded 3,309-byte ML-DSA-65 signature (`BittensorMetalMlDsa65Signature`).
+/// An encoded 3,309-byte ML-DSA-65 signature (`BtMlDsa65Signature`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct MlDsa65Signature {
@@ -85,7 +87,7 @@ pub struct MlDsa65Signature {
     pub bytes: [u8; mldsa::SIGNATURE_BYTES],
 }
 
-/// A 64-byte ML-DSA-65 public-key digest `tr` (`BittensorMetalMlDsa65Tr`).
+/// A 64-byte ML-DSA-65 public-key digest `tr` (`BtMlDsa65Tr`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct MlDsa65Tr {
@@ -93,7 +95,7 @@ pub struct MlDsa65Tr {
     pub bytes: [u8; mldsa::TR_BYTES],
 }
 
-/// A 64-byte ML-DSA-65 message representative `mu` (`BittensorMetalMlDsa65Mu`).
+/// A 64-byte ML-DSA-65 message representative `mu` (`BtMlDsa65Mu`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct MlDsa65Mu {
@@ -121,43 +123,43 @@ const _: () = assert!(
 
 /// Returns the ML-DSA-65 key-generation scratch size in bytes (`6,144`).
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_crypto_mldsa65_keygen_scratch_len() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_crypto_mldsa65_keygen_scratch_len() -> usize {
     KEYGEN_SCRATCH_BYTES
 }
 
 /// Returns the ML-DSA-65 key-generation scratch alignment in bytes (`4`).
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_crypto_mldsa65_keygen_scratch_align() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_crypto_mldsa65_keygen_scratch_align() -> usize {
     KEYGEN_SCRATCH_ALIGNMENT
 }
 
 /// Returns the ML-DSA-65 signing scratch size in bytes (`8,192`).
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_crypto_mldsa65_sign_scratch_len() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_crypto_mldsa65_sign_scratch_len() -> usize {
     SIGN_SCRATCH_BYTES
 }
 
 /// Returns the ML-DSA-65 signing scratch alignment in bytes (`4`).
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_crypto_mldsa65_sign_scratch_align() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_crypto_mldsa65_sign_scratch_align() -> usize {
     SIGN_SCRATCH_ALIGNMENT
 }
 
 /// Returns the ML-DSA-65 verification scratch size in bytes (`7,168`).
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_crypto_mldsa65_verify_scratch_len() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_crypto_mldsa65_verify_scratch_len() -> usize {
     VERIFY_SCRATCH_BYTES
 }
 
 /// Returns the ML-DSA-65 verification scratch alignment in bytes (`4`).
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_crypto_mldsa65_verify_scratch_align() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_crypto_mldsa65_verify_scratch_align() -> usize {
     VERIFY_SCRATCH_ALIGNMENT
 }
 
@@ -168,7 +170,7 @@ pub const extern "C" fn bittensor_metal_crypto_mldsa65_verify_scratch_align() ->
 /// `seed`, when not null, is readable; `scratch` describes writable working memory;
 /// `output_public_key` and `output_secret_key`, when not null, are writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_mldsa65_keygen(
+pub unsafe extern "C" fn bt_crypto_mldsa65_keygen(
     seed: Option<NonNull<MlDsa65Seed>>,
     scratch: Scratch,
     output_public_key: Option<NonNull<MlDsa65PublicKey>>,
@@ -184,7 +186,7 @@ pub unsafe extern "C" fn bittensor_metal_crypto_mldsa65_keygen(
 ///
 /// `public_key`, when not null, is readable; `output_tr`, when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_mldsa65_compute_tr(
+pub unsafe extern "C" fn bt_crypto_mldsa65_compute_tr(
     public_key: Option<NonNull<MlDsa65PublicKey>>,
     output_tr: Option<NonNull<MlDsa65Tr>>,
 ) -> Status {
@@ -199,7 +201,7 @@ pub unsafe extern "C" fn bittensor_metal_crypto_mldsa65_compute_tr(
 /// `tr`, when not null, is readable; `context` and `message` lend readable bytes; `output_mu`,
 /// when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_mldsa65_compute_mu(
+pub unsafe extern "C" fn bt_crypto_mldsa65_compute_mu(
     tr: Option<NonNull<MlDsa65Tr>>,
     context: Slice,
     message: Slice,
@@ -218,7 +220,7 @@ pub unsafe extern "C" fn bittensor_metal_crypto_mldsa65_compute_mu(
 /// readable bytes; `scratch` describes writable working memory; `output_signature`, when not
 /// null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_mldsa65_sign(
+pub unsafe extern "C" fn bt_crypto_mldsa65_sign(
     secret_key: Option<NonNull<MlDsa65SecretKey>>,
     context: Slice,
     message: Slice,
@@ -240,7 +242,7 @@ pub unsafe extern "C" fn bittensor_metal_crypto_mldsa65_sign(
 /// `secret_key`, `mu`, and `randomness`, when not null, are readable; `scratch` describes
 /// writable working memory; `output_signature`, when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_mldsa65_sign_mu(
+pub unsafe extern "C" fn bt_crypto_mldsa65_sign_mu(
     secret_key: Option<NonNull<MlDsa65SecretKey>>,
     mu: Option<NonNull<MlDsa65Mu>>,
     randomness: Option<NonNull<MlDsa65Randomness>>,
@@ -256,18 +258,18 @@ pub unsafe extern "C" fn bittensor_metal_crypto_mldsa65_sign_mu(
 ///
 /// # Safety
 ///
-/// `public_key` and `signature`, when not null, are readable; `context` and `message` lend
+/// `signature` and `public_key`, when not null, are readable; `context` and `message` lend
 /// readable bytes; `scratch` describes writable working memory.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_mldsa65_verify(
+pub unsafe extern "C" fn bt_crypto_mldsa65_verify(
+    signature: Option<NonNull<MlDsa65Signature>>,
     public_key: Option<NonNull<MlDsa65PublicKey>>,
     context: Slice,
     message: Slice,
-    signature: Option<NonNull<MlDsa65Signature>>,
     scratch: Scratch,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe { verify(public_key, context, message, signature, scratch) })
+    Status::from_result(unsafe { verify(signature, public_key, context, message, scratch) })
 }
 
 /// Verifies an ML-DSA-65 `*signature` over a precomputed `*mu` under `*public_key` with
@@ -275,17 +277,17 @@ pub unsafe extern "C" fn bittensor_metal_crypto_mldsa65_verify(
 ///
 /// # Safety
 ///
-/// `public_key`, `mu`, and `signature`, when not null, are readable; `scratch` describes writable
+/// `signature`, `public_key`, and `mu`, when not null, are readable; `scratch` describes writable
 /// working memory.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_mldsa65_verify_mu(
+pub unsafe extern "C" fn bt_crypto_mldsa65_verify_mu(
+    signature: Option<NonNull<MlDsa65Signature>>,
     public_key: Option<NonNull<MlDsa65PublicKey>>,
     mu: Option<NonNull<MlDsa65Mu>>,
-    signature: Option<NonNull<MlDsa65Signature>>,
     scratch: Scratch,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe { verify_mu(public_key, mu, signature, scratch) })
+    Status::from_result(unsafe { verify_mu(signature, public_key, mu, scratch) })
 }
 
 /// Admits an ML-DSA-65 signing scratch buffer.
@@ -314,11 +316,11 @@ const fn sign_status(failure: SignError) -> Status {
     }
 }
 
-/// [`bittensor_metal_crypto_mldsa65_keygen`] with `?`.
+/// [`bt_crypto_mldsa65_keygen`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_mldsa65_keygen`].
+/// As [`bt_crypto_mldsa65_keygen`].
 unsafe fn keygen(
     seed: Option<NonNull<MlDsa65Seed>>,
     scratch: Scratch,
@@ -353,11 +355,11 @@ unsafe fn keygen(
     Ok(())
 }
 
-/// [`bittensor_metal_crypto_mldsa65_compute_tr`] with `?`.
+/// [`bt_crypto_mldsa65_compute_tr`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_mldsa65_compute_tr`].
+/// As [`bt_crypto_mldsa65_compute_tr`].
 unsafe fn compute_tr(
     public_key: Option<NonNull<MlDsa65PublicKey>>,
     output_tr: Option<NonNull<MlDsa65Tr>>,
@@ -377,11 +379,11 @@ unsafe fn compute_tr(
     Ok(())
 }
 
-/// [`bittensor_metal_crypto_mldsa65_compute_mu`] with `?`.
+/// [`bt_crypto_mldsa65_compute_mu`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_mldsa65_compute_mu`].
+/// As [`bt_crypto_mldsa65_compute_mu`].
 unsafe fn compute_mu(
     tr: Option<NonNull<MlDsa65Tr>>,
     context: Slice,
@@ -408,11 +410,11 @@ unsafe fn compute_mu(
     Ok(())
 }
 
-/// [`bittensor_metal_crypto_mldsa65_sign`] with `?`.
+/// [`bt_crypto_mldsa65_sign`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_mldsa65_sign`].
+/// As [`bt_crypto_mldsa65_sign`].
 unsafe fn sign(
     secret_key: Option<NonNull<MlDsa65SecretKey>>,
     context: Slice,
@@ -458,11 +460,11 @@ unsafe fn sign(
     Ok(())
 }
 
-/// [`bittensor_metal_crypto_mldsa65_sign_mu`] with `?`.
+/// [`bt_crypto_mldsa65_sign_mu`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_mldsa65_sign_mu`].
+/// As [`bt_crypto_mldsa65_sign_mu`].
 unsafe fn sign_mu(
     secret_key: Option<NonNull<MlDsa65SecretKey>>,
     mu: Option<NonNull<MlDsa65Mu>>,
@@ -501,20 +503,20 @@ unsafe fn sign_mu(
     Ok(())
 }
 
-/// [`bittensor_metal_crypto_mldsa65_verify`] with `?`.
+/// [`bt_crypto_mldsa65_verify`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_mldsa65_verify`].
+/// As [`bt_crypto_mldsa65_verify`].
 unsafe fn verify(
+    signature: Option<NonNull<MlDsa65Signature>>,
     public_key: Option<NonNull<MlDsa65PublicKey>>,
     context: Slice,
     message: Slice,
-    signature: Option<NonNull<MlDsa65Signature>>,
     scratch: Scratch,
 ) -> Result<(), Status> {
-    let public_key = admission::admitted(public_key)?;
     let signature = admission::admitted(signature)?;
+    let public_key = admission::admitted(public_key)?;
     let mut working = admit_verify_scratch(scratch)?;
     // SAFETY: the caller lends `context` readable for the call.
     let context_bytes = unsafe { admission::input(context) }?;
@@ -523,10 +525,10 @@ unsafe fn verify(
     let _: Separated = admission::separate(
         [scratch.extent()],
         [
+            Extent::pointee(Some(signature)),
             Extent::pointee(Some(public_key)),
             context.extent(),
             message.extent(),
-            Extent::pointee(Some(signature)),
         ],
     )?;
     if context_bytes.len() > mldsa::MAX_CONTEXT_BYTES {
@@ -548,27 +550,27 @@ unsafe fn verify(
     }
 }
 
-/// [`bittensor_metal_crypto_mldsa65_verify_mu`] with `?`.
+/// [`bt_crypto_mldsa65_verify_mu`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_mldsa65_verify_mu`].
+/// As [`bt_crypto_mldsa65_verify_mu`].
 unsafe fn verify_mu(
+    signature: Option<NonNull<MlDsa65Signature>>,
     public_key: Option<NonNull<MlDsa65PublicKey>>,
     mu: Option<NonNull<MlDsa65Mu>>,
-    signature: Option<NonNull<MlDsa65Signature>>,
     scratch: Scratch,
 ) -> Result<(), Status> {
+    let signature = admission::admitted(signature)?;
     let public_key = admission::admitted(public_key)?;
     let mu = admission::admitted(mu)?;
-    let signature = admission::admitted(signature)?;
     let mut working = admit_verify_scratch(scratch)?;
     let _: Separated = admission::separate(
         [scratch.extent()],
         [
+            Extent::pointee(Some(signature)),
             Extent::pointee(Some(public_key)),
             Extent::pointee(Some(mu)),
-            Extent::pointee(Some(signature)),
         ],
     )?;
     // SAFETY: `public_key` is admitted and separated from `scratch`; alignment is 1.
@@ -611,12 +613,12 @@ mod tests {
         assert_eq!(format!("{seed:?}"), "MlDsa65Seed(<redacted>)");
         assert_eq!(format!("{rnd:?}"), "MlDsa65Randomness(<redacted>)");
         assert_eq!(format!("{sk:?}"), "MlDsa65SecretKey(<redacted>)");
-        assert_eq!(bittensor_metal_crypto_mldsa65_keygen_scratch_len(), 6_144);
-        assert_eq!(bittensor_metal_crypto_mldsa65_keygen_scratch_align(), 4);
-        assert_eq!(bittensor_metal_crypto_mldsa65_sign_scratch_len(), 8_192);
-        assert_eq!(bittensor_metal_crypto_mldsa65_sign_scratch_align(), 4);
-        assert_eq!(bittensor_metal_crypto_mldsa65_verify_scratch_len(), 7_168);
-        assert_eq!(bittensor_metal_crypto_mldsa65_verify_scratch_align(), 4);
+        assert_eq!(bt_crypto_mldsa65_keygen_scratch_len(), 6_144);
+        assert_eq!(bt_crypto_mldsa65_keygen_scratch_align(), 4);
+        assert_eq!(bt_crypto_mldsa65_sign_scratch_len(), 8_192);
+        assert_eq!(bt_crypto_mldsa65_sign_scratch_align(), 4);
+        assert_eq!(bt_crypto_mldsa65_verify_scratch_len(), 7_168);
+        assert_eq!(bt_crypto_mldsa65_verify_scratch_align(), 4);
     }
 
     #[test]
@@ -629,7 +631,7 @@ mod tests {
         let mut sk_uninit = Box::new(mem::MaybeUninit::<MlDsa65SecretKey>::uninit());
         // SAFETY: uninitialized buffers are separated from `seed`.
         let kg_status = unsafe {
-            bittensor_metal_crypto_mldsa65_keygen(
+            bt_crypto_mldsa65_keygen(
                 Some(NonNull::from(&seed)),
                 Scratch { ptr: kg_scratch.as_mut_ptr().cast(), len: KEYGEN_SCRATCH_BYTES },
                 NonNull::new(pk_uninit.as_mut_ptr()),
@@ -645,7 +647,7 @@ mod tests {
         let mut tr_uninit = mem::MaybeUninit::<MlDsa65Tr>::uninit();
         // SAFETY: `tr_uninit` is writable and separated from `pk`.
         let tr_status = unsafe {
-            bittensor_metal_crypto_mldsa65_compute_tr(
+            bt_crypto_mldsa65_compute_tr(
                 Some(NonNull::from(&*pk)),
                 NonNull::new(tr_uninit.as_mut_ptr()),
             )
@@ -659,7 +661,7 @@ mod tests {
         let mut mu_uninit = mem::MaybeUninit::<MlDsa65Mu>::uninit();
         // SAFETY: `mu_uninit` is writable and separated from inputs.
         let mu_status = unsafe {
-            bittensor_metal_crypto_mldsa65_compute_mu(
+            bt_crypto_mldsa65_compute_mu(
                 Some(NonNull::from(&tr)),
                 lent(context),
                 lent(message),
@@ -674,7 +676,7 @@ mod tests {
         let mut sig_uninit = Box::new(mem::MaybeUninit::<MlDsa65Signature>::uninit());
         // SAFETY: all inputs and outputs are distinct.
         let sign_status = unsafe {
-            bittensor_metal_crypto_mldsa65_sign(
+            bt_crypto_mldsa65_sign(
                 Some(NonNull::from(&*sk)),
                 lent(context),
                 lent(message),
@@ -690,7 +692,7 @@ mod tests {
         let mut sig_mu_uninit = Box::new(mem::MaybeUninit::<MlDsa65Signature>::uninit());
         // SAFETY: all inputs and outputs are distinct.
         let sign_mu_status = unsafe {
-            bittensor_metal_crypto_mldsa65_sign_mu(
+            bt_crypto_mldsa65_sign_mu(
                 Some(NonNull::from(&*sk)),
                 Some(NonNull::from(&mu)),
                 Some(NonNull::from(&rnd)),
@@ -716,11 +718,11 @@ mod tests {
         let mut verify_scratch = vec![mem::MaybeUninit::<u32>::uninit(); VERIFY_SCRATCH_BYTES / 4];
         // SAFETY: all inputs and scratch are distinct.
         let ver_status = unsafe {
-            bittensor_metal_crypto_mldsa65_verify(
+            bt_crypto_mldsa65_verify(
+                Some(NonNull::from(&*sig)),
                 Some(NonNull::from(pk)),
                 lent(context),
                 lent(message),
-                Some(NonNull::from(&*sig)),
                 Scratch { ptr: verify_scratch.as_mut_ptr().cast(), len: VERIFY_SCRATCH_BYTES },
             )
         };
@@ -728,10 +730,10 @@ mod tests {
 
         // SAFETY: all inputs and scratch are distinct.
         let ver_mu_status = unsafe {
-            bittensor_metal_crypto_mldsa65_verify_mu(
+            bt_crypto_mldsa65_verify_mu(
+                Some(NonNull::from(&*sig)),
                 Some(NonNull::from(pk)),
                 Some(NonNull::from(mu)),
-                Some(NonNull::from(&*sig)),
                 Scratch { ptr: verify_scratch.as_mut_ptr().cast(), len: VERIFY_SCRATCH_BYTES },
             )
         };
@@ -741,10 +743,10 @@ mod tests {
         let misaligned = aligned_buf.as_mut_ptr().cast::<u8>().wrapping_add(1);
         // SAFETY: misaligned scratch is rejected before any access.
         let mis_status = unsafe {
-            bittensor_metal_crypto_mldsa65_verify_mu(
+            bt_crypto_mldsa65_verify_mu(
+                Some(NonNull::from(&*sig)),
                 Some(NonNull::from(pk)),
                 Some(NonNull::from(mu)),
-                Some(NonNull::from(&*sig)),
                 Scratch { ptr: misaligned, len: VERIFY_SCRATCH_BYTES },
             )
         };
@@ -752,10 +754,10 @@ mod tests {
 
         // SAFETY: short scratch is rejected before any access.
         let short_status = unsafe {
-            bittensor_metal_crypto_mldsa65_verify_mu(
+            bt_crypto_mldsa65_verify_mu(
+                Some(NonNull::from(&*sig)),
                 Some(NonNull::from(pk)),
                 Some(NonNull::from(mu)),
-                Some(NonNull::from(&*sig)),
                 Scratch { ptr: aligned_buf.as_mut_ptr().cast(), len: VERIFY_SCRATCH_BYTES - 1 },
             )
         };
@@ -764,11 +766,11 @@ mod tests {
         sig.bytes[0] ^= 1;
         // SAFETY: tampered signature fails verification.
         let bad_status = unsafe {
-            bittensor_metal_crypto_mldsa65_verify(
+            bt_crypto_mldsa65_verify(
+                Some(NonNull::from(&*sig)),
                 Some(NonNull::from(pk)),
                 lent(context),
                 lent(message),
-                Some(NonNull::from(&*sig)),
                 Scratch { ptr: verify_scratch.as_mut_ptr().cast(), len: VERIFY_SCRATCH_BYTES },
             )
         };

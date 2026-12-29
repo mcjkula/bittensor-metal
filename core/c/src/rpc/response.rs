@@ -3,8 +3,8 @@
 
 use core::ptr::NonNull;
 
-use rpc::json::reader::ParseError;
-use rpc::response::{self, ResponseError};
+use bittensor_rpc::json::reader::ParseError;
+use bittensor_rpc::response::{self, ResponseError};
 
 use crate::admission;
 use crate::range::{Extent, Separated};
@@ -16,7 +16,7 @@ pub const RESPONSE_RESULT: u8 = 0;
 /// `kind` of a response that holds an error.
 pub const RESPONSE_ERROR: u8 = 1;
 
-/// A validated response (`BittensorMetalRpcResponse`).
+/// A validated response (`BtRpcResponse`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct Response {
@@ -28,7 +28,7 @@ pub struct Response {
     pub error_code: i64,
 }
 
-/// The parts of one subscription notification (`BittensorMetalRpcNotification`).
+/// The parts of one subscription notification (`BtRpcNotification`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct Notification {
@@ -40,7 +40,7 @@ pub struct Notification {
     pub result_json: Slice,
 }
 
-/// The code and message of an error object (`BittensorMetalRpcError`).
+/// The code and message of an error object (`BtRpcError`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct RpcError {
@@ -65,7 +65,7 @@ const _: () = assert!(
 /// `response` describes readable caller memory that stays unchanged while the lent JSON is used;
 /// `out_response`, when not null and aligned, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_response_decode(
+pub unsafe extern "C" fn bt_rpc_response_decode(
     response: Slice,
     expected_id: u64,
     out_response: Option<NonNull<Response>>,
@@ -82,7 +82,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_response_decode(
 /// `notification` describes readable caller memory that stays unchanged while the lent parts
 /// are used; `out_notification`, when not null and aligned, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_notification_decode(
+pub unsafe extern "C" fn bt_rpc_notification_decode(
     notification: Slice,
     out_notification: Option<NonNull<Notification>>,
 ) -> Status {
@@ -97,7 +97,7 @@ pub unsafe extern "C" fn bittensor_metal_rpc_notification_decode(
 /// `json` describes readable caller memory that stays unchanged while the message is used;
 /// `out_error`, when not null and aligned, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_rpc_error_result_decode(
+pub unsafe extern "C" fn bt_rpc_error_result_decode(
     json: Slice,
     out_error: Option<NonNull<RpcError>>,
 ) -> Status {
@@ -115,11 +115,11 @@ const fn envelope_status(failure: ResponseError) -> Status {
     }
 }
 
-/// [`bittensor_metal_rpc_response_decode`] with `?`.
+/// [`bt_rpc_response_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_response_decode`].
+/// As [`bt_rpc_response_decode`].
 unsafe fn decode(
     response: Slice,
     expected_id: u64,
@@ -144,11 +144,11 @@ unsafe fn decode(
     Ok(())
 }
 
-/// [`bittensor_metal_rpc_notification_decode`] with `?`.
+/// [`bt_rpc_notification_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_notification_decode`].
+/// As [`bt_rpc_notification_decode`].
 unsafe fn decode_notification(
     notification: Slice,
     out_notification: Option<NonNull<Notification>>,
@@ -169,11 +169,11 @@ unsafe fn decode_notification(
     Ok(())
 }
 
-/// [`bittensor_metal_rpc_error_result_decode`] with `?`.
+/// [`bt_rpc_error_result_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_rpc_error_result_decode`].
+/// As [`bt_rpc_error_result_decode`].
 unsafe fn decode_error(json: Slice, out_error: Option<NonNull<RpcError>>) -> Result<(), Status> {
     let _: Separated = admission::separate([Extent::pointee(out_error)], [json.extent()])?;
     let output = slice::aligned(out_error).map_err(Status::pointer)?;

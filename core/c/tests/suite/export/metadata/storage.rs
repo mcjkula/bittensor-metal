@@ -1,9 +1,9 @@
-//! The null and overlap cases of the exports in `c::metadata::storage`.
+//! The null and overlap cases of the exports in `bittensor_c::metadata::storage`.
 
-use c::metadata::query::MetadataStorageEntry;
-use c::metadata::storage;
-use c::slice::ByteSequenceExtent;
-use c::status::Status;
+use bittensor_c::metadata::query::MetadataStorageEntry;
+use bittensor_c::metadata::storage;
+use bittensor_c::slice::ByteSequenceExtent;
+use bittensor_c::status::Status;
 use vectors::regression;
 
 use crate::support::valid::Frame;
@@ -12,7 +12,7 @@ use crate::support::{self, Case, Observation, fixture};
 /// Bytes of the output for the parts of a key.
 const KEY_PART_BYTES: usize = 64;
 
-/// Calls `bittensor_metal_metadata_storage_key_decode` in `case` on a valid frame: the pinned
+/// Calls `bt_metadata_storage_key_decode` in `case` on a valid frame: the pinned
 /// metadata and the `System.Account` key of the zero account.
 fn valid_metadata_storage_key_decode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -31,7 +31,7 @@ fn valid_metadata_storage_key_decode(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            storage::bittensor_metal_metadata_storage_key_decode(
+            storage::bt_metadata_storage_key_decode(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -81,11 +81,11 @@ fn valid_metadata_storage_key_decode_cases() {
 
 #[test]
 fn metadata_storage_proof_verify_cases() {
-    // SAFETY: `storage::bittensor_metal_metadata_storage_proof_verify` touches caller memory only through its arguments.
+    // SAFETY: `storage::bt_metadata_storage_proof_verify` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _) -> _>(
             "metadata_storage_proof_verify",
-            storage::bittensor_metal_metadata_storage_proof_verify,
+            storage::bt_metadata_storage_proof_verify,
             &[3],
             &[
                 (Case::Null(0), Status::InvalidArgument),

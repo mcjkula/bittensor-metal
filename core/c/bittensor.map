@@ -1,0 +1,6 @@
+BT_0 {
+    global:
+        bt_*;
+    local:
+        *;
+};

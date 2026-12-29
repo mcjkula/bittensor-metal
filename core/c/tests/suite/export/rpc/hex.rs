@@ -1,17 +1,17 @@
-//! The null and overlap cases of the exports in `c::rpc::hex`.
+//! The null and overlap cases of the exports in `bittensor_c::rpc::hex`.
 
-use c::rpc::hex;
-use c::status::Status;
+use bittensor_c::rpc::hex;
+use bittensor_c::status::Status;
 
 use crate::support::{self, Case};
 
 #[test]
 fn rpc_hex_decode_cases() {
-    // SAFETY: `hex::bittensor_metal_rpc_hex_decode` touches caller memory only through its arguments.
+    // SAFETY: `hex::bt_rpc_hex_decode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _) -> _>(
             "rpc_hex_decode",
-            hex::bittensor_metal_rpc_hex_decode,
+            hex::bt_rpc_hex_decode,
             &[1, 2],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -28,11 +28,11 @@ fn rpc_hex_decode_cases() {
 
 #[test]
 fn rpc_hex_encode_cases() {
-    // SAFETY: `hex::bittensor_metal_rpc_hex_encode` touches caller memory only through its arguments.
+    // SAFETY: `hex::bt_rpc_hex_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _) -> _>(
             "rpc_hex_encode",
-            hex::bittensor_metal_rpc_hex_encode,
+            hex::bt_rpc_hex_encode,
             &[1, 2],
             &[
                 (Case::Null(0), Status::InvalidArgument),

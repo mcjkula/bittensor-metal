@@ -8,22 +8,23 @@ use alloc::vec::Vec;
 use core::ptr::{self, NonNull};
 use std::sync;
 
-use crypto::sr25519::{self, Keypair};
-use crypto::{ed25519, hash, secp256k1, ss58};
-use metadata::decode::{census, open};
-use metadata::proof::parts::Parts;
-use metadata::registry::TypeId;
-use metadata::value::walk;
-use runtime::extrinsic::message::{self, Payload};
-use runtime::extrinsic::signed::MultiSignature;
-use runtime::extrinsic::{SigningScheme, era, sign};
-use scale::compact;
+use bittensor_crypto::sr25519::{self, Keypair};
+use bittensor_crypto::{ed25519, hash, secp256k1, ss58};
+use bittensor_metadata::decode::{census, open};
+use bittensor_metadata::proof::parts::Parts;
+use bittensor_metadata::registry::TypeId;
+use bittensor_metadata::value::walk;
+use bittensor_runtime::extrinsic::SigningScheme;
+use bittensor_runtime::message::{self, Payload};
+use bittensor_runtime::signed::MultiSignature;
+use bittensor_runtime::{era, sign};
+use bittensor_scale::compact;
 use vectors::table::Row;
 use vectors::{metadata_proof, regression};
 
 use crate::admission;
 use crate::crypto::account_ids::AccountId32;
-use crate::crypto::ecdsa::{self, EcdsaPrivateKey, EcdsaSignature, H256};
+use crate::crypto::ecdsa::{self, EcdsaPrivateKey, EcdsaSignature};
 use crate::crypto::ed25519::{Ed25519Seed, Ed25519Signature};
 use crate::crypto::sr25519::{Sr25519Keypair, Sr25519Signature, Sr25519SigningEntropy};
 use crate::metadata::handle::{self, Metadata, ProofTransaction};
@@ -95,7 +96,7 @@ impl Opened {
         let mut handle = None;
         // SAFETY: every buffer outlives the call.
         let status = unsafe {
-            crate::metadata::open::bittensor_metal_metadata_init(
+            crate::metadata::open::bt_metadata_init(
                 lent(bytes),
                 room,
                 Some(NonNull::from(&mut required)),
@@ -145,7 +146,7 @@ impl Bound {
         let (mut required, mut handle) = (0_usize, None);
         // SAFETY: every buffer outlives the call.
         let status = unsafe {
-            crate::metadata::open::bittensor_metal_metadata_proof_transaction_init(
+            crate::metadata::open::bt_metadata_proof_transaction_init(
                 lent(proof),
                 lent(call),
                 lent(extension),
@@ -224,9 +225,9 @@ const OUTPUT_BYTES: usize = 512;
 /// An export: a signed extrinsic encoder or a signer, of one scheme.
 #[derive(Debug, Clone, Copy)]
 enum Operation {
-    /// `bittensor_metal_runtime_signed_extrinsic_*_encode`.
+    /// `bt_runtime_signed_extrinsic_*_encode`.
     Encode(SigningScheme),
-    /// `bittensor_metal_runtime_extrinsic_*_sign`.
+    /// `bt_runtime_extrinsic_*_sign`.
     Sign(SigningScheme),
 }
 
@@ -336,7 +337,7 @@ fn decoded_era(encoded: &[u8]) -> (Status, RuntimeOptionalEra, usize) {
     let mut consumed = UNWRITTEN;
     // SAFETY: every buffer outlives the call.
     let status = unsafe {
-        mortality::bittensor_metal_runtime_extrinsic_era_decode(
+        mortality::bt_runtime_extrinsic_era_decode(
             lent(encoded),
             Some(NonNull::from(&mut era)),
             Some(NonNull::from(&mut consumed)),
@@ -351,7 +352,7 @@ fn derived(
     output: Option<NonNull<RuntimeEraBirth>>,
 ) -> Status {
     // SAFETY: the tests pass live buffers, or pointers the export refuses before any access.
-    unsafe { mortality::bittensor_metal_runtime_extrinsic_era_derive(input_value, output) }
+    unsafe { mortality::bt_runtime_extrinsic_era_derive(input_value, output) }
 }
 
 /// Encodes the mortal era of `input_value` through the export.
@@ -360,14 +361,14 @@ fn mortal(
     output: Option<NonNull<[u8; 2]>>,
 ) -> Status {
     // SAFETY: the tests pass live buffers, or pointers the export refuses before any access.
-    unsafe { mortality::bittensor_metal_runtime_extrinsic_era_mortal_encode(input_value, output) }
+    unsafe { mortality::bt_runtime_extrinsic_era_mortal_encode(input_value, output) }
 }
 
 /// Starts a cursor over `encoded` with the metadata `opened`.
 fn started(opened: &Opened, encoded: &[u8], cursor: &mut ExtrinsicCursor) -> Status {
     // SAFETY: every buffer outlives the call.
     unsafe {
-        crate::runtime::walk::bittensor_metal_runtime_extrinsic_cursor_init(
+        crate::runtime::walk::bt_runtime_extrinsic_cursor_init(
             opened.handle(),
             lent(encoded),
             Some(NonNull::from(cursor)),
@@ -379,7 +380,7 @@ fn started(opened: &Opened, encoded: &[u8], cursor: &mut ExtrinsicCursor) -> Sta
 fn proof_started(bound: &Bound, encoded: &[u8], cursor: &mut ExtrinsicCursor) -> Status {
     // SAFETY: every buffer outlives the call.
     unsafe {
-        crate::runtime::walk::bittensor_metal_runtime_proof_extrinsic_cursor_init(
+        crate::runtime::walk::bt_runtime_proof_extrinsic_cursor_init(
             bound.handle(),
             lent(encoded),
             Some(NonNull::from(cursor)),
@@ -393,7 +394,7 @@ fn step(cursor: &mut ExtrinsicCursor) -> (Status, ExtrinsicPart, u8) {
     let mut has_value = MARKER;
     // SAFETY: every buffer outlives the call.
     let status = unsafe {
-        crate::runtime::walk::bittensor_metal_runtime_extrinsic_cursor_next(
+        crate::runtime::walk::bt_runtime_extrinsic_cursor_next(
             Some(NonNull::from(cursor)),
             Some(NonNull::from(&mut part)),
             Some(NonNull::from(&mut has_value)),
@@ -403,7 +404,7 @@ fn step(cursor: &mut ExtrinsicCursor) -> (Status, ExtrinsicPart, u8) {
 }
 
 /// Rewrites the state at the start of `cursor` with `edit`.
-fn forge(cursor: &mut ExtrinsicCursor, edit: impl FnOnce(&mut ExtrinsicWalk)) {
+fn forge<F: FnOnce(&mut ExtrinsicWalk)>(cursor: &mut ExtrinsicCursor, edit: F) {
     let state = NonNull::from(cursor).cast::<ExtrinsicWalk>();
     // SAFETY: the storage holds the state at its start, aligned, and every field takes every
     // bit pattern.
@@ -422,7 +423,7 @@ fn payload(
 ) -> Status {
     // SAFETY: the tests pass live buffers, or buffers the export refuses before any access.
     unsafe {
-        construction::bittensor_metal_runtime_signing_payload_encode(
+        construction::bt_runtime_signing_payload_encode(
             opened.handle(),
             parts.call,
             parts.extension,
@@ -442,7 +443,7 @@ fn transaction_message(
 ) -> Status {
     // SAFETY: every buffer outlives the call.
     unsafe {
-        construction::bittensor_metal_runtime_transaction_signing_message_encode(
+        construction::bt_runtime_transaction_signing_message_encode(
             opened.handle(),
             parts.call,
             parts.extension,
@@ -468,7 +469,7 @@ fn signed_extrinsic(
     let status = if carried == Carried::Ed25519 {
         // SAFETY: every buffer outlives the call.
         unsafe {
-            construction::bittensor_metal_runtime_signed_extrinsic_ed25519_encode(
+            construction::bt_runtime_signed_extrinsic_ed25519_encode(
                 opened.handle(),
                 Some(NonNull::from(&parts)),
                 account,
@@ -480,7 +481,7 @@ fn signed_extrinsic(
     } else {
         // SAFETY: every buffer outlives the call.
         unsafe {
-            construction::bittensor_metal_runtime_signed_extrinsic_sr25519_encode(
+            construction::bt_runtime_signed_extrinsic_sr25519_encode(
                 opened.handle(),
                 Some(NonNull::from(&parts)),
                 account,
@@ -497,12 +498,7 @@ fn signed_extrinsic(
 fn bare(opened: &Opened, call: &[u8], output: MutSlice, written: Option<NonNull<usize>>) -> Status {
     // SAFETY: the tests pass live buffers, or buffers the export refuses before any access.
     unsafe {
-        construction::bittensor_metal_runtime_bare_extrinsic_encode(
-            opened.handle(),
-            lent(call),
-            output,
-            written,
-        )
+        construction::bt_runtime_bare_extrinsic_encode(opened.handle(), lent(call), output, written)
     }
 }
 
@@ -517,7 +513,7 @@ fn extensions_written(
     let [extension_written, implicit_written] = lengths.each_mut().map(NonNull::from);
     // SAFETY: the tests pass live buffers, or buffers the export refuses before any access.
     unsafe {
-        construction::bittensor_metal_runtime_transaction_extensions_encode(
+        construction::bt_runtime_transaction_extensions_encode(
             opened.handle(),
             values,
             extension,
@@ -569,7 +565,7 @@ fn signed_by(
     let status = match scheme {
         // SAFETY: every buffer outlives the call.
         0 => unsafe {
-            signers::bittensor_metal_runtime_extrinsic_ed25519_sign(
+            signers::bt_runtime_extrinsic_ed25519_sign(
                 opened.handle(),
                 call,
                 extension,
@@ -581,7 +577,7 @@ fn signed_by(
         },
         // SAFETY: every buffer outlives the call.
         1 => unsafe {
-            signers::bittensor_metal_runtime_extrinsic_sr25519_sign(
+            signers::bt_runtime_extrinsic_sr25519_sign(
                 opened.handle(),
                 Some(NonNull::from(parts)),
                 Some(NonNull::from(&keypair)),
@@ -592,7 +588,7 @@ fn signed_by(
         },
         // SAFETY: every buffer outlives the call.
         _ => unsafe {
-            signers::bittensor_metal_runtime_extrinsic_ecdsa_sign(
+            signers::bt_runtime_extrinsic_ecdsa_sign(
                 opened.handle(),
                 call,
                 extension,
@@ -669,11 +665,7 @@ fn era_decode_rejects_consumed_inside_input() {
     let encoded = Slice { ptr: storage.as_ptr().cast(), len: size_of::<usize>() };
     // SAFETY: the consumed length lies inside the input, which the export refuses.
     let status = unsafe {
-        mortality::bittensor_metal_runtime_extrinsic_era_decode(
-            encoded,
-            Some(NonNull::from(&mut era)),
-            consumed,
-        )
+        mortality::bt_runtime_extrinsic_era_decode(encoded, Some(NonNull::from(&mut era)), consumed)
     };
     assert_eq!((status, storage, era), (Status::OverlappingRanges, [usize::MAX], UNTOUCHED_ERA));
 }
@@ -865,7 +857,7 @@ fn the_signing_payload_and_messages_match_the_vector() {
     let mut message_written = UNWRITTEN;
     // SAFETY: every buffer outlives the call.
     let message_status = unsafe {
-        construction::bittensor_metal_runtime_signing_message_encode(
+        construction::bt_runtime_signing_message_encode(
             lent(&payload_bytes),
             lent_mut(&mut message_bytes),
             Some(NonNull::from(&mut message_written)),
@@ -996,7 +988,7 @@ fn ed25519_and_ecdsa_composites_match_explicit_construction() {
     let mut ed25519_signature = Ed25519Signature { bytes: [0; 64] };
     // SAFETY: every buffer outlives the call.
     let ed25519_signed = unsafe {
-        crate::crypto::ed25519::bittensor_metal_crypto_ed25519_sign(
+        crate::crypto::ed25519::bt_crypto_ed25519_sign(
             Some(NonNull::from(&seed)),
             lent(signed_message),
             Some(NonNull::from(&mut ed25519_signature)),
@@ -1010,7 +1002,7 @@ fn ed25519_and_ecdsa_composites_match_explicit_construction() {
     let mut written = UNWRITTEN;
     // SAFETY: every buffer outlives the call.
     let ed25519_encoded = unsafe {
-        construction::bittensor_metal_runtime_signed_extrinsic_ed25519_encode(
+        construction::bt_runtime_signed_extrinsic_ed25519_encode(
             opened.handle(),
             Some(NonNull::from(&parts)),
             Some(NonNull::from(&ed25519_account)),
@@ -1023,12 +1015,12 @@ fn ed25519_and_ecdsa_composites_match_explicit_construction() {
     assert_eq!(composite(opened, &parts, 0), &ed25519_explicit[..written]);
 
     let private_key = EcdsaPrivateKey { bytes: [0x42; 32] };
-    let mut message_hash = H256 { bytes: [0; 32] };
+    let mut message_hash = ecdsa::H256 { bytes: [0; 32] };
     hash::blake2_256(signed_message, &mut message_hash.bytes);
     let mut ecdsa_signature = EcdsaSignature { bytes: [0; 65] };
     // SAFETY: every buffer outlives the call.
     let ecdsa_signed = unsafe {
-        ecdsa::bittensor_metal_crypto_ecdsa_sign(
+        ecdsa::bt_crypto_ecdsa_sign(
             Some(NonNull::from(&private_key)),
             Some(NonNull::from(&message_hash)),
             Some(NonNull::from(&mut ecdsa_signature)),
@@ -1042,7 +1034,7 @@ fn ed25519_and_ecdsa_composites_match_explicit_construction() {
     let mut ecdsa_explicit = alloc::vec![MARKER; OUTPUT_BYTES];
     // SAFETY: every buffer outlives the call.
     let ecdsa_encoded = unsafe {
-        construction::bittensor_metal_runtime_signed_extrinsic_ecdsa_encode(
+        construction::bt_runtime_signed_extrinsic_ecdsa_encode(
             opened.handle(),
             Some(NonNull::from(&parts)),
             Some(NonNull::from(&ecdsa_account)),
@@ -1082,7 +1074,7 @@ fn every_signing_export_signs_a_verifiable_transaction() {
     let mut written = UNWRITTEN;
     // SAFETY: every buffer outlives the call.
     let status = unsafe {
-        signers::bittensor_metal_runtime_extrinsic_ecdsa_sign(
+        signers::bt_runtime_extrinsic_ecdsa_sign(
             opened.handle(),
             parts.call,
             parts.extension,
@@ -1210,7 +1202,7 @@ fn encode(
         // SAFETY: the buffers outlive the call; the export refuses the aliasing output before
         // writing.
         SigningScheme::Ed25519 => unsafe {
-            construction::bittensor_metal_runtime_signed_extrinsic_ed25519_encode(
+            construction::bt_runtime_signed_extrinsic_ed25519_encode(
                 metadata,
                 Some(NonNull::from(parts)),
                 account,
@@ -1221,7 +1213,7 @@ fn encode(
         },
         // SAFETY: as above.
         SigningScheme::Sr25519 => unsafe {
-            construction::bittensor_metal_runtime_signed_extrinsic_sr25519_encode(
+            construction::bt_runtime_signed_extrinsic_sr25519_encode(
                 metadata,
                 Some(NonNull::from(parts)),
                 account,
@@ -1232,7 +1224,7 @@ fn encode(
         },
         // SAFETY: as above.
         SigningScheme::Ecdsa => unsafe {
-            construction::bittensor_metal_runtime_signed_extrinsic_ecdsa_encode(
+            construction::bt_runtime_signed_extrinsic_ecdsa_encode(
                 metadata,
                 Some(NonNull::from(parts)),
                 account,
@@ -1260,7 +1252,7 @@ fn sign(
         // SAFETY: the buffers outlive the call; the export refuses the aliasing output before
         // writing.
         SigningScheme::Ed25519 => unsafe {
-            signers::bittensor_metal_runtime_extrinsic_ed25519_sign(
+            signers::bt_runtime_extrinsic_ed25519_sign(
                 metadata,
                 call,
                 extension,
@@ -1272,7 +1264,7 @@ fn sign(
         },
         // SAFETY: as above.
         SigningScheme::Sr25519 => unsafe {
-            signers::bittensor_metal_runtime_extrinsic_sr25519_sign(
+            signers::bt_runtime_extrinsic_sr25519_sign(
                 metadata,
                 Some(NonNull::from(parts)),
                 Some(NonNull::from(&keys.keypair)),
@@ -1283,7 +1275,7 @@ fn sign(
         },
         // SAFETY: as above.
         SigningScheme::Ecdsa => unsafe {
-            signers::bittensor_metal_runtime_extrinsic_ecdsa_sign(
+            signers::bt_runtime_extrinsic_ecdsa_sign(
                 metadata,
                 call,
                 extension,

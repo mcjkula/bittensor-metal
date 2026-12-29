@@ -1,17 +1,17 @@
-//! The null and overlap cases of the exports in `c::runtime::mortality`.
+//! The null and overlap cases of the exports in `bittensor_c::runtime::mortality`.
 
-use c::runtime::mortality;
-use c::status::Status;
+use bittensor_c::runtime::mortality;
+use bittensor_c::status::Status;
 
 use crate::support::{self, Case};
 
 #[test]
 fn runtime_extrinsic_era_decode_cases() {
-    // SAFETY: `mortality::bittensor_metal_runtime_extrinsic_era_decode` touches caller memory only through its arguments.
+    // SAFETY: `mortality::bt_runtime_extrinsic_era_decode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _) -> _>(
             "runtime_extrinsic_era_decode",
-            mortality::bittensor_metal_runtime_extrinsic_era_decode,
+            mortality::bt_runtime_extrinsic_era_decode,
             &[1, 2],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -28,11 +28,11 @@ fn runtime_extrinsic_era_decode_cases() {
 
 #[test]
 fn runtime_extrinsic_era_derive_cases() {
-    // SAFETY: `mortality::bittensor_metal_runtime_extrinsic_era_derive` touches caller memory only through its arguments.
+    // SAFETY: `mortality::bt_runtime_extrinsic_era_derive` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "runtime_extrinsic_era_derive",
-            mortality::bittensor_metal_runtime_extrinsic_era_derive,
+            mortality::bt_runtime_extrinsic_era_derive,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -45,11 +45,11 @@ fn runtime_extrinsic_era_derive_cases() {
 
 #[test]
 fn runtime_extrinsic_era_mortal_encode_cases() {
-    // SAFETY: `mortality::bittensor_metal_runtime_extrinsic_era_mortal_encode` touches caller memory only through its arguments.
+    // SAFETY: `mortality::bt_runtime_extrinsic_era_mortal_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _) -> _>(
             "runtime_extrinsic_era_mortal_encode",
-            mortality::bittensor_metal_runtime_extrinsic_era_mortal_encode,
+            mortality::bt_runtime_extrinsic_era_mortal_encode,
             &[1],
             &[
                 (Case::Null(0), Status::InvalidArgument),

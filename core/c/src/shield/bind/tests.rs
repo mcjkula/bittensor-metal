@@ -8,13 +8,13 @@ mod proof_admission;
 use alloc::vec::Vec;
 use core::{mem, ops, ptr, slice};
 
-use crypto::hash;
-use metadata::decode::census;
-use metadata::decode::open::Metadata;
-use metadata::proof::wire::{self, ProofTypeDef};
-use metadata::proof::{merkle, verify};
-use metadata::registry::{TypeDef, TypeId};
-use scale::compact;
+use bittensor_crypto::hash;
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::proof::wire::{self, ProofTypeDef};
+use bittensor_metadata::proof::{merkle, verify};
+use bittensor_metadata::registry::{TypeDef, TypeId};
+use bittensor_scale::compact;
 use vectors::metadata_proof::{OuterCall, ProofInput};
 use vectors::{shield, signing};
 
@@ -25,6 +25,7 @@ use crate::metadata::tests::{self, Carrier};
 use crate::metadata::{handle, open};
 use crate::shield::seal::{self, ShieldProofInput};
 use crate::shield::view;
+use crate::slice::Scratch;
 use crate::subtensor::signing_transaction::tests::{Era, Header, Signing};
 
 /// A measurement filled with marker bytes to detect unwanted writes.
@@ -263,7 +264,7 @@ impl Shielded {
     pub(crate) fn bound(inner: &Signing, outer: &mut OuterValues) -> Self {
         let carrier = outer.carrier();
         let mut measurement = UNTOUCHED;
-        let measured = init(inner, &carrier, NO_SCRATCH, NO_WORKSPACE, &mut measurement, None);
+        let measured = init(inner, &carrier, NO_WORKSPACE, &mut measurement, None);
         assert_eq!(measured, Status::InsufficientWorkspace);
         let mut fixture = Self {
             workspace: alloc::vec![MARKER_WORD; measurement.workspace.div_ceil(8)],
@@ -275,16 +276,13 @@ impl Shielded {
         let short = MutSlice { ptr: fixture.workspace.as_mut_ptr().cast(), len: short_len };
         let mut short_measurement = UNTOUCHED;
         let mut short_out = None;
-        let scratch = fixture.scratch();
-        let refused =
-            init(inner, &carrier, scratch, short, &mut short_measurement, Some(&mut short_out));
+        let refused = init(inner, &carrier, short, &mut short_measurement, Some(&mut short_out));
         assert_eq!(refused, Status::InsufficientWorkspace);
         assert_eq!(short_measurement, measurement);
         assert!(short_out.is_none());
         let room = fixture.room();
         let mut output = None;
-        let bound =
-            init(inner, &carrier, scratch, room, &mut fixture.measurement, Some(&mut output));
+        let bound = init(inner, &carrier, room, &mut fixture.measurement, Some(&mut output));
         assert_eq!(bound, Status::Ok);
         assert_eq!(fixture.measurement, measurement);
         assert_eq!(
@@ -293,16 +291,6 @@ impl Shielded {
         );
         fixture.handle = output;
         fixture
-    }
-
-    /// The scratch init and encrypt borrow.
-    pub(crate) fn scratch(&mut self) -> Scratch {
-        Scratch { ptr: self.scratch.as_mut_ptr().cast(), len: crate::shield::SHIELD_SCRATCH_BYTES }
-    }
-
-    /// The workspace, the measured length of it.
-    pub(crate) fn room(&mut self) -> MutSlice {
-        MutSlice { ptr: self.workspace.as_mut_ptr().cast(), len: self.measurement.workspace }
     }
 
     /// The transaction.
@@ -325,6 +313,16 @@ impl Shielded {
         &self.scratch
     }
 
+    /// The scratch init and encrypt borrow.
+    pub(crate) fn scratch(&mut self) -> Scratch {
+        Scratch { ptr: self.scratch.as_mut_ptr().cast(), len: crate::shield::SHIELD_SCRATCH_BYTES }
+    }
+
+    /// The workspace, the measured length of it.
+    pub(crate) fn room(&mut self) -> MutSlice {
+        MutSlice { ptr: self.workspace.as_mut_ptr().cast(), len: self.measurement.workspace }
+    }
+
     /// The scratch words, to fill or lend.
     pub(crate) fn scratch_words_mut(&mut self) -> &mut [u64] {
         &mut self.scratch
@@ -341,17 +339,15 @@ pub(crate) const NO_WORKSPACE: MutSlice = MutSlice { ptr: ptr::null_mut(), len: 
 pub(crate) fn init(
     inner: &Signing,
     outer: &ShieldOuterTransactionInput,
-    scratch: Scratch,
     workspace: MutSlice,
     measurement: &mut ShieldTransactionMeasurement,
     output: Option<&mut Option<NonNull<ShieldTransaction>>>,
 ) -> Status {
     // SAFETY: every buffer outlives the call.
     unsafe {
-        bittensor_metal_shield_transaction_init(
+        bt_shield_transaction_init(
             inner.handle(),
             Some(NonNull::from(outer)),
-            scratch,
             workspace,
             Some(NonNull::from(measurement)),
             output.map(NonNull::from),
@@ -411,7 +407,7 @@ fn opened(bytes: &[u8]) -> Vec<u64> {
     let (mut required, mut handle) = (0_usize, None);
     // SAFETY: every buffer outlives the call.
     let status = unsafe {
-        open::bittensor_metal_metadata_init(
+        open::bt_metadata_init(
             signing_transaction::tests::lent(bytes),
             room,
             Some(NonNull::from(&mut required)),
@@ -516,7 +512,7 @@ fn assert_proof_refused(metadata_bytes: &[u8]) {
     };
     // SAFETY: every buffer outlives the call.
     let status = unsafe {
-        seal::bittensor_metal_shield_proof_encode(
+        seal::bt_shield_proof_encode(
             handle,
             Some(NonNull::from(&proof_input)),
             NO_SCRATCH,
@@ -573,13 +569,10 @@ fn assert_init_refused(metadata_bytes: &[u8], form: ProofForm) {
 fn refused_init(inner: &Signing, outer: &mut OuterValues) -> Status {
     let carrier = outer.carrier();
     let mut workspace = signing_transaction::tests::words(ROOM_BYTES);
-    let mut scratch = alloc::vec![MARKER_WORD; crate::shield::SHIELD_SCRATCH_BYTES / 8];
     let room = MutSlice { ptr: workspace.as_mut_ptr().cast(), len: ROOM_BYTES };
-    let scratch_slice =
-        Scratch { ptr: scratch.as_mut_ptr().cast(), len: crate::shield::SHIELD_SCRATCH_BYTES };
     let mut measurement = UNTOUCHED;
     let mut output = None;
-    let status = init(inner, &carrier, scratch_slice, room, &mut measurement, Some(&mut output));
+    let status = init(inner, &carrier, room, &mut measurement, Some(&mut output));
     assert!(output.is_none());
     assert_eq!(measurement, UNTOUCHED);
     assert!(signing_available(inner));
@@ -643,10 +636,9 @@ fn expect_initialization(mutation: Mutation, expected: Status) {
     let signing = inner_for(mutation, &outer);
     let carrier = outer.carrier();
     let mut measured = UNTOUCHED;
-    let measuring = init(&signing, &carrier, NO_SCRATCH, NO_WORKSPACE, &mut measured, None);
+    let measuring = init(&signing, &carrier, NO_WORKSPACE, &mut measured, None);
     assert_eq!(measuring, Status::InsufficientWorkspace, "{mutation:?}");
     let mut workspace = alloc::vec![MARKER_WORD; measured.workspace.div_ceil(8)];
-    let mut scratch = signing_transaction::tests::words(crate::shield::SHIELD_SCRATCH_BYTES);
     let mut old_storage = [0x7D_u8; 8];
     let old = NonNull::new(old_storage.as_mut_ptr().cast::<ShieldTransaction>());
     let mut retained = old;
@@ -656,10 +648,7 @@ fn expect_initialization(mutation: Mutation, expected: Status) {
     let proof_before = signing_transaction::tests::bytes_of(signing.proven().workspace());
     let signing_before = signing_transaction::tests::bytes_of(signing.workspace());
     let room = MutSlice { ptr: workspace.as_mut_ptr().cast(), len: measured.workspace };
-    let scratch_slice =
-        Scratch { ptr: scratch.as_mut_ptr().cast(), len: crate::shield::SHIELD_SCRATCH_BYTES };
-    let status =
-        init(&signing, &carrier, scratch_slice, room, &mut measurement, Some(&mut retained));
+    let status = init(&signing, &carrier, room, &mut measurement, Some(&mut retained));
     assert_eq!(status, expected, "{mutation:?}");
     assert_eq!(signing_transaction::tests::bytes_of(signing.proven().workspace()), proof_before);
     if expected == Status::Ok {
@@ -685,7 +674,7 @@ fn inner_message(shield: Option<NonNull<ShieldTransaction>>, output: &mut [u8]) 
     let mut written = 0xA5_usize;
     // SAFETY: every buffer outlives the call.
     let status = unsafe {
-        view::bittensor_metal_shield_transaction_inner_signing_message_encode(
+        view::bt_shield_transaction_inner_signing_message_encode(
             shield,
             MutSlice { ptr: output.as_mut_ptr(), len: output.len() },
             Some(NonNull::from(&mut written)),
@@ -747,10 +736,7 @@ fn shield_storage_interpretation_does_not_depend_on_uncommitted_metadata_declara
     let mut key = Slice { ptr: ptr::null(), len: 0 };
     // SAFETY: the transaction's buffers outlive the call.
     let key_status = unsafe {
-        view::bittensor_metal_shield_transaction_next_key(
-            shield.handle,
-            Some(NonNull::from(&mut key)),
-        )
+        view::bt_shield_transaction_next_key(shield.handle, Some(NonNull::from(&mut key)))
     };
     assert_eq!(key_status, Status::Ok);
     // SAFETY: the key lies in the workspace, which outlives the read.
@@ -759,7 +745,7 @@ fn shield_storage_interpretation_does_not_depend_on_uncommitted_metadata_declara
     let mut expires_at = 0_u64;
     // SAFETY: as above.
     let expiry_status = unsafe {
-        view::bittensor_metal_shield_transaction_next_key_expires_at(
+        view::bt_shield_transaction_next_key_expires_at(
             shield.handle,
             Some(NonNull::from(&mut expires_at)),
         )
@@ -872,20 +858,20 @@ fn check_view_boundaries<T>(shield: &Shielded, label: &str, read: ReadView<T>) {
 /// Checks the read-only views that have only a transaction and one output.
 fn check_shield_views(shield: &Shielded) {
     let accounts: [(&str, ReadView<AccountId32>); 2] = [
-        ("inner account", view::bittensor_metal_shield_transaction_inner_account),
-        ("outer account", view::bittensor_metal_shield_transaction_outer_account),
+        ("inner account", view::bt_shield_transaction_inner_account),
+        ("outer account", view::bt_shield_transaction_outer_account),
     ];
     let hashes: [(&str, ReadView<H256>); 4] = [
-        ("block hash", view::bittensor_metal_shield_transaction_outer_block_hash),
-        ("parent hash", view::bittensor_metal_shield_transaction_outer_parent_hash),
-        ("state root", view::bittensor_metal_shield_transaction_outer_state_root),
-        ("extrinsics root", view::bittensor_metal_shield_transaction_outer_extrinsics_root),
+        ("block hash", view::bt_shield_transaction_outer_block_hash),
+        ("parent hash", view::bt_shield_transaction_outer_parent_hash),
+        ("state root", view::bt_shield_transaction_outer_state_root),
+        ("extrinsics root", view::bt_shield_transaction_outer_extrinsics_root),
     ];
     let numbers: [(&str, ReadView<u64>); 4] = [
-        ("number", view::bittensor_metal_shield_transaction_outer_number),
-        ("period", view::bittensor_metal_shield_transaction_outer_period),
-        ("death", view::bittensor_metal_shield_transaction_outer_death_exclusive),
-        ("expiry", view::bittensor_metal_shield_transaction_next_key_expires_at),
+        ("number", view::bt_shield_transaction_outer_number),
+        ("period", view::bt_shield_transaction_outer_period),
+        ("death", view::bt_shield_transaction_outer_death_exclusive),
+        ("expiry", view::bt_shield_transaction_next_key_expires_at),
     ];
     for (label, read) in accounts {
         check_view_boundaries(shield, label, read);
@@ -896,21 +882,13 @@ fn check_shield_views(shield: &Shielded) {
     for (label, read) in numbers {
         check_view_boundaries(shield, label, read);
     }
-    check_view_boundaries(
-        shield,
-        "outer call",
-        view::bittensor_metal_shield_transaction_outer_call,
-    );
-    check_view_boundaries(
-        shield,
-        "outer header",
-        view::bittensor_metal_shield_transaction_outer_encoded_header,
-    );
-    check_view_boundaries(shield, "next key", view::bittensor_metal_shield_transaction_next_key);
+    check_view_boundaries(shield, "outer call", view::bt_shield_transaction_outer_call);
+    check_view_boundaries(shield, "outer header", view::bt_shield_transaction_outer_encoded_header);
+    check_view_boundaries(shield, "next key", view::bt_shield_transaction_next_key);
     check_view_boundaries(
         shield,
         "extension count",
-        view::bittensor_metal_shield_transaction_outer_extension_count,
+        view::bt_shield_transaction_outer_extension_count,
     );
 }
 
@@ -958,7 +936,7 @@ fn shield_rejects_moved_workspace_and_retains_its_live_input_spans() {
 }
 
 #[test]
-fn shield_init_rejects_proof_node_overlapping_scratch() {
+fn shield_init_rejects_proof_node_overlapping_workspace() {
     let mut outer = OuterValues::vector(&signing_transaction::tests::ZERO_ACCOUNT);
     let inner = inner_of(
         vectors::metadata::SUBTENSOR_SPEC452_V16,
@@ -969,41 +947,32 @@ fn shield_init_rejects_proof_node_overlapping_scratch() {
     let mut measurement = UNTOUCHED;
     let base_carrier = outer.carrier();
     assert_eq!(
-        init(&inner, &base_carrier, NO_SCRATCH, NO_WORKSPACE, &mut measurement, None),
+        init(&inner, &base_carrier, NO_WORKSPACE, &mut measurement, None),
         Status::InsufficientWorkspace
     );
     let mut workspace = signing_transaction::tests::words(measurement.workspace);
-    let mut scratch = alloc::vec![MARKER_WORD; crate::shield::SHIELD_SCRATCH_BYTES / 8];
     let first_node = outer.nodes[0].clone();
-    assert!(first_node.len() <= crate::shield::SHIELD_SCRATCH_BYTES);
-    // SAFETY: `scratch` holds `SHIELD_SCRATCH_BYTES` bytes and is writable.
-    let scratch_bytes = unsafe {
-        slice::from_raw_parts_mut(
-            scratch.as_mut_ptr().cast::<u8>(),
-            crate::shield::SHIELD_SCRATCH_BYTES,
-        )
+    assert!(first_node.len() <= measurement.workspace);
+    // SAFETY: `workspace` holds `measurement.workspace` bytes and is writable.
+    let workspace_bytes = unsafe {
+        slice::from_raw_parts_mut(workspace.as_mut_ptr().cast::<u8>(), measurement.workspace)
     };
-    for (slot, &byte) in scratch_bytes.iter_mut().zip(&first_node) {
+    for (slot, &byte) in workspace_bytes.iter_mut().zip(&first_node) {
         *slot = byte;
     }
-    let scratch_before = scratch.clone();
     let workspace_before = workspace.clone();
     let mut slices: Vec<Slice> =
         outer.nodes.iter().map(|node| signing_transaction::tests::lent(node)).collect();
-    slices[0] = Slice { ptr: scratch.as_ptr().cast(), len: first_node.len() };
+    slices[0] = Slice { ptr: workspace.as_ptr().cast(), len: first_node.len() };
     let mut carrier = outer.carrier();
     carrier.state_proof_nodes = SliceSlice { ptr: slices.as_ptr(), len: slices.len() };
-    let scratch_slice =
-        Scratch { ptr: scratch.as_mut_ptr().cast(), len: crate::shield::SHIELD_SCRATCH_BYTES };
     let room = MutSlice { ptr: workspace.as_mut_ptr().cast(), len: measurement.workspace };
     let mut out_measurement = UNTOUCHED;
     let mut handle = None;
-    let status =
-        init(&inner, &carrier, scratch_slice, room, &mut out_measurement, Some(&mut handle));
+    let status = init(&inner, &carrier, room, &mut out_measurement, Some(&mut handle));
     assert_eq!(status, Status::OverlappingRanges);
     assert!(handle.is_none());
     assert_eq!(out_measurement, UNTOUCHED);
-    assert_eq!(scratch, scratch_before);
     assert_eq!(workspace, workspace_before);
 }
 
@@ -1020,21 +989,14 @@ fn shield_init_accepts_uninit_buffers_and_rejects_oversized_forged_handle() {
     let carrier = outer.carrier();
     let mut measurement = UNTOUCHED;
     assert_eq!(
-        init(&inner, &carrier, NO_SCRATCH, NO_WORKSPACE, &mut measurement, None),
+        init(&inner, &carrier, NO_WORKSPACE, &mut measurement, None),
         Status::InsufficientWorkspace
     );
     let mut workspace =
         alloc::vec![mem::MaybeUninit::<u64>::uninit(); measurement.workspace.div_ceil(8)];
-    let mut scratch =
-        alloc::vec![mem::MaybeUninit::<u64>::uninit(); crate::shield::SHIELD_SCRATCH_BYTES / 8];
-    let scratch_slice =
-        Scratch { ptr: scratch.as_mut_ptr().cast(), len: crate::shield::SHIELD_SCRATCH_BYTES };
     let room = MutSlice { ptr: workspace.as_mut_ptr().cast(), len: measurement.workspace };
     let mut handle = None;
-    assert_eq!(
-        init(&inner, &carrier, scratch_slice, room, &mut measurement, Some(&mut handle)),
-        Status::Ok
-    );
+    assert_eq!(init(&inner, &carrier, room, &mut measurement, Some(&mut handle)), Status::Ok);
     assert!(handle.is_some());
     let mut message = [signing_transaction::tests::MARKER; 256];
     assert_eq!(inner_message(handle, &mut message).0, Status::Ok);
@@ -1075,8 +1037,7 @@ fn shield_init_rejects_outer_inputs_overlapping_signing_workspace() {
     carrier.extension = Slice { ptr: signing_base, len: 16 };
     let mut measurement = UNTOUCHED;
     let mut output = None;
-    let ext_overlap =
-        init(&inner, &carrier, NO_SCRATCH, NO_WORKSPACE, &mut measurement, Some(&mut output));
+    let ext_overlap = init(&inner, &carrier, NO_WORKSPACE, &mut measurement, Some(&mut output));
     assert_eq!(ext_overlap, Status::OverlappingRanges);
     assert_eq!(measurement, UNTOUCHED);
     assert!(output.is_none());
@@ -1085,10 +1046,9 @@ fn shield_init_rejects_outer_inputs_overlapping_signing_workspace() {
         NonNull::new(inner.workspace().as_ptr().cast_mut().cast::<ShieldOuterTransactionInput>());
     // SAFETY: `carrier_in_signing` is 8-byte aligned and aliases the signing workspace.
     let carrier_overlap = unsafe {
-        bittensor_metal_shield_transaction_init(
+        bt_shield_transaction_init(
             inner.handle(),
             carrier_in_signing,
-            NO_SCRATCH,
             NO_WORKSPACE,
             Some(NonNull::from(&mut measurement)),
             Some(NonNull::from(&mut output)),

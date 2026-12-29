@@ -1,9 +1,9 @@
-//! The null and overlap cases of the exports in `c::metadata::generate::proof`.
+//! The null and overlap cases of the exports in `bittensor_c::metadata::generate::proof`.
 
 use core::ptr::NonNull;
 
-use c::metadata::generate::{self, MetadataProofInput};
-use c::status::Status;
+use bittensor_c::metadata::generate::{self, MetadataProofInput};
+use bittensor_c::status::Status;
 
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation, fixture};
@@ -11,7 +11,7 @@ use crate::support::{self, Case, Observation, fixture};
 /// Bytes of the output for a proof.
 const PROOF_BYTES: usize = 8192;
 
-/// Calls `bittensor_metal_metadata_proof_encode` in `case` on a valid frame: the pinned metadata,
+/// Calls `bt_metadata_proof_encode` in `case` on a valid frame: the pinned metadata,
 /// the transaction of the proof vector, its token and the scratch the proof takes.
 fn valid_metadata_proof_encode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -38,7 +38,7 @@ fn valid_metadata_proof_encode(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            generate::bittensor_metal_metadata_proof_encode(
+            generate::bt_metadata_proof_encode(
                 arguments.get(0),
                 Some(NonNull::from(&proof_input)),
                 arguments.get(6),
@@ -121,7 +121,7 @@ fn valid_metadata_proof_encode_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_proof_encode_scratch_size` in `case` on a valid frame: the
+/// Calls `bt_metadata_proof_encode_scratch_size` in `case` on a valid frame: the
 /// pinned metadata.
 fn valid_metadata_proof_encode_scratch_size(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -131,10 +131,7 @@ fn valid_metadata_proof_encode_scratch_size(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            generate::bittensor_metal_metadata_proof_encode_scratch_size(
-                arguments.get(0),
-                arguments.get(1),
-            )
+            generate::bt_metadata_proof_encode_scratch_size(arguments.get(0), arguments.get(1))
         }
     })
 }

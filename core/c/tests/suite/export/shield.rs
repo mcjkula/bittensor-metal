@@ -1,12 +1,12 @@
-//! The null and overlap cases of the exports in `c::shield`.
+//! The null and overlap cases of the exports in `bittensor_c::shield`.
 
 use core::ptr::NonNull;
 
-use c::shield::{
+use bittensor_c::shield::{
     self, ShieldDecapsulationKey, ShieldEncapsulationKey, ShieldEncryptSeed, ShieldKeygenSeed,
 };
-use c::slice::{MutSlice, Scratch, Slice};
-use c::status::Status;
+use bittensor_c::slice::{MutSlice, Scratch, Slice};
+use bittensor_c::status::Status;
 
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation};
@@ -18,7 +18,7 @@ mod seal;
 mod view;
 
 /// Bytes of the Shield scratch.
-const SCRATCH: usize = shield::bittensor_metal_shield_scratch_len();
+const SCRATCH: usize = shield::bt_shield_scratch_len();
 
 /// Bytes a ciphertext adds to its plaintext.
 const OVERHEAD: usize = 1146;
@@ -37,7 +37,7 @@ fn key_pair() -> (ShieldEncapsulationKey, ShieldDecapsulationKey) {
     let mut decapsulation_key = ShieldDecapsulationKey { bytes: [0; 2400] };
     // SAFETY: every argument addresses a buffer of its type that outlives the call.
     let status = unsafe {
-        shield::bittensor_metal_shield_keygen(
+        shield::bt_shield_keygen(
             Some(NonNull::from(&seed)),
             Scratch { ptr: scratch.as_mut_ptr().cast(), len: SCRATCH },
             Some(NonNull::from(&mut encapsulation_key)),
@@ -61,7 +61,7 @@ fn ciphertext(encapsulation_key: &ShieldEncapsulationKey) -> Vec<u8> {
     let mut written = 0;
     // SAFETY: as in `key_pair`.
     let status = unsafe {
-        shield::bittensor_metal_shield_encrypt(
+        shield::bt_shield_encrypt(
             Some(NonNull::from(encapsulation_key)),
             Slice { ptr: PLAINTEXT.as_ptr(), len: PLAINTEXT.len() },
             Some(NonNull::from(&seed)),
@@ -74,7 +74,7 @@ fn ciphertext(encapsulation_key: &ShieldEncapsulationKey) -> Vec<u8> {
     output
 }
 
-/// Calls `bittensor_metal_shield_keygen` in `case` on a valid frame: a seed and the scratch it
+/// Calls `bt_shield_keygen` in `case` on a valid frame: a seed and the scratch it
 /// takes.
 fn valid_shield_keygen(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -86,7 +86,7 @@ fn valid_shield_keygen(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            shield::bittensor_metal_shield_keygen(
+            shield::bt_shield_keygen(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -96,41 +96,27 @@ fn valid_shield_keygen(case: Case) -> Observation {
     })
 }
 
-/// Calls `bittensor_metal_shield_encapsulation_key_validate` in `case` on a valid frame: a key
-/// and the scratch it takes.
+/// Calls `bt_shield_encapsulation_key_validate` in `case` on a valid frame: a key.
 fn valid_shield_encapsulation_key_validate(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
     frame.value(key_pair().0);
-    frame.output(SCRATCH);
     frame.observe(case, |arguments| {
         // SAFETY: as in `valid_shield_keygen`.
-        unsafe {
-            shield::bittensor_metal_shield_encapsulation_key_validate(
-                arguments.get(0),
-                arguments.get(1),
-            )
-        }
+        unsafe { shield::bt_shield_encapsulation_key_validate(arguments.get(0)) }
     })
 }
 
-/// Calls `bittensor_metal_shield_decapsulation_key_validate` in `case` on a valid frame: a key
-/// and the scratch it takes.
+/// Calls `bt_shield_decapsulation_key_validate` in `case` on a valid frame: a key.
 fn valid_shield_decapsulation_key_validate(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
     frame.value(key_pair().1);
-    frame.output(SCRATCH);
     frame.observe(case, |arguments| {
         // SAFETY: as in `valid_shield_keygen`.
-        unsafe {
-            shield::bittensor_metal_shield_decapsulation_key_validate(
-                arguments.get(0),
-                arguments.get(1),
-            )
-        }
+        unsafe { shield::bt_shield_decapsulation_key_validate(arguments.get(0)) }
     })
 }
 
-/// Calls `bittensor_metal_shield_encrypt` in `case` on a valid frame: a key, a plaintext, a seed,
+/// Calls `bt_shield_encrypt` in `case` on a valid frame: a key, a plaintext, a seed,
 /// the scratch and the out buffer they take.
 fn valid_shield_encrypt(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -143,7 +129,7 @@ fn valid_shield_encrypt(case: Case) -> Observation {
     frame.observe(case, |arguments| {
         // SAFETY: as in `valid_shield_keygen`.
         unsafe {
-            shield::bittensor_metal_shield_encrypt(
+            shield::bt_shield_encrypt(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -155,7 +141,7 @@ fn valid_shield_encrypt(case: Case) -> Observation {
     })
 }
 
-/// Calls `bittensor_metal_shield_unshield` in `case` on a valid frame: a key, a ciphertext under
+/// Calls `bt_shield_unshield` in `case` on a valid frame: a key, a ciphertext under
 /// it, the scratch and the out buffer they take.
 fn valid_shield_unshield(case: Case) -> Observation {
     let (encapsulation_key, decapsulation_key) = key_pair();
@@ -169,7 +155,7 @@ fn valid_shield_unshield(case: Case) -> Observation {
     frame.observe(case, |arguments| {
         // SAFETY: as in `valid_shield_keygen`.
         unsafe {
-            shield::bittensor_metal_shield_unshield(
+            shield::bt_shield_unshield(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -180,13 +166,13 @@ fn valid_shield_unshield(case: Case) -> Observation {
     })
 }
 
-/// Calls `bittensor_metal_shield_ciphertext_size` in `case` on the zero frame.
+/// Calls `bt_shield_ciphertext_size` in `case` on the zero frame.
 fn shield_ciphertext_size(case: Case) -> Observation {
-    // SAFETY: `bittensor_metal_shield_ciphertext_size` touches caller memory only through its arguments, as every export
+    // SAFETY: `bt_shield_ciphertext_size` touches caller memory only through its arguments, as every export
     // does, within a region of the frame, and the case names its parameters.
     unsafe {
         support::observe::<unsafe extern "C" fn(_, _) -> _>(
-            shield::bittensor_metal_shield_ciphertext_size,
+            shield::bt_shield_ciphertext_size,
             &[1],
             case,
         )
@@ -231,11 +217,7 @@ fn valid_shield_encapsulation_key_validate_cases() {
     support::assert_untouched(
         "valid_shield_encapsulation_key_validate",
         valid_shield_encapsulation_key_validate,
-        &[
-            (Case::Null(0), Status::InvalidArgument),
-            (Case::Null(1), Status::InvalidArgument),
-            (Case::Overlap { moved: 1, onto: 0 }, Status::OverlappingRanges),
-        ],
+        &[(Case::Null(0), Status::InvalidArgument)],
     );
 }
 
@@ -249,11 +231,7 @@ fn valid_shield_decapsulation_key_validate_cases() {
     support::assert_untouched(
         "valid_shield_decapsulation_key_validate",
         valid_shield_decapsulation_key_validate,
-        &[
-            (Case::Null(0), Status::InvalidArgument),
-            (Case::Null(1), Status::InvalidArgument),
-            (Case::Overlap { moved: 1, onto: 0 }, Status::OverlappingRanges),
-        ],
+        &[(Case::Null(0), Status::InvalidArgument)],
     );
 }
 

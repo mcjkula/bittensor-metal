@@ -1,16 +1,16 @@
-//! The null and overlap cases of the exports in `c::rpc::request::state`.
+//! The null and overlap cases of the exports in `bittensor_c::rpc::request::state`.
 
-use c::crypto::ecdsa::H256;
-use c::metadata::query::MetadataRuntimeApiMethod;
-use c::rpc::request;
-use c::status::Status;
+use bittensor_c::crypto::ecdsa::H256;
+use bittensor_c::metadata::query::MetadataRuntimeApiMethod;
+use bittensor_c::rpc::request;
+use bittensor_c::status::Status;
 
 use crate::support::valid::{self, Frame};
 use crate::support::{self, Case, Observation};
 
 mod get_keys_paged;
 
-/// Calls `bittensor_metal_rpc_state_call_request_encode` in `case` on a valid frame:
+/// Calls `bt_rpc_state_call_request_encode` in `case` on a valid frame:
 /// `AccountNonceApi.account_nonce` at a block hash, with an output that holds the request at the
 /// latest block.
 fn valid_rpc_state_call_request_encode(case: Case) -> Observation {
@@ -29,7 +29,7 @@ fn valid_rpc_state_call_request_encode(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            request::bittensor_metal_rpc_state_call_request_encode(
+            request::bt_rpc_state_call_request_encode(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -48,11 +48,11 @@ fn rpc_state_call_request_encode_returns_output_too_small_on_a_valid_frame() {
 
 #[test]
 fn rpc_state_call_request_encode_cases() {
-    // SAFETY: `request::bittensor_metal_rpc_state_call_request_encode` touches caller memory only through its arguments.
+    // SAFETY: `request::bt_rpc_state_call_request_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _, _, _) -> _>(
             "rpc_state_call_request_encode",
-            request::bittensor_metal_rpc_state_call_request_encode,
+            request::bt_rpc_state_call_request_encode,
             &[4, 5],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -77,7 +77,7 @@ fn rpc_state_call_request_encode_returns_ok_for_a_null_at() {
     assert_eq!(valid_rpc_state_call_request_encode(Case::Null(2)), valid::written(Status::Ok, vec![(4, Vec::from(br#"{"jsonrpc":"2.0","id":1,"method":"state_call","params":["AccountNonceApi_account_nonce","0x0102",null]}"#)), (5, vec![103, 0, 0, 0, 0, 0, 0, 0])]));
 }
 
-/// Calls `bittensor_metal_rpc_state_get_read_proof_request_encode` in `case` on a valid frame: a
+/// Calls `bt_rpc_state_get_read_proof_request_encode` in `case` on a valid frame: a
 /// key at a block hash, with an output that holds the request at the latest block.
 fn valid_rpc_state_get_read_proof_request_encode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -91,7 +91,7 @@ fn valid_rpc_state_get_read_proof_request_encode(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            request::bittensor_metal_rpc_state_get_read_proof_request_encode(
+            request::bt_rpc_state_get_read_proof_request_encode(
                 arguments.get(0),
                 arguments.get(1),
                 1,
@@ -112,11 +112,11 @@ fn rpc_state_get_read_proof_request_encode_returns_output_too_small_on_a_valid_f
 
 #[test]
 fn rpc_state_get_read_proof_request_encode_cases() {
-    // SAFETY: `request::bittensor_metal_rpc_state_get_read_proof_request_encode` touches caller memory only through its arguments.
+    // SAFETY: `request::bt_rpc_state_get_read_proof_request_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _, _) -> _>(
             "rpc_state_get_read_proof_request_encode",
-            request::bittensor_metal_rpc_state_get_read_proof_request_encode,
+            request::bt_rpc_state_get_read_proof_request_encode,
             &[3, 4],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -138,7 +138,7 @@ fn rpc_state_get_read_proof_request_encode_returns_ok_for_a_null_at() {
     assert_eq!(valid_rpc_state_get_read_proof_request_encode(Case::Null(1)), valid::written(Status::Ok, vec![(3, Vec::from(br#"{"jsonrpc":"2.0","id":1,"method":"state_getReadProof","params":[["0x26aa"],null]}"#)), (4, vec![81, 0, 0, 0, 0, 0, 0, 0])]));
 }
 
-/// Calls `bittensor_metal_rpc_state_get_runtime_version_request_encode` in `case` on a valid frame:
+/// Calls `bt_rpc_state_get_runtime_version_request_encode` in `case` on a valid frame:
 /// a block hash, with an output that holds the request at the latest block.
 fn valid_rpc_state_get_runtime_version_request_encode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -150,7 +150,7 @@ fn valid_rpc_state_get_runtime_version_request_encode(case: Case) -> Observation
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            request::bittensor_metal_rpc_state_get_runtime_version_request_encode(
+            request::bt_rpc_state_get_runtime_version_request_encode(
                 arguments.get(0),
                 1,
                 arguments.get(2),
@@ -168,14 +168,14 @@ fn rpc_state_get_runtime_version_request_encode_returns_output_too_small_on_a_va
     );
 }
 
-/// Calls `bittensor_metal_rpc_state_get_runtime_version_request_encode` in `case`.
+/// Calls `bt_rpc_state_get_runtime_version_request_encode` in `case`.
 fn rpc_state_get_runtime_version_request_encode(case: Case) -> Observation {
-    // SAFETY: `bittensor_metal_rpc_state_get_runtime_version_request_encode` touches caller memory
+    // SAFETY: `bt_rpc_state_get_runtime_version_request_encode` touches caller memory
     // only through its arguments, as every export does, within a region of the frame, and the case
     // names its parameters.
     unsafe {
         support::observe::<unsafe extern "C" fn(_, _, _, _) -> _>(
-            request::bittensor_metal_rpc_state_get_runtime_version_request_encode,
+            request::bt_rpc_state_get_runtime_version_request_encode,
             &[2, 3],
             case,
         )
@@ -203,7 +203,7 @@ fn rpc_state_get_runtime_version_request_encode_cases() {
     );
 }
 
-/// Calls `bittensor_metal_rpc_state_get_storage_request_encode` in `case` on a valid frame: a key
+/// Calls `bt_rpc_state_get_storage_request_encode` in `case` on a valid frame: a key
 /// at a block hash, with an output that holds the request at the latest block.
 fn valid_rpc_state_get_storage_request_encode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -216,7 +216,7 @@ fn valid_rpc_state_get_storage_request_encode(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            request::bittensor_metal_rpc_state_get_storage_request_encode(
+            request::bt_rpc_state_get_storage_request_encode(
                 arguments.get(0),
                 arguments.get(1),
                 1,
@@ -237,11 +237,11 @@ fn rpc_state_get_storage_request_encode_returns_output_too_small_on_a_valid_fram
 
 #[test]
 fn rpc_state_get_storage_request_encode_cases() {
-    // SAFETY: `request::bittensor_metal_rpc_state_get_storage_request_encode` touches caller memory only through its arguments.
+    // SAFETY: `request::bt_rpc_state_get_storage_request_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _, _) -> _>(
             "rpc_state_get_storage_request_encode",
-            request::bittensor_metal_rpc_state_get_storage_request_encode,
+            request::bt_rpc_state_get_storage_request_encode,
             &[3, 4],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -263,7 +263,7 @@ fn rpc_state_get_storage_request_encode_returns_ok_for_a_null_at() {
     assert_eq!(valid_rpc_state_get_storage_request_encode(Case::Null(1)), valid::written(Status::Ok, vec![(3, Vec::from(br#"{"jsonrpc":"2.0","id":1,"method":"state_getStorage","params":["0x26aa",null]}"#)), (4, vec![77, 0, 0, 0, 0, 0, 0, 0])]));
 }
 
-/// Calls `bittensor_metal_rpc_state_query_storage_at_request_encode` in `case` on a valid frame: a
+/// Calls `bt_rpc_state_query_storage_at_request_encode` in `case` on a valid frame: a
 /// key at a block hash, with an output that holds the request at the latest block.
 fn valid_rpc_state_query_storage_at_request_encode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -277,7 +277,7 @@ fn valid_rpc_state_query_storage_at_request_encode(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            request::bittensor_metal_rpc_state_query_storage_at_request_encode(
+            request::bt_rpc_state_query_storage_at_request_encode(
                 arguments.get(0),
                 arguments.get(1),
                 1,
@@ -298,11 +298,11 @@ fn rpc_state_query_storage_at_request_encode_returns_output_too_small_on_a_valid
 
 #[test]
 fn rpc_state_query_storage_at_request_encode_cases() {
-    // SAFETY: `request::bittensor_metal_rpc_state_query_storage_at_request_encode` touches caller memory only through its arguments.
+    // SAFETY: `request::bt_rpc_state_query_storage_at_request_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _, _) -> _>(
             "rpc_state_query_storage_at_request_encode",
-            request::bittensor_metal_rpc_state_query_storage_at_request_encode,
+            request::bt_rpc_state_query_storage_at_request_encode,
             &[3, 4],
             &[
                 (Case::Null(0), Status::InvalidArgument),

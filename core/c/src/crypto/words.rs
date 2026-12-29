@@ -3,8 +3,8 @@
 use core::fmt;
 use core::ptr::{self, NonNull};
 
-use crypto::bip39::{self, EntropyError};
-use crypto::sr25519;
+use bittensor_crypto::bip39::{self, EntropyError};
+use bittensor_crypto::sr25519;
 use zeroize::Zeroizing;
 
 use crate::admission;
@@ -13,7 +13,7 @@ use crate::range::{Extent, Separated};
 use crate::slice::{self, MutSlice, Slice};
 use crate::status::Status;
 
-/// A half-open range of English word indices (`BittensorMetalBip39EnglishWordRange`).
+/// A half-open range of English word indices (`BtBip39EnglishWordRange`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct Bip39EnglishWordRange {
@@ -23,7 +23,7 @@ pub struct Bip39EnglishWordRange {
     pub end: u16,
 }
 
-/// A secret 64-byte standard BIP-39 PBKDF2-HMAC-SHA-512 seed (`BittensorMetalBip39Seed`).
+/// A secret 64-byte standard BIP-39 PBKDF2-HMAC-SHA-512 seed (`BtBip39Seed`).
 #[repr(C)]
 pub struct Bip39Seed {
     /// The secret seed bytes.
@@ -50,7 +50,7 @@ const _: () = assert!(
 ///
 /// `out_word`, when not null and aligned, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_bip39_english_word(
+pub unsafe extern "C" fn bt_crypto_bip39_english_word(
     index: u16,
     output_word: Option<NonNull<Slice>>,
 ) -> Status {
@@ -58,11 +58,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_bip39_english_word(
     Status::from_result(unsafe { english_word(index, output_word) })
 }
 
-/// [`bittensor_metal_crypto_bip39_english_word`] with `?`.
+/// [`bt_crypto_bip39_english_word`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_bip39_english_word`].
+/// As [`bt_crypto_bip39_english_word`].
 unsafe fn english_word(index: u16, output_word: Option<NonNull<Slice>>) -> Result<(), Status> {
     let output = slice::aligned(output_word).map_err(Status::pointer)?;
     let Ok(word) = bip39::word(index) else { return Err(Status::InvalidArgument) };
@@ -80,7 +80,7 @@ unsafe fn english_word(index: u16, output_word: Option<NonNull<Slice>>) -> Resul
 /// `prefix` describes readable caller memory; `out_range`, when not null and aligned, is valid
 /// for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_bip39_english_prefix_range(
+pub unsafe extern "C" fn bt_crypto_bip39_english_prefix_range(
     prefix: Slice,
     out_range: Option<NonNull<Bip39EnglishWordRange>>,
 ) -> Status {
@@ -88,11 +88,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_bip39_english_prefix_range(
     Status::from_result(unsafe { prefix_range(prefix, out_range) })
 }
 
-/// [`bittensor_metal_crypto_bip39_english_prefix_range`] with `?`.
+/// [`bt_crypto_bip39_english_prefix_range`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_bip39_english_prefix_range`].
+/// As [`bt_crypto_bip39_english_prefix_range`].
 unsafe fn prefix_range(
     prefix: Slice,
     out_range: Option<NonNull<Bip39EnglishWordRange>>,
@@ -115,7 +115,7 @@ unsafe fn prefix_range(
 /// `mnemonic` and `password` describe readable caller memory; `out_mini_secret`, when not null,
 /// is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_mini_secret_from_mnemonic(
+pub unsafe extern "C" fn bt_crypto_mini_secret_from_mnemonic(
     mnemonic: Slice,
     password: Slice,
     out_mini_secret: Option<NonNull<Sr25519MiniSecret>>,
@@ -124,11 +124,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_mini_secret_from_mnemonic(
     Status::from_result(unsafe { mini_secret_from_mnemonic(mnemonic, password, out_mini_secret) })
 }
 
-/// [`bittensor_metal_crypto_mini_secret_from_mnemonic`] with `?`.
+/// [`bt_crypto_mini_secret_from_mnemonic`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_mini_secret_from_mnemonic`].
+/// As [`bt_crypto_mini_secret_from_mnemonic`].
 unsafe fn mini_secret_from_mnemonic(
     mnemonic: Slice,
     password: Slice,
@@ -159,7 +159,7 @@ unsafe fn mini_secret_from_mnemonic(
 /// `mnemonic` and `passphrase` describe readable caller memory; `output_seed`, when not null,
 /// is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_bip39_standard_seed(
+pub unsafe extern "C" fn bt_crypto_bip39_standard_seed(
     mnemonic: Slice,
     passphrase: Slice,
     output_seed: Option<NonNull<Bip39Seed>>,
@@ -168,11 +168,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_bip39_standard_seed(
     Status::from_result(unsafe { standard_seed(mnemonic, passphrase, output_seed) })
 }
 
-/// [`bittensor_metal_crypto_bip39_standard_seed`] with `?`.
+/// [`bt_crypto_bip39_standard_seed`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_bip39_standard_seed`].
+/// As [`bt_crypto_bip39_standard_seed`].
 unsafe fn standard_seed(
     mnemonic: Slice,
     passphrase: Slice,
@@ -203,7 +203,7 @@ unsafe fn standard_seed(
 /// `entropy` describes readable caller memory and `out` writable caller memory; `out_written`,
 /// when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_mnemonic_from_entropy(
+pub unsafe extern "C" fn bt_crypto_mnemonic_from_entropy(
     entropy: Slice,
     output: MutSlice,
     out_written: Option<NonNull<usize>>,
@@ -212,11 +212,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_mnemonic_from_entropy(
     Status::from_result(unsafe { mnemonic_from_entropy(entropy, output, out_written) })
 }
 
-/// [`bittensor_metal_crypto_mnemonic_from_entropy`] with `?`.
+/// [`bt_crypto_mnemonic_from_entropy`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_mnemonic_from_entropy`].
+/// As [`bt_crypto_mnemonic_from_entropy`].
 unsafe fn mnemonic_from_entropy(
     entropy: Slice,
     output: MutSlice,
@@ -263,7 +263,7 @@ unsafe fn mnemonic_from_entropy(
 /// `mnemonic` describes readable caller memory and `out` writable caller memory; `out_written`,
 /// when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_entropy_from_mnemonic(
+pub unsafe extern "C" fn bt_crypto_entropy_from_mnemonic(
     mnemonic: Slice,
     output: MutSlice,
     out_written: Option<NonNull<usize>>,
@@ -272,11 +272,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_entropy_from_mnemonic(
     Status::from_result(unsafe { entropy_from_mnemonic(mnemonic, output, out_written) })
 }
 
-/// [`bittensor_metal_crypto_entropy_from_mnemonic`] with `?`.
+/// [`bt_crypto_entropy_from_mnemonic`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_entropy_from_mnemonic`].
+/// As [`bt_crypto_entropy_from_mnemonic`].
 unsafe fn entropy_from_mnemonic(
     mnemonic: Slice,
     output: MutSlice,
@@ -339,7 +339,7 @@ pub(crate) mod tests {
 
     fn word(index: u16, output: &mut Slice) -> Status {
         // SAFETY: `out` is aligned and valid for a write.
-        unsafe { bittensor_metal_crypto_bip39_english_word(index, Some(NonNull::from(output))) }
+        unsafe { bt_crypto_bip39_english_word(index, Some(NonNull::from(output))) }
     }
 
     /// Whether a word slot lends the crate's word at `index`.
@@ -350,15 +350,13 @@ pub(crate) mod tests {
 
     fn range_of(prefix: Slice, output: &mut Bip39EnglishWordRange) -> Status {
         // SAFETY: `prefix` is readable or rejected, and `out` is aligned and valid for a write.
-        unsafe {
-            bittensor_metal_crypto_bip39_english_prefix_range(prefix, Some(NonNull::from(output)))
-        }
+        unsafe { bt_crypto_bip39_english_prefix_range(prefix, Some(NonNull::from(output))) }
     }
 
     fn from_entropy(entropy: &[u8], output: &mut [u8], written: &mut usize) -> Status {
         // SAFETY: every buffer is valid, and they are distinct.
         unsafe {
-            bittensor_metal_crypto_mnemonic_from_entropy(
+            bt_crypto_mnemonic_from_entropy(
                 lent(entropy),
                 lent_mut(output),
                 Some(NonNull::from(written)),
@@ -369,7 +367,7 @@ pub(crate) mod tests {
     fn to_entropy(mnemonic: &[u8], output: &mut [u8], written: &mut usize) -> Status {
         // SAFETY: every buffer is valid, and they are distinct.
         unsafe {
-            bittensor_metal_crypto_entropy_from_mnemonic(
+            bt_crypto_entropy_from_mnemonic(
                 lent(mnemonic),
                 lent_mut(output),
                 Some(NonNull::from(written)),
@@ -387,14 +385,13 @@ pub(crate) mod tests {
         assert_eq!(word(2048, &mut slot), Status::InvalidArgument);
         assert!(lends(slot, 2047));
         // SAFETY: a null slot is rejected before any write.
-        let missing = unsafe { bittensor_metal_crypto_bip39_english_word(0, None) };
+        let missing = unsafe { bt_crypto_bip39_english_word(0, None) };
         assert_eq!(missing, Status::InvalidArgument);
         let mut storage = [Slice::lent(b""); 2];
         let misaligned =
             NonNull::from(&mut storage).cast::<u8>().map_addr(|addr| addr.saturating_add(1));
         // SAFETY: a misaligned slot is rejected before any write.
-        let shifted =
-            unsafe { bittensor_metal_crypto_bip39_english_word(0, Some(misaligned.cast())) };
+        let shifted = unsafe { bt_crypto_bip39_english_word(0, Some(misaligned.cast())) };
         assert_eq!(shifted, Status::MisalignedBuffer);
     }
 
@@ -410,16 +407,14 @@ pub(crate) mod tests {
         assert_eq!(range_of(missing, &mut range), Status::InvalidArgument);
         assert_eq!(range, Bip39EnglishWordRange { first: 0, end: 1 });
         // SAFETY: a null output is rejected before any write.
-        let unwritable =
-            unsafe { bittensor_metal_crypto_bip39_english_prefix_range(lent(b"ab"), None) };
+        let unwritable = unsafe { bt_crypto_bip39_english_prefix_range(lent(b"ab"), None) };
         assert_eq!(unwritable, Status::InvalidArgument);
         let mut ranges = [Bip39EnglishWordRange { first: 0, end: 0 }; 2];
         let misaligned =
             NonNull::from(&mut ranges).cast::<u8>().map_addr(|addr| addr.saturating_add(1));
         // SAFETY: a misaligned output is rejected before any write.
-        let shifted = unsafe {
-            bittensor_metal_crypto_bip39_english_prefix_range(lent(b"ab"), Some(misaligned.cast()))
-        };
+        let shifted =
+            unsafe { bt_crypto_bip39_english_prefix_range(lent(b"ab"), Some(misaligned.cast())) };
         assert_eq!(shifted, Status::MisalignedBuffer);
     }
 
@@ -459,7 +454,7 @@ pub(crate) mod tests {
         let bad_checksum = [&b"abandon"[..]; 12].join(&b' ');
         // SAFETY: the inputs are readable and `seed` is valid for a write; they are distinct.
         let status = unsafe {
-            bittensor_metal_crypto_mini_secret_from_mnemonic(
+            bt_crypto_mini_secret_from_mnemonic(
                 lent(&bad_checksum),
                 Slice { ptr: ptr::null(), len: 0 },
                 Some(NonNull::from(&mut seed)),
@@ -479,7 +474,7 @@ pub(crate) mod tests {
         let mut seed = Sr25519MiniSecret { bytes: [MARKER; 32] };
         // SAFETY: the inputs are readable and `seed` is valid for a write; they are distinct.
         let status = unsafe {
-            bittensor_metal_crypto_mini_secret_from_mnemonic(
+            bt_crypto_mini_secret_from_mnemonic(
                 lent(mnemonic),
                 lent(password),
                 Some(NonNull::from(&mut seed)),
@@ -497,11 +492,7 @@ pub(crate) mod tests {
         let mut written = 777;
         // SAFETY: the entropy lies inside the output; the overlap is rejected before writes.
         let status = unsafe {
-            bittensor_metal_crypto_mnemonic_from_entropy(
-                entropy,
-                output,
-                Some(NonNull::from(&mut written)),
-            )
+            bt_crypto_mnemonic_from_entropy(entropy, output, Some(NonNull::from(&mut written)))
         };
         assert_eq!((status, written), (Status::OverlappingRanges, 777));
         assert_eq!(storage, [MARKER; 256]);
@@ -514,7 +505,7 @@ pub(crate) mod tests {
             NonNull::from(&mut output).cast::<u8>().map_addr(|addr| addr.saturating_add(8));
         // SAFETY: the length slot lies inside the output; the overlap is rejected before writes.
         let status_1 = unsafe {
-            bittensor_metal_crypto_mnemonic_from_entropy(
+            bt_crypto_mnemonic_from_entropy(
                 lent(&[0; 16]),
                 lent_mut(&mut output),
                 Some(in_output.cast()),
@@ -528,7 +519,7 @@ pub(crate) mod tests {
             NonNull::from(&mut entropy).cast::<u8>().map_addr(|addr| addr.saturating_add(4));
         // SAFETY: the length slot lies inside the entropy; the overlap is rejected before writes.
         let status_2 = unsafe {
-            bittensor_metal_crypto_mnemonic_from_entropy(
+            bt_crypto_mnemonic_from_entropy(
                 lent(&entropy),
                 lent_mut(&mut output),
                 Some(in_entropy.cast()),
@@ -541,11 +532,7 @@ pub(crate) mod tests {
         let slot = NonNull::from(&mut storage).cast::<usize>();
         // SAFETY: the length slot lies inside the output; the overlap is rejected before writes.
         let status_3 = unsafe {
-            bittensor_metal_crypto_entropy_from_mnemonic(
-                lent(ABOUT),
-                lent_mut(&mut storage),
-                Some(slot),
-            )
+            bt_crypto_entropy_from_mnemonic(lent(ABOUT), lent_mut(&mut storage), Some(slot))
         };
         assert_eq!(status_3, Status::OverlappingRanges);
         assert_eq!(storage, [MARKER; 128]);
@@ -559,7 +546,7 @@ pub(crate) mod tests {
         let mut written = 777;
         // SAFETY: the output is the mnemonic; the overlap is rejected before writes.
         let status = unsafe {
-            bittensor_metal_crypto_entropy_from_mnemonic(
+            bt_crypto_entropy_from_mnemonic(
                 mnemonic,
                 MutSlice { ptr: base, len: 32 },
                 Some(NonNull::from(&mut written)),
@@ -575,9 +562,8 @@ pub(crate) mod tests {
         let in_mnemonic = NonNull::from(&mut storage).cast::<Sr25519MiniSecret>();
         let mnemonic = Slice { ptr: in_mnemonic.as_ptr().cast_const().cast(), len: ABOUT.len() };
         // SAFETY: the output lies inside the mnemonic; the overlap is rejected before writes.
-        let status_1 = unsafe {
-            bittensor_metal_crypto_mini_secret_from_mnemonic(mnemonic, lent(b""), Some(in_mnemonic))
-        };
+        let status_1 =
+            unsafe { bt_crypto_mini_secret_from_mnemonic(mnemonic, lent(b""), Some(in_mnemonic)) };
         assert_eq!(status_1, Status::OverlappingRanges);
         assert_eq!(&storage, ABOUT);
 
@@ -586,11 +572,7 @@ pub(crate) mod tests {
         let password_slice = Slice { ptr: in_password.as_ptr().cast_const().cast(), len: 32 };
         // SAFETY: the output is the password; the overlap is rejected before writes.
         let status_2 = unsafe {
-            bittensor_metal_crypto_mini_secret_from_mnemonic(
-                lent(ABOUT),
-                password_slice,
-                Some(in_password),
-            )
+            bt_crypto_mini_secret_from_mnemonic(lent(ABOUT), password_slice, Some(in_password))
         };
         assert_eq!((status_2, password), (Status::OverlappingRanges, [MARKER; 32]));
     }

@@ -4,8 +4,8 @@
 use core::mem::offset_of;
 use core::ptr::NonNull;
 
-use evm::transaction::sender::{self, RecoverSenderError};
-use evm::transaction::{
+use bittensor_evm::transaction::sender::{self, RecoverSenderError};
+use bittensor_evm::transaction::{
     self, Eip1559, Eip2930, Eip7702, HashError, Legacy, SignError, SignedEncodeError, Transaction,
 };
 
@@ -29,7 +29,7 @@ const FEE_MARKET_QUANTITIES_BEFORE_TO: usize = 4;
 /// list.
 const MAX_LENT: usize = 3;
 
-/// A legacy transaction (`BittensorMetalEvmLegacyTransaction`).
+/// A legacy transaction (`BtEvmLegacyTransaction`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct EvmLegacyTransaction {
@@ -49,7 +49,7 @@ pub struct EvmLegacyTransaction {
     pub data: Slice,
 }
 
-/// An EIP-2930 transaction (`BittensorMetalEvmEip2930Transaction`).
+/// An EIP-2930 transaction (`BtEvmEip2930Transaction`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct EvmEip2930Transaction {
@@ -71,7 +71,7 @@ pub struct EvmEip2930Transaction {
     pub access_list_rlp: Slice,
 }
 
-/// An EIP-1559 transaction (`BittensorMetalEvmEip1559Transaction`).
+/// An EIP-1559 transaction (`BtEvmEip1559Transaction`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct EvmEip1559Transaction {
@@ -95,7 +95,7 @@ pub struct EvmEip1559Transaction {
     pub access_list_rlp: Slice,
 }
 
-/// An EIP-7702 transaction (`BittensorMetalEvmEip7702Transaction`).
+/// An EIP-7702 transaction (`BtEvmEip7702Transaction`).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct EvmEip7702Transaction {
@@ -348,27 +348,27 @@ macro_rules! transaction_exports {
 
 transaction_exports!(
     EvmLegacyTransaction,
-    bittensor_metal_evm_legacy_transaction_sign,
-    bittensor_metal_evm_legacy_transaction_signing_hash,
-    bittensor_metal_evm_legacy_transaction_signed_encode
+    bt_evm_legacy_transaction_sign,
+    bt_evm_legacy_transaction_signing_hash,
+    bt_evm_legacy_transaction_signed_encode
 );
 transaction_exports!(
     EvmEip2930Transaction,
-    bittensor_metal_evm_eip2930_transaction_sign,
-    bittensor_metal_evm_eip2930_transaction_signing_hash,
-    bittensor_metal_evm_eip2930_transaction_signed_encode
+    bt_evm_eip2930_transaction_sign,
+    bt_evm_eip2930_transaction_signing_hash,
+    bt_evm_eip2930_transaction_signed_encode
 );
 transaction_exports!(
     EvmEip1559Transaction,
-    bittensor_metal_evm_eip1559_transaction_sign,
-    bittensor_metal_evm_eip1559_transaction_signing_hash,
-    bittensor_metal_evm_eip1559_transaction_signed_encode
+    bt_evm_eip1559_transaction_sign,
+    bt_evm_eip1559_transaction_signing_hash,
+    bt_evm_eip1559_transaction_signed_encode
 );
 transaction_exports!(
     EvmEip7702Transaction,
-    bittensor_metal_evm_eip7702_transaction_sign,
-    bittensor_metal_evm_eip7702_transaction_signing_hash,
-    bittensor_metal_evm_eip7702_transaction_signed_encode
+    bt_evm_eip7702_transaction_sign,
+    bt_evm_eip7702_transaction_signing_hash,
+    bt_evm_eip7702_transaction_signed_encode
 );
 
 /// The extent of a slot that lends nothing.
@@ -578,7 +578,7 @@ unsafe fn signed_encode_tx(
 /// `signed_transaction` describes readable caller memory; `out_sender`, when not null, is valid
 /// for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_evm_transaction_sender_recover(
+pub unsafe extern "C" fn bt_evm_transaction_sender_recover(
     signed_transaction: Slice,
     out_sender: Option<NonNull<H160>>,
 ) -> Status {
@@ -586,11 +586,11 @@ pub unsafe extern "C" fn bittensor_metal_evm_transaction_sender_recover(
     Status::from_result(unsafe { sender_recover(signed_transaction, out_sender) })
 }
 
-/// [`bittensor_metal_evm_transaction_sender_recover`] with `?`.
+/// [`bt_evm_transaction_sender_recover`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_evm_transaction_sender_recover`].
+/// As [`bt_evm_transaction_sender_recover`].
 unsafe fn sender_recover(
     signed_transaction: Slice,
     out_sender: Option<NonNull<H160>>,

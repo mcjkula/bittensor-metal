@@ -1,7 +1,7 @@
-//! The null and overlap cases of the exports in `c::timelock::encryption`.
+//! The null and overlap cases of the exports in `bittensor_c::timelock::encryption`.
 
-use c::status::Status;
-use c::timelock::{
+use bittensor_c::status::Status;
+use bittensor_c::timelock::{
     self, DrandPublicKey, DrandPulse, DrandRandomness, DrandSignature, EncryptionEntropy,
     encryption,
 };
@@ -9,7 +9,7 @@ use c::timelock::{
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation};
 
-/// Calls `bittensor_metal_timelock_decrypt` in `case` on a valid frame: a pulse, a ciphertext and
+/// Calls `bt_timelock_decrypt` in `case` on a valid frame: a pulse, a ciphertext and
 /// the scratch it takes.
 fn valid_timelock_decrypt(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -20,14 +20,14 @@ fn valid_timelock_decrypt(case: Case) -> Observation {
         randomness: DrandRandomness { bytes: [0; 32] },
     });
     frame.input(&[0; 246]);
-    frame.output(timelock::bittensor_metal_timelock_decrypt_scratch_len());
+    frame.output(timelock::bt_timelock_decrypt_scratch_len());
     frame.output(256);
     frame.outputs::<usize>(1);
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            encryption::bittensor_metal_timelock_decrypt(
+            encryption::bt_timelock_decrypt(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -45,11 +45,11 @@ fn timelock_decrypt_returns_timelock_malformed_on_a_valid_frame() {
 
 #[test]
 fn timelock_decrypt_cases() {
-    // SAFETY: `encryption::bittensor_metal_timelock_decrypt` touches caller memory only through its arguments.
+    // SAFETY: `encryption::bt_timelock_decrypt` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _, _) -> _>(
             "timelock_decrypt",
-            encryption::bittensor_metal_timelock_decrypt,
+            encryption::bt_timelock_decrypt,
             &[2, 3, 4],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -84,7 +84,7 @@ fn valid_timelock_decrypt_cases() {
     );
 }
 
-/// Calls `bittensor_metal_timelock_encrypt` in `case` on a valid frame: a public key, a message and
+/// Calls `bt_timelock_encrypt` in `case` on a valid frame: a public key, a message and
 /// the scratch it takes.
 fn valid_timelock_encrypt(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -92,14 +92,14 @@ fn valid_timelock_encrypt(case: Case) -> Observation {
     frame.input(&[0x42, 0x43]);
     frame.scalar();
     frame.value(EncryptionEntropy { scalar_le: [1; 32], aes_key: [1; 32], nonce: [1; 12] });
-    frame.output(timelock::bittensor_metal_timelock_scratch_len());
+    frame.output(timelock::bt_timelock_scratch_len());
     frame.output(256);
     frame.outputs::<usize>(1);
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            encryption::bittensor_metal_timelock_encrypt(
+            encryption::bt_timelock_encrypt(
                 arguments.get(0),
                 arguments.get(1),
                 1000,
@@ -119,11 +119,11 @@ fn timelock_encrypt_returns_timelock_malformed_on_a_valid_frame() {
 
 #[test]
 fn timelock_encrypt_cases() {
-    // SAFETY: `encryption::bittensor_metal_timelock_encrypt` touches caller memory only through its arguments.
+    // SAFETY: `encryption::bt_timelock_encrypt` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _, _, _, _) -> _>(
             "timelock_encrypt",
-            encryption::bittensor_metal_timelock_encrypt,
+            encryption::bt_timelock_encrypt,
             &[4, 5, 6],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -162,7 +162,7 @@ fn valid_timelock_encrypt_cases() {
     );
 }
 
-/// Calls `bittensor_metal_timelock_pulse_verify` in `case` on a valid frame: a pulse and the
+/// Calls `bt_timelock_pulse_verify` in `case` on a valid frame: a pulse and the
 /// scratch it takes.
 fn valid_timelock_pulse_verify(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -170,12 +170,12 @@ fn valid_timelock_pulse_verify(case: Case) -> Observation {
     frame.value(DrandSignature { bytes: [0; 48] });
     frame.scalar();
     frame.value(DrandRandomness { bytes: [0; 32] });
-    frame.output(timelock::bittensor_metal_timelock_pulse_scratch_len());
+    frame.output(timelock::bt_timelock_pulse_scratch_len());
     frame.observe(case, |arguments| {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            encryption::bittensor_metal_timelock_pulse_verify(
+            encryption::bt_timelock_pulse_verify(
                 arguments.get(0),
                 arguments.get(1),
                 1000,
@@ -193,11 +193,11 @@ fn timelock_pulse_verify_returns_timelock_malformed_on_a_valid_frame() {
 
 #[test]
 fn timelock_pulse_verify_cases() {
-    // SAFETY: `encryption::bittensor_metal_timelock_pulse_verify` touches caller memory only through its arguments.
+    // SAFETY: `encryption::bt_timelock_pulse_verify` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _, _) -> _>(
             "timelock_pulse_verify",
-            encryption::bittensor_metal_timelock_pulse_verify,
+            encryption::bt_timelock_pulse_verify,
             &[4],
             &[
                 (Case::Null(0), Status::InvalidArgument),

@@ -3,8 +3,8 @@
 
 use core::ptr::NonNull;
 
-use metadata::decode::{ItemError, QueryError, VariantError, open};
-use metadata::registry::TypeId;
+use bittensor_metadata::decode::{ItemError, QueryError, VariantError, open};
+use bittensor_metadata::registry::TypeId;
 
 use crate::admission;
 use crate::metadata::handle::{self, AdmittedMetadata, Metadata};
@@ -15,7 +15,7 @@ use crate::status::Status;
 /// Extents a name pair lends: the pair and its two names.
 pub(crate) const NAME_PAIR_EXTENTS: usize = 3;
 
-/// The header's `BittensorMetalMetadataCall`.
+/// The header's `BtMetadataCall`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct MetadataCall {
@@ -25,7 +25,7 @@ pub struct MetadataCall {
     pub call_name: Slice,
 }
 
-/// The header's `BittensorMetalMetadataStorageEntry`.
+/// The header's `BtMetadataStorageEntry`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct MetadataStorageEntry {
@@ -35,7 +35,7 @@ pub struct MetadataStorageEntry {
     pub entry_name: Slice,
 }
 
-/// The header's `BittensorMetalMetadataConstant`.
+/// The header's `BtMetadataConstant`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct MetadataConstant {
@@ -45,7 +45,7 @@ pub struct MetadataConstant {
     pub constant_name: Slice,
 }
 
-/// The header's `BittensorMetalMetadataRuntimeApiMethod`.
+/// The header's `BtMetadataRuntimeApiMethod`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct MetadataRuntimeApiMethod {
@@ -55,7 +55,7 @@ pub struct MetadataRuntimeApiMethod {
     pub method_name: Slice,
 }
 
-/// The header's `BittensorMetalMetadataViewFunction`.
+/// The header's `BtMetadataViewFunction`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct MetadataViewFunction {
@@ -215,11 +215,11 @@ const fn variant_status(failure: VariantError) -> Status {
 ///
 /// # Safety
 ///
-/// `metadata`, when not null, is a handle `bittensor_metal_metadata_init` wrote; `call`, when not
+/// `metadata`, when not null, is a handle `bt_metadata_init` wrote; `call`, when not
 /// null, addresses a pair of slices that describe readable bytes; `out_type_id`, when not null,
 /// is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_call_type_id(
+pub unsafe extern "C" fn bt_metadata_call_type_id(
     metadata: Option<NonNull<Metadata>>,
     call: Option<NonNull<MetadataCall>>,
     output_type_id: Option<NonNull<u32>>,
@@ -234,9 +234,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_call_type_id(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_call_type_id`], with `entry` for `call`.
+/// As [`bt_metadata_call_type_id`], with `entry` for `call`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_storage_entry_type_id(
+pub unsafe extern "C" fn bt_metadata_storage_entry_type_id(
     metadata: Option<NonNull<Metadata>>,
     entry: Option<NonNull<MetadataStorageEntry>>,
     output_type_id: Option<NonNull<u32>>,
@@ -251,9 +251,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_storage_entry_type_id(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_call_type_id`], with `constant` for `call`.
+/// As [`bt_metadata_call_type_id`], with `constant` for `call`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_constant_type_id(
+pub unsafe extern "C" fn bt_metadata_constant_type_id(
     metadata: Option<NonNull<Metadata>>,
     constant: Option<NonNull<MetadataConstant>>,
     output_type_id: Option<NonNull<u32>>,
@@ -268,9 +268,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_constant_type_id(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_call_type_id`], with `method` for `call`.
+/// As [`bt_metadata_call_type_id`], with `method` for `call`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_runtime_api_method_type_id(
+pub unsafe extern "C" fn bt_metadata_runtime_api_method_type_id(
     metadata: Option<NonNull<Metadata>>,
     method: Option<NonNull<MetadataRuntimeApiMethod>>,
     output_type_id: Option<NonNull<u32>>,
@@ -285,10 +285,10 @@ pub unsafe extern "C" fn bittensor_metal_metadata_runtime_api_method_type_id(
 ///
 /// # Safety
 ///
-/// `metadata`, when not null, is a handle `bittensor_metal_metadata_init` wrote; `pallet_name`
+/// `metadata`, when not null, is a handle `bt_metadata_init` wrote; `pallet_name`
 /// describes readable bytes; `out_type_id`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_pallet_error_type_id(
+pub unsafe extern "C" fn bt_metadata_pallet_error_type_id(
     metadata: Option<NonNull<Metadata>>,
     pallet_name: Slice,
     out_type_id: Option<NonNull<u32>>,
@@ -303,9 +303,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_pallet_error_type_id(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_pallet_error_type_id`].
+/// As [`bt_metadata_pallet_error_type_id`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_pallet_event_type_id(
+pub unsafe extern "C" fn bt_metadata_pallet_event_type_id(
     metadata: Option<NonNull<Metadata>>,
     pallet_name: Slice,
     out_type_id: Option<NonNull<u32>>,
@@ -320,10 +320,10 @@ pub unsafe extern "C" fn bittensor_metal_metadata_pallet_event_type_id(
 ///
 /// # Safety
 ///
-/// `metadata`, when not null, is a handle `bittensor_metal_metadata_init` wrote; `out_name`,
+/// `metadata`, when not null, is a handle `bt_metadata_init` wrote; `out_name`,
 /// when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_variant_name(
+pub unsafe extern "C" fn bt_metadata_variant_name(
     metadata: Option<NonNull<Metadata>>,
     type_id: u32,
     variant_index: u8,
@@ -340,10 +340,10 @@ pub unsafe extern "C" fn bittensor_metal_metadata_variant_name(
 ///
 /// # Safety
 ///
-/// `metadata`, when not null, is a handle `bittensor_metal_metadata_init` wrote; `variant_name`
+/// `metadata`, when not null, is a handle `bt_metadata_init` wrote; `variant_name`
 /// describes readable bytes; `out_variant_index`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_variant_index(
+pub unsafe extern "C" fn bt_metadata_variant_index(
     metadata: Option<NonNull<Metadata>>,
     type_id: u32,
     variant_name: Slice,
@@ -359,9 +359,9 @@ pub unsafe extern "C" fn bittensor_metal_metadata_variant_index(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_variant_name`].
+/// As [`bt_metadata_variant_name`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_metadata_pallet_name(
+pub unsafe extern "C" fn bt_metadata_pallet_name(
     metadata: Option<NonNull<Metadata>>,
     pallet_index: u8,
     out_name: Option<NonNull<Slice>>,
@@ -389,7 +389,7 @@ pub(crate) unsafe fn name_pair(pointer: Option<NonNull<Names>>) -> Result<NamePa
 ///
 /// # Safety
 ///
-/// `carrier`, when not null and aligned, addresses a handle `bittensor_metal_metadata_init`
+/// `carrier`, when not null and aligned, addresses a handle `bt_metadata_init`
 /// wrote.
 #[inline]
 pub(crate) unsafe fn admitted_metadata<const WRITABLE: usize, const LENT: usize>(
@@ -472,7 +472,7 @@ struct AdmittedNamedType<'call> {
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_call_type_id`].
+/// As [`bt_metadata_call_type_id`].
 // reason: stack-frame barrier keeping admission arrays and `NamePair` off `named_type` during
 // metadata lookups on Cortex-M33.
 #[inline(never)]
@@ -496,7 +496,7 @@ unsafe fn admit_named_type<'call>(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_call_type_id`].
+/// As [`bt_metadata_call_type_id`].
 unsafe fn named_type(
     carrier: Option<NonNull<Metadata>>,
     pair: Option<NonNull<Names>>,
@@ -517,7 +517,7 @@ unsafe fn named_type(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_pallet_error_type_id`].
+/// As [`bt_metadata_pallet_error_type_id`].
 unsafe fn pallet_type(
     carrier: Option<NonNull<Metadata>>,
     pallet_name: Slice,
@@ -542,7 +542,7 @@ unsafe fn pallet_type(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_variant_name`].
+/// As [`bt_metadata_variant_name`].
 unsafe fn variant_name(
     carrier: Option<NonNull<Metadata>>,
     type_id: TypeId,
@@ -564,7 +564,7 @@ unsafe fn variant_name(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_variant_index`].
+/// As [`bt_metadata_variant_index`].
 unsafe fn variant_index(
     carrier: Option<NonNull<Metadata>>,
     type_id: TypeId,
@@ -589,7 +589,7 @@ unsafe fn variant_index(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_metadata_pallet_name`].
+/// As [`bt_metadata_pallet_name`].
 unsafe fn pallet_name(
     carrier: Option<NonNull<Metadata>>,
     pallet_index: u8,
@@ -736,12 +736,7 @@ mod tests {
     fn variant_name_of(opened: &Opened, type_id: u32, index: u8, name: &mut Slice) -> Status {
         // SAFETY: as for `pallet_type_of`.
         unsafe {
-            bittensor_metal_metadata_variant_name(
-                opened.handle(),
-                type_id,
-                index,
-                Some(NonNull::from(name)),
-            )
+            bt_metadata_variant_name(opened.handle(), type_id, index, Some(NonNull::from(name)))
         }
     }
 
@@ -749,21 +744,14 @@ mod tests {
     fn variant_index_of(opened: &Opened, type_id: u32, name: Slice, index: &mut u8) -> Status {
         // SAFETY: as for `pallet_type_of`.
         unsafe {
-            bittensor_metal_metadata_variant_index(
-                opened.handle(),
-                type_id,
-                name,
-                Some(NonNull::from(index)),
-            )
+            bt_metadata_variant_index(opened.handle(), type_id, name, Some(NonNull::from(index)))
         }
     }
 
     /// Looks the name of pallet `index` up.
     fn pallet_name_of(opened: &Opened, index: u8, name: &mut Slice) -> Status {
         // SAFETY: as for `pallet_type_of`.
-        unsafe {
-            bittensor_metal_metadata_pallet_name(opened.handle(), index, Some(NonNull::from(name)))
-        }
+        unsafe { bt_metadata_pallet_name(opened.handle(), index, Some(NonNull::from(name))) }
     }
 
     #[test]
@@ -796,7 +784,7 @@ mod tests {
         let [call_type, entry_type, constant_type, method_type] = &mut found;
         // SAFETY: every buffer outlives the call; the handle is one init wrote.
         let call_status = unsafe {
-            bittensor_metal_metadata_call_type_id(
+            bt_metadata_call_type_id(
                 handle,
                 Some(NonNull::from(&call)),
                 Some(NonNull::from(call_type)),
@@ -804,7 +792,7 @@ mod tests {
         };
         // SAFETY: as above.
         let entry_status = unsafe {
-            bittensor_metal_metadata_storage_entry_type_id(
+            bt_metadata_storage_entry_type_id(
                 handle,
                 Some(NonNull::from(&entry)),
                 Some(NonNull::from(entry_type)),
@@ -812,7 +800,7 @@ mod tests {
         };
         // SAFETY: as above.
         let constant_status = unsafe {
-            bittensor_metal_metadata_constant_type_id(
+            bt_metadata_constant_type_id(
                 handle,
                 Some(NonNull::from(&constant)),
                 Some(NonNull::from(constant_type)),
@@ -820,7 +808,7 @@ mod tests {
         };
         // SAFETY: as above.
         let method_status = unsafe {
-            bittensor_metal_metadata_runtime_api_method_type_id(
+            bt_metadata_runtime_api_method_type_id(
                 handle,
                 Some(NonNull::from(&method)),
                 Some(NonNull::from(method_type)),
@@ -848,8 +836,8 @@ mod tests {
         let metadata = opened.metadata();
         let event = metadata.pallet_event_type(b"System").unwrap().unwrap().get();
         let error = metadata.pallet_error_type(b"Balances").unwrap().unwrap().get();
-        let event_export: PalletLookup = bittensor_metal_metadata_pallet_event_type_id;
-        let error_export: PalletLookup = bittensor_metal_metadata_pallet_error_type_id;
+        let event_export: PalletLookup = bt_metadata_pallet_event_type_id;
+        let error_export: PalletLookup = bt_metadata_pallet_error_type_id;
         for (export, (pallet, expected)) in
             [(event_export, (b"System".as_slice(), event)), (error_export, (b"Balances", error))]
         {

@@ -1,6 +1,6 @@
 //! The RFC 5869 HKDF-SHA-256 and HKDF-SHA-512 one-shot derivation exports.
 
-use crypto::hash::hkdf::{self, HkdfError, HkdfSha256, HkdfSha512};
+use bittensor_crypto::hash::hkdf::{self, HkdfError, HkdfSha256, HkdfSha512};
 
 use crate::admission;
 use crate::slice::{MutSlice, Slice};
@@ -13,7 +13,7 @@ use crate::status::Status;
 /// `salt`, `ikm`, and `info` describe readable caller memory; `output` describes writable caller
 /// memory separated from every input.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_hkdf_sha256_derive(
+pub unsafe extern "C" fn bt_crypto_hkdf_sha256_derive(
     salt: Slice,
     ikm: Slice,
     info: Slice,
@@ -27,9 +27,9 @@ pub unsafe extern "C" fn bittensor_metal_crypto_hkdf_sha256_derive(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_hkdf_sha256_derive`].
+/// As [`bt_crypto_hkdf_sha256_derive`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_hkdf_sha512_derive(
+pub unsafe extern "C" fn bt_crypto_hkdf_sha512_derive(
     salt: Slice,
     ikm: Slice,
     info: Slice,
@@ -39,11 +39,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_hkdf_sha512_derive(
     Status::from_result(unsafe { derive_sha512(salt, ikm, info, output) })
 }
 
-/// [`bittensor_metal_crypto_hkdf_sha256_derive`] with `?`.
+/// [`bt_crypto_hkdf_sha256_derive`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_hkdf_sha256_derive`].
+/// As [`bt_crypto_hkdf_sha256_derive`].
 unsafe fn derive_sha256(
     salt: Slice,
     ikm: Slice,
@@ -54,11 +54,11 @@ unsafe fn derive_sha256(
     unsafe { derive(salt, ikm, info, output, hkdf::SHA256_MAX_OUTPUT_BYTES, HkdfSha256::derive) }
 }
 
-/// [`bittensor_metal_crypto_hkdf_sha512_derive`] with `?`.
+/// [`bt_crypto_hkdf_sha512_derive`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_hkdf_sha512_derive`].
+/// As [`bt_crypto_hkdf_sha512_derive`].
 unsafe fn derive_sha512(
     salt: Slice,
     ikm: Slice,
@@ -76,7 +76,7 @@ type HkdfDerive = fn(&[u8], &[u8], &[u8], &mut [u8]) -> Result<(), HkdfError>;
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_hkdf_sha256_derive`].
+/// As [`bt_crypto_hkdf_sha256_derive`].
 unsafe fn derive(
     salt: Slice,
     ikm: Slice,
@@ -133,12 +133,7 @@ mod tests {
         assert_eq!(HkdfSha256::derive(salt, ikm, info, &mut expected256), Ok(()));
         // SAFETY: inputs and output are distinct live buffers.
         let status256 = unsafe {
-            bittensor_metal_crypto_hkdf_sha256_derive(
-                lent(salt),
-                lent(ikm),
-                lent(info),
-                lent_mut(&mut out256),
-            )
+            bt_crypto_hkdf_sha256_derive(lent(salt), lent(ikm), lent(info), lent_mut(&mut out256))
         };
         assert_eq!((status256, out256), (Status::Ok, expected256));
 
@@ -147,31 +142,21 @@ mod tests {
         assert_eq!(HkdfSha512::derive(salt, ikm, info, &mut expected512), Ok(()));
         // SAFETY: inputs and output are distinct live buffers.
         let status512 = unsafe {
-            bittensor_metal_crypto_hkdf_sha512_derive(
-                lent(salt),
-                lent(ikm),
-                lent(info),
-                lent_mut(&mut out512),
-            )
+            bt_crypto_hkdf_sha512_derive(lent(salt), lent(ikm), lent(info), lent_mut(&mut out512))
         };
         assert_eq!((status512, out512), (Status::Ok, expected512));
 
         let mut over = vec![MARKER; hkdf::SHA256_MAX_OUTPUT_BYTES + 1];
         // SAFETY: length overflow is rejected before writing `over`.
         let status_over = unsafe {
-            bittensor_metal_crypto_hkdf_sha256_derive(
-                lent(salt),
-                lent(ikm),
-                lent(info),
-                lent_mut(&mut over),
-            )
+            bt_crypto_hkdf_sha256_derive(lent(salt), lent(ikm), lent(info), lent_mut(&mut over))
         };
         assert_eq!(status_over, Status::InvalidArgument);
         assert!(over.iter().all(|&byte| byte == MARKER));
 
         // SAFETY: overlapping input and output is rejected before any write.
         let status_overlap = unsafe {
-            bittensor_metal_crypto_hkdf_sha256_derive(
+            bt_crypto_hkdf_sha256_derive(
                 lent(&out256),
                 lent(ikm),
                 lent(info),
@@ -182,7 +167,7 @@ mod tests {
 
         // SAFETY: null non-empty output is rejected before any access.
         let status_null = unsafe {
-            bittensor_metal_crypto_hkdf_sha512_derive(
+            bt_crypto_hkdf_sha512_derive(
                 lent(salt),
                 lent(ikm),
                 lent(info),
@@ -198,7 +183,7 @@ mod tests {
         let mut raw256 = [mem::MaybeUninit::<u8>::uninit(); 32];
         // SAFETY: `raw256` provides 32 writable bytes separated from inputs.
         let status256 = unsafe {
-            bittensor_metal_crypto_hkdf_sha256_derive(
+            bt_crypto_hkdf_sha256_derive(
                 lent(b"salt"),
                 lent(b"ikm"),
                 lent(b"info"),
@@ -213,7 +198,7 @@ mod tests {
         let mut raw512 = [mem::MaybeUninit::<u8>::uninit(); 32];
         // SAFETY: `raw512` provides 32 writable bytes separated from inputs.
         let status512 = unsafe {
-            bittensor_metal_crypto_hkdf_sha512_derive(
+            bt_crypto_hkdf_sha512_derive(
                 lent(b"salt"),
                 lent(b"ikm"),
                 lent(b"info"),

@@ -7,15 +7,15 @@ extern crate alloc;
 use alloc::vec::Vec;
 use core::{array, slice};
 
-use crypto::hash;
-use metadata::proof::value;
-use metadata::registry::TypeId;
+use bittensor_crypto::hash;
+use bittensor_metadata::proof::value;
+use bittensor_metadata::registry::TypeId;
 use vectors::table::Row;
 use vectors::versioned_order;
 
 use super::*;
-use crate::metadata::cursor::ValueCursor;
-use crate::metadata::{node, open, tests};
+use crate::metadata::node::{self, CursorNode, CursorNodeMutSlice};
+use crate::metadata::{self, open, tests};
 use crate::runtime;
 use crate::slice::Slice;
 
@@ -96,7 +96,7 @@ impl Proven {
         let (mut required, mut handle) = (0_usize, None);
         // SAFETY: every buffer outlives the call.
         let status = unsafe {
-            open::bittensor_metal_metadata_proof_value_init(
+            open::bt_metadata_proof_value_init(
                 lent(&envelope),
                 lent(&encoded),
                 MutSlice { ptr: workspace.as_mut_ptr().cast(), len },
@@ -109,7 +109,7 @@ impl Proven {
     }
 
     /// The handle.
-    fn handle(&mut self) -> Option<NonNull<ProofValueCursor>> {
+    fn handle(&mut self) -> Option<NonNull<ProofValueHandle>> {
         NonNull::new(self.workspace.as_mut_ptr().cast())
     }
 
@@ -128,10 +128,7 @@ impl Proven {
         let mut digest = [0_u8; hash::BLAKE2_256_BYTES];
         // SAFETY: the handle and the output outlive the call.
         unsafe {
-            open::bittensor_metal_metadata_proof_value_digest(
-                self.handle(),
-                Some(NonNull::from(&mut digest)),
-            )
+            open::bt_metadata_proof_value_digest(self.handle(), Some(NonNull::from(&mut digest)))
         }
     }
 }
@@ -153,19 +150,11 @@ impl Bound {
         let status = match encoded {
             // SAFETY: the order and the outputs outlive the call.
             Encoded::Payload => unsafe {
-                bittensor_metal_subtensor_versioned_order_signing_payload_encode(
-                    self.order,
-                    output,
-                    written_out,
-                )
+                bt_subtensor_versioned_order_signing_payload_encode(self.order, output, written_out)
             },
             // SAFETY: as above.
             Encoded::Message => unsafe {
-                bittensor_metal_subtensor_versioned_order_signing_message_encode(
-                    self.order,
-                    output,
-                    written_out,
-                )
+                bt_subtensor_versioned_order_signing_message_encode(self.order, output, written_out)
             },
         };
         (status, written)
@@ -174,15 +163,15 @@ impl Bound {
     /// Calls the signing form export with `out`.
     fn form(&self, output: Option<NonNull<u8>>) -> Status {
         // SAFETY: the order and the output outlive the call.
-        unsafe { bittensor_metal_subtensor_versioned_order_signing_form(self.order, output) }
+        unsafe { bt_subtensor_versioned_order_signing_form(self.order, output) }
     }
 
     /// A value cursor over the order.
-    fn cursor(&self) -> VersionedOrderValueCursor {
-        let mut cursor = VersionedOrderValueCursor { storage: [ptr::null(); VALUE_CURSOR_WORDS] };
+    fn cursor(&self) -> ValueCursor {
+        let mut cursor = cursor::tests::filled_value(ptr::null());
         // SAFETY: the order and the cursor outlive the call.
         let status = unsafe {
-            bittensor_metal_subtensor_versioned_order_value_cursor_init(
+            bt_subtensor_versioned_order_value_cursor_init(
                 self.order,
                 Some(NonNull::from(&mut cursor)),
             )
@@ -218,7 +207,7 @@ fn init_in(
     let mut order = None;
     // SAFETY: every buffer outlives the call.
     let status = unsafe {
-        bittensor_metal_subtensor_versioned_order_init(
+        bt_subtensor_versioned_order_init(
             proven.handle(),
             Some(NonNull::from(signer)),
             form,
@@ -298,12 +287,12 @@ const fn summary(node: &CursorNode) -> Summary {
 }
 
 /// Steps `cursor` once.
-fn next(cursor: &mut VersionedOrderValueCursor) -> (Status, Option<CursorNode>) {
+fn next(cursor: &mut ValueCursor) -> (Status, Option<CursorNode>) {
     let mut node = CursorNode::ZERO;
     let mut present = MARKER;
     // SAFETY: the cursor and the outputs outlive the call.
     let status = unsafe {
-        bittensor_metal_subtensor_versioned_order_value_cursor_next(
+        metadata::value::bt_value_cursor_next(
             Some(NonNull::from(&mut *cursor)),
             Some(NonNull::from(&mut node)),
             Some(NonNull::from(&mut present)),
@@ -314,14 +303,11 @@ fn next(cursor: &mut VersionedOrderValueCursor) -> (Status, Option<CursorNode>) 
 }
 
 /// Steps `cursor` over the nodes `scratch` lends.
-fn next_many(
-    cursor: &mut VersionedOrderValueCursor,
-    scratch: CursorNodeMutSlice,
-) -> (Status, usize, u8) {
+fn next_many(cursor: &mut ValueCursor, scratch: CursorNodeMutSlice) -> (Status, usize, u8) {
     let (mut count, mut done) = (UNTOUCHED, MARKER);
     // SAFETY: the cursor, the scratch and the outputs outlive the call.
     let status = unsafe {
-        bittensor_metal_subtensor_versioned_order_value_cursor_next_many(
+        metadata::value::bt_value_cursor_next_many(
             Some(NonNull::from(&mut *cursor)),
             scratch,
             Some(NonNull::from(&mut count)),
@@ -332,11 +318,11 @@ fn next_many(
 }
 
 /// Skips the children of the last node of `cursor`.
-fn skip(cursor: &mut VersionedOrderValueCursor) -> (Status, u8) {
+fn skip(cursor: &mut ValueCursor) -> (Status, u8) {
     let mut skipped = MARKER;
     // SAFETY: the cursor and the output outlive the call.
     let status = unsafe {
-        bittensor_metal_subtensor_versioned_order_value_cursor_skip(
+        metadata::value::bt_value_cursor_skip(
             Some(NonNull::from(&mut *cursor)),
             Some(NonNull::from(&mut skipped)),
         )
@@ -346,14 +332,14 @@ fn skip(cursor: &mut VersionedOrderValueCursor) -> (Status, u8) {
 
 /// The `MultiSignature` export of `scheme` over `signature`, into an output one byte longer.
 fn multi_signature(bound: &Bound, signature: &[u8; 64], scheme: u8) -> (Status, Vec<u8>) {
-    let mut output = [MARKER; subtensor::versioned_order::MULTISIGNATURE_BYTES + 1];
-    let target =
-        NonNull::from(&mut output).cast::<[u8; subtensor::versioned_order::MULTISIGNATURE_BYTES]>();
+    let mut output = [MARKER; bittensor_subtensor::versioned_order::MULTISIGNATURE_BYTES + 1];
+    let target = NonNull::from(&mut output)
+        .cast::<[u8; bittensor_subtensor::versioned_order::MULTISIGNATURE_BYTES]>();
     let status = if scheme == 0 {
         let signature = Ed25519Signature { bytes: *signature };
         // SAFETY: the order, the signature and the output outlive the call.
         unsafe {
-            bittensor_metal_subtensor_versioned_order_multisignature_ed25519_encode(
+            bt_subtensor_versioned_order_multisignature_ed25519_encode(
                 bound.order,
                 Some(NonNull::from(&signature)),
                 Some(target),
@@ -363,7 +349,7 @@ fn multi_signature(bound: &Bound, signature: &[u8; 64], scheme: u8) -> (Status, 
         let signature = Sr25519Signature { bytes: *signature };
         // SAFETY: as above.
         unsafe {
-            bittensor_metal_subtensor_versioned_order_multisignature_sr25519_encode(
+            bt_subtensor_versioned_order_multisignature_sr25519_encode(
                 bound.order,
                 Some(NonNull::from(&signature)),
                 Some(target),
@@ -469,7 +455,7 @@ fn an_init_output_inside_a_retained_buffer_overlaps() {
     let signer = signer(&row);
     // SAFETY: every buffer outlives the call, which refuses the overlapping workspace.
     let status = unsafe {
-        bittensor_metal_subtensor_versioned_order_init(
+        bt_subtensor_versioned_order_init(
             proven.handle(),
             Some(NonNull::from(&signer)),
             0,
@@ -505,10 +491,7 @@ fn a_moved_or_null_order_is_an_invalid_argument() {
     for order in [None, NonNull::new(moved.as_ptr().cast_mut().cast())] {
         // SAFETY: the order bytes and the output outlive the call.
         let status = unsafe {
-            bittensor_metal_subtensor_versioned_order_signing_form(
-                order,
-                Some(NonNull::from(&mut form)),
-            )
+            bt_subtensor_versioned_order_signing_form(order, Some(NonNull::from(&mut form)))
         };
         assert_eq!((status, form), (Status::InvalidArgument, MARKER));
     }
@@ -563,21 +546,11 @@ fn a_cursor_step_refuses_bad_carriers_and_outputs_atomically() {
     assert_eq!(next_many(&mut batch, empty), (Status::InvalidArgument, UNTOUCHED, MARKER));
     assert_eq!(batch, cursor);
     let mut present = MARKER;
-    let mut metadata_node = CursorNode::ZERO;
-    // SAFETY: the cursor and the outputs outlive the call, which refuses the order cursor.
-    let status = unsafe {
-        crate::metadata::value::bittensor_metal_metadata_value_cursor_next(
-            Some(NonNull::from(&mut batch).cast::<ValueCursor>()),
-            Some(NonNull::from(&mut metadata_node)),
-            Some(NonNull::from(&mut present)),
-        )
-    };
-    assert_eq!((status, present), (Status::InvalidArgument, MARKER));
     let outputs = [NonNull::from(&mut batch).cast::<CursorNode>(), bound.room_start().cast()];
     for output in outputs {
         // SAFETY: the cursor and the outputs outlive the call, which refuses the overlap.
         let overlapped = unsafe {
-            bittensor_metal_subtensor_versioned_order_value_cursor_next(
+            metadata::value::bt_value_cursor_next(
                 Some(NonNull::from(&mut batch)),
                 Some(output),
                 Some(NonNull::from(&mut present)),
@@ -593,18 +566,18 @@ fn a_cursor_with_only_its_tag_is_an_invalid_argument() {
     let row = versioned_order::ORDERS.rows().next().unwrap();
     let bound = Bound::of(&row, 0);
     let cursor = bound.cursor();
-    let mut forged = VersionedOrderValueCursor { storage: [ptr::null(); VALUE_CURSOR_WORDS] };
+    let mut forged = cursor::tests::filled_value(ptr::null());
     // SAFETY: the carrier holds at least the tag's four bytes, aligned for them.
-    let tag = unsafe { cursor.storage.as_ptr().cast::<u32>().read() };
+    let tag = unsafe { NonNull::from(&cursor).cast::<u32>().read() };
     // SAFETY: as above.
-    unsafe { forged.storage.as_mut_ptr().cast::<u32>().write(tag) };
+    unsafe { NonNull::from(&mut forged).cast::<u32>().write(tag) };
     let before = forged;
     let mut staged = marked_node();
     let node = NonNull::from(&mut staged).cast::<CursorNode>();
     let mut present = MARKER;
     // SAFETY: the cursor and the outputs outlive the call.
     let status = unsafe {
-        bittensor_metal_subtensor_versioned_order_value_cursor_next(
+        metadata::value::bt_value_cursor_next(
             Some(NonNull::from(&mut forged)),
             Some(node),
             Some(NonNull::from(&mut present)),
@@ -649,7 +622,7 @@ fn signs_and_consumes(mut bound: Bound, signature: &[u8; 64], scheme: u8) {
     assert_eq!(status, Status::Ok);
     assert_eq!(output.first(), Some(&scheme));
     assert_eq!(
-        output.get(1..subtensor::versioned_order::MULTISIGNATURE_BYTES),
+        output.get(1..bittensor_subtensor::versioned_order::MULTISIGNATURE_BYTES),
         Some(signature.as_slice())
     );
     assert_eq!(output.last(), Some(&MARKER));

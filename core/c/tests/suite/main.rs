@@ -4,17 +4,17 @@
 
 #![expect(unsafe_code, reason = "these tests call the exported C functions (UNSAFE-2 entry 1)")]
 
-use crypto as _;
-use evm as _;
-use metadata as _;
-use rpc as _;
-use runtime as _;
-use scale as _;
-use shield as _;
-use subtensor as _;
+use bittensor_crypto as _;
+use bittensor_evm as _;
+use bittensor_metadata as _;
+use bittensor_rpc as _;
+use bittensor_runtime as _;
+use bittensor_scale as _;
+use bittensor_shield as _;
+use bittensor_subtensor as _;
+use bittensor_timelock as _;
+use bittensor_timing as _;
 use subtensor_metadata as _;
-use timelock as _;
-use timing as _;
 use vectors as _;
 use zeroize as _;
 

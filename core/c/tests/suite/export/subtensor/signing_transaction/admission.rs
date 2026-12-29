@@ -1,16 +1,16 @@
 //! Reached null and overlap checks on live frames for all eight
-//! `c::subtensor::signing_transaction` exports (104 census rows).
+//! `bittensor_c::subtensor::signing_transaction` exports (104 census rows).
 
 use core::ptr::{self, NonNull};
 
-use c::crypto::account_ids::AccountId32;
-use c::crypto::ecdsa::EcdsaSignature;
-use c::crypto::ed25519::Ed25519Signature;
-use c::crypto::sr25519::Sr25519Signature;
-use c::slice::{MutSlice, Scratch, SliceSlice};
-use c::status::Status;
-use c::subtensor::call_preimage::{self, CallPreimageCursor};
-use c::subtensor::signing_transaction::{
+use bittensor_c::crypto::account_ids::AccountId32;
+use bittensor_c::crypto::ecdsa::EcdsaSignature;
+use bittensor_c::crypto::ed25519::Ed25519Signature;
+use bittensor_c::crypto::sr25519::Sr25519Signature;
+use bittensor_c::slice::{MutSlice, Scratch, SliceSlice};
+use bittensor_c::status::Status;
+use bittensor_c::subtensor::call_preimage::{self, CallPreimageCursor};
+use bittensor_c::subtensor::signing_transaction::{
     self, CallPreimageInput, CallPreimageInputSlice, MortalityView, SigningTransaction,
     SigningTransactionInput, SigningTransactionMeasurement,
 };
@@ -25,7 +25,7 @@ const MESSAGE_ROOM: usize = 512;
 const _: () =
     assert!(MESSAGE_ROOM <= slots::HEADROOM, "message output fits within handle headroom");
 
-/// Number of pointer-bearing parameters of `bittensor_metal_subtensor_signing_transaction_init`.
+/// Number of pointer-bearing parameters of `bt_subtensor_signing_transaction_init`.
 const INIT_ARGS: usize = 6;
 
 /// Indices of parameters whose overlaps are checked in `signing_transaction_init`.
@@ -34,7 +34,7 @@ const INIT_MOVED: [usize; 5] = [0, 2, 3, 4, 5];
 /// Indices of parameters whose overlaps are checked in `signed_extrinsic_*_in_place_encode`.
 const SIGNED_MOVED: [usize; 3] = [0, 2, 3];
 
-/// Live parameters for `bittensor_metal_subtensor_signing_transaction_init`.
+/// Live parameters for `bt_subtensor_signing_transaction_init`.
 struct InitFixture {
     /// Available proof transaction handle.
     proof: LiveProof,
@@ -77,7 +77,7 @@ impl InitFixture {
         // SAFETY: measuring call with empty workspace and null `out_signing_transaction` writes
         // only `measured`.
         let status = unsafe {
-            signing_transaction::bittensor_metal_subtensor_signing_transaction_init(
+            signing_transaction::bt_subtensor_signing_transaction_init(
                 proof.handle(),
                 Some(NonNull::from(&input)),
                 Scratch { ptr: ptr::null_mut(), len: 0 },
@@ -133,7 +133,7 @@ impl InitFixture {
         // SAFETY: every non-null pointer lies in `self.proof`, `self.header`, `self.workspace`,
         // or `self.slots` with room for its extent, and overlaps reject before any write.
         unsafe {
-            signing_transaction::bittensor_metal_subtensor_signing_transaction_init(
+            signing_transaction::bt_subtensor_signing_transaction_init(
                 transaction,
                 input,
                 proof_scratch,
@@ -258,7 +258,7 @@ fn check_signing_message(signing: &LiveSigning) {
         pointers[null_arg] = ptr::null_mut();
         // SAFETY: non-null pointers lie in `signing` or `slots`; null is rejected before writes.
         let status = unsafe {
-            signing_transaction::bittensor_metal_subtensor_signing_transaction_signing_message_encode(
+            signing_transaction::bt_subtensor_signing_transaction_signing_message_encode(
                 NonNull::new(pointers[0].cast()),
                 MutSlice { ptr: pointers[1], len: MESSAGE_ROOM },
                 NonNull::new(pointers[2].cast()),
@@ -277,7 +277,7 @@ fn check_signing_message(signing: &LiveSigning) {
             pointers[moved] = defaults[peer];
             // SAFETY: overlapped ranges fit inside their target buffers and reject before writes.
             let status = unsafe {
-                signing_transaction::bittensor_metal_subtensor_signing_transaction_signing_message_encode(
+                signing_transaction::bt_subtensor_signing_transaction_signing_message_encode(
                     NonNull::new(pointers[0].cast()),
                     MutSlice { ptr: pointers[1], len: MESSAGE_ROOM },
                     NonNull::new(pointers[2].cast()),
@@ -290,7 +290,7 @@ fn check_signing_message(signing: &LiveSigning) {
     }
     // SAFETY: all three arguments are valid and disjoint.
     let status = unsafe {
-        signing_transaction::bittensor_metal_subtensor_signing_transaction_signing_message_encode(
+        signing_transaction::bt_subtensor_signing_transaction_signing_message_encode(
             signing.handle(),
             MutSlice { ptr: slots.ptr(0), len: MESSAGE_ROOM },
             slots.at(1),
@@ -309,7 +309,7 @@ fn call_signed_extrinsic(scheme: Scheme, pointers: &[*mut u8; 4], out_len: usize
         Scheme::Ed25519 => {
             // SAFETY: non-null pointers address live aligned slots with full extents.
             unsafe {
-                signing_transaction::bittensor_metal_subtensor_signing_transaction_signed_extrinsic_ed25519_in_place_encode(
+                signing_transaction::bt_subtensor_signing_transaction_signed_extrinsic_ed25519_in_place_encode(
                     transaction,
                     NonNull::new(pointers[1].cast()),
                     output,
@@ -320,7 +320,7 @@ fn call_signed_extrinsic(scheme: Scheme, pointers: &[*mut u8; 4], out_len: usize
         Scheme::Sr25519 => {
             // SAFETY: as above.
             unsafe {
-                signing_transaction::bittensor_metal_subtensor_signing_transaction_signed_extrinsic_sr25519_in_place_encode(
+                signing_transaction::bt_subtensor_signing_transaction_signed_extrinsic_sr25519_in_place_encode(
                     transaction,
                     NonNull::new(pointers[1].cast()),
                     output,
@@ -331,7 +331,7 @@ fn call_signed_extrinsic(scheme: Scheme, pointers: &[*mut u8; 4], out_len: usize
         Scheme::Ecdsa => {
             // SAFETY: as above.
             unsafe {
-                signing_transaction::bittensor_metal_subtensor_signing_transaction_signed_extrinsic_ecdsa_in_place_encode(
+                signing_transaction::bt_subtensor_signing_transaction_signed_extrinsic_ecdsa_in_place_encode(
                     transaction,
                     NonNull::new(pointers[1].cast()),
                     output,
@@ -398,18 +398,16 @@ fn signing_transaction_exports_reject_null_and_overlapping_arguments() {
     let signer = Ed25519Signer::from_byte(0x22);
     let account = signer.account();
     let signing = check_init_and_open(&account);
-    let reported: AccountId32 = check_two_arg_view(
-        &signing,
-        signing_transaction::bittensor_metal_subtensor_signing_transaction_account,
-    );
+    let reported: AccountId32 =
+        check_two_arg_view(&signing, signing_transaction::bt_subtensor_signing_transaction_account);
     assert_eq!(reported.bytes, account.bytes);
     let _: CallPreimageCursor = check_two_arg_view(
         &signing,
-        call_preimage::bittensor_metal_subtensor_signing_transaction_call_preimage_cursor_init,
+        call_preimage::bt_subtensor_signing_transaction_call_preimage_cursor_init,
     );
     let mortality: MortalityView = check_two_arg_view(
         &signing,
-        signing_transaction::bittensor_metal_subtensor_signing_transaction_mortality_view,
+        signing_transaction::bt_subtensor_signing_transaction_mortality_view,
     );
     assert_eq!(mortality.kind, 1);
     check_signing_message(&signing);

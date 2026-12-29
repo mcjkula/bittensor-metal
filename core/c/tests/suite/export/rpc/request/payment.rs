@@ -1,18 +1,17 @@
-//! The null and overlap cases of the exports in `c::rpc::request::payment`.
+//! The null and overlap cases of the exports in `bittensor_c::rpc::request::payment`.
 
-use c::crypto::ecdsa::H256;
-use c::rpc::request;
-use c::status::Status;
+use bittensor_c::rpc::request;
+use bittensor_c::status::Status;
 
 use crate::support::valid::{self, Frame};
 use crate::support::{self, Case, Observation};
 
-/// Calls `bittensor_metal_rpc_payment_query_info_request_encode` in `case` on a valid frame: an
+/// Calls `bt_rpc_payment_query_info_request_encode` in `case` on a valid frame: an
 /// extrinsic at a block hash, with an output that holds the request at the latest block.
 fn valid_rpc_payment_query_info_request_encode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
     frame.input(&[4, 0]);
-    frame.value(H256 { bytes: [0x11; 32] });
+    frame.value(bittensor_c::crypto::ecdsa::H256 { bytes: [0x11; 32] });
     frame.scalar();
     frame.output(78);
     frame.outputs::<usize>(1);
@@ -20,7 +19,7 @@ fn valid_rpc_payment_query_info_request_encode(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            request::bittensor_metal_rpc_payment_query_info_request_encode(
+            request::bt_rpc_payment_query_info_request_encode(
                 arguments.get(0),
                 arguments.get(1),
                 1,
@@ -41,11 +40,11 @@ fn rpc_payment_query_info_request_encode_returns_output_too_small_on_a_valid_fra
 
 #[test]
 fn rpc_payment_query_info_request_encode_cases() {
-    // SAFETY: `request::bittensor_metal_rpc_payment_query_info_request_encode` touches caller memory only through its arguments.
+    // SAFETY: `request::bt_rpc_payment_query_info_request_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _, _) -> _>(
             "rpc_payment_query_info_request_encode",
-            request::bittensor_metal_rpc_payment_query_info_request_encode,
+            request::bt_rpc_payment_query_info_request_encode,
             &[3, 4],
             &[
                 (Case::Null(0), Status::InvalidArgument),

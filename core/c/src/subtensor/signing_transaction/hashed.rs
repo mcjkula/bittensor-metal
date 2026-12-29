@@ -5,10 +5,10 @@
 
 use core::ptr::NonNull;
 
-use runtime::extrinsic::SigningScheme;
-use runtime::extrinsic::signed::{Address, AddressSigner, MultiSignature};
-use subtensor::authorization::hashed::{self, Authority, SignerAddressRef};
-use subtensor::signing_transaction::authority;
+use bittensor_runtime::extrinsic::SigningScheme;
+use bittensor_runtime::signed::{Address, AddressSigner, MultiSignature};
+use bittensor_subtensor::authorization::hashed::{self, Authority, SignerAddressRef};
+use bittensor_subtensor::signing_transaction::authority;
 
 use crate::admission;
 use crate::crypto::ed25519::Ed25519Signature;
@@ -29,7 +29,7 @@ use crate::subtensor::signing_transaction::{AdmittedSigning, SigningTransaction}
 /// `authority` (aligned) are readable along with any proof nodes; `output` and `output_written`
 /// are writable and separated from every input and retained workspace.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_encode(
+pub unsafe extern "C" fn bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_encode(
     transaction: Option<NonNull<SigningTransaction>>,
     signer_address: Option<NonNull<HashedSignerAddress>>,
     signature: Option<NonNull<Sr25519Signature>>,
@@ -48,9 +48,9 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_signed_ex
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_encode`].
+/// As [`bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_encode(
+pub unsafe extern "C" fn bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_encode(
     transaction: Option<NonNull<SigningTransaction>>,
     signer_address: Option<NonNull<HashedSignerAddress>>,
     signature: Option<NonNull<Ed25519Signature>>,
@@ -95,12 +95,11 @@ unsafe fn resolve_authority(
     }
 }
 
-/// [`bittensor_metal_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_encode`] with
-/// `?`.
+/// [`bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_encode`].
+/// As [`bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_encode`].
 unsafe fn encode_sr25519(
     transaction: Option<NonNull<SigningTransaction>>,
     signer_address: Option<NonNull<HashedSignerAddress>>,
@@ -157,12 +156,11 @@ unsafe fn encode_sr25519(
     unsafe { profile::write_and_consume(prepared, &signer, output, written) }
 }
 
-/// [`bittensor_metal_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_encode`] with
-/// `?`.
+/// [`bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_encode`].
+/// As [`bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_encode`].
 unsafe fn encode_ed25519(
     transaction: Option<NonNull<SigningTransaction>>,
     signer_address: Option<NonNull<HashedSignerAddress>>,

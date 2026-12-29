@@ -63,7 +63,7 @@ fn key_pair(scratch: &mut ScratchBytes) -> (ShieldEncapsulationKey, ShieldDecaps
     let mut decapsulation_key = ShieldDecapsulationKey { bytes: [0; kem::DECAPSULATION_KEY_BYTES] };
     // SAFETY: every argument addresses a value of its type that outlives the call.
     let status = unsafe {
-        bittensor_metal_shield_keygen(
+        bt_shield_keygen(
             Some(NonNull::from(&seed)),
             scratch.marked(),
             Some(NonNull::from(&mut encapsulation_key)),
@@ -85,7 +85,7 @@ fn encrypt(
     let mut written = usize::MAX;
     // SAFETY: as in `key_pair`, and `out` is a buffer of its length.
     let status = unsafe {
-        bittensor_metal_shield_encrypt(
+        bt_shield_encrypt(
             Some(NonNull::from(key)),
             Slice { ptr: PLAINTEXT.as_ptr(), len: PLAINTEXT.len() },
             Some(NonNull::from(&seed)),
@@ -109,7 +109,7 @@ fn unshield(
     let mut written = before;
     // SAFETY: as in `encrypt`.
     let status = unsafe {
-        bittensor_metal_shield_unshield(
+        bt_shield_unshield(
             Some(NonNull::from(key)),
             Slice { ptr: ciphertext.as_ptr(), len: ciphertext.len() },
             scratch.lent(),
@@ -125,29 +125,18 @@ fn keygen_validate_encrypt_and_unshield_round_trip_and_erase_the_scratch() {
     let mut scratch = ScratchBytes::MARKED;
     let (encapsulation_key, decapsulation_key) = key_pair(&mut scratch);
     // SAFETY: as in `key_pair`.
-    let encapsulation_valid = unsafe {
-        bittensor_metal_shield_encapsulation_key_validate(
-            Some(NonNull::from(&encapsulation_key)),
-            scratch.marked(),
-        )
-    };
+    let encapsulation_valid =
+        unsafe { bt_shield_encapsulation_key_validate(Some(NonNull::from(&encapsulation_key))) };
     assert_eq!(encapsulation_valid, Status::Ok);
-    assert!(scratch.kem_erased());
     // SAFETY: as in `key_pair`.
-    let decapsulation_valid = unsafe {
-        bittensor_metal_shield_decapsulation_key_validate(
-            Some(NonNull::from(&decapsulation_key)),
-            scratch.marked(),
-        )
-    };
+    let decapsulation_valid =
+        unsafe { bt_shield_decapsulation_key_validate(Some(NonNull::from(&decapsulation_key))) };
     assert_eq!(decapsulation_valid, Status::Ok);
-    assert!(scratch.kem_erased());
 
     let mut size = 0;
     // SAFETY: `size` outlives the call.
-    let sized = unsafe {
-        bittensor_metal_shield_ciphertext_size(PLAINTEXT.len(), Some(NonNull::from(&mut size)))
-    };
+    let sized =
+        unsafe { bt_shield_ciphertext_size(PLAINTEXT.len(), Some(NonNull::from(&mut size))) };
     assert_eq!(sized, Status::Ok);
     assert_eq!(ciphertext::encoded_len(PLAINTEXT.len()), Ok(size));
 
@@ -177,28 +166,18 @@ fn key_and_ciphertext_failures_are_named_and_withhold_output() {
     let (mut encapsulation_key, mut decapsulation_key) = key_pair(&mut scratch);
     encapsulation_key.bytes.fill(0xFF);
     // SAFETY: as in `key_pair`.
-    let encapsulation_invalid = unsafe {
-        bittensor_metal_shield_encapsulation_key_validate(
-            Some(NonNull::from(&encapsulation_key)),
-            scratch.marked(),
-        )
-    };
+    let encapsulation_invalid =
+        unsafe { bt_shield_encapsulation_key_validate(Some(NonNull::from(&encapsulation_key))) };
     assert_eq!(encapsulation_invalid, Status::ShieldInvalidKey);
-    assert!(scratch.kem_erased());
 
     let hash = kem::EMBEDDED_ENCAPSULATION_KEY_OFFSET + kem::ENCAPSULATION_KEY_BYTES;
     if let Some(byte) = decapsulation_key.bytes.get_mut(hash) {
         *byte ^= 1;
     }
     // SAFETY: as in `key_pair`.
-    let decapsulation_invalid = unsafe {
-        bittensor_metal_shield_decapsulation_key_validate(
-            Some(NonNull::from(&decapsulation_key)),
-            scratch.marked(),
-        )
-    };
+    let decapsulation_invalid =
+        unsafe { bt_shield_decapsulation_key_validate(Some(NonNull::from(&decapsulation_key))) };
     assert_eq!(decapsulation_invalid, Status::ShieldInvalidKey);
-    assert!(scratch.kem_erased());
 
     let mut output = [UNWRITTEN; 64];
     let truncated = [0_u8; 15];
@@ -218,7 +197,7 @@ fn shield_exports_accept_uninit_scratch_and_outputs() {
     let keygen_seed = ShieldKeygenSeed { key_seed: [0x11; 32], rejection_seed: [0x12; 32] };
     // SAFETY: uninitialized key and scratch buffers are separated from `keygen_seed`.
     let generated = unsafe {
-        bittensor_metal_shield_keygen(
+        bt_shield_keygen(
             Some(NonNull::from(&keygen_seed)),
             scratch,
             NonNull::new(raw_ek.as_mut_ptr()),
@@ -226,7 +205,7 @@ fn shield_exports_accept_uninit_scratch_and_outputs() {
         )
     };
     assert_eq!(generated, Status::Ok);
-    // SAFETY: `bittensor_metal_shield_keygen` initialized both keys on `Ok`.
+    // SAFETY: `bt_shield_keygen` initialized both keys on `Ok`.
     let ek = unsafe { raw_ek.assume_init() };
     // SAFETY: as above.
     let dk = unsafe { raw_dk.assume_init() };
@@ -240,7 +219,7 @@ fn shield_exports_accept_uninit_scratch_and_outputs() {
         Scratch { ptr: raw_enc_scratch.as_mut_ptr().cast(), len: SHIELD_SCRATCH_BYTES };
     // SAFETY: uninitialized ciphertext and scratch buffers are separated from all inputs.
     let encrypted = unsafe {
-        bittensor_metal_shield_encrypt(
+        bt_shield_encrypt(
             Some(NonNull::from(&ek)),
             Slice { ptr: PLAINTEXT.as_ptr(), len: PLAINTEXT.len() },
             Some(NonNull::from(&enc_seed)),
@@ -250,7 +229,7 @@ fn shield_exports_accept_uninit_scratch_and_outputs() {
         )
     };
     assert_eq!((encrypted, written), (Status::Ok, size));
-    // SAFETY: `written` bytes were initialized by `bittensor_metal_shield_encrypt`.
+    // SAFETY: `written` bytes were initialized by `bt_shield_encrypt`.
     let ct = unsafe { slice::from_raw_parts(raw_ct.as_ptr().cast::<u8>(), written) };
 
     let mut raw_pt = vec![mem::MaybeUninit::<u8>::uninit(); PLAINTEXT.len()];
@@ -260,7 +239,7 @@ fn shield_exports_accept_uninit_scratch_and_outputs() {
         Scratch { ptr: raw_dec_scratch.as_mut_ptr().cast(), len: SHIELD_SCRATCH_BYTES };
     // SAFETY: uninitialized plaintext and scratch buffers are separated from `dk` and `ct`.
     let opened = unsafe {
-        bittensor_metal_shield_unshield(
+        bt_shield_unshield(
             Some(NonNull::from(&dk)),
             Slice { ptr: ct.as_ptr(), len: ct.len() },
             dec_scratch,
@@ -269,7 +248,7 @@ fn shield_exports_accept_uninit_scratch_and_outputs() {
         )
     };
     assert_eq!((opened, opened_len), (Status::Ok, PLAINTEXT.len()));
-    // SAFETY: `opened_len` bytes were initialized by `bittensor_metal_shield_unshield`.
+    // SAFETY: `opened_len` bytes were initialized by `bt_shield_unshield`.
     let opened_bytes = unsafe { slice::from_raw_parts(raw_pt.as_ptr().cast::<u8>(), opened_len) };
     assert_eq!(opened_bytes, PLAINTEXT);
 }

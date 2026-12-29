@@ -5,9 +5,9 @@
 
 use core::ptr::NonNull;
 
-use crypto::ed25519;
-use subtensor::authorization::DerivedSeed;
-use subtensor::authorization::hashed::{
+use bittensor_crypto::ed25519;
+use bittensor_subtensor::authorization::DerivedSeed;
+use bittensor_subtensor::authorization::hashed::{
     self, Authority, Descriptor, DescriptorError, HashedScheme, ParseError, SignError,
     SignerAddressRef, SigningAuthority, VerifyError,
 };
@@ -19,7 +19,7 @@ use crate::range::{Extent, Separated};
 use crate::runtime::RuntimeTransaction;
 use crate::status::Status;
 use crate::subtensor::authorization::{
-    self, HashedAuthority, HashedCommitment, HashedSignerAddress, HashedSigningAuthority,
+    self, HashedCommitment, HashedSignerAddress, HashedSigningAuthority, HashedVerifyAuthority,
     SubtensorDerivedSeed, SubtensorMasterSeed,
 };
 use crate::{admission, slice};
@@ -31,7 +31,7 @@ use crate::{admission, slice};
 ///
 /// `public_key`, when not null, is readable; `output_commitment`, when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_v1_commitment(
+pub unsafe extern "C" fn bt_subtensor_hashed_v1_commitment(
     scheme: u8,
     public_key: Option<NonNull<[u8; hashed::PUBLIC_KEY_BYTES]>>,
     output_commitment: Option<NonNull<HashedCommitment>>,
@@ -48,7 +48,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_v1_commitment(
 /// `initial_commitment`, when not null, is readable; `output_account_id`, when not null, is
 /// writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_v1_account_id(
+pub unsafe extern "C" fn bt_subtensor_hashed_v1_account_id(
     scheme: u8,
     initial_commitment: Option<NonNull<HashedCommitment>>,
     output_account_id: Option<NonNull<AccountId32>>,
@@ -63,7 +63,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_v1_account_id(
 ///
 /// `master`, when not null, is readable; `output_seed`, when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_v1_derive_seed(
+pub unsafe extern "C" fn bt_subtensor_hashed_v1_derive_seed(
     master: Option<NonNull<SubtensorMasterSeed>>,
     scheme: u8,
     generation: u64,
@@ -81,7 +81,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_v1_derive_seed(
 /// Every pointer, when not null (and aligned for `authority` and `transaction`), is valid for its
 /// role and separated as required.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_v1_sign_sr25519(
+pub unsafe extern "C" fn bt_subtensor_hashed_v1_sign_sr25519(
     keypair: Option<NonNull<Sr25519Keypair>>,
     authority: Option<NonNull<HashedSigningAuthority>>,
     transaction: Option<NonNull<RuntimeTransaction>>,
@@ -107,9 +107,9 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_v1_sign_sr25519(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_hashed_v1_sign_sr25519`].
+/// As [`bt_subtensor_hashed_v1_sign_sr25519`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_v1_sign_ed25519(
+pub unsafe extern "C" fn bt_subtensor_hashed_v1_sign_ed25519(
     seed: Option<NonNull<Ed25519Seed>>,
     authority: Option<NonNull<HashedSigningAuthority>>,
     transaction: Option<NonNull<RuntimeTransaction>>,
@@ -130,11 +130,11 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_v1_sign_ed25519(
 /// Every pointer, when not null (and aligned for `transaction` and `authority`), is valid for its
 /// role.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_v1_verify_sr25519(
+pub unsafe extern "C" fn bt_subtensor_hashed_v1_verify_sr25519(
     signer_address: Option<NonNull<HashedSignerAddress>>,
     signature: Option<NonNull<Sr25519Signature>>,
     transaction: Option<NonNull<RuntimeTransaction>>,
-    authority: Option<NonNull<HashedAuthority>>,
+    authority: Option<NonNull<HashedVerifyAuthority>>,
     output_next_commitment: Option<NonNull<HashedCommitment>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
@@ -148,13 +148,13 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_v1_verify_sr25519(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_hashed_v1_verify_sr25519`].
+/// As [`bt_subtensor_hashed_v1_verify_sr25519`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_v1_verify_ed25519(
+pub unsafe extern "C" fn bt_subtensor_hashed_v1_verify_ed25519(
     signer_address: Option<NonNull<HashedSignerAddress>>,
     signature: Option<NonNull<Ed25519Signature>>,
     transaction: Option<NonNull<RuntimeTransaction>>,
-    authority: Option<NonNull<HashedAuthority>>,
+    authority: Option<NonNull<HashedVerifyAuthority>>,
     output_next_commitment: Option<NonNull<HashedCommitment>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
@@ -205,8 +205,8 @@ pub(crate) const fn parse_status(failure: ParseError) -> Status {
     }
 }
 
-/// Decodes a C [`HashedAuthority`] into a validated Rust [`Authority`].
-pub(crate) fn decode_authority(raw: &HashedAuthority) -> Result<Authority, Status> {
+/// Decodes a C [`HashedVerifyAuthority`] into a validated Rust [`Authority`].
+pub(crate) fn decode_authority(raw: &HashedVerifyAuthority) -> Result<Authority, Status> {
     let descriptor = Descriptor::decode(&raw.descriptor.bytes).map_err(descriptor_status)?;
     Ok(Authority {
         descriptor,
@@ -215,11 +215,11 @@ pub(crate) fn decode_authority(raw: &HashedAuthority) -> Result<Authority, Statu
     })
 }
 
-/// [`bittensor_metal_subtensor_hashed_v1_commitment`] with `?`.
+/// [`bt_subtensor_hashed_v1_commitment`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_hashed_v1_commitment`].
+/// As [`bt_subtensor_hashed_v1_commitment`].
 unsafe fn commitment(
     scheme: u8,
     public_key: Option<NonNull<[u8; hashed::PUBLIC_KEY_BYTES]>>,
@@ -238,11 +238,11 @@ unsafe fn commitment(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_hashed_v1_account_id`] with `?`.
+/// [`bt_subtensor_hashed_v1_account_id`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_hashed_v1_account_id`].
+/// As [`bt_subtensor_hashed_v1_account_id`].
 unsafe fn account_id(
     scheme: u8,
     initial_commitment: Option<NonNull<HashedCommitment>>,
@@ -262,11 +262,11 @@ unsafe fn account_id(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_hashed_v1_derive_seed`] with `?`.
+/// [`bt_subtensor_hashed_v1_derive_seed`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_hashed_v1_derive_seed`].
+/// As [`bt_subtensor_hashed_v1_derive_seed`].
 unsafe fn derive_seed(
     master: Option<NonNull<SubtensorMasterSeed>>,
     scheme: u8,
@@ -287,11 +287,11 @@ unsafe fn derive_seed(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_hashed_v1_sign_sr25519`] with `?`.
+/// [`bt_subtensor_hashed_v1_sign_sr25519`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_hashed_v1_sign_sr25519`].
+/// As [`bt_subtensor_hashed_v1_sign_sr25519`].
 unsafe fn sign_sr25519(
     keypair: Option<NonNull<Sr25519Keypair>>,
     authority: Option<NonNull<HashedSigningAuthority>>,
@@ -350,11 +350,11 @@ unsafe fn sign_sr25519(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_hashed_v1_sign_ed25519`] with `?`.
+/// [`bt_subtensor_hashed_v1_sign_ed25519`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_hashed_v1_sign_ed25519`].
+/// As [`bt_subtensor_hashed_v1_sign_ed25519`].
 unsafe fn sign_ed25519(
     seed: Option<NonNull<Ed25519Seed>>,
     authority: Option<NonNull<HashedSigningAuthority>>,
@@ -408,16 +408,16 @@ unsafe fn sign_ed25519(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_hashed_v1_verify_sr25519`] with `?`.
+/// [`bt_subtensor_hashed_v1_verify_sr25519`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_hashed_v1_verify_sr25519`].
+/// As [`bt_subtensor_hashed_v1_verify_sr25519`].
 unsafe fn verify_sr25519(
     signer_address: Option<NonNull<HashedSignerAddress>>,
     signature: Option<NonNull<Sr25519Signature>>,
     transaction: Option<NonNull<RuntimeTransaction>>,
-    authority: Option<NonNull<HashedAuthority>>,
+    authority: Option<NonNull<HashedVerifyAuthority>>,
     output_next_commitment: Option<NonNull<HashedCommitment>>,
 ) -> Result<(), Status> {
     let signer_address = admission::admitted(signer_address)?;
@@ -454,16 +454,16 @@ unsafe fn verify_sr25519(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_hashed_v1_verify_ed25519`] with `?`.
+/// [`bt_subtensor_hashed_v1_verify_ed25519`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_hashed_v1_verify_ed25519`].
+/// As [`bt_subtensor_hashed_v1_verify_ed25519`].
 unsafe fn verify_ed25519(
     signer_address: Option<NonNull<HashedSignerAddress>>,
     signature: Option<NonNull<Ed25519Signature>>,
     transaction: Option<NonNull<RuntimeTransaction>>,
-    authority: Option<NonNull<HashedAuthority>>,
+    authority: Option<NonNull<HashedVerifyAuthority>>,
     output_next_commitment: Option<NonNull<HashedCommitment>>,
 ) -> Result<(), Status> {
     let signer_address = admission::admitted(signer_address)?;

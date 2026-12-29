@@ -1,7 +1,7 @@
-//! The null and overlap cases of the exports in `c::metadata::generate`.
+//! The null and overlap cases of the exports in `bittensor_c::metadata::generate`.
 
-use c::metadata::generate;
-use c::status::Status;
+use bittensor_c::metadata::generate;
+use bittensor_c::status::Status;
 
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation, fixture};
@@ -9,7 +9,7 @@ use crate::support::{self, Case, Observation, fixture};
 mod proof;
 mod proof_value;
 
-/// Calls `bittensor_metal_metadata_hash` in `case` on a valid frame: the pinned metadata, the token
+/// Calls `bt_metadata_hash` in `case` on a valid frame: the pinned metadata, the token
 /// of the vectors and the scratch the digest takes.
 fn valid_metadata_hash(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -23,7 +23,7 @@ fn valid_metadata_hash(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            generate::bittensor_metal_metadata_hash(
+            generate::bt_metadata_hash(
                 arguments.get(0),
                 fixture::DECIMALS,
                 arguments.get(2),

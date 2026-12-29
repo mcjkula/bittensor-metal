@@ -1,17 +1,17 @@
-//! The null and overlap cases of the exports in `c::timelock::weights`.
+//! The null and overlap cases of the exports in `bittensor_c::timelock::weights`.
 
-use c::status::Status;
-use c::timelock::weights;
+use bittensor_c::status::Status;
+use bittensor_c::timelock::weights;
 
 use crate::support::{self, Case};
 
 #[test]
 fn timelock_weights_payload_decode_cases() {
-    // SAFETY: `weights::bittensor_metal_timelock_weights_payload_decode` touches caller memory only through its arguments.
+    // SAFETY: `weights::bt_timelock_weights_payload_decode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _, _, _, _) -> _>(
             "timelock_weights_payload_decode",
-            weights::bittensor_metal_timelock_weights_payload_decode,
+            weights::bt_timelock_weights_payload_decode,
             &[1, 2, 3, 4, 5, 6],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -64,11 +64,11 @@ fn timelock_weights_payload_decode_cases() {
 
 #[test]
 fn timelock_weights_payload_encode_cases() {
-    // SAFETY: `weights::bittensor_metal_timelock_weights_payload_encode` touches caller memory only through its arguments.
+    // SAFETY: `weights::bt_timelock_weights_payload_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _, _, _) -> _>(
             "timelock_weights_payload_encode",
-            weights::bittensor_metal_timelock_weights_payload_encode,
+            weights::bt_timelock_weights_payload_encode,
             &[4, 5],
             &[
                 (Case::Null(0), Status::InvalidArgument),

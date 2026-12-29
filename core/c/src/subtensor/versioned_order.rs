@@ -7,12 +7,12 @@
 
 use core::ptr::{self, NonNull};
 
-use crypto::{ed25519, sr25519};
-use metadata::cursor::CursorError;
-use metadata::cursor::progress::Progress;
-use metadata::registry;
-use metadata::schema::SchemaError;
-use subtensor::versioned_order::{
+use bittensor_crypto::{ed25519, sr25519};
+use bittensor_metadata::cursor::CursorError;
+use bittensor_metadata::cursor::progress::Progress;
+use bittensor_metadata::registry;
+use bittensor_metadata::schema::SchemaError;
+use bittensor_subtensor::versioned_order::{
     self, AuthorizedOrder, Order, OrderError, PayloadError, SignatureError, SigningForm,
 };
 
@@ -21,8 +21,8 @@ use crate::crypto::account_ids::AccountId32;
 use crate::crypto::ecdsa::H256;
 use crate::crypto::ed25519::Ed25519Signature;
 use crate::crypto::sr25519::Sr25519Signature;
-use crate::metadata::handle::{self, ProofValueCursor, ProofValueRetention};
-use crate::metadata::node::{CursorNode, CursorNodeMutSlice, UninitCursorNode};
+use crate::metadata::cursor::{self, ValueCursor};
+use crate::metadata::handle::{self, ProofValueHandle, ProofValueRetention};
 use crate::metadata::proof_value;
 use crate::metadata::walk::{self, StepAction};
 use crate::range::{Extent, Range, Separated, SingleCheck};
@@ -33,7 +33,7 @@ use crate::status::Status;
 const WIDE: bool = size_of::<usize>() == size_of::<u64>();
 
 /// Bytes of the order handle stored in a workspace, matching
-/// `BITTENSOR_METAL_SUBTENSOR_VERSIONED_ORDER_BYTES`.
+/// `BT_SUBTENSOR_VERSIONED_ORDER_BYTES`.
 pub const VERSIONED_ORDER_BYTES: usize = if WIDE {
     144
 } else if align_of::<u64>() == size_of::<u64>() {
@@ -43,40 +43,19 @@ pub const VERSIONED_ORDER_BYTES: usize = if WIDE {
 };
 
 /// Alignment of the order handle and of the workspace that holds it, as the header's
-/// `BITTENSOR_METAL_SUBTENSOR_VERSIONED_ORDER_ALIGNMENT`.
+/// `BT_SUBTENSOR_VERSIONED_ORDER_ALIGNMENT`.
 pub const VERSIONED_ORDER_ALIGNMENT: usize = align_of::<u64>();
-
-/// Bytes of `BittensorMetalSubtensorVersionedOrderValueCursor`.
-pub const VERSIONED_ORDER_VALUE_CURSOR_BYTES: usize = 592;
-
-/// Alignment of `BittensorMetalSubtensorVersionedOrderValueCursor`.
-const CURSOR_ALIGNMENT: usize = 8;
-
-/// The tag of a value cursor over a versioned order.
-const ORDER_VALUE_TAG: u32 = 0x4F56_4354;
 
 /// Bytes after a walk's last field up to its alignment on a 64-bit target, kept zero so a store
 /// writes no indeterminate byte to caller memory.
 const TAIL: usize = if WIDE { 4 } else { 0 };
 
-/// Words of a value cursor carrier.
-const VALUE_CURSOR_WORDS: usize = VERSIONED_ORDER_VALUE_CURSOR_BYTES / size_of::<*const ()>();
-
-/// The header's `BittensorMetalSubtensorVersionedOrder`, which C knows only by its address.
+/// The header's `BtSubtensorVersionedOrder`, which C knows only by its address.
 #[derive(Debug)]
 #[repr(C)]
 pub struct VersionedOrder {
     /// No byte C may read.
     opaque: [u8; 0],
-}
-
-/// The header's `BittensorMetalSubtensorVersionedOrderValueCursor`: caller storage for one
-/// value cursor over an order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[repr(C, align(8))]
-pub struct VersionedOrderValueCursor {
-    /// The storage, in words that keep the provenance of the addresses they hold.
-    storage: [*const (); VALUE_CURSOR_WORDS],
 }
 
 /// The order handle stored at the start of a versioned-order workspace.
@@ -111,12 +90,7 @@ struct OrderValueWalk {
     tail: [u8; TAIL],
 }
 
-const _: () = assert!(
-    size_of::<VersionedOrder>() == 0
-        && size_of::<VersionedOrderValueCursor>() == VERSIONED_ORDER_VALUE_CURSOR_BYTES
-        && align_of::<VersionedOrderValueCursor>() == CURSOR_ALIGNMENT,
-    "C knows an order by its address, and its value cursor by the header's layout",
-);
+const _: () = assert!(size_of::<VersionedOrder>() == 0, "C knows an order only by its address");
 
 const _: () = assert!(
     size_of::<OrderHandle>() == 2 * size_of::<usize>() + size_of::<Order>()
@@ -128,9 +102,9 @@ const _: () = assert!(
 const _: () = assert!(
     size_of::<OrderValueWalk>()
         == 2 * size_of::<u32>() + 3 * size_of::<usize>() + size_of::<Progress>() + TAIL
-        && size_of::<OrderValueWalk>() <= VERSIONED_ORDER_VALUE_CURSOR_BYTES
-        && align_of::<OrderValueWalk>() <= align_of::<VersionedOrderValueCursor>(),
-    "an order value cursor fits BittensorMetalSubtensorVersionedOrderValueCursor",
+        && size_of::<OrderValueWalk>() <= cursor::VALUE_CURSOR_BYTES
+        && align_of::<OrderValueWalk>() <= align_of::<ValueCursor>(),
+    "an order value cursor fits BtValueCursor",
 );
 
 /// What an encode export writes.
@@ -172,7 +146,7 @@ impl OrderValueWalk {
     ///
     /// `out` is aligned, writable and separated from every other buffer of the call.
     unsafe fn write_start(
-        output: NonNull<VersionedOrderValueCursor>,
+        output: NonNull<ValueCursor>,
         order: *const u8,
         source: &[u8],
         type_id: registry::TypeId,
@@ -182,9 +156,9 @@ impl OrderValueWalk {
         unsafe { output.write_bytes(0, 1) };
         let mut walk_ptr = output.cast::<Self>();
         // SAFETY: every byte of `out` is initialized to zero, which is valid for every field,
-        // and the walk fits `VersionedOrderValueCursor` at its alignment (asserted).
+        // and the walk fits `ValueCursor` at its alignment (asserted).
         let walk = unsafe { walk_ptr.as_mut() };
-        walk.tag = ORDER_VALUE_TAG;
+        walk.tag = cursor::VERSIONED_ORDER_VALUE_TAG;
         walk.order = order;
         walk.source = source.as_ptr();
         walk.source_len = source.len();
@@ -218,8 +192,9 @@ impl AdmittedOrder {
     /// As [`Self::step`].
     unsafe fn next_many(
         &self,
-        carrier: NonNull<VersionedOrderValueCursor>,
-        slots: &mut [UninitCursorNode],
+        carrier: NonNull<ValueCursor>,
+        nodes: MutSlice,
+        separated: Separated,
     ) -> Result<(usize, bool), Status> {
         let value = self.bound.bound();
         // SAFETY: the caller guarantees the proof value stays as its init export left it.
@@ -232,19 +207,12 @@ impl AdmittedOrder {
         }
         // SAFETY: the envelope and workspace stay as init left them.
         let leaf_view = unsafe { value.leaf_view() }?;
-        let batch = state
-            .progress
-            .next_nodes(
-                &leaf_view,
-                source,
-                |node, slot| {
-                    slot.replace(&node);
-                },
-                slots,
-            )
-            .map_err(walk::status)?;
+        // SAFETY: `nodes` is staged and `separated` proves exclusive access.
+        let outcome = unsafe {
+            walk::next_many_leaf(&mut state.progress, &leaf_view, source, nodes, separated)
+        }?;
         state.clear_tail();
-        Ok((batch.written, batch.done))
+        Ok(outcome)
     }
 
     /// Takes `step` in place on the cursor in `carrier` once the source its state names is the
@@ -254,11 +222,7 @@ impl AdmittedOrder {
     ///
     /// `carrier` is the carrier [`admit_walk`] read, writable and separated from every buffer of
     /// the call, and the order and its proof value stay as the init exports left them.
-    unsafe fn step(
-        &self,
-        carrier: NonNull<VersionedOrderValueCursor>,
-        step: StepAction,
-    ) -> Result<bool, Status> {
+    unsafe fn step(&self, carrier: NonNull<ValueCursor>, step: StepAction) -> Result<bool, Status> {
         let value = self.bound.bound();
         // SAFETY: the caller guarantees the proof value stays as its init export left it.
         let source = unsafe { admission::input(value.encoded()) }?;
@@ -270,7 +234,7 @@ impl AdmittedOrder {
         }
         // SAFETY: the envelope and workspace stay as init left them.
         let leaf_view = unsafe { value.leaf_view() }?;
-        let output = step.take(&mut state.progress, &leaf_view, source).map_err(walk::status)?;
+        let output = step.take_leaf(&mut state.progress, &leaf_view, source)?;
         state.clear_tail();
         Ok(output)
     }
@@ -287,12 +251,12 @@ impl AdmittedOrder {
 /// # Safety
 ///
 /// `value`, when not null and aligned, addresses a workspace that
-/// `bittensor_metal_metadata_proof_value_init` filled; `expected_signer`, when not null, is
+/// `bt_metadata_proof_value_init` filled; `expected_signer`, when not null, is
 /// readable; `workspace` describes writable bytes; `out_order`, when not null, is valid for a
 /// write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_init(
-    value: Option<NonNull<ProofValueCursor>>,
+pub unsafe extern "C" fn bt_subtensor_versioned_order_init(
+    value: Option<NonNull<ProofValueHandle>>,
     expected_signer: Option<NonNull<AccountId32>>,
     form: u8,
     workspace: MutSlice,
@@ -311,7 +275,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_init(
 /// value is unchanged; `out` describes writable bytes; `out_written`, when not null, is valid for
 /// a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_signing_payload_encode(
+pub unsafe extern "C" fn bt_subtensor_versioned_order_signing_payload_encode(
     order: Option<NonNull<VersionedOrder>>,
     output: MutSlice,
     out_written: Option<NonNull<usize>>,
@@ -325,9 +289,9 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_signing_paylo
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_versioned_order_signing_payload_encode`].
+/// As [`bt_subtensor_versioned_order_signing_payload_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_signing_message_encode(
+pub unsafe extern "C" fn bt_subtensor_versioned_order_signing_message_encode(
     order: Option<NonNull<VersionedOrder>>,
     output: MutSlice,
     out_written: Option<NonNull<usize>>,
@@ -341,10 +305,10 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_signing_messa
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_versioned_order_signing_payload_encode`]; `signature`, when not
-/// null, is readable; `out`, when not null, is valid for a write of its bytes.
+/// As [`bt_subtensor_versioned_order_signing_payload_encode`]; `signature`, when not null, is
+/// readable; `out`, when not null, is valid for a write of its bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_multisignature_ed25519_encode(
+pub unsafe extern "C" fn bt_subtensor_versioned_order_multisignature_ed25519_encode(
     order: Option<NonNull<VersionedOrder>>,
     signature: Option<NonNull<Ed25519Signature>>,
     output: Option<NonNull<[u8; versioned_order::MULTISIGNATURE_BYTES]>>,
@@ -355,14 +319,13 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_multisignatur
     })
 }
 
-/// As [`bittensor_metal_subtensor_versioned_order_multisignature_ed25519_encode`], for an
-/// sr25519 signature.
+/// As [`bt_subtensor_versioned_order_multisignature_ed25519_encode`], for an sr25519 signature.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_versioned_order_multisignature_ed25519_encode`].
+/// As [`bt_subtensor_versioned_order_multisignature_ed25519_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_multisignature_sr25519_encode(
+pub unsafe extern "C" fn bt_subtensor_versioned_order_multisignature_sr25519_encode(
     order: Option<NonNull<VersionedOrder>>,
     signature: Option<NonNull<Sr25519Signature>>,
     output: Option<NonNull<[u8; versioned_order::MULTISIGNATURE_BYTES]>>,
@@ -377,10 +340,10 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_multisignatur
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_versioned_order_signing_payload_encode`]; `out_form`, when not
-/// null, is valid for a write.
+/// As [`bt_subtensor_versioned_order_signing_payload_encode`]; `out_form`, when not null, is
+/// valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_signing_form(
+pub unsafe extern "C" fn bt_subtensor_versioned_order_signing_form(
     order: Option<NonNull<VersionedOrder>>,
     out_form: Option<NonNull<u8>>,
 ) -> Status {
@@ -392,89 +355,15 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_signing_form(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_versioned_order_signing_payload_encode`]; `out_cursor`, when
-/// not null and aligned, is valid for a write.
+/// As [`bt_subtensor_versioned_order_signing_payload_encode`]; `out_cursor`, when not null and
+/// aligned, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_value_cursor_init(
+pub unsafe extern "C" fn bt_subtensor_versioned_order_value_cursor_init(
     order: Option<NonNull<VersionedOrder>>,
-    out_cursor: Option<NonNull<VersionedOrderValueCursor>>,
+    out_cursor: Option<NonNull<ValueCursor>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
     Status::from_result(unsafe { cursor_init(order, out_cursor) })
-}
-
-/// Writes the next node of `cursor` to `out_node`, and whether there was one to
-/// `out_has_value`.
-///
-/// # Safety
-///
-/// `cursor`, when not null and aligned, is a cursor the init export wrote, whose order and proof
-/// value are unchanged; the out-parameters, when not null, are valid for a write.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_value_cursor_next(
-    cursor: Option<NonNull<VersionedOrderValueCursor>>,
-    out_node: Option<NonNull<CursorNode>>,
-    out_has_value: Option<NonNull<u8>>,
-) -> Status {
-    // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe {
-        walk::cursor_next(
-            cursor.map(NonNull::cast),
-            VERSIONED_ORDER_VALUE_CURSOR_BYTES,
-            out_node,
-            out_has_value,
-            step_order,
-        )
-    })
-}
-
-/// Writes up to `scratch_nodes.len` next nodes of `cursor` to `scratch_nodes`, how many to
-/// `out_written`, and whether the order is complete to `out_done`.
-///
-/// # Safety
-///
-/// As [`bittensor_metal_subtensor_versioned_order_value_cursor_next`]; `scratch_nodes`, when not
-/// empty, describes writable nodes.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_value_cursor_next_many(
-    cursor: Option<NonNull<VersionedOrderValueCursor>>,
-    scratch_nodes: CursorNodeMutSlice,
-    out_written: Option<NonNull<usize>>,
-    out_done: Option<NonNull<u8>>,
-) -> Status {
-    // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe {
-        walk::cursor_next_many(
-            cursor.map(NonNull::cast),
-            VERSIONED_ORDER_VALUE_CURSOR_BYTES,
-            scratch_nodes,
-            out_written,
-            out_done,
-            step_order_many,
-        )
-    })
-}
-
-/// Skips the children of the last node of `cursor`, and writes whether it had any to
-/// `out_skipped`.
-///
-/// # Safety
-///
-/// As [`bittensor_metal_subtensor_versioned_order_value_cursor_next`].
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_value_cursor_skip(
-    cursor: Option<NonNull<VersionedOrderValueCursor>>,
-    out_skipped: Option<NonNull<u8>>,
-) -> Status {
-    // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe {
-        walk::cursor_skip(
-            cursor.map(NonNull::cast),
-            VERSIONED_ORDER_VALUE_CURSOR_BYTES,
-            out_skipped,
-            step_order,
-        )
-    })
 }
 
 /// Validates a proof value as `VersionedOrder::Authorized` owned by `*expected_signer` and
@@ -483,11 +372,11 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_value_cursor_
 /// # Safety
 ///
 /// `value`, when not null and aligned, addresses a workspace that
-/// `bittensor_metal_metadata_proof_value_init` filled; `expected_signer` and `genesis_hash`, when
-/// not null, are readable; `output_order_id`, when not null, is writable.
+/// `bt_metadata_proof_value_init` filled; `expected_signer` and `genesis_hash`, when not null,
+/// are readable; `output_order_id`, when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_authorized_order_id(
-    value: Option<NonNull<ProofValueCursor>>,
+pub unsafe extern "C" fn bt_subtensor_versioned_order_authorized_order_id(
+    value: Option<NonNull<ProofValueHandle>>,
     expected_signer: Option<NonNull<AccountId32>>,
     genesis_hash: Option<NonNull<H256>>,
     output_order_id: Option<NonNull<H256>>,
@@ -505,11 +394,11 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_authorized_or
 /// # Safety
 ///
 /// `value`, when not null and aligned, addresses a workspace that
-/// `bittensor_metal_metadata_proof_value_init` filled; `expected_signer` and `genesis_hash`, when
-/// not null, are readable; `output_commitment`, when not null, is writable.
+/// `bt_metadata_proof_value_init` filled; `expected_signer` and `genesis_hash`, when not null,
+/// are readable; `output_commitment`, when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_authorized_approval_commitment(
-    value: Option<NonNull<ProofValueCursor>>,
+pub unsafe extern "C" fn bt_subtensor_versioned_order_authorized_approval_commitment(
+    value: Option<NonNull<ProofValueHandle>>,
     expected_signer: Option<NonNull<AccountId32>>,
     genesis_hash: Option<NonNull<H256>>,
     output_commitment: Option<NonNull<[u8; versioned_order::APPROVAL_COMMITMENT_BYTES]>>,
@@ -524,9 +413,9 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_versioned_order_authorized_ap
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_versioned_order_authorized_order_id`].
+/// As [`bt_subtensor_versioned_order_authorized_order_id`].
 unsafe fn authorized_order_id(
-    value: Option<NonNull<ProofValueCursor>>,
+    value: Option<NonNull<ProofValueHandle>>,
     expected_signer: Option<NonNull<AccountId32>>,
     genesis_hash: Option<NonNull<H256>>,
     output_order_id: Option<NonNull<H256>>,
@@ -570,9 +459,9 @@ unsafe fn authorized_order_id(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_versioned_order_authorized_approval_commitment`].
+/// As [`bt_subtensor_versioned_order_authorized_approval_commitment`].
 unsafe fn authorized_approval_commitment(
-    value: Option<NonNull<ProofValueCursor>>,
+    value: Option<NonNull<ProofValueHandle>>,
     expected_signer: Option<NonNull<AccountId32>>,
     genesis_hash: Option<NonNull<H256>>,
     output_commitment: Option<NonNull<[u8; versioned_order::APPROVAL_COMMITMENT_BYTES]>>,
@@ -617,9 +506,9 @@ unsafe fn authorized_approval_commitment(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_versioned_order_init`].
+/// As [`bt_subtensor_versioned_order_init`].
 unsafe fn init(
-    value: Option<NonNull<ProofValueCursor>>,
+    value: Option<NonNull<ProofValueHandle>>,
     expected_signer: Option<NonNull<AccountId32>>,
     form: u8,
     workspace: MutSlice,
@@ -656,7 +545,7 @@ unsafe fn init(
 /// `handle_address` holds `VERSIONED_ORDER_BYTES` aligned writable separated bytes; `bound` and
 /// `signer` are admitted and separated.
 // reason: stack-frame barrier keeping Order and OrderHandle stack slots out of early-rejection
-// calls of bittensor_metal_subtensor_versioned_order_init on Cortex-M33.
+// calls of bt_subtensor_versioned_order_init on Cortex-M33.
 #[inline(never)]
 unsafe fn build_and_write_order(
     bound: handle::AdmittedProofValueCursor,
@@ -697,7 +586,7 @@ unsafe fn build_and_write_order(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_versioned_order_signing_payload_encode`].
+/// As [`bt_subtensor_versioned_order_signing_payload_encode`].
 unsafe fn encode(
     order: Option<NonNull<VersionedOrder>>,
     output: MutSlice,
@@ -746,7 +635,7 @@ type OrderSigner<T> = fn(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_versioned_order_multisignature_ed25519_encode`].
+/// As [`bt_subtensor_versioned_order_multisignature_ed25519_encode`].
 unsafe fn multi_signature<T: Copy>(
     order: Option<NonNull<VersionedOrder>>,
     signature: Option<NonNull<T>>,
@@ -812,7 +701,7 @@ fn sr25519_multi_signature(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_versioned_order_signing_form`].
+/// As [`bt_subtensor_versioned_order_signing_form`].
 unsafe fn signing_form(
     order: Option<NonNull<VersionedOrder>>,
     out_form: Option<NonNull<u8>>,
@@ -829,10 +718,10 @@ unsafe fn signing_form(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_versioned_order_value_cursor_init`].
+/// As [`bt_subtensor_versioned_order_value_cursor_init`].
 unsafe fn cursor_init(
     order: Option<NonNull<VersionedOrder>>,
-    out_cursor: Option<NonNull<VersionedOrderValueCursor>>,
+    out_cursor: Option<NonNull<ValueCursor>>,
 ) -> Result<(), Status> {
     // SAFETY: the caller guarantees an order the init export wrote.
     let (admitted_order, _) = unsafe { admit_order_one(order, Extent::pointee(out_cursor)) }?;
@@ -857,14 +746,14 @@ unsafe fn cursor_init(
 ///
 /// # Safety
 ///
-/// `carrier` is aligned for [`VersionedOrderValueCursor`] and readable; `writable` lists every
-/// writable buffer.
-unsafe fn step_order(
-    carrier: NonNull<u8>,
+/// `carrier` is aligned for [`ValueCursor`] and readable; `writable` lists every writable buffer.
+// reason: stack-frame barrier keeping versioned-order step frame isolated from sibling cursor owners on Cortex-M33.
+#[inline(never)]
+pub(crate) unsafe fn step_order(
+    carrier: NonNull<ValueCursor>,
     writable: &[Extent],
     action: StepAction,
 ) -> Result<bool, Status> {
-    let carrier = carrier.cast::<VersionedOrderValueCursor>();
     // SAFETY: the caller guarantees a cursor the init export wrote.
     let (admitted_order, _) = unsafe { admit_walk(carrier, writable) }?;
     // SAFETY: the caller guarantees a live cursor and its unchanged inputs.
@@ -876,18 +765,17 @@ unsafe fn step_order(
 /// # Safety
 ///
 /// As [`step_order`].
-unsafe fn step_order_many(
-    carrier: NonNull<u8>,
+// reason: stack-frame barrier keeping versioned-order batch frame isolated from sibling cursor owners on Cortex-M33.
+#[inline(never)]
+pub(crate) unsafe fn step_order_many(
+    carrier: NonNull<ValueCursor>,
     writable: &[Extent],
     nodes: MutSlice,
 ) -> Result<(usize, bool), Status> {
-    let carrier = carrier.cast::<VersionedOrderValueCursor>();
     // SAFETY: the caller guarantees a cursor the init export wrote.
     let (admitted_order, separated) = unsafe { admit_walk(carrier, writable) }?;
-    // SAFETY: `staging` validated alignment and extent; `separated` proves exclusive access.
-    let slots = unsafe { UninitCursorNode::slice_from_staging(nodes, separated) }?;
     // SAFETY: the carrier and the outputs are admitted and separated; the order stays.
-    unsafe { admitted_order.next_many(carrier, slots) }
+    unsafe { admitted_order.next_many(carrier, nodes, separated) }
 }
 
 /// Admits the order the state of a cursor carrier holds with the writable buffers of the call; any
@@ -899,13 +787,13 @@ unsafe fn step_order_many(
 /// order the init export wrote.
 #[inline]
 unsafe fn admit_walk(
-    carrier: NonNull<VersionedOrderValueCursor>,
+    carrier: NonNull<ValueCursor>,
     writable: &[Extent],
 ) -> Result<(AdmittedOrder, Separated), Status> {
     // SAFETY: the carrier is admitted aligned and readable; every field of the state takes every
     // bit pattern, and no other reference to it is live.
     let state = unsafe { carrier.cast::<OrderValueWalk>().as_ref() };
-    if state.tag != ORDER_VALUE_TAG {
+    if state.tag != cursor::VERSIONED_ORDER_VALUE_TAG {
         return Err(Status::InvalidArgument);
     }
     let order = NonNull::new(state.order().cast_mut()).map(NonNull::cast);

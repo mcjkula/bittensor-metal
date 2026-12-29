@@ -2,7 +2,7 @@
 
 use core::ptr::{self, NonNull};
 
-use crypto::ss58;
+use bittensor_crypto::ss58;
 
 use crate::admission;
 use crate::crypto::account_ids::AccountId32;
@@ -18,7 +18,7 @@ use crate::status::Status;
 /// `account_id`, when not null, is valid for a read; `out` describes writable caller memory;
 /// `out_written`, when not null, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_ss58_encode(
+pub unsafe extern "C" fn bt_crypto_ss58_encode(
     account_id: Option<NonNull<AccountId32>>,
     prefix: u16,
     output: MutSlice,
@@ -28,11 +28,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_ss58_encode(
     Status::from_result(unsafe { encode(account_id, prefix, output, out_written) })
 }
 
-/// [`bittensor_metal_crypto_ss58_encode`] with `?`.
+/// [`bt_crypto_ss58_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_ss58_encode`].
+/// As [`bt_crypto_ss58_encode`].
 unsafe fn encode(
     account_id: Option<NonNull<AccountId32>>,
     prefix: u16,
@@ -76,7 +76,7 @@ unsafe fn encode(
 /// `address` describes readable caller memory; `out_account_id` and `out_prefix`, when not null,
 /// are valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_ss58_decode(
+pub unsafe extern "C" fn bt_crypto_ss58_decode(
     address: Slice,
     out_account_id: Option<NonNull<AccountId32>>,
     out_prefix: Option<NonNull<u16>>,
@@ -85,11 +85,11 @@ pub unsafe extern "C" fn bittensor_metal_crypto_ss58_decode(
     Status::from_result(unsafe { decode(address, out_account_id, out_prefix) })
 }
 
-/// [`bittensor_metal_crypto_ss58_decode`] with `?`.
+/// [`bt_crypto_ss58_decode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_ss58_decode`].
+/// As [`bt_crypto_ss58_decode`].
 unsafe fn decode(
     address: Slice,
     out_account_id: Option<NonNull<AccountId32>>,
@@ -147,7 +147,7 @@ mod tests {
     ) -> Status {
         // SAFETY: every argument is valid, and the buffers are distinct.
         unsafe {
-            bittensor_metal_crypto_ss58_encode(
+            bt_crypto_ss58_encode(
                 Some(NonNull::from(account)),
                 prefix,
                 lent_mut(address),
@@ -162,9 +162,7 @@ mod tests {
         prefix: Option<NonNull<u16>>,
     ) -> Status {
         // SAFETY: every argument is valid or null, and the buffers are distinct.
-        unsafe {
-            bittensor_metal_crypto_ss58_decode(lent(address), Some(NonNull::from(account)), prefix)
-        }
+        unsafe { bt_crypto_ss58_decode(lent(address), Some(NonNull::from(account)), prefix) }
     }
 
     /// Alice's address under `prefix`, and its length.
@@ -253,14 +251,8 @@ mod tests {
         let account = NonNull::new(whole.ptr.cast::<AccountId32>());
         let mut written = usize::from(MARKER);
         // SAFETY: the account lies inside the address; the overlap is rejected before writes.
-        let status_1 = unsafe {
-            bittensor_metal_crypto_ss58_encode(
-                account,
-                42,
-                whole,
-                Some(NonNull::from(&mut written)),
-            )
-        };
+        let status_1 =
+            unsafe { bt_crypto_ss58_encode(account, 42, whole, Some(NonNull::from(&mut written))) };
         assert_eq!(status_1, Status::OverlappingRanges);
         assert_eq!((storage, written), (before, usize::from(MARKER)));
 
@@ -270,7 +262,7 @@ mod tests {
             NonNull::from(&mut address).cast::<u8>().map_addr(|addr| addr.saturating_add(1));
         // SAFETY: the length slot lies inside the address; the overlap is rejected before writes.
         let status_2 = unsafe {
-            bittensor_metal_crypto_ss58_encode(
+            bt_crypto_ss58_encode(
                 Some(NonNull::from(&alice)),
                 42,
                 lent_mut(&mut address),
@@ -285,7 +277,7 @@ mod tests {
             NonNull::from(&mut lent_account).cast::<u8>().map_addr(|addr| addr.saturating_add(3));
         // SAFETY: the length slot lies inside the account; the overlap is rejected before writes.
         let status_3 = unsafe {
-            bittensor_metal_crypto_ss58_encode(
+            bt_crypto_ss58_encode(
                 Some(NonNull::from(&lent_account)),
                 42,
                 lent_mut(&mut address),
@@ -302,7 +294,7 @@ mod tests {
         let prefix_in_account = NonNull::from(&mut account).cast::<u16>();
         // SAFETY: the prefix lies inside the account; the overlap is rejected before writes.
         let status_1 = unsafe {
-            bittensor_metal_crypto_ss58_decode(
+            bt_crypto_ss58_decode(
                 lent(ALICE_ADDRESS),
                 Some(NonNull::from(&mut account)),
                 Some(prefix_in_account),
@@ -323,11 +315,7 @@ mod tests {
         let mut prefix = 0xA5A5_u16;
         // SAFETY: the account lies inside the address; the overlap is rejected before writes.
         let status_2 = unsafe {
-            bittensor_metal_crypto_ss58_decode(
-                text,
-                Some(account_in_text),
-                Some(NonNull::from(&mut prefix)),
-            )
+            bt_crypto_ss58_decode(text, Some(account_in_text), Some(NonNull::from(&mut prefix)))
         };
         assert_eq!(status_2, Status::OverlappingRanges);
         assert_eq!((encoded, prefix), (before, 0xA5A5));
@@ -335,7 +323,7 @@ mod tests {
         let prefix_in_text = account_in_text.cast::<u8>().map_addr(|addr| addr.saturating_add(2));
         // SAFETY: the prefix lies inside the address; the overlap is rejected before writes.
         let status_3 = unsafe {
-            bittensor_metal_crypto_ss58_decode(
+            bt_crypto_ss58_decode(
                 text,
                 Some(NonNull::from(&mut account)),
                 Some(prefix_in_text.cast()),

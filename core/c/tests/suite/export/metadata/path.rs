@@ -1,9 +1,9 @@
-//! The null and overlap cases of the exports in `c::metadata::path`.
+//! The null and overlap cases of the exports in `bittensor_c::metadata::path`.
 
-use c::metadata::cursor::TypePathCursor;
-use c::metadata::path;
-use c::slice::Slice;
-use c::status::Status;
+use bittensor_c::metadata::cursor::TypePathCursor;
+use bittensor_c::metadata::path;
+use bittensor_c::slice::Slice;
+use bittensor_c::status::Status;
 
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation, fixture};
@@ -11,20 +11,14 @@ use crate::support::{self, Case, Observation, fixture};
 /// The type id of `AccountId32` in the pinned metadata.
 const ACCOUNT_ID_TYPE: u32 = 0;
 
-/// Calls `bittensor_metal_metadata_type_path_cursor_next` in `case` on a valid frame: a path cursor
+/// Calls `bt_type_path_cursor_next` in `case` on a valid frame: a path cursor
 /// over `AccountId32` in the pinned metadata.
 fn valid_metadata_type_path_cursor_next(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
     let metadata = fixture::metadata_handle(&mut frame);
     frame.initialized(|cursor| {
         // SAFETY: the frame holds the metadata, and the cursor is its region.
-        unsafe {
-            path::bittensor_metal_metadata_type_path_cursor_type_init(
-                metadata,
-                ACCOUNT_ID_TYPE,
-                cursor,
-            )
-        }
+        unsafe { path::bt_metadata_type_path_cursor_type_init(metadata, ACCOUNT_ID_TYPE, cursor) }
     });
     frame.outputs::<Slice>(1);
     frame.outputs::<u8>(1);
@@ -32,11 +26,7 @@ fn valid_metadata_type_path_cursor_next(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            path::bittensor_metal_metadata_type_path_cursor_next(
-                arguments.get(0),
-                arguments.get(1),
-                arguments.get(2),
-            )
+            path::bt_type_path_cursor_next(arguments.get(0), arguments.get(1), arguments.get(2))
         }
     })
 }
@@ -65,7 +55,7 @@ fn valid_metadata_type_path_cursor_next_cases() {
     );
 }
 
-/// Calls `bittensor_metal_metadata_type_path_cursor_type_init` in `case` on a valid frame: the
+/// Calls `bt_metadata_type_path_cursor_type_init` in `case` on a valid frame: the
 /// pinned metadata and `AccountId32`.
 fn valid_metadata_type_path_cursor_type_init(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -76,7 +66,7 @@ fn valid_metadata_type_path_cursor_type_init(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            path::bittensor_metal_metadata_type_path_cursor_type_init(
+            path::bt_metadata_type_path_cursor_type_init(
                 arguments.get(0),
                 ACCOUNT_ID_TYPE,
                 arguments.get(2),

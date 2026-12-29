@@ -9,32 +9,26 @@
 use core::mem::offset_of;
 use core::ptr::{self, NonNull};
 
-use metadata::cursor::CursorError;
-use metadata::cursor::path::PathCursor;
-use metadata::cursor::progress::Progress;
-use metadata::decode::QueryError;
-use metadata::registry::TypeId;
-use metadata::registry::path::Path;
-use subtensor::call_preimage::{self, Relation};
+use bittensor_metadata::cursor::CursorError;
+use bittensor_metadata::cursor::path::PathCursor;
+use bittensor_metadata::cursor::progress::Progress;
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::registry::TypeId;
+use bittensor_metadata::registry::path::Path;
+use bittensor_subtensor::call_preimage::{self, Relation};
 
 use crate::admission;
-use crate::metadata::node::{CursorNode, CursorNodeMutSlice};
+use crate::metadata::cursor::{self, TypePathCursor, TypePathWalk, ValueCursor};
+use crate::metadata::walk::StepAction;
 use crate::range::{Extent, Separated, SingleCheck};
-use crate::slice::{self, Slice};
+use crate::slice::{self, MutSlice, Slice};
 use crate::status::Status;
 use crate::subtensor::signing_transaction::{self, AdmittedSigning, SigningTransaction};
 
 mod value;
 
-/// Bytes of `BittensorMetalSubtensorCallPreimageCursor` and of
-/// `BittensorMetalSubtensorCallPreimageRelation`.
+/// Bytes of `BtSubtensorCallPreimageCursor` and of `BtSubtensorCallPreimageRelation`.
 pub const CALL_PREIMAGE_CURSOR_BYTES: usize = 16;
-
-/// Bytes of `BittensorMetalSubtensorCallPreimageValueCursor`.
-pub const CALL_PREIMAGE_VALUE_CURSOR_BYTES: usize = 600;
-
-/// Bytes of `BittensorMetalSubtensorCallPreimageTypePathCursor`.
-pub const CALL_PREIMAGE_TYPE_PATH_CURSOR_BYTES: usize = 24;
 
 /// Alignment of every call preimage cursor carrier.
 const CURSOR_ALIGNMENT: usize = 8;
@@ -44,12 +38,6 @@ const CURSOR_TAG: u32 = 0x4350_4354;
 
 /// The tag of a relation.
 const RELATION_TAG: u32 = 0x4350_524C;
-
-/// The tag of a value cursor over a relation's call.
-const VALUE_TAG: u32 = 0x4856_4354;
-
-/// The tag of a type path cursor over a relation's call.
-const TYPE_PATH_TAG: u32 = 0x4854_5043;
 
 /// The source of a relation's containing call.
 const CONTAINING_CALL: u32 = 0;
@@ -72,13 +60,7 @@ const VALUE_TAIL: usize = if size_of::<usize>() == size_of::<u64>() { 4 } else {
 /// Words of a relation cursor or relation carrier.
 const CURSOR_WORDS: usize = CALL_PREIMAGE_CURSOR_BYTES / size_of::<*const ()>();
 
-/// Words of a value cursor carrier.
-const VALUE_CURSOR_WORDS: usize = CALL_PREIMAGE_VALUE_CURSOR_BYTES / size_of::<*const ()>();
-
-/// Words of a type path cursor carrier.
-const TYPE_PATH_CURSOR_WORDS: usize = CALL_PREIMAGE_TYPE_PATH_CURSOR_BYTES / size_of::<*const ()>();
-
-/// The header's `BittensorMetalSubtensorCallPreimageCursor`: caller storage for one walk of a
+/// The header's `BtSubtensorCallPreimageCursor`: caller storage for one walk of a
 /// transaction's relations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C, align(8))]
@@ -87,7 +69,7 @@ pub struct CallPreimageCursor {
     storage: [*const (); CURSOR_WORDS],
 }
 
-/// The header's `BittensorMetalSubtensorCallPreimageRelation`: a copyable relation of a
+/// The header's `BtSubtensorCallPreimageRelation`: a copyable relation of a
 /// signing transaction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C, align(8))]
@@ -96,7 +78,7 @@ pub struct CallPreimageRelation {
     storage: [*const (); CURSOR_WORDS],
 }
 
-/// The header's `BittensorMetalSubtensorCallPreimageView`.
+/// The header's `BtSubtensorCallPreimageView`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct CallPreimageView {
@@ -113,33 +95,13 @@ pub struct CallPreimageView {
 /// Bytes after a view's flag up to its alignment.
 const VIEW_TAIL: usize = size_of::<usize>() - size_of::<u8>();
 
-/// The header's `BittensorMetalSubtensorCallPreimageValueCursor`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[repr(C, align(8))]
-pub struct CallPreimageValueCursor {
-    /// The storage, in words that keep the provenance of the addresses they hold.
-    storage: [*const (); VALUE_CURSOR_WORDS],
-}
-
-/// The header's `BittensorMetalSubtensorCallPreimageTypePathCursor`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[repr(C, align(8))]
-pub struct CallPreimageTypePathCursor {
-    /// The storage, in words that keep the provenance of the address they hold.
-    storage: [*const (); TYPE_PATH_CURSOR_WORDS],
-}
-
 const _: () = assert!(
     size_of::<CallPreimageCursor>() == CALL_PREIMAGE_CURSOR_BYTES
         && align_of::<CallPreimageCursor>() == CURSOR_ALIGNMENT
         && size_of::<CallPreimageRelation>() == CALL_PREIMAGE_CURSOR_BYTES
         && align_of::<CallPreimageRelation>() == CURSOR_ALIGNMENT
         && size_of::<CallPreimageView>()
-            == size_of::<Slice>() + call_preimage::CALL_HASH_BYTES + size_of::<usize>()
-        && size_of::<CallPreimageValueCursor>() == CALL_PREIMAGE_VALUE_CURSOR_BYTES
-        && align_of::<CallPreimageValueCursor>() == CURSOR_ALIGNMENT
-        && size_of::<CallPreimageTypePathCursor>() == CALL_PREIMAGE_TYPE_PATH_CURSOR_BYTES
-        && align_of::<CallPreimageTypePathCursor>() == CURSOR_ALIGNMENT,
+            == size_of::<Slice>() + call_preimage::CALL_HASH_BYTES + size_of::<usize>(),
     "the call preimage carriers have the header's layout",
 );
 
@@ -190,9 +152,9 @@ struct PreimageValueWalk {
 const _: () = assert!(
     size_of::<PreimageValueWalk>()
         == 4 * size_of::<u32>() + 3 * size_of::<usize>() + size_of::<Progress>() + VALUE_TAIL
-        && size_of::<PreimageValueWalk>() <= CALL_PREIMAGE_VALUE_CURSOR_BYTES
-        && align_of::<PreimageValueWalk>() <= align_of::<CallPreimageValueCursor>(),
-    "a preimage value cursor fits BittensorMetalSubtensorCallPreimageValueCursor",
+        && size_of::<PreimageValueWalk>() <= cursor::VALUE_CURSOR_BYTES
+        && align_of::<PreimageValueWalk>() <= align_of::<ValueCursor>(),
+    "a preimage value cursor fits BtValueCursor",
 );
 
 /// A type path walk over a relation's containing call or preimage.
@@ -213,9 +175,10 @@ struct PreimageTypePathWalk {
 
 const _: () = assert!(
     size_of::<PreimageTypePathWalk>() == size_of::<usize>() + 4 * size_of::<u32>()
-        && size_of::<PreimageTypePathWalk>() <= CALL_PREIMAGE_TYPE_PATH_CURSOR_BYTES
-        && align_of::<PreimageTypePathWalk>() <= align_of::<CallPreimageTypePathCursor>(),
-    "a preimage type path walk fits BittensorMetalSubtensorCallPreimageTypePathCursor",
+        && size_of::<PreimageTypePathWalk>() <= cursor::TYPE_PATH_CURSOR_BYTES
+        && align_of::<PreimageTypePathWalk>() <= align_of::<TypePathCursor>()
+        && offset_of!(PreimageTypePathWalk, tag) == TypePathWalk::TAG_OFFSET,
+    "a preimage type path walk fits BtTypePathCursor and shares tag offset with TypePathWalk",
 );
 
 /// A relation a call has admitted with its signing transaction.
@@ -248,7 +211,7 @@ impl PreimageValueWalk {
     ///
     /// `out` is aligned, writable and separated from every other buffer of the call.
     unsafe fn write_start(
-        output: NonNull<CallPreimageValueCursor>,
+        output: NonNull<ValueCursor>,
         relation: &RelationReference,
         source: u32,
         call: &[u8],
@@ -258,9 +221,9 @@ impl PreimageValueWalk {
         unsafe { output.write_bytes(0, 1) };
         let mut walk_ptr = output.cast::<Self>();
         // SAFETY: every byte of `out` is initialized to zero, which is valid for every field,
-        // and the walk fits `CallPreimageValueCursor` at its alignment (asserted).
+        // and the walk fits `ValueCursor` at its alignment (asserted).
         let walk = unsafe { walk_ptr.as_mut() };
-        walk.tag = VALUE_TAG;
+        walk.tag = cursor::CALL_PREIMAGE_VALUE_TAG;
         walk.transaction = relation.transaction;
         walk.index = relation.index;
         walk.source = source;
@@ -293,7 +256,7 @@ impl PreimageValueWalk {
 /// wrote, whose buffers are unchanged; `out_cursor`, when not null and aligned, is valid for a
 /// write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_call_preimage_cursor_init(
+pub unsafe extern "C" fn bt_subtensor_signing_transaction_call_preimage_cursor_init(
     transaction: Option<NonNull<SigningTransaction>>,
     out_cursor: Option<NonNull<CallPreimageCursor>>,
 ) -> Status {
@@ -310,7 +273,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_signing_transaction_call_prei
 /// transaction is unchanged; `out_relation`, when not null and aligned, and `out_has_value`, when
 /// not null, are valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_call_preimage_cursor_next(
+pub unsafe extern "C" fn bt_subtensor_call_preimage_cursor_next(
     cursor: Option<NonNull<CallPreimageCursor>>,
     out_relation: Option<NonNull<CallPreimageRelation>>,
     out_has_value: Option<NonNull<u8>>,
@@ -327,7 +290,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_call_preimage_cursor_next(
 /// `relation`, when not null and aligned, is a relation the cursor wrote, whose signing
 /// transaction is unchanged; `out_view`, when not null and aligned, is valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_call_preimage_relation_view(
+pub unsafe extern "C" fn bt_subtensor_call_preimage_relation_view(
     relation: Option<NonNull<CallPreimageRelation>>,
     out_view: Option<NonNull<CallPreimageView>>,
 ) -> Status {
@@ -339,12 +302,12 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_call_preimage_relation_view(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_call_preimage_relation_view`]; `out_cursor`, when not null
-/// and aligned, is valid for a write.
+/// As [`bt_subtensor_call_preimage_relation_view`]; `out_cursor`, when not null and aligned, is
+/// valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_call_preimage_relation_containing_call_value_cursor_init(
+pub unsafe extern "C" fn bt_subtensor_call_preimage_relation_containing_call_value_cursor_init(
     relation: Option<NonNull<CallPreimageRelation>>,
-    out_cursor: Option<NonNull<CallPreimageValueCursor>>,
+    out_cursor: Option<NonNull<ValueCursor>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
     Status::from_result(unsafe { value::cursor_init(relation, out_cursor, CONTAINING_CALL) })
@@ -355,11 +318,11 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_call_preimage_relation_contai
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_call_preimage_relation_containing_call_value_cursor_init`].
+/// As [`bt_subtensor_call_preimage_relation_containing_call_value_cursor_init`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_call_preimage_relation_preimage_call_value_cursor_init(
+pub unsafe extern "C" fn bt_subtensor_call_preimage_relation_preimage_call_value_cursor_init(
     relation: Option<NonNull<CallPreimageRelation>>,
-    out_cursor: Option<NonNull<CallPreimageValueCursor>>,
+    out_cursor: Option<NonNull<ValueCursor>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
     Status::from_result(unsafe { value::cursor_init(relation, out_cursor, PREIMAGE_CALL) })
@@ -370,13 +333,13 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_call_preimage_relation_preima
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_call_preimage_relation_view`]; `out_cursor`, when not null
-/// and aligned, is valid for a write.
+/// As [`bt_subtensor_call_preimage_relation_view`]; `out_cursor`, when not null and aligned, is
+/// valid for a write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_call_preimage_relation_containing_call_type_path_cursor_type_init(
+pub unsafe extern "C" fn bt_subtensor_call_preimage_relation_containing_call_type_path_cursor_type_init(
     relation: Option<NonNull<CallPreimageRelation>>,
     type_id: u32,
-    out_cursor: Option<NonNull<CallPreimageTypePathCursor>>,
+    out_cursor: Option<NonNull<TypePathCursor>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
     Status::from_result(unsafe { type_path_init(relation, type_id, out_cursor, CONTAINING_CALL) })
@@ -387,90 +350,54 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_call_preimage_relation_contai
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_call_preimage_relation_containing_call_type_path_cursor_type_init`].
+/// As [`bt_subtensor_call_preimage_relation_containing_call_type_path_cursor_type_init`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_call_preimage_relation_preimage_call_type_path_cursor_type_init(
+pub unsafe extern "C" fn bt_subtensor_call_preimage_relation_preimage_call_type_path_cursor_type_init(
     relation: Option<NonNull<CallPreimageRelation>>,
     type_id: u32,
-    out_cursor: Option<NonNull<CallPreimageTypePathCursor>>,
+    out_cursor: Option<NonNull<TypePathCursor>>,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
     Status::from_result(unsafe { type_path_init(relation, type_id, out_cursor, PREIMAGE_CALL) })
 }
 
-/// Writes the next node of `cursor` to `out_node`, and whether there was one to
-/// `out_has_value`.
+/// Admits a call-preimage [`ValueCursor`] and executes `action`.
 ///
 /// # Safety
 ///
-/// `cursor`, when not null and aligned, is a cursor an init export wrote, whose signing
-/// transaction is unchanged; the out-parameters, when not null, are valid for a write.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_call_preimage_value_cursor_next(
-    cursor: Option<NonNull<CallPreimageValueCursor>>,
-    out_node: Option<NonNull<CursorNode>>,
-    out_has_value: Option<NonNull<u8>>,
-) -> Status {
+/// `carrier` is aligned for [`ValueCursor`] and readable; `writable` lists every writable buffer.
+// reason: stack-frame barrier keeping call-preimage step frame isolated from sibling cursor owners on Cortex-M33.
+#[inline(never)]
+pub(crate) unsafe fn step_preimage(
+    carrier: NonNull<ValueCursor>,
+    writable: &[Extent],
+    action: StepAction,
+) -> Result<bool, Status> {
     // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe { value::next(cursor, out_node, out_has_value) })
+    unsafe { value::step_preimage(carrier, writable, action) }
 }
 
-/// Writes up to `scratch_nodes.len` next nodes of `cursor` to `scratch_nodes`, how many to
-/// `out_written`, and whether the call is complete to `out_done`.
+/// Admits a call-preimage [`ValueCursor`] and advances a batch into `nodes`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_call_preimage_value_cursor_next`]; `scratch_nodes`, when not
-/// empty, describes writable nodes.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_call_preimage_value_cursor_next_many(
-    cursor: Option<NonNull<CallPreimageValueCursor>>,
-    scratch_nodes: CursorNodeMutSlice,
-    out_written: Option<NonNull<usize>>,
-    out_done: Option<NonNull<u8>>,
-) -> Status {
+/// As [`step_preimage`].
+// reason: stack-frame barrier keeping call-preimage batch frame isolated from sibling cursor owners on Cortex-M33.
+#[inline(never)]
+pub(crate) unsafe fn step_preimage_many(
+    carrier: NonNull<ValueCursor>,
+    writable: &[Extent],
+    nodes: MutSlice,
+) -> Result<(usize, bool), Status> {
     // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe { value::next_many(cursor, scratch_nodes, out_written, out_done) })
-}
-
-/// Skips the children of the last node of `cursor`, and writes whether it had any to
-/// `out_skipped`.
-///
-/// # Safety
-///
-/// As [`bittensor_metal_subtensor_call_preimage_value_cursor_next`].
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_call_preimage_value_cursor_skip(
-    cursor: Option<NonNull<CallPreimageValueCursor>>,
-    out_skipped: Option<NonNull<u8>>,
-) -> Status {
-    // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe { value::skip(cursor, out_skipped) })
-}
-
-/// Writes the next segment of `cursor` to `out_segment`, and whether there was one to
-/// `out_has_value`.
-///
-/// # Safety
-///
-/// `cursor`, when not null and aligned, is a cursor a type path init export wrote, whose signing
-/// transaction is unchanged; `out_segment`, when not null and aligned, and `out_has_value`, when
-/// not null, are valid for a write.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_call_preimage_type_path_cursor_next(
-    cursor: Option<NonNull<CallPreimageTypePathCursor>>,
-    out_segment: Option<NonNull<Slice>>,
-    out_has_value: Option<NonNull<u8>>,
-) -> Status {
-    // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe { type_path_next(cursor, out_segment, out_has_value) })
+    unsafe { value::step_preimage_many(carrier, writable, nodes) }
 }
 
 /// Starts a relation cursor.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_signing_transaction_call_preimage_cursor_init`].
+/// As [`bt_subtensor_signing_transaction_call_preimage_cursor_init`].
 unsafe fn cursor_init(
     transaction: Option<NonNull<SigningTransaction>>,
     out_cursor: Option<NonNull<CallPreimageCursor>>,
@@ -491,7 +418,7 @@ unsafe fn cursor_init(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_call_preimage_cursor_next`].
+/// As [`bt_subtensor_call_preimage_cursor_next`].
 unsafe fn cursor_next(
     cursor: Option<NonNull<CallPreimageCursor>>,
     out_relation: Option<NonNull<CallPreimageRelation>>,
@@ -545,7 +472,7 @@ unsafe fn cursor_next(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_call_preimage_relation_view`].
+/// As [`bt_subtensor_call_preimage_relation_view`].
 unsafe fn relation_view(
     relation: Option<NonNull<CallPreimageRelation>>,
     out_view: Option<NonNull<CallPreimageView>>,
@@ -587,11 +514,11 @@ unsafe fn relation_view(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_call_preimage_relation_containing_call_type_path_cursor_type_init`].
+/// As [`bt_subtensor_call_preimage_relation_containing_call_type_path_cursor_type_init`].
 unsafe fn type_path_init(
     relation: Option<NonNull<CallPreimageRelation>>,
     type_id: u32,
-    out_cursor: Option<NonNull<CallPreimageTypePathCursor>>,
+    out_cursor: Option<NonNull<TypePathCursor>>,
     source: u32,
 ) -> Result<(), Status> {
     let carrier = slice::aligned(relation).map_err(Status::pointer)?;
@@ -621,7 +548,7 @@ unsafe fn type_path_init(
     let _: usize = transaction.expose_provenance();
     let walk = PreimageTypePathWalk {
         transaction,
-        tag: TYPE_PATH_TAG,
+        tag: cursor::CALL_PREIMAGE_TYPE_PATH_TAG,
         type_id,
         index: 0,
         relation_and_source: word,
@@ -631,8 +558,8 @@ unsafe fn type_path_init(
     unsafe {
         output.write_bytes(0, 1);
     }
-    // SAFETY: `CallPreimageTypePathCursor` holds `PreimageTypePathWalk` at alignment 8 and `out`
-    // is aligned and writable.
+    // SAFETY: `TypePathCursor` holds `PreimageTypePathWalk` at alignment 8 and `out` is aligned
+    // and writable.
     unsafe {
         output.cast::<PreimageTypePathWalk>().write(walk);
     }
@@ -649,13 +576,15 @@ fn relation_word(index: usize, source: u32) -> Result<u32, Status> {
     Ok(index | (source << SOURCE_SHIFT))
 }
 
-/// Steps a type path cursor.
+/// Steps a call-preimage type path cursor.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_call_preimage_type_path_cursor_next`].
-unsafe fn type_path_next(
-    cursor: Option<NonNull<CallPreimageTypePathCursor>>,
+/// As [`crate::metadata::path::bt_type_path_cursor_next`].
+// reason: stack-frame barrier keeping call-preimage type-path frame isolated from sibling cursor owners on Cortex-M33.
+#[inline(never)]
+pub(crate) unsafe fn type_path_next(
+    cursor: Option<NonNull<TypePathCursor>>,
     out_segment: Option<NonNull<Slice>>,
     out_has_value: Option<NonNull<u8>>,
 ) -> Result<(), Status> {
@@ -665,7 +594,7 @@ unsafe fn type_path_next(
     let state = unsafe { carrier.cast::<PreimageTypePathWalk>().read() };
     let segment_out = slice::aligned(out_segment).map_err(Status::pointer)?;
     let has_value = admission::admitted(out_has_value)?;
-    if state.tag != TYPE_PATH_TAG {
+    if state.tag != cursor::CALL_PREIMAGE_TYPE_PATH_TAG {
         return Err(Status::InvalidArgument);
     }
     let writable =

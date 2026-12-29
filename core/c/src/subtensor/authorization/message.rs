@@ -5,7 +5,9 @@
 
 use core::ptr::NonNull;
 
-use subtensor::authorization::message::{self, EnvelopeRef, MessageSignError, MessageVerifyError};
+use bittensor_subtensor::authorization::message::{
+    self, EnvelopeRef, MessageSignError, MessageVerifyError,
+};
 
 use crate::admission;
 use crate::crypto::account_ids::AccountId32;
@@ -15,6 +17,28 @@ use crate::slice::{Scratch, Slice};
 use crate::status::Status;
 use crate::subtensor::authorization::{self, HashedMessageEnvelope, SubtensorMasterSeed};
 
+/// Writes to `output_len` the scratch byte length required to sign or verify a `message_len`-byte
+/// `BTHMSG01` message.
+///
+/// # Safety
+///
+/// `output_len`, when not null, is valid for a write.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_hashed_message_scratch_len(
+    message_len: usize,
+    output_len: Option<NonNull<usize>>,
+) -> Status {
+    // SAFETY: the caller's guarantees pass on unchanged.
+    Status::from_result(unsafe { scratch_len(message_len, output_len) })
+}
+
+/// Returns the scratch alignment in bytes (`1`) required by `BTHMSG01` hashed-message exports.
+#[unsafe(no_mangle)]
+// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_subtensor_hashed_message_scratch_align() -> usize {
+    1
+}
+
 /// Signs `message` into a 138-byte `BTHMSG01` envelope using Hashed v1 `sr25519` generation 0.
 /// Refuses `generation == 0`.
 ///
@@ -23,7 +47,7 @@ use crate::subtensor::authorization::{self, HashedMessageEnvelope, SubtensorMast
 /// `master` and `entropy`, when not null, are readable; `message` lends readable bytes; `scratch`
 /// describes writable working memory; `output_envelope`, when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_message_sign_sr25519(
+pub unsafe extern "C" fn bt_subtensor_hashed_message_sign_sr25519(
     master: Option<NonNull<SubtensorMasterSeed>>,
     generation: u64,
     message_bytes: Slice,
@@ -42,9 +66,9 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_message_sign_sr25519(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_hashed_message_sign_sr25519`].
+/// As [`bt_subtensor_hashed_message_sign_sr25519`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_message_sign_ed25519(
+pub unsafe extern "C" fn bt_subtensor_hashed_message_sign_ed25519(
     master: Option<NonNull<SubtensorMasterSeed>>,
     generation: u64,
     message_bytes: Slice,
@@ -65,7 +89,7 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_message_sign_ed25519(
 /// `envelope` and `expected_account`, when not null, are readable; `message_bytes` lends readable
 /// bytes; `scratch` describes writable working memory.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_message_verify_sr25519(
+pub unsafe extern "C" fn bt_subtensor_hashed_message_verify_sr25519(
     envelope: Option<NonNull<HashedMessageEnvelope>>,
     expected_account: Option<NonNull<AccountId32>>,
     message_bytes: Slice,
@@ -82,9 +106,9 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_message_verify_sr25519
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_hashed_message_verify_sr25519`].
+/// As [`bt_subtensor_hashed_message_verify_sr25519`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_message_verify_ed25519(
+pub unsafe extern "C" fn bt_subtensor_hashed_message_verify_ed25519(
     envelope: Option<NonNull<HashedMessageEnvelope>>,
     expected_account: Option<NonNull<AccountId32>>,
     message_bytes: Slice,
@@ -94,6 +118,22 @@ pub unsafe extern "C" fn bittensor_metal_subtensor_hashed_message_verify_ed25519
     Status::from_result(unsafe {
         verify_ed25519(envelope, expected_account, message_bytes, scratch)
     })
+}
+
+/// [`bt_subtensor_hashed_message_scratch_len`] with `?`.
+///
+/// # Safety
+///
+/// As [`bt_subtensor_hashed_message_scratch_len`].
+unsafe fn scratch_len(
+    message_len: usize,
+    output_len: Option<NonNull<usize>>,
+) -> Result<(), Status> {
+    let output = admission::admitted(output_len)?;
+    let required = message::payload_len(message_len).ok_or(Status::InvalidArgument)?;
+    // SAFETY: `output` is admitted and the caller guarantees the write.
+    unsafe { admission::put(output, required) };
+    Ok(())
 }
 
 /// Maps `BTHMSG01` signing errors to C API statuses.
@@ -137,11 +177,11 @@ unsafe fn prepare_scratch<'call>(
     unsafe { admission::output_zeroed(scratch.bytes(), required, separated) }
 }
 
-/// [`bittensor_metal_subtensor_hashed_message_sign_sr25519`] with `?`.
+/// [`bt_subtensor_hashed_message_sign_sr25519`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_hashed_message_sign_sr25519`].
+/// As [`bt_subtensor_hashed_message_sign_sr25519`].
 unsafe fn sign_sr25519(
     master: Option<NonNull<SubtensorMasterSeed>>,
     generation: u64,
@@ -173,11 +213,11 @@ unsafe fn sign_sr25519(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_hashed_message_sign_ed25519`] with `?`.
+/// [`bt_subtensor_hashed_message_sign_ed25519`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_hashed_message_sign_ed25519`].
+/// As [`bt_subtensor_hashed_message_sign_ed25519`].
 unsafe fn sign_ed25519(
     master: Option<NonNull<SubtensorMasterSeed>>,
     generation: u64,
@@ -205,11 +245,11 @@ unsafe fn sign_ed25519(
     Ok(())
 }
 
-/// [`bittensor_metal_subtensor_hashed_message_verify_sr25519`] with `?`.
+/// [`bt_subtensor_hashed_message_verify_sr25519`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_hashed_message_verify_sr25519`].
+/// As [`bt_subtensor_hashed_message_verify_sr25519`].
 unsafe fn verify_sr25519(
     envelope: Option<NonNull<HashedMessageEnvelope>>,
     expected_account: Option<NonNull<AccountId32>>,
@@ -234,11 +274,11 @@ unsafe fn verify_sr25519(
     message::verify_sr25519(&parsed, account, message, working).map_err(verify_status)
 }
 
-/// [`bittensor_metal_subtensor_hashed_message_verify_ed25519`] with `?`.
+/// [`bt_subtensor_hashed_message_verify_ed25519`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_subtensor_hashed_message_verify_ed25519`].
+/// As [`bt_subtensor_hashed_message_verify_ed25519`].
 unsafe fn verify_ed25519(
     envelope: Option<NonNull<HashedMessageEnvelope>>,
     expected_account: Option<NonNull<AccountId32>>,

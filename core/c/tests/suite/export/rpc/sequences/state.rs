@@ -1,17 +1,17 @@
-//! The null and overlap cases of the exports in `c::rpc::sequences::state`.
+//! The null and overlap cases of the exports in `bittensor_c::rpc::sequences::state`.
 
-use c::rpc::sequences;
-use c::status::Status;
+use bittensor_c::rpc::sequences;
+use bittensor_c::status::Status;
 
 use crate::support::{self, Case};
 
 #[test]
 fn rpc_state_get_keys_paged_result_decode_cases() {
-    // SAFETY: `sequences::bittensor_metal_rpc_state_get_keys_paged_result_decode` touches caller memory only through its arguments.
+    // SAFETY: `sequences::bt_rpc_state_get_keys_paged_result_decode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _) -> _>(
             "rpc_state_get_keys_paged_result_decode",
-            sequences::bittensor_metal_rpc_state_get_keys_paged_result_decode,
+            sequences::bt_rpc_state_get_keys_paged_result_decode,
             &[1, 2, 3],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -34,11 +34,11 @@ fn rpc_state_get_keys_paged_result_decode_cases() {
 
 #[test]
 fn rpc_state_get_read_proof_result_decode_cases() {
-    // SAFETY: `sequences::bittensor_metal_rpc_state_get_read_proof_result_decode` touches caller memory only through its arguments.
+    // SAFETY: `sequences::bt_rpc_state_get_read_proof_result_decode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _) -> _>(
             "rpc_state_get_read_proof_result_decode",
-            sequences::bittensor_metal_rpc_state_get_read_proof_result_decode,
+            sequences::bt_rpc_state_get_read_proof_result_decode,
             &[1, 2, 3],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -61,11 +61,11 @@ fn rpc_state_get_read_proof_result_decode_cases() {
 
 #[test]
 fn rpc_state_query_storage_at_result_decode_cases() {
-    // SAFETY: `sequences::bittensor_metal_rpc_state_query_storage_at_result_decode` touches caller memory only through its arguments.
+    // SAFETY: `sequences::bt_rpc_state_query_storage_at_result_decode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _, _, _) -> _>(
             "rpc_state_query_storage_at_result_decode",
-            sequences::bittensor_metal_rpc_state_query_storage_at_result_decode,
+            sequences::bt_rpc_state_query_storage_at_result_decode,
             &[1, 2, 3, 4],
             &[
                 (Case::Null(0), Status::InvalidArgument),

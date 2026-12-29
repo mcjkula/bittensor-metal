@@ -1,18 +1,18 @@
-//! The null and overlap cases of the exports in `c::runtime::construction::signing`.
+//! The null and overlap cases of the exports in `bittensor_c::runtime::construction::signing`.
 
-use c::runtime::construction;
-use c::status::Status;
+use bittensor_c::runtime::construction;
+use bittensor_c::status::Status;
 
 use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation, fixture};
 
 #[test]
 fn runtime_signing_message_encode_cases() {
-    // SAFETY: `construction::bittensor_metal_runtime_signing_message_encode` touches caller memory only through its arguments.
+    // SAFETY: `construction::bt_runtime_signing_message_encode` touches caller memory only through its arguments.
     unsafe {
         support::assert_export_untouched::<unsafe extern "C" fn(_, _, _) -> _>(
             "runtime_signing_message_encode",
-            construction::bittensor_metal_runtime_signing_message_encode,
+            construction::bt_runtime_signing_message_encode,
             &[1, 2],
             &[
                 (Case::Null(0), Status::InvalidArgument),
@@ -27,7 +27,7 @@ fn runtime_signing_message_encode_cases() {
     }
 }
 
-/// Calls `bittensor_metal_runtime_signing_payload_encode` in `case` on a valid frame: the pinned
+/// Calls `bt_runtime_signing_payload_encode` in `case` on a valid frame: the pinned
 /// metadata and the transaction of the proof vector.
 fn valid_runtime_signing_payload_encode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -41,7 +41,7 @@ fn valid_runtime_signing_payload_encode(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            construction::bittensor_metal_runtime_signing_payload_encode(
+            construction::bt_runtime_signing_payload_encode(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),
@@ -84,7 +84,7 @@ fn valid_runtime_signing_payload_encode_cases() {
     );
 }
 
-/// Calls `bittensor_metal_runtime_transaction_signing_message_encode` in `case` on a valid frame:
+/// Calls `bt_runtime_transaction_signing_message_encode` in `case` on a valid frame:
 /// the pinned metadata and the transaction of the proof vector.
 fn valid_runtime_transaction_signing_message_encode(case: Case) -> Observation {
     let mut frame = Frame::EMPTY;
@@ -98,7 +98,7 @@ fn valid_runtime_transaction_signing_message_encode(case: Case) -> Observation {
         // SAFETY: each argument is null or addresses a region of the frame that holds what its
         // parameter describes.
         unsafe {
-            construction::bittensor_metal_runtime_transaction_signing_message_encode(
+            construction::bt_runtime_transaction_signing_message_encode(
                 arguments.get(0),
                 arguments.get(1),
                 arguments.get(2),

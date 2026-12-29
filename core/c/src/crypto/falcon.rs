@@ -6,7 +6,7 @@
 use core::fmt;
 use core::ptr::NonNull;
 
-use crypto::falcon::{
+use bittensor_crypto::falcon::{
     self, KeygenError, KeygenScratch512, KeygenScratch1024, SecretKey512, SecretKey1024,
     SecretKeyError, SignError, SignScratch512, SignScratch1024, VerifyError, VerifyScratch512,
     VerifyScratch1024,
@@ -53,7 +53,7 @@ pub const VERIFY_1024_SCRATCH_BYTES: usize = size_of::<VerifyScratch1024>();
 /// Alignment of scratch for Falcon-1024 verification (`2`).
 pub const VERIFY_1024_SCRATCH_ALIGNMENT: usize = align_of::<VerifyScratch1024>();
 
-/// A secret 32-byte Falcon key-generation seed (`BittensorMetalFalconSeed`).
+/// A secret 32-byte Falcon key-generation seed (`BtFalconSeed`).
 #[repr(C)]
 pub struct FalconSeed {
     /// The secret seed bytes.
@@ -66,7 +66,7 @@ impl fmt::Debug for FalconSeed {
     }
 }
 
-/// An encoded 897-byte Falcon-512 public key (`BittensorMetalFalcon512PublicKey`).
+/// An encoded 897-byte Falcon-512 public key (`BtFalcon512PublicKey`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct Falcon512PublicKey {
@@ -74,7 +74,7 @@ pub struct Falcon512PublicKey {
     pub bytes: [u8; falcon::PUBLIC_KEY_BYTES_512],
 }
 
-/// A secret 1,281-byte Falcon-512 secret key (`BittensorMetalFalcon512SecretKey`).
+/// A secret 1,281-byte Falcon-512 secret key (`BtFalcon512SecretKey`).
 #[repr(C)]
 pub struct Falcon512SecretKey {
     /// Wire encoding `0x59 || trim6(f) || trim6(g) || trim8(F)`.
@@ -87,7 +87,7 @@ impl fmt::Debug for Falcon512SecretKey {
     }
 }
 
-/// An encoded 666-byte padded Falcon-512 signature (`BittensorMetalFalcon512Signature`).
+/// An encoded 666-byte padded Falcon-512 signature (`BtFalcon512Signature`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct Falcon512Signature {
@@ -95,7 +95,7 @@ pub struct Falcon512Signature {
     pub bytes: [u8; falcon::SIGNATURE_BYTES_512],
 }
 
-/// An encoded 1,793-byte Falcon-1024 public key (`BittensorMetalFalcon1024PublicKey`).
+/// An encoded 1,793-byte Falcon-1024 public key (`BtFalcon1024PublicKey`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct Falcon1024PublicKey {
@@ -103,7 +103,7 @@ pub struct Falcon1024PublicKey {
     pub bytes: [u8; falcon::PUBLIC_KEY_BYTES_1024],
 }
 
-/// A secret 2,305-byte Falcon-1024 secret key (`BittensorMetalFalcon1024SecretKey`).
+/// A secret 2,305-byte Falcon-1024 secret key (`BtFalcon1024SecretKey`).
 #[repr(C)]
 pub struct Falcon1024SecretKey {
     /// Wire encoding `0x5A || trim5(f) || trim5(g) || trim8(F)`.
@@ -116,7 +116,7 @@ impl fmt::Debug for Falcon1024SecretKey {
     }
 }
 
-/// An encoded 1,280-byte padded Falcon-1024 signature (`BittensorMetalFalcon1024Signature`).
+/// An encoded 1,280-byte padded Falcon-1024 signature (`BtFalcon1024Signature`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct Falcon1024Signature {
@@ -146,85 +146,85 @@ const _: () = assert!(
 
 /// Returns the Falcon-512 key-generation scratch size in bytes (`26,624`).
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_crypto_falcon512_keygen_scratch_len() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_crypto_falcon512_keygen_scratch_len() -> usize {
     KEYGEN_512_SCRATCH_BYTES
 }
 
 /// Returns the Falcon-512 key-generation scratch alignment in bytes (`8`).
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_crypto_falcon512_keygen_scratch_align() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_crypto_falcon512_keygen_scratch_align() -> usize {
     KEYGEN_512_SCRATCH_ALIGNMENT
 }
 
 /// Returns the Falcon-512 signing and public-key scratch size in bytes (`40,960`).
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_crypto_falcon512_sign_scratch_len() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_crypto_falcon512_sign_scratch_len() -> usize {
     SIGN_512_SCRATCH_BYTES
 }
 
 /// Returns the Falcon-512 signing and public-key scratch alignment in bytes (`8`).
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_crypto_falcon512_sign_scratch_align() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_crypto_falcon512_sign_scratch_align() -> usize {
     SIGN_512_SCRATCH_ALIGNMENT
 }
 
 /// Returns the Falcon-512 verification scratch size in bytes (`2,048`).
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_crypto_falcon512_verify_scratch_len() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_crypto_falcon512_verify_scratch_len() -> usize {
     VERIFY_512_SCRATCH_BYTES
 }
 
 /// Returns the Falcon-512 verification scratch alignment in bytes (`2`).
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_crypto_falcon512_verify_scratch_align() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_crypto_falcon512_verify_scratch_align() -> usize {
     VERIFY_512_SCRATCH_ALIGNMENT
 }
 
 /// Returns the Falcon-1024 key-generation scratch size in bytes (`53,248`).
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_crypto_falcon1024_keygen_scratch_len() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_crypto_falcon1024_keygen_scratch_len() -> usize {
     KEYGEN_1024_SCRATCH_BYTES
 }
 
 /// Returns the Falcon-1024 key-generation scratch alignment in bytes (`8`).
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_crypto_falcon1024_keygen_scratch_align() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_crypto_falcon1024_keygen_scratch_align() -> usize {
     KEYGEN_1024_SCRATCH_ALIGNMENT
 }
 
 /// Returns the Falcon-1024 signing and public-key scratch size in bytes (`81,920`).
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_crypto_falcon1024_sign_scratch_len() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_crypto_falcon1024_sign_scratch_len() -> usize {
     SIGN_1024_SCRATCH_BYTES
 }
 
 /// Returns the Falcon-1024 signing and public-key scratch alignment in bytes (`8`).
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_crypto_falcon1024_sign_scratch_align() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_crypto_falcon1024_sign_scratch_align() -> usize {
     SIGN_1024_SCRATCH_ALIGNMENT
 }
 
 /// Returns the Falcon-1024 verification scratch size in bytes (`4,096`).
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_crypto_falcon1024_verify_scratch_len() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-size getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_crypto_falcon1024_verify_scratch_len() -> usize {
     VERIFY_1024_SCRATCH_BYTES
 }
 
 /// Returns the Falcon-1024 verification scratch alignment in bytes (`2`).
 #[unsafe(no_mangle)]
-// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor_metal.h returns usize
-pub const extern "C" fn bittensor_metal_crypto_falcon1024_verify_scratch_align() -> usize {
+// plainstyle-allow(export-shape): C ABI constant-alignment getter declared in include/bittensor.h returns usize
+pub const extern "C" fn bt_crypto_falcon1024_verify_scratch_align() -> usize {
     VERIFY_1024_SCRATCH_ALIGNMENT
 }
 
@@ -235,7 +235,7 @@ pub const extern "C" fn bittensor_metal_crypto_falcon1024_verify_scratch_align()
 /// `seed`, when not null, is readable; `scratch` describes writable working memory;
 /// `output_public_key` and `output_secret_key`, when not null, are writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_falcon512_keygen(
+pub unsafe extern "C" fn bt_crypto_falcon512_keygen(
     seed: Option<NonNull<FalconSeed>>,
     scratch: Scratch,
     output_public_key: Option<NonNull<Falcon512PublicKey>>,
@@ -252,7 +252,7 @@ pub unsafe extern "C" fn bittensor_metal_crypto_falcon512_keygen(
 /// `secret_key`, when not null, is readable; `scratch` describes writable working memory;
 /// `output_public_key`, when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_falcon512_public_key(
+pub unsafe extern "C" fn bt_crypto_falcon512_public_key(
     secret_key: Option<NonNull<Falcon512SecretKey>>,
     scratch: Scratch,
     output_public_key: Option<NonNull<Falcon512PublicKey>>,
@@ -268,7 +268,7 @@ pub unsafe extern "C" fn bittensor_metal_crypto_falcon512_public_key(
 /// `secret_key`, when not null, is readable; `message` and `entropy` lend readable bytes;
 /// `scratch` describes writable working memory; `output_signature`, when not null, is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_falcon512_sign(
+pub unsafe extern "C" fn bt_crypto_falcon512_sign(
     secret_key: Option<NonNull<Falcon512SecretKey>>,
     message: Slice,
     entropy: Slice,
@@ -285,26 +285,26 @@ pub unsafe extern "C" fn bittensor_metal_crypto_falcon512_sign(
 ///
 /// # Safety
 ///
-/// `public_key` and `signature`, when not null, are readable; `message` lends readable bytes;
+/// `signature` and `public_key`, when not null, are readable; `message` lends readable bytes;
 /// `scratch` describes writable working memory.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_falcon512_verify(
+pub unsafe extern "C" fn bt_crypto_falcon512_verify(
+    signature: Option<NonNull<Falcon512Signature>>,
     public_key: Option<NonNull<Falcon512PublicKey>>,
     message: Slice,
-    signature: Option<NonNull<Falcon512Signature>>,
     scratch: Scratch,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe { verify_512(public_key, message, signature, scratch) })
+    Status::from_result(unsafe { verify_512(signature, public_key, message, scratch) })
 }
 
 /// Derives a deterministic Falcon-1024 key pair from `*seed`, using `scratch`, which is wiped.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_falcon512_keygen`].
+/// As [`bt_crypto_falcon512_keygen`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_falcon1024_keygen(
+pub unsafe extern "C" fn bt_crypto_falcon1024_keygen(
     seed: Option<NonNull<FalconSeed>>,
     scratch: Scratch,
     output_public_key: Option<NonNull<Falcon1024PublicKey>>,
@@ -318,9 +318,9 @@ pub unsafe extern "C" fn bittensor_metal_crypto_falcon1024_keygen(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_falcon512_public_key`].
+/// As [`bt_crypto_falcon512_public_key`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_falcon1024_public_key(
+pub unsafe extern "C" fn bt_crypto_falcon1024_public_key(
     secret_key: Option<NonNull<Falcon1024SecretKey>>,
     scratch: Scratch,
     output_public_key: Option<NonNull<Falcon1024PublicKey>>,
@@ -333,9 +333,9 @@ pub unsafe extern "C" fn bittensor_metal_crypto_falcon1024_public_key(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_falcon512_sign`].
+/// As [`bt_crypto_falcon512_sign`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_falcon1024_sign(
+pub unsafe extern "C" fn bt_crypto_falcon1024_sign(
     secret_key: Option<NonNull<Falcon1024SecretKey>>,
     message: Slice,
     entropy: Slice,
@@ -352,16 +352,16 @@ pub unsafe extern "C" fn bittensor_metal_crypto_falcon1024_sign(
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_falcon512_verify`].
+/// As [`bt_crypto_falcon512_verify`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_crypto_falcon1024_verify(
+pub unsafe extern "C" fn bt_crypto_falcon1024_verify(
+    signature: Option<NonNull<Falcon1024Signature>>,
     public_key: Option<NonNull<Falcon1024PublicKey>>,
     message: Slice,
-    signature: Option<NonNull<Falcon1024Signature>>,
     scratch: Scratch,
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
-    Status::from_result(unsafe { verify_1024(public_key, message, signature, scratch) })
+    Status::from_result(unsafe { verify_1024(signature, public_key, message, scratch) })
 }
 
 /// Admits a Falcon-512 signing scratch buffer.
@@ -435,11 +435,11 @@ const fn sign_status(failure: SignError) -> Status {
     }
 }
 
-/// [`bittensor_metal_crypto_falcon512_keygen`] with `?`.
+/// [`bt_crypto_falcon512_keygen`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_falcon512_keygen`].
+/// As [`bt_crypto_falcon512_keygen`].
 unsafe fn keygen_512(
     seed: Option<NonNull<FalconSeed>>,
     scratch: Scratch,
@@ -478,11 +478,11 @@ unsafe fn keygen_512(
     Ok(())
 }
 
-/// [`bittensor_metal_crypto_falcon512_public_key`] with `?`.
+/// [`bt_crypto_falcon512_public_key`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_falcon512_public_key`].
+/// As [`bt_crypto_falcon512_public_key`].
 unsafe fn public_key_512(
     secret_key: Option<NonNull<Falcon512SecretKey>>,
     scratch: Scratch,
@@ -510,11 +510,11 @@ unsafe fn public_key_512(
     Ok(())
 }
 
-/// [`bittensor_metal_crypto_falcon512_sign`] with `?`.
+/// [`bt_crypto_falcon512_sign`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_falcon512_sign`].
+/// As [`bt_crypto_falcon512_sign`].
 unsafe fn sign_512(
     secret_key: Option<NonNull<Falcon512SecretKey>>,
     message: Slice,
@@ -548,25 +548,25 @@ unsafe fn sign_512(
     Ok(())
 }
 
-/// [`bittensor_metal_crypto_falcon512_verify`] with `?`.
+/// [`bt_crypto_falcon512_verify`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_falcon512_verify`].
+/// As [`bt_crypto_falcon512_verify`].
 unsafe fn verify_512(
+    signature: Option<NonNull<Falcon512Signature>>,
     public_key: Option<NonNull<Falcon512PublicKey>>,
     message: Slice,
-    signature: Option<NonNull<Falcon512Signature>>,
     scratch: Scratch,
 ) -> Result<(), Status> {
-    let public_key = admission::admitted(public_key)?;
     let signature = admission::admitted(signature)?;
+    let public_key = admission::admitted(public_key)?;
     let mut working = admit_verify_512_scratch(scratch)?;
     // SAFETY: the caller lends `message` readable for the call.
     let message_bytes = unsafe { admission::input(message) }?;
     let _: Separated = admission::separate(
         [scratch.extent()],
-        [Extent::pointee(Some(public_key)), message.extent(), Extent::pointee(Some(signature))],
+        [Extent::pointee(Some(signature)), Extent::pointee(Some(public_key)), message.extent()],
     )?;
     // SAFETY: `public_key` is admitted and separated from `scratch`; alignment is 1.
     let Falcon512PublicKey { bytes: pk } = unsafe { public_key.as_ref() };
@@ -580,11 +580,11 @@ unsafe fn verify_512(
     falcon::verify_512_original(pk, message_bytes, sig, working).map_err(verify_status)
 }
 
-/// [`bittensor_metal_crypto_falcon1024_keygen`] with `?`.
+/// [`bt_crypto_falcon1024_keygen`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_falcon1024_keygen`].
+/// As [`bt_crypto_falcon1024_keygen`].
 unsafe fn keygen_1024(
     seed: Option<NonNull<FalconSeed>>,
     scratch: Scratch,
@@ -623,11 +623,11 @@ unsafe fn keygen_1024(
     Ok(())
 }
 
-/// [`bittensor_metal_crypto_falcon1024_public_key`] with `?`.
+/// [`bt_crypto_falcon1024_public_key`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_falcon1024_public_key`].
+/// As [`bt_crypto_falcon1024_public_key`].
 unsafe fn public_key_1024(
     secret_key: Option<NonNull<Falcon1024SecretKey>>,
     scratch: Scratch,
@@ -655,11 +655,11 @@ unsafe fn public_key_1024(
     Ok(())
 }
 
-/// [`bittensor_metal_crypto_falcon1024_sign`] with `?`.
+/// [`bt_crypto_falcon1024_sign`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_falcon1024_sign`].
+/// As [`bt_crypto_falcon1024_sign`].
 unsafe fn sign_1024(
     secret_key: Option<NonNull<Falcon1024SecretKey>>,
     message: Slice,
@@ -693,25 +693,25 @@ unsafe fn sign_1024(
     Ok(())
 }
 
-/// [`bittensor_metal_crypto_falcon1024_verify`] with `?`.
+/// [`bt_crypto_falcon1024_verify`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_crypto_falcon1024_verify`].
+/// As [`bt_crypto_falcon1024_verify`].
 unsafe fn verify_1024(
+    signature: Option<NonNull<Falcon1024Signature>>,
     public_key: Option<NonNull<Falcon1024PublicKey>>,
     message: Slice,
-    signature: Option<NonNull<Falcon1024Signature>>,
     scratch: Scratch,
 ) -> Result<(), Status> {
-    let public_key = admission::admitted(public_key)?;
     let signature = admission::admitted(signature)?;
+    let public_key = admission::admitted(public_key)?;
     let mut working = admit_verify_1024_scratch(scratch)?;
     // SAFETY: the caller lends `message` readable for the call.
     let message_bytes = unsafe { admission::input(message) }?;
     let _: Separated = admission::separate(
         [scratch.extent()],
-        [Extent::pointee(Some(public_key)), message.extent(), Extent::pointee(Some(signature))],
+        [Extent::pointee(Some(signature)), Extent::pointee(Some(public_key)), message.extent()],
     )?;
     // SAFETY: `public_key` is admitted and separated from `scratch`; alignment is 1.
     let Falcon1024PublicKey { bytes: pk } = unsafe { public_key.as_ref() };
@@ -747,18 +747,18 @@ mod tests {
         assert_eq!(format!("{seed:?}"), "FalconSeed(<redacted>)");
         assert_eq!(format!("{sk512:?}"), "Falcon512SecretKey(<redacted>)");
         assert_eq!(format!("{sk1024:?}"), "Falcon1024SecretKey(<redacted>)");
-        assert_eq!(bittensor_metal_crypto_falcon512_keygen_scratch_len(), 26_624);
-        assert_eq!(bittensor_metal_crypto_falcon512_keygen_scratch_align(), 8);
-        assert_eq!(bittensor_metal_crypto_falcon512_sign_scratch_len(), 40_960);
-        assert_eq!(bittensor_metal_crypto_falcon512_sign_scratch_align(), 8);
-        assert_eq!(bittensor_metal_crypto_falcon512_verify_scratch_len(), 2_048);
-        assert_eq!(bittensor_metal_crypto_falcon512_verify_scratch_align(), 2);
-        assert_eq!(bittensor_metal_crypto_falcon1024_keygen_scratch_len(), 53_248);
-        assert_eq!(bittensor_metal_crypto_falcon1024_keygen_scratch_align(), 8);
-        assert_eq!(bittensor_metal_crypto_falcon1024_sign_scratch_len(), 81_920);
-        assert_eq!(bittensor_metal_crypto_falcon1024_sign_scratch_align(), 8);
-        assert_eq!(bittensor_metal_crypto_falcon1024_verify_scratch_len(), 4_096);
-        assert_eq!(bittensor_metal_crypto_falcon1024_verify_scratch_align(), 2);
+        assert_eq!(bt_crypto_falcon512_keygen_scratch_len(), 26_624);
+        assert_eq!(bt_crypto_falcon512_keygen_scratch_align(), 8);
+        assert_eq!(bt_crypto_falcon512_sign_scratch_len(), 40_960);
+        assert_eq!(bt_crypto_falcon512_sign_scratch_align(), 8);
+        assert_eq!(bt_crypto_falcon512_verify_scratch_len(), 2_048);
+        assert_eq!(bt_crypto_falcon512_verify_scratch_align(), 2);
+        assert_eq!(bt_crypto_falcon1024_keygen_scratch_len(), 53_248);
+        assert_eq!(bt_crypto_falcon1024_keygen_scratch_align(), 8);
+        assert_eq!(bt_crypto_falcon1024_sign_scratch_len(), 81_920);
+        assert_eq!(bt_crypto_falcon1024_sign_scratch_align(), 8);
+        assert_eq!(bt_crypto_falcon1024_verify_scratch_len(), 4_096);
+        assert_eq!(bt_crypto_falcon1024_verify_scratch_align(), 2);
     }
 
     #[test]
@@ -770,7 +770,7 @@ mod tests {
         let mut sk_uninit = Box::new(mem::MaybeUninit::<Falcon512SecretKey>::uninit());
         // SAFETY: uninitialized buffers are separated from `seed`.
         let kg_status = unsafe {
-            bittensor_metal_crypto_falcon512_keygen(
+            bt_crypto_falcon512_keygen(
                 Some(NonNull::from(&seed)),
                 Scratch { ptr: kg_scratch.as_mut_ptr().cast(), len: KEYGEN_512_SCRATCH_BYTES },
                 NonNull::new(pk_uninit.as_mut_ptr()),
@@ -787,7 +787,7 @@ mod tests {
         let mut derived_pk = Box::new(mem::MaybeUninit::<Falcon512PublicKey>::uninit());
         // SAFETY: buffers are distinct.
         let pk_status = unsafe {
-            bittensor_metal_crypto_falcon512_public_key(
+            bt_crypto_falcon512_public_key(
                 Some(NonNull::from(&*sk)),
                 Scratch { ptr: sign_scratch.as_mut_ptr().cast(), len: SIGN_512_SCRATCH_BYTES },
                 NonNull::new(derived_pk.as_mut_ptr()),
@@ -802,7 +802,7 @@ mod tests {
         let mut sig_uninit = Box::new(mem::MaybeUninit::<Falcon512Signature>::uninit());
         // SAFETY: buffers are distinct.
         let sign_status = unsafe {
-            bittensor_metal_crypto_falcon512_sign(
+            bt_crypto_falcon512_sign(
                 Some(NonNull::from(&*sk)),
                 lent(message),
                 lent(entropy),
@@ -817,10 +817,10 @@ mod tests {
         let mut ver_scratch = vec![mem::MaybeUninit::<u16>::uninit(); VERIFY_512_SCRATCH_BYTES / 2];
         // SAFETY: buffers are distinct.
         let ver_status = unsafe {
-            bittensor_metal_crypto_falcon512_verify(
+            bt_crypto_falcon512_verify(
+                Some(NonNull::from(&*sig)),
                 Some(NonNull::from(&*pk)),
                 lent(message),
-                Some(NonNull::from(&*sig)),
                 Scratch { ptr: ver_scratch.as_mut_ptr().cast(), len: VERIFY_512_SCRATCH_BYTES },
             )
         };
@@ -835,7 +835,7 @@ mod tests {
         let mut sk = Box::new(Falcon1024SecretKey { bytes: [0; falcon::SECRET_KEY_BYTES_1024] });
         // SAFETY: buffers are distinct.
         let kg_status = unsafe {
-            bittensor_metal_crypto_falcon1024_keygen(
+            bt_crypto_falcon1024_keygen(
                 Some(NonNull::from(&seed)),
                 Scratch { ptr: kg_scratch.as_mut_ptr().cast(), len: KEYGEN_1024_SCRATCH_BYTES },
                 Some(NonNull::from(&mut *pk)),
@@ -849,7 +849,7 @@ mod tests {
             Box::new(Falcon1024PublicKey { bytes: [0; falcon::PUBLIC_KEY_BYTES_1024] });
         // SAFETY: buffers are distinct.
         let pk_status = unsafe {
-            bittensor_metal_crypto_falcon1024_public_key(
+            bt_crypto_falcon1024_public_key(
                 Some(NonNull::from(&*sk)),
                 Scratch { ptr: sign_scratch.as_mut_ptr().cast(), len: SIGN_1024_SCRATCH_BYTES },
                 Some(NonNull::from(&mut *derived_pk)),
@@ -863,7 +863,7 @@ mod tests {
         let mut sig = Box::new(Falcon1024Signature { bytes: [0; falcon::SIGNATURE_BYTES_1024] });
         // SAFETY: buffers are distinct.
         let sign_status = unsafe {
-            bittensor_metal_crypto_falcon1024_sign(
+            bt_crypto_falcon1024_sign(
                 Some(NonNull::from(&*sk)),
                 lent(message),
                 lent(entropy),
@@ -876,10 +876,10 @@ mod tests {
         let mut ver_scratch = vec![0_u16; VERIFY_1024_SCRATCH_BYTES / 2];
         // SAFETY: buffers are distinct.
         let ver_status = unsafe {
-            bittensor_metal_crypto_falcon1024_verify(
+            bt_crypto_falcon1024_verify(
+                Some(NonNull::from(&*sig)),
                 Some(NonNull::from(&*pk)),
                 lent(message),
-                Some(NonNull::from(&*sig)),
                 Scratch { ptr: ver_scratch.as_mut_ptr().cast(), len: VERIFY_1024_SCRATCH_BYTES },
             )
         };
@@ -888,10 +888,10 @@ mod tests {
         // Wrong message fails norm check.
         // SAFETY: buffers are distinct.
         let wrong_status = unsafe {
-            bittensor_metal_crypto_falcon1024_verify(
+            bt_crypto_falcon1024_verify(
+                Some(NonNull::from(&*sig)),
                 Some(NonNull::from(&*pk)),
                 lent(b"wrong-message"),
-                Some(NonNull::from(&*sig)),
                 Scratch { ptr: ver_scratch.as_mut_ptr().cast(), len: VERIFY_1024_SCRATCH_BYTES },
             )
         };

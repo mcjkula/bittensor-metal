@@ -2,10 +2,10 @@
 
 use core::ptr::{self, NonNull};
 
-use c::crypto::account_ids::AccountId32;
-use c::crypto::ed25519::Ed25519Signature;
-use c::slice::{MutSlice, Scratch, Slice};
-use crypto::ed25519;
+use bittensor_c::crypto::account_ids::AccountId32;
+use bittensor_c::crypto::ed25519::Ed25519Signature;
+use bittensor_c::slice::{MutSlice, Scratch, Slice};
+use bittensor_crypto::ed25519;
 use vectors::table::Row;
 
 use crate::support::{self, Block};

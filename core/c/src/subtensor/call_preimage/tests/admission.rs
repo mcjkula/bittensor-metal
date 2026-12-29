@@ -5,6 +5,7 @@ mod batch;
 use core::fmt::Debug;
 use core::ptr::NonNull;
 
+use crate::metadata;
 use crate::metadata::tests::Carrier;
 use crate::status::Status;
 use crate::subtensor::call_preimage;
@@ -21,11 +22,11 @@ type Next<Cursor, Item> = unsafe extern "C" fn(
 pub(crate) fn check_cursors(signing: &Signing, relation: CallPreimageRelation) {
     let mut relations = tests::marker_cursor();
     assert_eq!(tests::cursor_init(signing, &mut relations), Status::Ok);
-    check(relations, call_preimage::bittensor_metal_subtensor_call_preimage_cursor_next);
+    check(relations, call_preimage::bt_subtensor_call_preimage_cursor_next);
 
     let (status, value) = tests::value_cursor(relation, tests::CONTAINING_CALL);
     assert_eq!(status, Status::Ok);
-    check(value, call_preimage::bittensor_metal_subtensor_call_preimage_value_cursor_next);
+    check(value, metadata::value::bt_value_cursor_next);
     batch::check_many(&value);
 
     let mut probe = value;
@@ -34,9 +35,10 @@ pub(crate) fn check_cursors(signing: &Signing, relation: CallPreimageRelation) {
     assert_eq!(tests::value_next(&mut probe, &mut root, &mut present), Status::Ok);
     assert_eq!(present, crate::runtime::TRUE);
     batch::check_skip(&probe);
-    let (path_status, path) = tests::path_cursor(relation, root.type_id, tests::CONTAINING_CALL);
+    let (path_status, path_cursor) =
+        tests::path_cursor(relation, root.type_id, tests::CONTAINING_CALL);
     assert_eq!(path_status, Status::Ok);
-    check(path, call_preimage::bittensor_metal_subtensor_call_preimage_type_path_cursor_next);
+    check(path_cursor, metadata::path::bt_type_path_cursor_next);
 }
 
 /// Checks each null argument, each pair of overlapping writable arguments, and a step.

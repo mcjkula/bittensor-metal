@@ -4,55 +4,55 @@
 
 use core::ptr::NonNull;
 
-use runtime::extrinsic::SigningScheme;
-use shield::transaction::{
+use bittensor_runtime::extrinsic::SigningScheme;
+use bittensor_shield::transaction::{
     self, AccountAuthority, AuthorizationMode, Bounds, BoundsError, BoundsInput, HashedAuthority,
     PostQuantumAuthority, SuccessorAuthority, SuccessorAuthorityError, TransactionAuthority,
     ValidatedSuccessor,
 };
-use subtensor::authorization::Profile;
-use subtensor::authorization::hashed::{self, HashedScheme};
-use subtensor::authorization::pq_descriptor::{self, PqProfile};
+use bittensor_subtensor::authorization::Profile;
+use bittensor_subtensor::authorization::hashed::{self, HashedScheme};
+use bittensor_subtensor::authorization::pq_descriptor::{self, PqProfile};
 
 use crate::crypto::account_ids::AccountId32;
 use crate::range::{Extent, Separated};
 use crate::status::Status;
 use crate::{admission, slice};
 
-/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_CLASSICAL_ED25519`.
+/// `BT_SHIELD_AUTHORIZATION_CLASSICAL_ED25519`.
 pub const AUTHORIZATION_CLASSICAL_ED25519: u32 = 0;
 
-/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_CLASSICAL_SR25519`.
+/// `BT_SHIELD_AUTHORIZATION_CLASSICAL_SR25519`.
 pub const AUTHORIZATION_CLASSICAL_SR25519: u32 = 1;
 
-/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_CLASSICAL_ECDSA`.
+/// `BT_SHIELD_AUTHORIZATION_CLASSICAL_ECDSA`.
 pub const AUTHORIZATION_CLASSICAL_ECDSA: u32 = 2;
 
-/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_HASHED_SR25519`.
+/// `BT_SHIELD_AUTHORIZATION_HASHED_SR25519`.
 pub const AUTHORIZATION_HASHED_SR25519: u32 = 3;
 
-/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_HASHED_ED25519`.
+/// `BT_SHIELD_AUTHORIZATION_HASHED_ED25519`.
 pub const AUTHORIZATION_HASHED_ED25519: u32 = 4;
 
-/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_MLDSA65_ROTATING`.
+/// `BT_SHIELD_AUTHORIZATION_MLDSA65_ROTATING`.
 pub const AUTHORIZATION_MLDSA65_ROTATING: u32 = 5;
 
-/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_MLDSA65_FIXED`.
+/// `BT_SHIELD_AUTHORIZATION_MLDSA65_FIXED`.
 pub const AUTHORIZATION_MLDSA65_FIXED: u32 = 6;
 
-/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_FALCON512_ROTATING`.
+/// `BT_SHIELD_AUTHORIZATION_FALCON512_ROTATING`.
 pub const AUTHORIZATION_FALCON512_ROTATING: u32 = 7;
 
-/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_FALCON512_FIXED`.
+/// `BT_SHIELD_AUTHORIZATION_FALCON512_FIXED`.
 pub const AUTHORIZATION_FALCON512_FIXED: u32 = 8;
 
-/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_FALCON1024_ROTATING`.
+/// `BT_SHIELD_AUTHORIZATION_FALCON1024_ROTATING`.
 pub const AUTHORIZATION_FALCON1024_ROTATING: u32 = 9;
 
-/// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_FALCON1024_FIXED`.
+/// `BT_SHIELD_AUTHORIZATION_FALCON1024_FIXED`.
 pub const AUTHORIZATION_FALCON1024_FIXED: u32 = 10;
 
-/// The header's `BittensorMetalShieldTransactionBoundsInput`.
+/// The header's `BtShieldTransactionBoundsInput`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct ShieldTransactionBoundsInput {
@@ -62,13 +62,13 @@ pub struct ShieldTransactionBoundsInput {
     pub inner_call_len: usize,
     /// Bytes of the outer transaction's encoded extension values.
     pub outer_extension_len: usize,
-    /// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_*` mode of the inner transaction.
+    /// `BT_SHIELD_AUTHORIZATION_*` mode of the inner transaction.
     pub inner_mode: u32,
-    /// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_*` mode of the outer transaction.
+    /// `BT_SHIELD_AUTHORIZATION_*` mode of the outer transaction.
     pub outer_mode: u32,
 }
 
-/// The header's `BittensorMetalShieldTransactionBounds`.
+/// The header's `BtShieldTransactionBounds`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct ShieldTransactionBounds {
@@ -80,7 +80,7 @@ pub struct ShieldTransactionBounds {
     pub final_extrinsic: usize,
 }
 
-/// The header's `BittensorMetalShieldTransactionAuthority`.
+/// The header's `BtShieldTransactionAuthority`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct ShieldTransactionAuthority {
@@ -88,7 +88,7 @@ pub struct ShieldTransactionAuthority {
     pub generation: u64,
     /// Transaction nonce from `CheckNonce`.
     pub nonce: u32,
-    /// `BITTENSOR_METAL_SHIELD_AUTHORIZATION_*` mode.
+    /// `BT_SHIELD_AUTHORIZATION_*` mode.
     pub mode: u32,
     /// Permanent 32-byte account identifier.
     pub account: AccountId32,
@@ -116,7 +116,7 @@ const _: () = assert!(
 /// `input`, when not null and aligned, is readable; `output_bounds`, when not null and aligned,
 /// is writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_bounds_for(
+pub unsafe extern "C" fn bt_shield_transaction_bounds_for(
     input: Option<NonNull<ShieldTransactionBoundsInput>>,
     output_bounds: Option<NonNull<ShieldTransactionBounds>>,
 ) -> Status {
@@ -132,7 +132,7 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_bounds_for(
 /// `outer` and `inner`, when not null and aligned, are readable; `output_same_account`, when not
 /// null, is writable for one byte.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_shield_transaction_validate_successor_authority(
+pub unsafe extern "C" fn bt_shield_transaction_validate_successor_authority(
     outer: Option<NonNull<ShieldTransactionAuthority>>,
     inner: Option<NonNull<ShieldTransactionAuthority>>,
     output_same_account: Option<NonNull<u8>>,
@@ -141,7 +141,7 @@ pub unsafe extern "C" fn bittensor_metal_shield_transaction_validate_successor_a
     Status::from_result(unsafe { validate_successor_authority(outer, inner, output_same_account) })
 }
 
-/// Parses a C `BITTENSOR_METAL_SHIELD_AUTHORIZATION_*` value into [`AuthorizationMode`].
+/// Parses a C `BT_SHIELD_AUTHORIZATION_*` value into [`AuthorizationMode`].
 const fn parse_mode(value: u32) -> Option<AuthorizationMode> {
     match value {
         AUTHORIZATION_CLASSICAL_ED25519 => {
@@ -242,11 +242,11 @@ const fn successor_status(failure: SuccessorAuthorityError) -> Status {
     }
 }
 
-/// [`bittensor_metal_shield_transaction_bounds_for`] with `?`.
+/// [`bt_shield_transaction_bounds_for`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_bounds_for`].
+/// As [`bt_shield_transaction_bounds_for`].
 unsafe fn compute(
     input: Option<NonNull<ShieldTransactionBoundsInput>>,
     output_bounds: Option<NonNull<ShieldTransactionBounds>>,
@@ -275,11 +275,11 @@ unsafe fn compute(
     Ok(())
 }
 
-/// [`bittensor_metal_shield_transaction_validate_successor_authority`] with `?`.
+/// [`bt_shield_transaction_validate_successor_authority`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bittensor_metal_shield_transaction_validate_successor_authority`].
+/// As [`bt_shield_transaction_validate_successor_authority`].
 unsafe fn validate_successor_authority(
     outer: Option<NonNull<ShieldTransactionAuthority>>,
     inner: Option<NonNull<ShieldTransactionAuthority>>,
@@ -329,7 +329,7 @@ mod tests {
         let mut bounds_uninit = mem::MaybeUninit::<ShieldTransactionBounds>::uninit();
         // SAFETY: distinct aligned buffers.
         let status = unsafe {
-            bittensor_metal_shield_transaction_bounds_for(
+            bt_shield_transaction_bounds_for(
                 Some(NonNull::from(&input)),
                 NonNull::new(bounds_uninit.as_mut_ptr()),
             )
@@ -360,7 +360,7 @@ mod tests {
         let mut same = mem::MaybeUninit::<u8>::uninit();
         // SAFETY: distinct aligned buffers.
         let ok_status = unsafe {
-            bittensor_metal_shield_transaction_validate_successor_authority(
+            bt_shield_transaction_validate_successor_authority(
                 Some(NonNull::from(&outer)),
                 Some(NonNull::from(&inner)),
                 NonNull::new(same.as_mut_ptr()),
@@ -375,7 +375,7 @@ mod tests {
         let mut flag = 0xA5_u8;
         // SAFETY: distinct aligned buffers.
         let bad_status = unsafe {
-            bittensor_metal_shield_transaction_validate_successor_authority(
+            bt_shield_transaction_validate_successor_authority(
                 Some(NonNull::from(&outer)),
                 Some(NonNull::from(&bad_nonce)),
                 Some(NonNull::from(&mut flag)),
@@ -444,7 +444,7 @@ mod tests {
         let mut same = mem::MaybeUninit::<u8>::uninit();
         // SAFETY: active fields of `outer` and `inner` are initialized; `same` is distinct.
         let status = unsafe {
-            bittensor_metal_shield_transaction_validate_successor_authority(
+            bt_shield_transaction_validate_successor_authority(
                 NonNull::new(outer_ptr),
                 NonNull::new(inner_ptr),
                 NonNull::new(same.as_mut_ptr()),
