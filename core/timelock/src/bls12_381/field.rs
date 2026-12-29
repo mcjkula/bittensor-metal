@@ -5,10 +5,11 @@
 //! Montgomery form.
 
 use core::cmp::Ordering;
+use core::error::Error;
 use core::fmt;
 
-use timing::{Choice, DataIndependentTiming};
-use zeroize::{Zeroize, Zeroizing};
+use bittensor_timing::{Choice, DataIndependentTiming};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::bls12_381::field::montgomery::Limbs;
 use crate::bls12_381::field::reduction::ReductionScratch;
@@ -74,12 +75,35 @@ pub enum DecodeError {
     NonCanonical,
 }
 
+impl fmt::Display for DecodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidLength => "BLS12-381 field encoding has invalid length",
+            Self::NonCanonical => "BLS12-381 field encoding is not below the modulus",
+        })
+    }
+}
+
+impl Error for DecodeError {}
+
 /// Why limbs do not form a field element.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FromLimbsError {
     /// The integer is not below the modulus.
     NonCanonical,
 }
+
+impl fmt::Display for FromLimbsError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::NonCanonical => "BLS12-381 field limbs are not below the modulus",
+        })
+    }
+}
+
+impl Error for FromLimbsError {}
 
 /// Why an integer is not reduced.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,6 +112,17 @@ pub enum ReduceError {
     TooLong,
 }
 
+impl fmt::Display for ReduceError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::TooLong => "BLS12-381 wide reduction input exceeds 64 bytes",
+        })
+    }
+}
+
+impl Error for ReduceError {}
+
 /// Why an element has no inverse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InverseError {
@@ -95,12 +130,34 @@ pub enum InverseError {
     NotInvertible,
 }
 
+impl fmt::Display for InverseError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::NotInvertible => "BLS12-381 zero field element is not invertible",
+        })
+    }
+}
+
+impl Error for InverseError {}
+
 /// Why an element has no square root.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SqrtError {
     /// The element is not a square.
     NoSquareRoot,
 }
+
+impl fmt::Display for SqrtError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::NoSquareRoot => "BLS12-381 field element has no square root",
+        })
+    }
+}
+
+impl Error for SqrtError {}
 
 /// An element of the base field Fp, in Montgomery form.
 #[derive(Debug, Clone, Copy)]
@@ -117,6 +174,7 @@ pub struct Fr {
 }
 
 /// The word of a secret inversion that says whether its input is zero.
+#[clippy::has_significant_drop]
 pub struct SecretScratch {
     /// 1 when the input is zero, and 0 otherwise.
     word: u64,
@@ -166,6 +224,7 @@ impl Fp {
         Self { limbs: *limbs }
     }
 
+    // laws: unverified -- compares and multiplies multi-limb Fp via slice iterators
     /// Returns the element of the integer whose little-endian limbs are `limbs`.
     pub fn try_from_limbs(limbs: &[u64; FP_LIMBS]) -> Result<Self, FromLimbsError> {
         if montgomery::compare(limbs, montgomery::FP_MODULUS.limbs()) != Ordering::Less {
@@ -174,6 +233,7 @@ impl Fp {
         Ok(Self { limbs: product::mul(limbs, montgomery::FP_MODULUS.r2()) })
     }
 
+    // laws: unverified -- decodes big-endian Fp bytes via slice array conversion
     /// Returns the element whose canonical big-endian encoding is `bytes`.
     pub fn decode(bytes: &[u8]) -> Result<Self, DecodeError> {
         let encoded: &[u8; FP_BYTES] = bytes.as_array().ok_or(DecodeError::InvalidLength)?;
@@ -187,6 +247,7 @@ impl Fp {
             .map_err(|FromLimbsError::NonCanonical| DecodeError::NonCanonical)
     }
 
+    // laws: unverified -- reduces wide bytes using foreign zeroize and timing crates
     /// Returns the element of the big-endian integer `bytes`, reduced modulo p.
     pub fn reduce_be(bytes: &[u8]) -> Result<Self, ReduceError> {
         let mut scratch = Zeroizing::new(FpReductionScratch::ZERO);
@@ -205,6 +266,7 @@ impl Fp {
         Self { limbs: reduction::reduce_wide(bytes, &montgomery::FP_MODULUS, &mut scratch) }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Writes the element of the secret big-endian integer `bytes`, reduced modulo p, into
     /// `output`. Nothing is written on failure.
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
@@ -223,29 +285,35 @@ impl Fp {
         Ok(())
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the sum of the products `left[i] * right[i]`, reduced once at the end.
     /// Accepts at most eight terms (`T <= 8`).
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
     #[inline(never)]
+    #[must_use]
     pub fn sum_products<const T: usize>(left: &[&Self; T], right: &[&Self; T]) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         Self { limbs: product::sum_products(left, right) }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `selected` when the low bit of `on` is 1 and `other` when it is 0, with no branch.
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
     #[inline(never)]
+    #[must_use]
     pub fn select_secret(on: u64, selected: &Self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         Self::select_in_timing(on, selected, other)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the canonical big-endian encoding of the element.
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
     #[inline(never)]
+    #[must_use]
     pub fn encode(&self) -> [u8; FP_BYTES] {
         let _timing_guard = DataIndependentTiming::enable();
         self.encode_in_timing()
@@ -263,16 +331,20 @@ impl Fp {
         bytes
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns 1 when the element is zero and 0 otherwise, without a branch.
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
     #[inline(never)]
+    #[must_use]
     pub fn zero_flag(&self) -> u64 {
         let _timing_guard = DataIndependentTiming::enable();
         self.zero_flag_in_timing()
     }
 
+    // laws: unverified -- converts Montgomery limbs via multi-limb product loop
     /// Returns whether the canonical integer of the element is odd: the `sgn0` of RFC 9380.
+    #[must_use]
     pub fn is_odd(&self) -> bool {
         let canonical = Zeroizing::new(Limbs::new(self.canonical()));
         (canonical.words()[0] & 1) == 1
@@ -288,6 +360,7 @@ impl Fp {
         Self { limbs: montgomery::div2_fp(&self.limbs) }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the inverse of a secret element via constant-time Bernstein-Yang `safegcd`.
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
@@ -297,10 +370,12 @@ impl Fp {
         self.inverse_in_timing(scratch)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self^((p - 3) / 4)`, the exponent of the square root of RFC 9380 for G1.
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
     #[inline(never)]
+    #[must_use]
     pub fn pow_pm3_div4(&self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         self.pow_pm3_div4_in_timing()
@@ -312,20 +387,25 @@ impl Fp {
         chain::pm3_div4(self, values.each_mut())
     }
 
+    // laws: unverified -- converts Montgomery limbs via multi-limb product loop
     /// Returns the order of the canonical integers of two elements.
+    #[must_use]
     pub fn compare(&self, other: &Self) -> Ordering {
         let left = Zeroizing::new(Limbs::new(self.canonical()));
         let right = Zeroizing::new(Limbs::new(other.canonical()));
         montgomery::compare(left.words(), right.words())
     }
 
+    // laws: unverified -- converts Montgomery limbs via multi-limb product loop
     /// Returns whether the element is above (p - 1) / 2: the sign arkworks writes in a
     /// compressed point.
+    #[must_use]
     pub fn ark_sort(&self) -> bool {
         let canonical = Zeroizing::new(Limbs::new(self.canonical()));
         montgomery::compare(canonical.words(), &FP_HALF_MODULUS_CANONICAL) == Ordering::Greater
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns a square root of the element.
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
@@ -357,6 +437,7 @@ impl Arithmetic for Fp {
 
     const ONE: Self = Self::ONE;
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self + other`.
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
@@ -366,6 +447,7 @@ impl Arithmetic for Fp {
         self.add_in_timing(other)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self - other`.
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
@@ -375,6 +457,7 @@ impl Arithmetic for Fp {
         self.sub_in_timing(other)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `-self`.
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
@@ -384,6 +467,7 @@ impl Arithmetic for Fp {
         self.neg_in_timing()
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self * other`.
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
@@ -393,6 +477,7 @@ impl Arithmetic for Fp {
         self.mul_in_timing(other)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self^2`.
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
@@ -404,16 +489,19 @@ impl Arithmetic for Fp {
 }
 
 impl PublicField for Fp {
+    // laws: unverified -- compares multi-limb Montgomery arrays via slice iterators
     /// Returns whether two elements are equal, after reading every limb of both.
     fn eql(&self, other: &Self) -> bool {
         montgomery::equal_flag(&self.limbs, &other.limbs) == 1
     }
 
+    // laws: unverified -- delegates to bittensor_timing data-independent timing barrier
     /// Returns whether the element is zero.
     fn is_zero(&self) -> bool {
         self.zero_flag() != 0
     }
 
+    // laws: unverified -- runs Bernstein-Yang safegcd inversion and timing barrier
     /// Returns the inverse of a public element.
     fn inverse(&self) -> Result<Self, InverseError> {
         if self.is_zero() {
@@ -422,33 +510,39 @@ impl PublicField for Fp {
         Ok(Self { limbs: safegcd::invert_fp(&self.limbs) })
     }
 
+    // laws: unverified -- selects limbs using foreign bittensor_timing Choice
     /// Returns `selected` when `choice` is 1 and `other` when it is 0, with no branch.
     fn select(choice: Choice, selected: &Self, other: &Self) -> Self {
-        Self { limbs: timing::select(selected.limbs, other.limbs, choice) }
+        Self { limbs: bittensor_timing::select(selected.limbs, other.limbs, choice) }
     }
 }
 
 impl TimingArithmetic for Fp {
+    // laws: unverified -- adds multi-limb Montgomery arrays via slice iterators
     /// [`Fp::add`] for a caller that holds the timing mode.
     fn add_in_timing(&self, other: &Self) -> Self {
         Self { limbs: montgomery::add(&self.limbs, &other.limbs, &montgomery::FP_MODULUS) }
     }
 
+    // laws: unverified -- subtracts multi-limb Montgomery arrays via slice iterators
     /// [`Fp::sub`] for a caller that holds the timing mode.
     fn sub_in_timing(&self, other: &Self) -> Self {
         Self { limbs: montgomery::sub(&self.limbs, &other.limbs, &montgomery::FP_MODULUS) }
     }
 
+    // laws: unverified -- multiplies multi-limb Montgomery arrays via CIOS loops
     /// [`Fp::mul`] for a caller that holds the timing mode.
     fn mul_in_timing(&self, other: &Self) -> Self {
         Self { limbs: product::mul(&self.limbs, &other.limbs) }
     }
 
+    // laws: unverified -- squares multi-limb Montgomery arrays via CIOS loops
     /// [`Fp::square`] for a caller that holds the timing mode.
     fn square_in_timing(&self) -> Self {
         Self { limbs: product::square(&self.limbs) }
     }
 
+    // laws: unverified -- adds multi-limb Montgomery arrays via slice iterators
     /// Writes `12 * value` (`3 * b` for G1 where `b = 4`) into `out`, for a caller holding DIT.
     fn mul_by_3b_into_in_timing(value: &Self, output: &mut Self) {
         let doubled = value.add_in_timing(value);
@@ -461,19 +555,22 @@ impl TimingArithmetic for Fp {
 impl SecretField for Fp {
     type SecretScratch = SecretScratch;
 
-    const SCRATCH_ZERO: Self::SecretScratch = SecretScratch::ZERO;
+    const SCRATCH_ZERO: SecretScratch = SecretScratch::ZERO;
 
+    // laws: unverified -- scans multi-limb Montgomery array via slice iterator
     /// [`Fp::zero_flag`] for a caller that holds the timing mode.
     fn zero_flag_in_timing(&self) -> u64 {
         montgomery::zero_flag(&self.limbs)
     }
 
+    // laws: unverified -- selects limbs using foreign bittensor_timing Choice
     /// [`Fp::select_secret`] for a caller that holds the timing mode.
     fn select_in_timing(on: u64, selected: &Self, other: &Self) -> Self {
         let choice = Choice::from_low_bit(montgomery::low_byte(on));
-        Self { limbs: timing::select(selected.limbs, other.limbs, choice) }
+        Self { limbs: bittensor_timing::select(selected.limbs, other.limbs, choice) }
     }
 
+    // laws: unverified -- masks multi-limb Montgomery array via slice iterators
     /// [`SecretField::select_assign_mask_in_timing`] over the limbs.
     fn select_assign_mask_in_timing(&mut self, mask: u64, selected: &Self) {
         // reason: both arrays hold `FP_LIMBS` limbs by their types.
@@ -482,11 +579,13 @@ impl SecretField for Fp {
         }
     }
 
+    // laws: unverified -- builds mask behind foreign bittensor_timing opaque barrier
     /// [`SecretField::select_assign_in_timing`] over the limbs.
     fn select_assign_in_timing(&mut self, on: u64, selected: &Self) {
         self.select_assign_mask_in_timing(montgomery::select_mask(on), selected);
     }
 
+    // laws: unverified -- runs Bernstein-Yang safegcd inversion over multi-limb arrays
     /// [`Fp::inverse_secret`] for a caller that holds the timing mode, via constant-time
     /// Bernstein-Yang `safegcd`.
     fn inverse_direct_in_timing(&self, scratch: &mut SecretScratch) -> Result<Self, InverseError> {
@@ -497,6 +596,7 @@ impl SecretField for Fp {
 }
 
 impl Zeroize for Fp {
+    // laws: unverified -- wipes Fp limbs through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::words(&mut self.limbs);
     }
@@ -508,12 +608,23 @@ impl SecretScratch {
 }
 
 impl Zeroize for SecretScratch {
+    // laws: unverified -- wipes secret inversion flag through foreign zeroize crate
     fn zeroize(&mut self) {
         self.word.zeroize();
     }
 }
 
+impl Drop for SecretScratch {
+    // laws: unverified -- wipes secret inversion flag on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for SecretScratch {}
+
 impl fmt::Debug for SecretScratch {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("SecretScratch(<redacted>)")
     }
@@ -535,7 +646,7 @@ fn le_bytes(limbs: &[u64; FR_LIMBS]) -> [u8; FR_BYTES] {
 // computation is complete.
 #[inline(never)]
 fn validate_nonzero(element: &Fp, is_zero: u64) -> Result<Fp, InverseError> {
-    if timing::opaque_u64(is_zero) != 0 {
+    if bittensor_timing::opaque_u64(is_zero) != 0 {
         return Err(InverseError::NotInvertible);
     }
     Ok(*element)

@@ -93,7 +93,8 @@ impl Progress {
     }
 
     /// Returns the type of the value.
-    pub(crate) const fn root_type_id(&self) -> TypeId {
+    #[must_use]
+    pub const fn root_type_id(&self) -> TypeId {
         self.root_type_id
     }
 
@@ -137,6 +138,7 @@ impl Progress {
         self.frames.get(level).copied()
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Returns whether the value is complete without copying the progress.
     pub fn done<'bytes, R: Resolver<'bytes> + ?Sized>(
         &self,
@@ -183,6 +185,7 @@ impl Progress {
         self.root_type_id = root_type_id;
     }
 
+    // laws: unverified -- indexes mutable slice subrange via core::slice::get_mut
     /// Resets this progress in place to start on a value of `root_type_id`, clearing only the
     /// active frame prefix instead of constructing a 556-byte `Progress` on the stack.
     pub fn init_in_place(&mut self, root_type_id: TypeId) {
@@ -263,6 +266,7 @@ impl Progress {
         }
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Advances this progress in place to the next node of `source`, passing it to `write` for
     /// direct emission into `target`, and returns whether a node was found.
     pub fn next_node_into<'bytes, R: Resolver<'bytes> + ?Sized, T>(
@@ -275,6 +279,7 @@ impl Progress {
         cursor::step_node_into(self, resolver, source, target, write)
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Advances this progress in place to the next node of `source`, or `None` once complete.
     pub fn next_node<'bytes, R: Resolver<'bytes> + ?Sized>(
         &mut self,
@@ -284,6 +289,7 @@ impl Progress {
         cursor::step_node(self, resolver, source)
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Advances this progress through up to `output.len()` nodes of `source` and reports
     /// how many nodes were written and whether the value is complete.
     pub fn next_nodes<'bytes, R: Resolver<'bytes> + ?Sized, T>(
@@ -296,6 +302,7 @@ impl Progress {
         cursor::step_nodes(self, resolver, source, write, output)
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Skips the children of the last node in place and returns whether it had any.
     pub fn skip<'bytes, R: Resolver<'bytes> + ?Sized>(
         &mut self,
@@ -305,6 +312,7 @@ impl Progress {
         cursor::skip_children(self, resolver, source)
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Shortens the walk below `node` in place when it is a sequence or array of two or more
     /// primitive or zero-sized elements.
     pub fn skip_repeated_children<'bytes, R: Resolver<'bytes> + ?Sized>(

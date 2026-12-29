@@ -1,6 +1,6 @@
 //! Type resolution over the workspace tables: a type id to its definition, path and children.
 
-use scale::compact;
+use bittensor_scale::compact;
 
 use crate::cast;
 use crate::decode::table::{self, SizeClass, TypeChild, TypeOffset, TypeSummary};
@@ -353,6 +353,7 @@ impl ChildTypes<'_> {
 impl Iterator for ChildTypes<'_> {
     type Item = TypeId;
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     fn next(&mut self) -> Option<TypeId> {
         if let Some(child) = self.single.take() {
             return Some(child);

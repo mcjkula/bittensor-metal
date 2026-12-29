@@ -6,11 +6,14 @@
 //! `SignerAddress = 5,367 B`, `CARRIER_SIGNATURE = [0x4D; 64]`, `HKDF-SHA512`).
 //! Commitments always hash `[2, 4]` even for fixed profile `5`.
 
-use crypto::hash::hkdf::HkdfSha512;
-use crypto::hash::keccak::Shake256;
-use crypto::mldsa::{KeygenScratch, SignScratch, SigningKey, VerifyScratch};
-use crypto::{ss58, wipe};
-use runtime::extrinsic::message::{FeedError, Payload};
+use core::error::Error;
+use core::fmt;
+
+use bittensor_crypto::hash::hkdf::HkdfSha512;
+use bittensor_crypto::hash::keccak::Shake256;
+use bittensor_crypto::mldsa::{KeygenScratch, SignScratch, SigningKey, VerifyScratch};
+use bittensor_crypto::{ss58, wipe};
+use bittensor_runtime::message::{FeedError, Payload};
 
 use crate::authorization::pq_descriptor::{
     self, FixedAccount, PqAuthority, PqDescriptor, PqDescriptorError, PqProfile,
@@ -27,10 +30,10 @@ pub const ROTATING_ALGORITHM: u8 = pq_descriptor::MLDSA_ROTATING_TAG;
 pub const FIXED_ALGORITHM: u8 = pq_descriptor::MLDSA_FIXED_TAG;
 
 /// Bytes of an ML-DSA-65 public key.
-pub const PUBLIC_KEY_BYTES: usize = crypto::mldsa::PUBLIC_KEY_BYTES;
+pub const PUBLIC_KEY_BYTES: usize = bittensor_crypto::mldsa::PUBLIC_KEY_BYTES;
 
 /// Bytes of an ML-DSA-65 signature.
-pub const SIGNATURE_BYTES: usize = crypto::mldsa::SIGNATURE_BYTES;
+pub const SIGNATURE_BYTES: usize = bittensor_crypto::mldsa::SIGNATURE_BYTES;
 
 /// Bytes of an ML-DSA-65 key commitment (`SHAKE256` output width).
 pub const COMMITMENT_BYTES: usize = pq_descriptor::COMMITMENT_BYTES;
@@ -85,7 +88,7 @@ const _: () = assert!(
 );
 
 /// ML-DSA-65 authorization profile (`4` rotating or `5` fixed).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(u8)]
 pub enum MlDsaProfile {
     /// Registered rotating ML-DSA-65 profile (`4`).
@@ -149,8 +152,21 @@ pub enum ParseError {
     UnsupportedVersion,
 }
 
+impl fmt::Display for ParseError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidLength => "ML-DSA-65 header or signer address length is invalid",
+            Self::UnsupportedProfile => "ML-DSA-65 algorithm tag is unsupported",
+            Self::UnsupportedVersion => "ML-DSA-65 version byte is not 2",
+        })
+    }
+}
+
+impl Error for ParseError {}
+
 /// Zero-copy borrowed view over an encoded 2,058-byte ML-DSA-65 `Header`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct HeaderRef<'bytes> {
     /// Raw 2,058-byte wire header.
     bytes: &'bytes [u8; HEADER_BYTES],
@@ -159,6 +175,7 @@ pub struct HeaderRef<'bytes> {
 }
 
 impl<'bytes> HeaderRef<'bytes> {
+    // laws: unverified -- splits fixed 2,058-byte wire header via split_first_chunk
     /// Parses a 2,058-byte ML-DSA-65 header without allocating.
     pub fn parse(bytes: &'bytes [u8]) -> Result<Self, ParseError> {
         let Some((array, trailing)) = bytes.split_first_chunk::<HEADER_BYTES>() else {
@@ -176,6 +193,7 @@ impl<'bytes> HeaderRef<'bytes> {
         self.bytes
     }
 
+    // laws: unverified -- borrows fixed leading account chunk via split_first_chunk
     /// Borrows the 32-byte permanent account identifier.
     #[must_use]
     pub fn account(self) -> &'bytes [u8; ss58::ACCOUNT_ID_BYTES] {
@@ -192,6 +210,7 @@ impl<'bytes> HeaderRef<'bytes> {
         self.profile
     }
 
+    // laws: unverified -- reads little-endian generation field via split_at_checked
     /// Returns the little-endian signing generation.
     #[must_use]
     pub fn generation(self) -> u64 {
@@ -204,6 +223,7 @@ impl<'bytes> HeaderRef<'bytes> {
         u64::from_le_bytes(*raw)
     }
 
+    // laws: unverified -- borrows fixed public-key chunk via split_at_checked
     /// Borrows the 1,952-byte FIPS 204 ML-DSA-65 public key.
     #[must_use]
     pub fn public_key(self) -> &'bytes [u8; PUBLIC_KEY_BYTES] {
@@ -217,6 +237,7 @@ impl<'bytes> HeaderRef<'bytes> {
         public_key
     }
 
+    // laws: unverified -- borrows fixed next-commitment chunk via split_at_checked
     /// Borrows the 64-byte next commitment.
     #[must_use]
     pub fn next_commitment(self) -> &'bytes [u8; COMMITMENT_BYTES] {
@@ -229,6 +250,7 @@ impl<'bytes> HeaderRef<'bytes> {
         next
     }
 
+    // laws: unverified -- checks stateless off-curve invariants via foreign SHAKE256 and curve25519
     /// Returns whether this header satisfies all stateless fixed-profile (`5`) authority
     /// invariants, including `rejects_legacy_public_keys`.
     #[must_use]
@@ -265,7 +287,7 @@ impl<'bytes> HeaderRef<'bytes> {
 }
 
 /// Zero-copy borrowed view over an encoded 5,367-byte ML-DSA-65 `SignerAddress`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SignerAddressRef<'bytes> {
     /// Raw 5,367-byte wire `MultiAddress::Raw` payload.
     bytes: &'bytes [u8; SIGNER_ADDRESS_BYTES],
@@ -274,6 +296,7 @@ pub struct SignerAddressRef<'bytes> {
 }
 
 impl<'bytes> SignerAddressRef<'bytes> {
+    // laws: unverified -- splits fixed 5,367-byte wire payload via split_first_chunk
     /// Parses a 5,367-byte `MultiAddress::Raw` payload as an ML-DSA-65 `SignerAddress`.
     pub fn parse(bytes: &'bytes [u8]) -> Result<Self, ParseError> {
         let Some((array, trailing)) = bytes.split_first_chunk::<SIGNER_ADDRESS_BYTES>() else {
@@ -295,6 +318,7 @@ impl<'bytes> SignerAddressRef<'bytes> {
         self.bytes
     }
 
+    // laws: unverified -- borrows fixed leading header chunk via split_first_chunk
     /// Borrows the leading 2,058-byte [`HeaderRef`].
     #[must_use]
     pub fn header(self) -> HeaderRef<'bytes> {
@@ -304,6 +328,7 @@ impl<'bytes> SignerAddressRef<'bytes> {
         HeaderRef { bytes: header_bytes, profile: self.profile }
     }
 
+    // laws: unverified -- borrows fixed trailing signature chunk via split_at_checked
     /// Borrows the trailing 3,309-byte ML-DSA-65 signature.
     #[must_use]
     pub fn signature(self) -> &'bytes [u8; SIGNATURE_BYTES] {
@@ -331,7 +356,7 @@ pub struct SignRequest<'call> {
     /// Complete unshortened signing payload (`<= 16 MiB`).
     pub payload: &'call Payload<'call>,
     /// Hedging randomness (`[0; 32]` for deterministic signing).
-    pub randomness: &'call [u8; crypto::mldsa::RND_BYTES],
+    pub randomness: &'call [u8; bittensor_crypto::mldsa::RND_BYTES],
 }
 
 /// Reasons ML-DSA-65 key or account derivation fails.
@@ -343,6 +368,35 @@ pub enum DeriveError {
     SearchExhausted,
     /// The requested HKDF role byte is not [`authorization::ROLE_TRANSACTION`] (`0`).
     UnsupportedRole,
+}
+
+impl From<PqDescriptorError> for DeriveError {
+    fn from(source: PqDescriptorError) -> Self {
+        Self::InvalidDescriptor(source)
+    }
+}
+
+impl fmt::Display for DeriveError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidDescriptor(_) => {
+                "derived ML-DSA-65 commitment produced an invalid descriptor"
+            }
+            Self::SearchExhausted => "fixed ML-DSA-65 off-curve account search was exhausted",
+            Self::UnsupportedRole => "ML-DSA-65 HKDF role byte is not supported",
+        })
+    }
+}
+
+impl Error for DeriveError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidDescriptor(source) => Some(source),
+            Self::SearchExhausted | Self::UnsupportedRole => None,
+        }
+    }
 }
 
 /// Reasons ML-DSA-65 signing fails.
@@ -359,7 +413,44 @@ pub enum SignError {
     /// The supplied signing key does not match the supplied public key.
     PublicKeyMismatch,
     /// The underlying FIPS 204 signing primitive failed.
-    Sign(crypto::mldsa::SignError),
+    Sign(bittensor_crypto::mldsa::SignError),
+}
+
+impl From<bittensor_crypto::mldsa::SignError> for SignError {
+    // laws: unverified -- wraps foreign bittensor_crypto ML-DSA signing error type
+    fn from(source: bittensor_crypto::mldsa::SignError) -> Self {
+        Self::Sign(source)
+    }
+}
+
+impl fmt::Display for SignError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::GenerationExhausted => "ML-DSA-65 signing generation reached u64::MAX",
+            Self::InvalidNextCommitment => "ML-DSA-65 next commitment violates rotating policy",
+            Self::InvalidStatelessAuthority => {
+                "ML-DSA-65 fixed-profile authority invariants failed"
+            }
+            Self::PayloadTooLarge => "ML-DSA-65 signing payload or message exceeds 16 MiB",
+            Self::PublicKeyMismatch => "ML-DSA-65 signing key does not match public key",
+            Self::Sign(_) => "ML-DSA-65 signing primitive failed",
+        })
+    }
+}
+
+impl Error for SignError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Sign(source) => Some(source),
+            Self::GenerationExhausted
+            | Self::InvalidNextCommitment
+            | Self::InvalidStatelessAuthority
+            | Self::PayloadTooLarge
+            | Self::PublicKeyMismatch => None,
+        }
+    }
 }
 
 /// Reasons ML-DSA-65 authorization verification fails.
@@ -387,6 +478,31 @@ pub enum VerifyError {
     UnsupportedDescriptorProfile,
 }
 
+impl fmt::Display for VerifyError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::AccountMismatch => "ML-DSA-65 proof account disagrees with authority",
+            Self::CommitmentMismatch => "ML-DSA-65 public key commitment disagrees with authority",
+            Self::GenerationExhausted => "ML-DSA-65 authority generation reached u64::MAX",
+            Self::GenerationMismatch => "ML-DSA-65 proof generation disagrees with authority",
+            Self::InvalidNextCommitment => "ML-DSA-65 next commitment violates rotation policy",
+            Self::InvalidSignature => "ML-DSA-65 signature failed FIPS 204 verification",
+            Self::InvalidStatelessAuthority => {
+                "ML-DSA-65 fixed-profile authority invariants failed"
+            }
+            Self::PayloadTooLarge => "ML-DSA-65 signing payload exceeds 16 MiB",
+            Self::ProfileMismatch => "ML-DSA-65 proof profile disagrees with authority",
+            Self::UnsupportedDescriptorProfile => {
+                "authority descriptor is not an ML-DSA-65 profile"
+            }
+        })
+    }
+}
+
+impl Error for VerifyError {}
+
+// laws: unverified -- hashes ML-DSA public key via foreign bittensor_crypto SHAKE256
 /// Writes the 64-byte ML-DSA-65 key commitment of `public_key` into `output`:
 /// `SHAKE256(b"bittensor/ms/v2/key" || [2, 4] || public_key, 64)`.
 ///
@@ -400,6 +516,7 @@ pub fn commitment(public_key: &[u8; PUBLIC_KEY_BYTES], output: &mut [u8; COMMITM
     reader.squeeze(output);
 }
 
+// laws: unverified -- hashes ML-DSA public key via foreign bittensor_crypto SHAKE256
 /// Computes and returns the 64-byte ML-DSA-65 key commitment of `public_key`.
 #[must_use]
 pub fn commitment_bytes(public_key: &[u8; PUBLIC_KEY_BYTES]) -> [u8; COMMITMENT_BYTES] {
@@ -408,18 +525,19 @@ pub fn commitment_bytes(public_key: &[u8; PUBLIC_KEY_BYTES]) -> [u8; COMMITMENT_
     digest
 }
 
+// laws: unverified -- streams foreign bittensor_runtime Payload through foreign SHAKE256
 /// Streams `header` and the unshortened `payload` (`<= 16 MiB`) into the FIPS 204 pure-mode
 /// message representative `mu` (`64` bytes).
 pub fn compute_mu(
     header: HeaderRef<'_>,
     payload: &Payload<'_>,
-    output: &mut [u8; crypto::mldsa::MU_BYTES],
+    output: &mut [u8; bittensor_crypto::mldsa::MU_BYTES],
 ) -> Result<(), FeedError> {
     if payload.unshortened_byte_len().is_none() {
         return Err(FeedError::TooLarge);
     }
-    let mut tr = [0_u8; crypto::mldsa::TR_BYTES];
-    crypto::mldsa::compute_tr(header.public_key(), &mut tr);
+    let mut tr = [0_u8; bittensor_crypto::mldsa::TR_BYTES];
+    bittensor_crypto::mldsa::compute_tr(header.public_key(), &mut tr);
     compute_mu_with_tr(header, &tr, payload, output)
 }
 
@@ -427,9 +545,9 @@ pub fn compute_mu(
 /// FIPS 204 pure-mode message representative `mu` (`64` bytes).
 fn compute_mu_with_tr(
     header: HeaderRef<'_>,
-    tr: &[u8; crypto::mldsa::TR_BYTES],
+    tr: &[u8; bittensor_crypto::mldsa::TR_BYTES],
     payload: &Payload<'_>,
-    output: &mut [u8; crypto::mldsa::MU_BYTES],
+    output: &mut [u8; bittensor_crypto::mldsa::MU_BYTES],
 ) -> Result<(), FeedError> {
     if payload.unshortened_byte_len().is_none() {
         return Err(FeedError::TooLarge);
@@ -446,6 +564,7 @@ fn compute_mu_with_tr(
     Ok(())
 }
 
+// laws: unverified -- derives ML-DSA seed via foreign bittensor_crypto HKDF-SHA-512
 /// Derives the 32-byte ML-DSA-65 seed for `(profile, role, index)` via RFC 5869 `HKDF-SHA-512`
 /// into `output`.
 pub fn derive_seed(
@@ -462,6 +581,7 @@ pub fn derive_seed(
     Ok(())
 }
 
+// laws: unverified -- generates foreign bittensor_crypto ML-DSA keypair from derived seed
 /// Derives the ML-DSA-65 public/secret keypair for `(profile, index)` directly into caller
 /// buffers.
 pub fn derive_keypair(
@@ -477,6 +597,7 @@ pub fn derive_keypair(
     SigningKey::generate_into_bytes(seed.expose_secret(), scratch, output_public, output_secret);
 }
 
+// laws: unverified -- derives foreign ML-DSA keypair and SHAKE256 descriptor commitment
 /// Derives the rotating ML-DSA-65 (`profile = 4`) generation-0 keypair and permanent descriptor.
 pub fn derive_rotating_descriptor(
     master: &MasterSeed,
@@ -490,6 +611,7 @@ pub fn derive_rotating_descriptor(
         .map_err(DeriveError::InvalidDescriptor)
 }
 
+// laws: unverified -- scans foreign ML-DSA keypairs for an off-curve fixed account
 /// Derives the fixed ML-DSA-65 (`profile = 5`) account by scanning indices
 /// `0..authorization::MAX_STATELESS_KEY_ATTEMPTS` (`256`) for the first off-curve account.
 pub fn derive_fixed_account(
@@ -507,6 +629,7 @@ pub fn derive_fixed_account(
     )
 }
 
+// laws: unverified -- scans foreign ML-DSA keypairs in bounded loop for off-curve account
 /// Derives the fixed ML-DSA-65 (`profile = 5`) account within `0..limit.min(256)` indices,
 /// writing the winning keypair into caller buffers and failing closed on exhaustion.
 pub fn derive_fixed_account_within(
@@ -529,6 +652,7 @@ pub fn derive_fixed_account_within(
     Err(DeriveError::SearchExhausted)
 }
 
+// laws: unverified -- signs transaction proof with foreign bittensor_crypto ML-DSA SigningKey
 /// Signs an ML-DSA-65 transaction proof using a pre-derived `signing_key` and `public_key`,
 /// writing the 5,367-byte `SignerAddress` into `output`.
 pub fn sign_with_key(
@@ -544,7 +668,7 @@ pub fn sign_with_key(
         return Err(SignError::PayloadTooLarge);
     }
     write_header(public_key, request, output);
-    let mut mu = [0_u8; crypto::mldsa::MU_BYTES];
+    let mut mu = [0_u8; bittensor_crypto::mldsa::MU_BYTES];
     let header_ok = {
         let Some((header_bytes, _)) = output.split_first_chunk::<HEADER_BYTES>() else {
             wipe::bytes(output);
@@ -572,6 +696,7 @@ pub fn sign_with_key(
     Ok(())
 }
 
+// laws: unverified -- derives foreign ML-DSA keypair and signs foreign Payload
 /// Derives an ML-DSA-65 keypair from `seed` and signs the 5,367-byte `SignerAddress` into
 /// `output`.
 pub fn sign_from_seed(
@@ -598,6 +723,7 @@ pub fn sign_from_seed(
     sign_with_key(&secret_key, &public_key, request, sign_scratch, output)
 }
 
+// laws: unverified -- verifies ML-DSA signature over foreign Payload via foreign crypto
 /// Verifies an ML-DSA-65 `SignerAddressRef` over the complete unshortened `payload`.
 ///
 /// For `MlDsaProfile::Fixed`, validates all stateless off-curve authority invariants before
@@ -614,6 +740,7 @@ pub fn verify_proof(
     verify_signature_with_header(header, proof.signature(), payload, scratch)
 }
 
+// laws: unverified -- verifies ML-DSA proof against authority and foreign Payload
 /// Verifies an ML-DSA-65 `SignerAddressRef` against independently trusted `authority` and
 /// `payload`.
 pub fn verify_authorization(
@@ -658,6 +785,7 @@ pub fn verify_authorization(
     verify_signature_with_header(header, proof.signature(), payload, scratch)
 }
 
+// laws: unverified -- verifies detached message via foreign bittensor_crypto ML-DSA verifier
 /// Verifies a detached FIPS 204 pure-mode ML-DSA-65 signature enforcing Subtensor's 16 MiB
 /// message limit and 255-byte context limit.
 #[must_use]
@@ -669,20 +797,21 @@ pub fn verify_message(
     scratch: &mut VerifyScratch,
 ) -> bool {
     if message.len() > authorization::MAX_PAYLOAD_BYTES
-        || context.len() > crypto::mldsa::MAX_CONTEXT_BYTES
+        || context.len() > bittensor_crypto::mldsa::MAX_CONTEXT_BYTES
     {
         return false;
     }
-    crypto::mldsa::verify(public_key, context, message, signature, scratch)
+    bittensor_crypto::mldsa::verify(public_key, context, message, signature, scratch)
 }
 
+// laws: unverified -- signs detached message via foreign bittensor_crypto ML-DSA SigningKey
 /// Signs a detached FIPS 204 pure-mode ML-DSA-65 message enforcing Subtensor's 16 MiB message
 /// limit.
 pub fn sign_message(
     signing_key: &SigningKey,
     message: &[u8],
     context: &[u8],
-    randomness: &[u8; crypto::mldsa::RND_BYTES],
+    randomness: &[u8; bittensor_crypto::mldsa::RND_BYTES],
     scratch: &mut SignScratch,
     output: &mut [u8; SIGNATURE_BYTES],
 ) -> Result<(), SignError> {
@@ -694,6 +823,7 @@ pub fn sign_message(
         .map_err(SignError::Sign)
 }
 
+// laws: unverified -- hashes descriptor account id via foreign bittensor_crypto BLAKE2b
 /// Returns the permanent 32-byte account identifier for an ML-DSA-65 descriptor.
 #[must_use]
 pub fn account_id(descriptor: &PqDescriptor) -> [u8; ss58::ACCOUNT_ID_BYTES] {
@@ -726,11 +856,11 @@ fn derive_transaction_seed(
 fn validate_signing_key_match(
     signing_key: &SigningKey,
     public_key: &[u8; PUBLIC_KEY_BYTES],
-) -> Result<[u8; crypto::mldsa::TR_BYTES], SignError> {
-    let mut secret_tr = [0_u8; crypto::mldsa::TR_BYTES];
+) -> Result<[u8; bittensor_crypto::mldsa::TR_BYTES], SignError> {
+    let mut secret_tr = [0_u8; bittensor_crypto::mldsa::TR_BYTES];
     signing_key.tr(&mut secret_tr);
-    let mut public_tr = [0_u8; crypto::mldsa::TR_BYTES];
-    crypto::mldsa::compute_tr(public_key, &mut public_tr);
+    let mut public_tr = [0_u8; bittensor_crypto::mldsa::TR_BYTES];
+    bittensor_crypto::mldsa::compute_tr(public_key, &mut public_tr);
     if secret_tr != public_tr {
         return Err(SignError::PublicKeyMismatch);
     }
@@ -799,10 +929,10 @@ fn verify_signature_with_header(
     payload: &Payload<'_>,
     scratch: &mut VerifyScratch,
 ) -> Result<(), VerifyError> {
-    let mut mu = [0_u8; crypto::mldsa::MU_BYTES];
+    let mut mu = [0_u8; bittensor_crypto::mldsa::MU_BYTES];
     compute_mu(header, payload, &mut mu)
         .map_err(|FeedError::TooLarge| VerifyError::PayloadTooLarge)?;
-    if crypto::mldsa::verify_mu(header.public_key(), &mu, signature, scratch) {
+    if bittensor_crypto::mldsa::verify_mu(header.public_key(), &mu, signature, scratch) {
         Ok(())
     } else {
         Err(VerifyError::InvalidSignature)

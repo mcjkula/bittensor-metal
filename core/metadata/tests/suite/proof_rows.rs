@@ -1,19 +1,19 @@
 //! Value and transaction proofs of synthetic zero-sized graphs and of pinned calls.
 
-use crypto::hash::{self, sha2};
-use metadata::cursor::{self, CursorError, ValueCursor};
-use metadata::decode::FixedSizeError;
-use metadata::decode::open::Metadata;
-use metadata::depth::Depth;
-use metadata::proof::generate::{Generator, TransactionParts};
-use metadata::proof::merkle::{self, LeafCursor};
-use metadata::proof::transaction::Transaction;
-use metadata::proof::value::ProofValueCursor;
-use metadata::proof::verify::VerifiedView;
-use metadata::proof::{self, GenerateError, ProofError, wire};
-use metadata::registry::reference::TypeRef;
-use metadata::registry::{TypeDef, TypeId};
-use metadata::value::{Resolver, WalkError, walk};
+use bittensor_crypto::hash::{self, sha2};
+use bittensor_metadata::cursor::{self, CursorError, ValueCursor};
+use bittensor_metadata::decode::FixedSizeError;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::depth::Depth;
+use bittensor_metadata::proof::generate::{Generator, TransactionParts};
+use bittensor_metadata::proof::merkle::{self, LeafCursor};
+use bittensor_metadata::proof::transaction::Transaction;
+use bittensor_metadata::proof::value::ProofValueCursor;
+use bittensor_metadata::proof::verify::VerifiedView;
+use bittensor_metadata::proof::{self, GenerateError, ProofError, wire};
+use bittensor_metadata::registry::reference::TypeRef;
+use bittensor_metadata::registry::{TypeDef, TypeId};
+use bittensor_metadata::value::{Resolver, WalkError, walk};
 use vectors::metadata_proof;
 
 use crate::builder;

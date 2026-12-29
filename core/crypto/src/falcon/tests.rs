@@ -9,11 +9,11 @@ use zeroize::Zeroize as _;
 
 use crate::curve25519;
 use crate::falcon::fpr::Fpr;
-use crate::falcon::keygen::KeygenWork;
+use crate::falcon::keygen::{self, KeygenWork};
 use crate::falcon::{
     self, HashToPoint, KeygenScratch512, KeygenScratch1024, SecretKey512, SecretKey1024,
-    SignScratch512, SignScratch1024, VerifyError, VerifyScratch512, VerifyScratch1024, codec,
-    keygen, mp31, mq, sampler, verify,
+    SignScratch512, SignScratch1024, VerifyError, VerifyScratch512, VerifyScratch1024, codec, mp31,
+    mq, sampler, verify,
 };
 use crate::hash::hkdf::HkdfSha512;
 use crate::hash::keccak::Shake256;

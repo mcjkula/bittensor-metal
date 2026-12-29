@@ -3,7 +3,7 @@
 
 use core::cmp::Ordering;
 
-use timing::Choice;
+use bittensor_timing::Choice;
 use zeroize::Zeroize;
 
 use crate::bls12_381::field;
@@ -179,6 +179,7 @@ impl<const N: usize> Limbs<N> {
 }
 
 impl<const N: usize> Zeroize for Limbs<N> {
+    // laws: unverified -- wipes limb array through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::words(&mut self.0);
     }
@@ -275,7 +276,7 @@ pub(crate) fn add_unreduced_fp(
 /// then shifts right by 1 bit.
 pub(crate) fn div2_fp(value: &[u64; field::FP_LIMBS]) -> [u64; field::FP_LIMBS] {
     let odd = Choice::from_low_bit(low_byte(value[0] & 1));
-    let addend = timing::select(*FP_MODULUS.limbs(), [0; field::FP_LIMBS], odd);
+    let addend = bittensor_timing::select(*FP_MODULUS.limbs(), [0; field::FP_LIMBS], odd);
     let mut sum = add_unreduced_fp(value, &addend);
     let [s0, s1, s2, s3, s4, s5] = sum;
     sum = [
@@ -334,7 +335,8 @@ pub(crate) fn sub<const N: usize>(
     for ((slot, &left_word), &right_word) in result.iter_mut().zip(left).zip(right) {
         (*slot, borrow) = left_word.borrowing_sub(right_word, borrow);
     }
-    let addends = timing::select(*modulus.limbs(), [0; N], Choice::from_low_bit(u8::from(borrow)));
+    let addends =
+        bittensor_timing::select(*modulus.limbs(), [0; N], Choice::from_low_bit(u8::from(borrow)));
     let mut carry = false;
     // reason: both arrays hold `N` limbs by their types.
     for (slot, &addend) in result.iter_mut().zip(&addends) {
@@ -357,7 +359,7 @@ pub(crate) fn sub<const N: usize>(
         *slot = add_with_carry(left_word, !right_word, &mut carry);
     }
     let borrow = Choice::from_low_bit(low_byte(carry ^ 1));
-    let addends = timing::select(*modulus.limbs(), [0; N], borrow);
+    let addends = bittensor_timing::select(*modulus.limbs(), [0; N], borrow);
     carry = 0;
     // reason: both arrays hold `N` limbs by their types.
     for (slot, &addend) in result.iter_mut().zip(&addends) {
@@ -381,7 +383,7 @@ pub(crate) fn conditional_subtract<const N: usize>(
     {
         (*slot, borrow) = value_word.borrowing_sub(modulus_word, borrow);
     }
-    timing::select(difference, *value, Choice::from_low_bit(u8::from(!borrow)))
+    bittensor_timing::select(difference, *value, Choice::from_low_bit(u8::from(!borrow)))
 }
 
 /// Returns `value` less the prime when it is at least the prime, and `value` otherwise, with no
@@ -399,7 +401,7 @@ pub(crate) fn conditional_subtract<const N: usize>(
     {
         *slot = add_with_carry(value_word, !modulus_word, &mut carry);
     }
-    timing::select(difference, *value, Choice::from_low_bit(low_byte(carry)))
+    bittensor_timing::select(difference, *value, Choice::from_low_bit(low_byte(carry)))
 }
 
 /// Returns the low limb of `left + right + carry` and leaves its carry in `carry`, for a carry of
@@ -458,7 +460,7 @@ pub(crate) fn equal_flag<const N: usize>(left: &[u64; N], right: &[u64; N]) -> u
 /// barrier.
 pub(crate) fn select_mask(on: u64) -> u64 {
     // reason: two's-complement negation turns 0 or 1 into an all-zeros or all-ones mask.
-    u64::from(timing::opaque(low_byte(on) & 1)).wrapping_neg()
+    u64::from(bittensor_timing::opaque(low_byte(on) & 1)).wrapping_neg()
 }
 
 /// Splits six `u64` limbs into twelve little-endian `u32` limbs.

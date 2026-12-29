@@ -1,12 +1,14 @@
 //! Subtensor weights: the storage index of a subnet mechanism, the commit hash of commit-reveal,
 //! and the clipping and quantization of a weight row before it is set.
 
+use core::error::Error;
+use core::fmt;
 use core::num::NonZero;
 
-use crypto::hash::blake2b::Blake2b;
-use crypto::{hash, ss58, wipe};
-use scale::compact;
-use weight_types::{Uid, Weight};
+use bittensor_crypto::hash::blake2b::Blake2b;
+use bittensor_crypto::{hash, ss58, wipe};
+use bittensor_scale::compact;
+use bittensor_weights::{Uid, Weight};
 
 /// Subtensor's `GLOBAL_MAX_SUBNET_COUNT`, the stride of the mechanism storage index. Metadata V16
 /// does not carry it, so a change upstream needs a coordinated change here.
@@ -40,7 +42,7 @@ const VALUES_PER_BLOCK: usize = 16;
 const UIDS_PER_BYTE: u16 = 8;
 
 /// A subnet (Subtensor's `NetUid`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct NetUid(u16);
 
 impl NetUid {
@@ -57,9 +59,21 @@ impl NetUid {
     }
 }
 
+impl From<u16> for NetUid {
+    fn from(value: u16) -> Self {
+        Self(value)
+    }
+}
+
+impl From<NetUid> for u16 {
+    fn from(netuid: NetUid) -> Self {
+        netuid.0
+    }
+}
+
 /// The storage key of one mechanism of one subnet (Subtensor's `NetUidStorageIndex`): the
 /// mechanism times [`MAX_SUBNETS`] plus the subnet.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct NetUidStorageIndex(u16);
 
 impl NetUidStorageIndex {
@@ -76,8 +90,20 @@ impl NetUidStorageIndex {
     }
 }
 
+impl From<u16> for NetUidStorageIndex {
+    fn from(value: u16) -> Self {
+        Self(value)
+    }
+}
+
+impl From<NetUidStorageIndex> for u16 {
+    fn from(index: NetUidStorageIndex) -> Self {
+        index.0
+    }
+}
+
 /// The effective limits a row is derived under, after the signer, root and subnet rules.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Constraint {
     /// Subtensor's `MaxWeightsLimit`: the largest share of one weight, out of `u16::MAX`.
     pub max_weight_limit: u16,
@@ -94,6 +120,18 @@ pub enum StorageIndexError {
     InvalidNetUid,
 }
 
+impl fmt::Display for StorageIndexError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidMechanism => "mechanism index exceeds the subnet mechanism limit",
+            Self::InvalidNetUid => "subnet identifier exceeds the global subnet limit",
+        })
+    }
+}
+
+impl Error for StorageIndexError {}
+
 /// Reasons [`commit_hash`] has no hash.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CommitHashError {
@@ -102,6 +140,18 @@ pub enum CommitHashError {
     /// A sequence holds more than `u32::MAX` values, which SCALE cannot count.
     TooLong,
 }
+
+impl fmt::Display for CommitHashError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::CountMismatch => "weight count does not match uid count",
+            Self::TooLong => "sequence length exceeds the SCALE u32 bound",
+        })
+    }
+}
+
+impl Error for CommitHashError {}
 
 /// Reasons [`derive()`] writes no row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -121,6 +171,22 @@ pub enum DeriveError {
     /// `WeightVecLengthIsLow`).
     TooShort,
 }
+
+impl fmt::Display for DeriveError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::CountMismatch => "weight count does not match uid count",
+            Self::DuplicateUid => "weight row contains a duplicate uid",
+            Self::LimitTooSmall => "maximum weight limit cannot cover all nonzero weights",
+            Self::OutputTooSmall => "output slice is shorter than the weight row",
+            Self::TooLong => "weight row length exceeds the u32 bound",
+            Self::TooShort => "weight row has fewer entries than required",
+        })
+    }
+}
+
+impl Error for DeriveError {}
 
 /// The count, sum and largest of the nonzero weights of a row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -148,6 +214,7 @@ pub struct ValidatedWeights<'row> {
 }
 
 impl<'row> ValidatedWeights<'row> {
+    // laws: unverified -- validates slices of foreign bittensor_weights Uid and Weight
     /// Validates `uids` and `values` under `constraint` using the 8 KiB `scratch` bitmap.
     ///
     /// Rows of fewer than 1,024 entries write only the bytes their uids address; longer rows zero
@@ -180,18 +247,21 @@ impl<'row> ValidatedWeights<'row> {
         Ok(Self { uids, values, limit, totals })
     }
 
+    // laws: unverified -- holds slices of foreign bittensor_weights Uid and Weight
     /// Returns the number of validated entries.
     #[must_use]
     pub const fn len(&self) -> usize {
         self.uids.len()
     }
 
+    // laws: unverified -- holds slices of foreign bittensor_weights Uid and Weight
     /// Returns whether the validated row has no entries.
     #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.uids.is_empty()
     }
 
+    // laws: unverified -- clips and quantizes foreign bittensor_weights slices in loops
     /// Clips and quantizes the validated row into the fronts of `output_uids` and `output_values`,
     /// returning the number of entries written.
     pub fn write(
@@ -290,6 +360,7 @@ enum Sensitivity {
     Secret,
 }
 
+// laws: unverified -- hashes foreign bittensor_weights slices via foreign bittensor_crypto
 /// The commit-reveal hash of a weight row (Subtensor's `get_commit_hash`): the BLAKE2b-256 hash of
 /// the SCALE tuple of `hotkey`, `index`, `uids`, `values`, `salt` and `version_key`.
 pub fn commit_hash(
@@ -385,6 +456,7 @@ fn absorb_sequence<T, F: Fn(&T) -> u16>(
     written
 }
 
+// laws: unverified -- validates and writes foreign bittensor_weights slices via loops
 /// Clips and quantizes the row of `uids` and `values` under `constraint` into the fronts of
 /// `output_uids` and `output_values`, keeping the order of the uids and every zero weight.
 ///
@@ -534,7 +606,7 @@ mod tests {
 
     use alloc::vec::Vec;
 
-    use scale::sequence;
+    use bittensor_scale::sequence;
     use testing::SplitMix64;
 
     use super::*;

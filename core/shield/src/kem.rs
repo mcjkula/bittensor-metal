@@ -5,10 +5,10 @@
 use core::error::Error;
 use core::fmt;
 
-use crypto::hash::keccak::{Sha3_256, Sha3_512, Shake256};
-use crypto::wipe::{self, SecretBytes};
-use timing::{Choice, DataIndependentTiming};
-use zeroize::{Zeroize, Zeroizing};
+use bittensor_crypto::hash::keccak::{Sha3_256, Sha3_512, Shake256};
+use bittensor_crypto::wipe::{self, SecretBytes};
+use bittensor_timing::{Choice, DataIndependentTiming};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::array;
 use crate::kem::pke::{DecryptionKey, EncryptionKey};
@@ -56,17 +56,17 @@ const PUBLIC_PART_BYTES: usize = DECAPSULATION_KEY_BYTES - pke::DECRYPTION_KEY_B
 const TRAILER_BYTES: usize = HASH_BYTES + SHARED_SECRET_BYTES;
 
 /// Words of stack below [`DecapsulationKey::generate`]'s frame that its matrix expansion and
-/// noise sampling reach on the Cortex-M33, which [`timing::wipe_stack`] clears after the key is
+/// noise sampling reach on the Cortex-M33, which [`bittensor_timing::wipe_stack`] clears after the key is
 /// written.
 const GENERATE_STACK_WORDS: usize = 610;
 
 /// Words of stack below [`DecapsulationKey::decapsulate`]'s frame that its streamed re-encryption
-/// reaches on the Cortex-M33, which [`timing::wipe_stack`] clears after the shared secret is
+/// reaches on the Cortex-M33, which [`bittensor_timing::wipe_stack`] clears after the shared secret is
 /// chosen.
 const DECAPSULATE_STACK_WORDS: usize = 960;
 
 /// Words of stack below [`encapsulate_decoded`]'s frame that its streamed encryption reaches on
-/// the Cortex-M33, which [`timing::wipe_stack`] clears after the ciphertext is written.
+/// the Cortex-M33, which [`bittensor_timing::wipe_stack`] clears after the ciphertext is written.
 const ENCAPSULATE_STACK_WORDS: usize = 960;
 
 const _: () = assert!(
@@ -84,13 +84,13 @@ const _: () = assert!(
 /// hold one.
 ///
 /// ```compile_fail,E0599
-/// let key = shield::kem::DecapsulationKey::EMPTY;
+/// let key = bittensor_shield::kem::DecapsulationKey::EMPTY;
 /// let copy = key.clone();
 /// ```
 ///
 /// ```compile_fail,E0369
-/// let key = shield::kem::DecapsulationKey::EMPTY;
-/// let same = key == shield::kem::DecapsulationKey::EMPTY;
+/// let key = bittensor_shield::kem::DecapsulationKey::EMPTY;
+/// let same = key == bittensor_shield::kem::DecapsulationKey::EMPTY;
 /// ```
 #[clippy::has_significant_drop]
 #[repr(C)]
@@ -107,24 +107,24 @@ pub struct DecapsulationKey {
 
 /// The working memory of one ML-KEM-768 operation: the key it decodes.
 ///
-/// Every operation of this module wipes it before it returns. It is laid out as the C header's
-/// part of `BITTENSOR_METAL_SHIELD_SCRATCH_BYTES`, and every bit pattern is a value. It holds a
+/// Every operation of this module wipes it before it returns. It is laid out as the ML-KEM
+/// part of `bt_shield_scratch_len()`, and every bit pattern is a value. It holds a
 /// secret key, so it is neither `Clone` nor `PartialEq`, and its `Debug` output holds nothing.
 ///
 /// ```compile_fail,E0599
-/// let scratch = shield::kem::Scratch::EMPTY;
+/// let scratch = bittensor_shield::kem::Scratch::EMPTY;
 /// let copy = scratch.clone();
 /// ```
 ///
 /// ```compile_fail,E0369
-/// let scratch = shield::kem::Scratch::EMPTY;
-/// let same = scratch == shield::kem::Scratch::EMPTY;
+/// let scratch = bittensor_shield::kem::Scratch::EMPTY;
+/// let same = scratch == bittensor_shield::kem::Scratch::EMPTY;
 /// ```
 ///
 /// No output of an operation can overlap one of its inputs, enforced at compile time:
 ///
 /// ```compile_fail,E0502
-/// use shield::kem::{self, Scratch};
+/// use bittensor_shield::kem::{self, Scratch};
 ///
 /// let mut scratch = Scratch::EMPTY;
 /// let decapsulation_key = [0_u8; kem::DECAPSULATION_KEY_BYTES];
@@ -133,6 +133,7 @@ pub struct DecapsulationKey {
 ///     (&mut ciphertext[..kem::SHARED_SECRET_BYTES]).try_into().unwrap();
 /// let _ = kem::decapsulate(&decapsulation_key, &ciphertext, &mut scratch, shared);
 /// ```
+#[clippy::has_significant_drop]
 #[repr(C)]
 pub struct Scratch {
     /// The key of the operation: the whole decapsulation key, or only its encryption key and the
@@ -162,6 +163,7 @@ pub enum EncapsulationKeyError {
 }
 
 impl fmt::Display for EncapsulationKeyError {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NonCanonical => f.write_str("an encapsulation key coefficient is not below q"),
@@ -183,6 +185,7 @@ pub enum DecapsulationKeyError {
 }
 
 impl fmt::Display for DecapsulationKeyError {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::HashMismatch => "the embedded encapsulation key hash does not match the key",
@@ -210,6 +213,7 @@ impl DecapsulationKey {
     /// between the two takes no branch.
     // reason: timing barrier kept out of line so that no secret arithmetic of the caller moves
     // past restoring the timing mode.
+    // laws: unverified -- decapsulates under bittensor_timing barrier and ML-KEM-768 arithmetic
     #[inline(never)]
     pub fn decapsulate(
         &self,
@@ -234,13 +238,14 @@ impl DecapsulationKey {
         }
         // The squeezes of the re-encryption noise and of the rejection leave their SHAKE256
         // blocks in the dead frames of the calls.
-        timing::wipe_stack::<DECAPSULATE_STACK_WORDS>();
+        bittensor_timing::wipe_stack::<DECAPSULATE_STACK_WORDS>();
     }
 
     /// Writes into `self` the key that FIPS 203 derives from the key seed `d` and the rejection seed `z`, and its
     /// encapsulation key into `encapsulation_key`.
     // reason: timing barrier kept out of line so that no secret arithmetic of the caller moves
     // past restoring the timing mode.
+    // laws: unverified -- generates ML-KEM-768 key under bittensor_timing barrier and stack wipe
     #[inline(never)]
     pub fn generate(
         &mut self,
@@ -255,7 +260,7 @@ impl DecapsulationKey {
         hash_encapsulation_key(encapsulation_key, &mut self.encapsulation_key_hash);
         // The squeezes of the noise leave the last SHAKE256 block of the noise seed in the dead
         // frames of the calls.
-        timing::wipe_stack::<GENERATE_STACK_WORDS>();
+        bittensor_timing::wipe_stack::<GENERATE_STACK_WORDS>();
     }
 
     /// Decapsulates `ciphertext`, reusing the now-dead `self.decryption_key` storage as the
@@ -285,7 +290,7 @@ impl DecapsulationKey {
         }
         // The squeezes of the re-encryption noise and of the rejection leave their SHAKE256
         // blocks in the dead frames of the calls.
-        timing::wipe_stack::<DECAPSULATE_STACK_WORDS>();
+        bittensor_timing::wipe_stack::<DECAPSULATE_STACK_WORDS>();
     }
 
     /// Reads the key from `bytes`: the decryption key, then the encapsulation key, then their
@@ -323,7 +328,7 @@ impl DecapsulationKey {
         let embedded = self.encryption_key.decode(encapsulation_key);
         embedded.map_err(|_noncanonical| DecapsulationKeyError::NonCanonicalEncapsulationKey)?;
         hash_encapsulation_key(encapsulation_key, &mut self.encapsulation_key_hash);
-        if !timing::eql(&self.encapsulation_key_hash, hash) {
+        if !bittensor_timing::eql(&self.encapsulation_key_hash, hash) {
             return Err(DecapsulationKeyError::HashMismatch);
         }
         self.rejection_seed = *rejection_seed;
@@ -345,6 +350,7 @@ impl DecapsulationKey {
 }
 
 impl Zeroize for DecapsulationKey {
+    // laws: unverified -- wipes ML-KEM decapsulation key through foreign zeroize crate
     fn zeroize(&mut self) {
         self.decryption_key.zeroize();
         self.encryption_key.zeroize();
@@ -354,12 +360,16 @@ impl Zeroize for DecapsulationKey {
 }
 
 impl Drop for DecapsulationKey {
+    // laws: unverified -- wipes ML-KEM decapsulation key on drop via zeroize
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl ZeroizeOnDrop for DecapsulationKey {}
+
 impl fmt::Debug for DecapsulationKey {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("DecapsulationKey(<redacted>)")
     }
@@ -371,41 +381,52 @@ impl Scratch {
 }
 
 impl Zeroize for Scratch {
+    // laws: unverified -- wipes ML-KEM scratch through foreign zeroize crate
     fn zeroize(&mut self) {
         self.key.zeroize();
     }
 }
 
+impl Drop for Scratch {
+    // laws: unverified -- wipes ML-KEM scratch on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for Scratch {}
+
 impl fmt::Debug for Scratch {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Scratch(<redacted>)")
     }
 }
 
-/// Checks that `encapsulation_key` is a canonical encoding and wipes `scratch`.
+/// Checks that `encapsulation_key` is a canonical encoding and returns it.
+// laws: unverified -- validates 384 three-byte ML-KEM coefficient triples via slice chunks
 pub fn validate_encapsulation_key(
     encapsulation_key: &[u8; ENCAPSULATION_KEY_BYTES],
-    scratch: &mut Scratch,
-) -> Result<(), EncapsulationKeyError> {
+) -> Result<&[u8; ENCAPSULATION_KEY_BYTES], EncapsulationKeyError> {
     let (vector_bytes, _) =
         array::split::<{ vector::ENCODED_BYTES }, SEED_BYTES, ENCAPSULATION_KEY_BYTES>(
             encapsulation_key,
         );
-    let canonical = vector::is_canonical(vector_bytes);
-    scratch.zeroize();
-    if canonical { Ok(()) } else { Err(EncapsulationKeyError::NonCanonical) }
+    if vector::is_canonical(vector_bytes) {
+        Ok(encapsulation_key)
+    } else {
+        Err(EncapsulationKeyError::NonCanonical)
+    }
 }
 
 /// Checks that `decapsulation_key` is a canonical encoding whose embedded hash matches its
-/// encapsulation key, and wipes `scratch`.
+/// encapsulation key, and returns it.
+// laws: unverified -- validates ML-KEM decapsulation key under bittensor_timing barrier
 pub fn validate_decapsulation_key(
     decapsulation_key: &[u8; DECAPSULATION_KEY_BYTES],
-    scratch: &mut Scratch,
-) -> Result<(), DecapsulationKeyError> {
-    let error = check_decapsulation_key(decapsulation_key);
-    scratch.zeroize();
-    match error {
-        None => Ok(()),
+) -> Result<&[u8; DECAPSULATION_KEY_BYTES], DecapsulationKeyError> {
+    match check_decapsulation_key(decapsulation_key) {
+        None => Ok(decapsulation_key),
         Some(failure) => Err(failure),
     }
 }
@@ -444,7 +465,7 @@ fn check_decapsulation_key_in_timing(
     }
     let mut expected_hash = [0_u8; HASH_BYTES];
     hash_encapsulation_key(encapsulation_key, &mut expected_hash);
-    if !timing::eql(&expected_hash, hash) {
+    if !bittensor_timing::eql(&expected_hash, hash) {
         return Some(DecapsulationKeyError::HashMismatch);
     }
     None
@@ -452,6 +473,7 @@ fn check_decapsulation_key_in_timing(
 
 /// Writes the key pair that FIPS 203 derives from the key seed `d` and the rejection seed `z` into
 /// `output_encapsulation_key` and `output_decapsulation_key`, and wipes `scratch`.
+// laws: unverified -- generates ML-KEM-768 key pair under bittensor_timing barrier and zeroize
 pub fn keygen(
     key_seed: &[u8; SEED_BYTES],
     rejection_seed: &[u8; SEED_BYTES],
@@ -468,6 +490,7 @@ pub fn keygen(
 ///
 /// Writes the ciphertext into `output_ciphertext` and the secret into `output_shared_secret`, and
 /// wipes `scratch`. Nothing is written on failure.
+// laws: unverified -- encapsulates ML-KEM-768 shared secret under bittensor_timing barrier and zeroize
 pub fn encapsulate(
     encapsulation_key: &[u8; ENCAPSULATION_KEY_BYTES],
     encapsulation_seed: &[u8; SEED_BYTES],
@@ -488,6 +511,7 @@ pub fn encapsulate(
 
 /// Decapsulates `ciphertext` with `decapsulation_key`: writes the shared secret, or its implicit
 /// rejection, into `output_shared_secret`, and wipes `scratch`. Nothing is written on failure.
+// laws: unverified -- decapsulates ML-KEM-768 ciphertext under bittensor_timing barrier and zeroize
 pub fn decapsulate(
     decapsulation_key: &[u8; DECAPSULATION_KEY_BYTES],
     ciphertext: &[u8; CIPHERTEXT_BYTES],
@@ -548,7 +572,7 @@ fn encapsulate_decoded(
     }
     // The squeezes of the encryption noise leave the last SHAKE256 block of the randomness in
     // the dead frames of the calls.
-    timing::wipe_stack::<ENCAPSULATE_STACK_WORDS>();
+    bittensor_timing::wipe_stack::<ENCAPSULATE_STACK_WORDS>();
 }
 
 /// Completes Fujisaki-Okamoto decapsulation from the decrypted `message` using caller-owned
@@ -643,7 +667,7 @@ fn select_shared_secret(
     rejected: Choice,
     shared_secret: &mut [u8; SHARED_SECRET_BYTES],
 ) {
-    let mask = u32::from(timing::opaque(rejected.get())).wrapping_neg();
+    let mask = u32::from(bittensor_timing::opaque(rejected.get())).wrapping_neg();
     let (output_words, _) = shared_secret.as_chunks_mut::<SELECT_WORD_BYTES>();
     let (rejection_words, _) = rejection.as_chunks::<SELECT_WORD_BYTES>();
     let (key_words, _) = key.as_chunks::<SELECT_WORD_BYTES>();
@@ -714,10 +738,8 @@ mod tests {
             let rejected = bytes(&row, "implicit_rejection.ciphertext");
             decapsulate(&decapsulation_key, &rejected, &mut scratch, &mut shared_secret).unwrap();
             assert!(is_wiped(&scratch));
-            validate_encapsulation_key(&encapsulation_key, &mut scratch).unwrap();
-            assert!(is_wiped(&scratch));
-            validate_decapsulation_key(&decapsulation_key, &mut scratch).unwrap();
-            assert!(is_wiped(&scratch));
+            assert_eq!(validate_encapsulation_key(&encapsulation_key), Ok(&encapsulation_key));
+            assert_eq!(validate_decapsulation_key(&decapsulation_key), Ok(&decapsulation_key));
         }
     }
 

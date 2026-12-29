@@ -3,6 +3,7 @@
 
 use crate::json::hex;
 use crate::json::reader::{self, DecodedString, ParseError, Token, UnescapeError};
+use crate::response::results::BytesDecodeError;
 
 /// Base of decimal digits.
 const DECIMAL_BASE: u128 = 10;
@@ -155,27 +156,26 @@ pub(crate) fn decode_hex(raw: &[u8], output: &mut [u8]) -> Result<(), ParseError
     Ok(())
 }
 
-/// Measures and, when `output` is large enough, decodes the `0x`-prefixed hex string `raw`.
+/// Measures and decodes the `0x`-prefixed hex string `raw` into the front of `output`.
 ///
-/// Validates all digits before writing to `output`.
-pub(crate) fn decode_hex_if_fits(
-    raw: &[u8],
-    output: Option<&mut [u8]>,
-) -> Result<usize, ParseError> {
+/// Validates all digits before checking `output.len()` or writing; returns
+/// [`BytesDecodeError::OutputTooSmall`] without writing when `output` is shorter than the decoded
+/// byte count.
+pub(crate) fn decode_hex_into(raw: &[u8], output: &mut [u8]) -> Result<usize, BytesDecodeError> {
     if let Some(digits) = raw.strip_prefix(hex::PREFIX)
         && digits.len().is_multiple_of(2)
         && hex::all_valid(digits)
     {
         let len = digits.len() / 2;
-        if let Some(destination) = output.and_then(|bytes| bytes.get_mut(..len)) {
-            hex::decode_valid(digits, destination);
-        }
+        let destination =
+            output.get_mut(..len).ok_or(BytesDecodeError::OutputTooSmall { required: len })?;
+        hex::decode_valid(digits, destination);
         return Ok(len);
     }
     let len = decoded_len(raw)?;
-    if let Some(destination) = output.and_then(|bytes| bytes.get_mut(..len)) {
-        decode_hex(raw, destination)?;
-    }
+    let destination =
+        output.get_mut(..len).ok_or(BytesDecodeError::OutputTooSmall { required: len })?;
+    decode_hex(raw, destination)?;
     Ok(len)
 }
 

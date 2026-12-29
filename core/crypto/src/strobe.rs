@@ -7,7 +7,7 @@
 
 use core::fmt;
 
-use zeroize::Zeroize;
+use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use crate::hash::keccak;
 use crate::wipe;
@@ -316,6 +316,7 @@ const fn low_byte_usize(value: usize) -> u8 {
 }
 
 impl Zeroize for Strobe {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::u64s(&mut self.lanes);
         self.position.zeroize();
@@ -324,12 +325,16 @@ impl Zeroize for Strobe {
 }
 
 impl Drop for Strobe {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl ZeroizeOnDrop for Strobe {}
+
 impl fmt::Debug for Strobe {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Strobe(<redacted>)")
     }
@@ -337,13 +342,11 @@ impl fmt::Debug for Strobe {
 
 #[cfg(test)]
 mod tests {
-    use core::mem::needs_drop;
-
     use super::*;
 
     #[test]
     fn zeroize_erases_the_complete_strobe_state() {
-        assert!(needs_drop::<Strobe>());
+        assert!(core::mem::needs_drop::<Strobe>());
         let mut strobe = Strobe {
             lanes: [0xA5A5_A5A5_A5A5_A5A5; keccak::LANES],
             position: 0xA5,

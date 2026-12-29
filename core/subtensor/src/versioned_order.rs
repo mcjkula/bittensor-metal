@@ -3,17 +3,19 @@
 //! An [`Order`] holds the fields a signer authorizes, writes the signing payload in raw, wrapped
 //! or readable form, and encodes the `MultiSignature` of a signature that verifies over it.
 
+use core::error::Error;
+use core::fmt;
 use core::mem::offset_of;
 
-use crypto::hash::blake2b::Blake2b;
-use crypto::hash::keccak::{self, Shake256};
-use crypto::{ed25519, hash, sr25519, wipe};
-use metadata::cursor::CursorError;
-use metadata::proof::value::ProofValueCursor;
-use metadata::proof::verify::LeafView;
-use metadata::registry::TypeId;
-use metadata::schema::{self, SchemaError};
-use runtime::extrinsic;
+use bittensor_crypto::hash::blake2b::Blake2b;
+use bittensor_crypto::hash::keccak::{self, Shake256};
+use bittensor_crypto::{ed25519, hash, sr25519, wipe};
+use bittensor_metadata::cursor::CursorError;
+use bittensor_metadata::proof::value::ProofValueCursor;
+use bittensor_metadata::proof::verify::LeafView;
+use bittensor_metadata::registry::TypeId;
+use bittensor_metadata::schema::{self, SchemaError};
+use bittensor_runtime::extrinsic;
 
 mod decode;
 mod readable;
@@ -59,7 +61,7 @@ const WRAPPED_PAYLOAD_BYTES: usize = BYTES_OPEN.len() + hash::BLAKE2_256_BYTES +
 const ACCOUNT_BYTES: usize = 32;
 
 /// How the signer signs an order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SigningForm {
     /// The order's encoding.
     Raw,
@@ -89,6 +91,50 @@ pub enum OrderError {
     UnsupportedVariant,
 }
 
+impl From<CursorError> for OrderError {
+    // laws: unverified -- wraps foreign bittensor_metadata cursor error type
+    fn from(source: CursorError) -> Self {
+        Self::Cursor(source)
+    }
+}
+
+impl From<SchemaError> for OrderError {
+    // laws: unverified -- wraps foreign bittensor_metadata schema error type
+    fn from(source: SchemaError) -> Self {
+        Self::Schema(source)
+    }
+}
+
+impl fmt::Display for OrderError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::Cursor(_) => "versioned order value cursor failed",
+            Self::Malformed => "versioned order field value is malformed",
+            Self::MetadataMismatch => "versioned order metadata does not match node-subtensor",
+            Self::RootNetUidNotAllowed => "versioned order targets the forbidden root subnet",
+            Self::Schema(_) => "versioned order type schema does not match Subtensor",
+            Self::SignerMismatch => "versioned order signer does not match expected signer",
+            Self::UnsupportedVariant => "versioned order variant is not supported",
+        })
+    }
+}
+
+impl Error for OrderError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Cursor(source) => Some(source),
+            Self::Schema(source) => Some(source),
+            Self::Malformed
+            | Self::MetadataMismatch
+            | Self::RootNetUidNotAllowed
+            | Self::SignerMismatch
+            | Self::UnsupportedVariant => None,
+        }
+    }
+}
+
 /// Why a signing payload or message is not written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PayloadError {
@@ -99,6 +145,19 @@ pub enum PayloadError {
     /// The output is shorter than the payload or message.
     OutputTooSmall,
 }
+
+impl fmt::Display for PayloadError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidOrder => "order record does not match the encoded value",
+            Self::MetadataMismatch => "readable order field cannot be formatted",
+            Self::OutputTooSmall => "output buffer is shorter than the signing payload",
+        })
+    }
+}
+
+impl Error for PayloadError {}
 
 /// Why a signature is not encoded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,10 +170,37 @@ pub enum SignatureError {
     Payload(PayloadError),
 }
 
+impl From<PayloadError> for SignatureError {
+    fn from(source: PayloadError) -> Self {
+        Self::Payload(source)
+    }
+}
+
+impl fmt::Display for SignatureError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::CryptoMalformed => "signature or signer encoding is malformed",
+            Self::InvalidSignature => "signature does not verify over the order message",
+            Self::Payload(_) => "order signing message could not be produced",
+        })
+    }
+}
+
+impl Error for SignatureError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Payload(source) => Some(source),
+            Self::CryptoMalformed | Self::InvalidSignature => None,
+        }
+    }
+}
+
 /// An order a signer may sign, as integers: offsets into the order's encoding, the numbers it
 /// holds and one byte per choice. A caller may keep it in its own memory; every use checks it
 /// against the value.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(C)]
 pub struct Order {
     /// The fixed amount.
@@ -175,7 +261,7 @@ const _: () = assert!(
 ///
 /// Detached signing is not supported for authorized orders; callers derive the 32-byte
 /// `order_id` and 64-byte `approval_commitment` that `LimitOrders::authorize_order` records.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(C)]
 pub struct AuthorizedOrder {
     /// The authorization nonce.
@@ -260,6 +346,7 @@ struct Fields<'bytes> {
 
 impl SigningForm {
     /// Returns the form a header byte names, or `None` for any other byte.
+    #[must_use]
     pub const fn try_from_byte(byte: u8) -> Option<Self> {
         match byte {
             0 => Some(Self::Raw),
@@ -270,6 +357,7 @@ impl SigningForm {
     }
 
     /// Returns the header byte of the form.
+    #[must_use]
     pub const fn byte(self) -> u8 {
         match self {
             Self::Raw => 0,
@@ -301,6 +389,7 @@ impl OrderType {
 }
 
 impl Order {
+    // laws: unverified -- validates foreign bittensor_metadata ProofValueCursor order encoding
     /// Checks that `value` is a `VersionedOrder` of `node-subtensor`, for a subnet other than
     /// the root, signed by `expected_signer`, and measures its payload in `form`.
     pub fn try_new(
@@ -321,6 +410,7 @@ impl Order {
         )
     }
 
+    // laws: unverified -- decodes and checks foreign bittensor_metadata LeafView order schema
     /// Checks that `encoded` of `root_type_id` under `view` is a `VersionedOrder` of
     /// `node-subtensor`, for a subnet other than the root, signed by `expected_signer`, and
     /// measures its payload in `form`.
@@ -356,17 +446,20 @@ impl Order {
     }
 
     /// Returns the byte of the signing form the record holds, as stored.
+    #[must_use]
     pub const fn form_byte(&self) -> u8 {
         self.form
     }
 
     /// Returns the bytes of the signing payload the record holds.
+    #[must_use]
     pub fn payload_len(&self) -> usize {
         u32_to_usize(self.payload_len)
     }
 
     /// Returns the bytes of the signing message: the payload, or the hash of a readable payload
     /// longer than [`MAX_LEDGER_SIGN_BYTES`].
+    #[must_use]
     pub fn message_len(&self) -> usize {
         if self.form == SigningForm::Readable.byte() && self.payload_len() > MAX_LEDGER_SIGN_BYTES {
             hash::BLAKE2_256_BYTES
@@ -375,6 +468,7 @@ impl Order {
         }
     }
 
+    // laws: unverified -- writes signing payload from foreign bittensor_metadata ProofValueCursor
     /// Writes the signing payload of the order `value` holds to the start of `output`.
     pub fn signing_payload(
         &self,
@@ -384,6 +478,7 @@ impl Order {
         self.signing_payload_bytes(value.encoded(), value.view().info().base58_prefix, output)
     }
 
+    // laws: unverified -- slices output range and formats or hashes encoded order bytes
     /// Writes the signing payload of the order `encoded` with `base58_prefix` to the start of
     /// `output`.
     pub fn signing_payload_bytes(
@@ -404,6 +499,7 @@ impl Order {
         }
     }
 
+    // laws: unverified -- writes signing message from foreign bittensor_metadata ProofValueCursor
     /// Writes the signing message of the order `value` holds to the start of `output`: the
     /// payload, or the hash of a readable payload longer than [`MAX_LEDGER_SIGN_BYTES`].
     pub fn signing_message(
@@ -414,6 +510,7 @@ impl Order {
         self.signing_message_bytes(value.encoded(), value.view().info().base58_prefix, output)
     }
 
+    // laws: unverified -- writes or hashes signing message through slice range access
     /// Writes the signing message of the order `encoded` with `base58_prefix` to the start of
     /// `output`.
     pub fn signing_message_bytes(
@@ -431,6 +528,7 @@ impl Order {
         self.hash_readable_message(encoded, base58_prefix, digest)
     }
 
+    // laws: unverified -- verifies Ed25519 signature over foreign ProofValueCursor order message
     /// Returns the `MultiSignature` of `signature` once it verifies under the signer over the
     /// signing message of the order `value` holds.
     pub fn multi_signature_ed25519(
@@ -445,6 +543,7 @@ impl Order {
         )
     }
 
+    // laws: unverified -- verifies foreign bittensor_crypto Ed25519 signature over order message
     /// Returns the `MultiSignature` of `signature` once it verifies under the signer over the
     /// signing message of `encoded` with `base58_prefix`.
     pub fn multi_signature_ed25519_bytes(
@@ -471,6 +570,7 @@ impl Order {
         }
     }
 
+    // laws: unverified -- verifies sr25519 signature over foreign ProofValueCursor order message
     /// As [`Self::multi_signature_ed25519`], for an sr25519 signature in the `substrate`
     /// context.
     pub fn multi_signature_sr25519(
@@ -485,6 +585,7 @@ impl Order {
         )
     }
 
+    // laws: unverified -- verifies foreign bittensor_crypto sr25519 signature over order message
     /// As [`Self::multi_signature_ed25519_bytes`], for an sr25519 signature in the `substrate`
     /// context.
     pub fn multi_signature_sr25519_bytes(
@@ -623,6 +724,7 @@ impl Order {
 }
 
 impl AuthorizedOrder {
+    // laws: unverified -- validates foreign bittensor_metadata ProofValueCursor authorized order
     /// Checks that `value` is a `VersionedOrder::Authorized` of `node-subtensor`, for a subnet
     /// other than the root, owned by `expected_signer`.
     pub fn try_new(
@@ -640,6 +742,7 @@ impl AuthorizedOrder {
         )
     }
 
+    // laws: unverified -- decodes and checks foreign bittensor_metadata LeafView authorized order
     /// Checks that `encoded` of `root_type_id` under `view` is a `VersionedOrder::Authorized` of
     /// `node-subtensor`, for a subnet other than the root, owned by `expected_signer`.
     pub fn new_from_parts(
@@ -704,6 +807,7 @@ impl AuthorizedOrder {
         self.terms_version
     }
 
+    // laws: unverified -- slices inner order terms via core::slice::get range
     /// Returns the SCALE-encoded inner `OrderTerms` slice from `encoded`, whose bytes match
     /// `VersionedOrder::V1` or `VersionedOrder::V2`.
     pub fn inner_terms<'bytes>(&self, encoded: &'bytes [u8]) -> Result<&'bytes [u8], PayloadError> {
@@ -711,6 +815,7 @@ impl AuthorizedOrder {
         Ok(terms)
     }
 
+    // laws: unverified -- hashes foreign ProofValueCursor authorized order via bittensor_crypto
     /// Computes the 32-byte BLAKE2b-256 authorized `order_id` for the order `value` holds under
     /// `genesis_hash`.
     pub fn order_id(
@@ -721,6 +826,7 @@ impl AuthorizedOrder {
         self.order_id_bytes(value.encoded(), genesis_hash)
     }
 
+    // laws: unverified -- slices encoded order and hashes via foreign bittensor_crypto BLAKE2b
     /// Computes the 32-byte BLAKE2b-256 authorized `order_id` for `encoded` under `genesis_hash`.
     pub fn order_id_bytes(
         &self,
@@ -739,6 +845,7 @@ impl AuthorizedOrder {
         Ok(digest)
     }
 
+    // laws: unverified -- hashes foreign ProofValueCursor authorized order via SHAKE256
     /// Computes the 64-byte SHAKE256 `approval_commitment` for the order `value` holds under
     /// `genesis_hash`.
     pub fn approval_commitment(
@@ -749,6 +856,7 @@ impl AuthorizedOrder {
         self.approval_commitment_bytes(value.encoded(), genesis_hash)
     }
 
+    // laws: unverified -- slices encoded order and hashes via foreign bittensor_crypto SHAKE256
     /// Computes the 64-byte SHAKE256 `approval_commitment` for `encoded` under `genesis_hash`.
     pub fn approval_commitment_bytes(
         &self,
@@ -945,7 +1053,7 @@ mod tests {
 
     use alloc::vec::Vec;
 
-    use scale::compact;
+    use bittensor_scale::compact;
 
     use super::*;
 

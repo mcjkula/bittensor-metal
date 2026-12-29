@@ -151,6 +151,7 @@ impl<const BLOCK: usize> Pending<BLOCK> {
 }
 
 impl<const BLOCK: usize> Zeroize for Pending<BLOCK> {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::bytes(&mut self.bytes);
         self.len.zeroize();
@@ -158,6 +159,7 @@ impl<const BLOCK: usize> Zeroize for Pending<BLOCK> {
 }
 
 impl<const BLOCK: usize> fmt::Debug for Pending<BLOCK> {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Pending(<redacted>)")
     }

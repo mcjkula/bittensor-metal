@@ -1,7 +1,7 @@
 //! The request and response table of `rpc_vectors.zon`, captured from FINNEY.
 
-use rpc::request::{self, StateCall};
-use rpc::response::{self, Response, results};
+use bittensor_rpc::request::{self, StateCall};
+use bittensor_rpc::response::{self, Response, results};
 use vectors::table::Row;
 
 use crate::hex;
@@ -64,12 +64,11 @@ fn responses_yield_frozen_bytes() {
         let expected = hex::bytes(digits);
         let mut output = vec![0_u8; expected.len()];
         match cell(&row, "method") {
-            "state_call" => assert_eq!(
-                results::decode_state_call_result(json, Some(&mut output)),
-                Ok(expected.len())
-            ),
+            "state_call" => {
+                assert_eq!(results::decode_state_call_result(json, &mut output), Ok(expected.len()))
+            }
             "state_getStorage" => assert_eq!(
-                results::decode_state_get_storage_result(json, Some(&mut output)),
+                results::decode_state_get_storage_result(json, &mut output),
                 Ok(Some(expected.len()))
             ),
             "author_submitExtrinsic" => {

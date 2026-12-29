@@ -8,7 +8,6 @@ pub(crate) enum WriteError {
 }
 
 /// The unwritten bytes of an output.
-#[derive(Debug)]
 pub(crate) struct Writer<'output> {
     /// The bytes after the last write.
     rest: &'output mut [u8],

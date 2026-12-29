@@ -22,6 +22,7 @@ const NIBBLE_BITS: u32 = 4;
 /// The low nibble of a byte.
 const NIBBLE_MASK: u8 = 0x0F;
 
+// laws: unverified -- derived Debug formats inner output slice through fmt::Write
 /// Concrete state of a counting or writing pass.
 #[derive(Debug)]
 pub(crate) struct Sink<'output> {
@@ -168,7 +169,7 @@ mod tests {
     use super::*;
 
     /// Writes with `write` into a measured output and returns it with its length.
-    fn written(write: impl Fn(&mut Sink<'_>)) -> ([u8; 64], usize) {
+    fn written<F: Fn(&mut Sink<'_>)>(write: F) -> ([u8; 64], usize) {
         let mut measure = Sink::measure();
         write(&mut measure);
         let len = measure.total().unwrap();

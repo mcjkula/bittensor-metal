@@ -3,13 +3,16 @@
 //!
 //! Spec: `sp_runtime::generic::SignedPayload::using_encoded`.
 
-use crypto::hash;
-use crypto::hash::blake2b::Blake2b;
-use metadata::decode::QueryError;
-use metadata::decode::open::{Metadata, MetadataView};
-use metadata::proof::parts;
-use metadata::registry::wire::ViewError;
-use metadata::value::{WalkError, walk};
+use core::error::Error;
+use core::fmt;
+
+use bittensor_crypto::hash;
+use bittensor_crypto::hash::blake2b::Blake2b;
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::decode::open::{Metadata, MetadataView};
+use bittensor_metadata::proof::parts;
+use bittensor_metadata::registry::wire::ViewError;
+use bittensor_metadata::value::{WalkError, walk};
 
 use crate::extrinsic;
 
@@ -40,12 +43,38 @@ pub enum MessageError {
     },
 }
 
+impl fmt::Display for MessageError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::OutputTooSmall { required } => {
+                write!(f, "signing message output buffer requires {required} bytes")
+            }
+        }
+    }
+}
+
+impl Error for MessageError {}
+
 /// Reasons an unshortened signing payload is not streamed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FeedError {
     /// The payload's byte length overflows or exceeds [`extrinsic::MAX_UNSHORTENED_PAYLOAD_BYTES`].
     TooLarge,
 }
+
+impl fmt::Display for FeedError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::TooLarge => {
+                f.write_str("unshortened signing payload exceeds the maximum byte length")
+            }
+        }
+    }
+}
+
+impl Error for FeedError {}
 
 /// Reasons a transaction's signing message is not written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,6 +87,20 @@ pub enum TransactionMessageError {
     /// The payload's length overflows.
     TooLarge,
 }
+
+impl fmt::Display for TransactionMessageError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::OutputTooSmall { required } => {
+                write!(f, "transaction signing message output buffer requires {required} bytes")
+            }
+            Self::TooLarge => f.write_str("transaction signing payload length overflows usize"),
+        }
+    }
+}
+
+impl Error for TransactionMessageError {}
 
 /// Reasons the extension and implicit values of a transaction do not fit the metadata.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,6 +121,65 @@ pub enum SignedExtensionsError {
     UnsupportedExtrinsicVersion,
 }
 
+impl From<ViewError> for SignedExtensionsError {
+    // laws: unverified -- wraps foreign bittensor_metadata error type
+    fn from(source: ViewError) -> Self {
+        Self::InvalidExtension(source)
+    }
+}
+
+impl From<QueryError> for SignedExtensionsError {
+    // laws: unverified -- wraps foreign bittensor_metadata error type
+    fn from(source: QueryError) -> Self {
+        Self::InvalidHeader(source)
+    }
+}
+
+impl From<WalkError> for SignedExtensionsError {
+    // laws: unverified -- wraps foreign bittensor_metadata error type
+    fn from(source: WalkError) -> Self {
+        Self::InvalidValue(source)
+    }
+}
+
+impl fmt::Display for SignedExtensionsError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidExtension(_) => "metadata transaction extension is unreadable",
+            Self::InvalidHeader(_) => "extrinsic metadata header is unreadable",
+            Self::InvalidValue(_) => "signed extension or implicit value does not match its type",
+            Self::SpecVersionMismatch => {
+                "CheckSpecVersion implicit value does not match metadata spec version"
+            }
+            Self::TransactionVersionMismatch => {
+                "CheckTxVersion implicit value does not match metadata transaction version"
+            }
+            Self::UnexpectedTrailingBytes => {
+                "trailing bytes follow the signed extension or implicit values"
+            }
+            Self::UnsupportedExtrinsicVersion => {
+                "metadata has no transaction extensions for extrinsic version 4"
+            }
+        })
+    }
+}
+
+impl Error for SignedExtensionsError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidExtension(source) => Some(source),
+            Self::InvalidHeader(source) => Some(source),
+            Self::InvalidValue(source) => Some(source),
+            Self::SpecVersionMismatch
+            | Self::TransactionVersionMismatch
+            | Self::UnexpectedTrailingBytes
+            | Self::UnsupportedExtrinsicVersion => None,
+        }
+    }
+}
+
 /// Reasons a transaction's signing payload or message is not written from validated values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PayloadError {
@@ -94,8 +196,51 @@ pub enum PayloadError {
     TooLarge,
 }
 
+impl From<WalkError> for PayloadError {
+    // laws: unverified -- wraps foreign bittensor_metadata error type
+    fn from(source: WalkError) -> Self {
+        Self::InvalidCall(source)
+    }
+}
+
+impl From<SignedExtensionsError> for PayloadError {
+    // laws: unverified -- wraps extension error containing foreign bittensor_metadata types
+    fn from(source: SignedExtensionsError) -> Self {
+        Self::InvalidSignedExtensions(source)
+    }
+}
+
+impl fmt::Display for PayloadError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::InvalidCall(_) => {
+                f.write_str("transaction call does not match the metadata call type")
+            }
+            Self::InvalidSignedExtensions(_) => {
+                f.write_str("transaction signed extensions do not fit the metadata")
+            }
+            Self::OutputTooSmall { required } => {
+                write!(f, "signing payload output buffer requires {required} bytes")
+            }
+            Self::TooLarge => f.write_str("transaction signing payload length overflows usize"),
+        }
+    }
+}
+
+impl Error for PayloadError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidCall(source) => Some(source),
+            Self::InvalidSignedExtensions(source) => Some(source),
+            Self::OutputTooSmall { required: _ } | Self::TooLarge => None,
+        }
+    }
+}
+
 /// The call, extension and implicit values of a transaction, in payload order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Payload<'bytes> {
     /// The encoded call.
     pub call: &'bytes [u8],
@@ -130,6 +275,7 @@ impl Payload<'_> {
         }
     }
 
+    // laws: unverified -- streams payload slices into generic caller callback
     /// Streams the raw unshortened payload (`call`, `extension`, `implicit`) into `sink` without
     /// applying the 256-byte BLAKE2b-256 shortening rule.
     ///
@@ -155,7 +301,7 @@ impl Payload<'_> {
 
 /// Extension and implicit values that, in metadata order, are one value of each transaction
 /// extension's type and implicit type, with the metadata's spec and transaction versions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SignedExtensions<'bytes> {
     /// The explicit values.
     extension: &'bytes [u8],
@@ -164,6 +310,7 @@ pub struct SignedExtensions<'bytes> {
 }
 
 impl<'bytes> SignedExtensions<'bytes> {
+    // laws: unverified -- validates extension slices against foreign metadata handle
     /// Checks `extension` and `implicit` against the transaction extensions of `metadata`.
     pub fn validate(
         metadata: &Metadata<'_>,
@@ -173,13 +320,14 @@ impl<'bytes> SignedExtensions<'bytes> {
         Self::validate_in_view(&metadata.view(), extension, implicit)
     }
 
+    // laws: unverified -- validates extension slices against foreign metadata handle
     /// Validates `extension` and `implicit` against a borrowed [`MetadataView`].
     pub fn validate_in_view(
         metadata: &MetadataView<'_, '_>,
         extension: &'bytes [u8],
         implicit: &'bytes [u8],
     ) -> Result<Self, SignedExtensionsError> {
-        let header = metadata.extrinsic_header().map_err(SignedExtensionsError::InvalidHeader)?;
+        let header = metadata.extrinsic_header()?;
         if !supports_version(header.supported_versions, SIGNED_VERSION) {
             return Err(SignedExtensionsError::UnsupportedExtrinsicVersion);
         }
@@ -189,14 +337,10 @@ impl<'bytes> SignedExtensions<'bytes> {
         let mut extension_rest = extension;
         let mut implicit_rest = implicit;
         // Bound: each pass consumes one transaction extension from `extensions` until empty.
-        while let Some(item) =
-            extensions.next_in_view(metadata).map_err(SignedExtensionsError::InvalidExtension)?
-        {
-            let (_, after_extension) = walk::decode(metadata, item.ty, extension_rest)
-                .map_err(SignedExtensionsError::InvalidValue)?;
+        while let Some(item) = extensions.next_in_view(metadata)? {
+            let (_, after_extension) = walk::decode(metadata, item.ty, extension_rest)?;
             extension_rest = after_extension;
-            let (value, after_implicit) = walk::decode(metadata, item.implicit, implicit_rest)
-                .map_err(SignedExtensionsError::InvalidValue)?;
+            let (value, after_implicit) = walk::decode(metadata, item.implicit, implicit_rest)?;
             implicit_rest = after_implicit;
             if let Some(mismatch) = version_mismatch(item.identifier, value, metadata) {
                 return Err(mismatch);
@@ -227,11 +371,13 @@ impl<'bytes> SignedExtensions<'bytes> {
     }
 }
 
+// laws: unverified -- copies or hashes payload slices through core::slice and blake2b
 /// Writes the signing message of `payload` to `output`, and returns its length.
 pub fn write(payload: &[u8], output: &mut [u8]) -> Result<usize, MessageError> {
     of_parts(&[payload], payload.len(), output)
 }
 
+// laws: unverified -- copies or hashes payload slices through core::slice and blake2b
 /// Writes the signing message of the transaction `payload` to `output`, and returns its length.
 pub fn write_transaction(
     payload: &Payload<'_>,
@@ -245,6 +391,7 @@ pub fn write_transaction(
     )
 }
 
+// laws: unverified -- streams signing message chunks into generic caller callback
 /// Formats the signing message of the transaction `payload` into a caller sink of capacity
 /// `output_len` bytes, invoking `write(offset, chunk)` only after confirming the full message fits.
 pub fn write_transaction_with<F: FnMut(usize, &[u8])>(
@@ -277,6 +424,7 @@ pub fn write_transaction_with<F: FnMut(usize, &[u8])>(
     Ok(hash::BLAKE2_256_BYTES)
 }
 
+// laws: unverified -- copies or hashes payload slices through core::slice and blake2b
 /// Writes the signing message of the transaction `payload` to `output`, which always holds it,
 /// and returns it.
 ///
@@ -298,6 +446,7 @@ pub fn write_transaction_fixed<'output>(
     Some(digest)
 }
 
+// laws: unverified -- validates payload against foreign metadata and writes output slice
 /// Writes the signing message of the transaction `payload` to `output` once the call is a value
 /// of the call type and the extension values fit the metadata, and returns its length.
 pub fn write_validated_transaction(
@@ -308,16 +457,15 @@ pub fn write_validated_transaction(
     write_validated_transaction_in_view(&metadata.view(), payload, output)
 }
 
+// laws: unverified -- validates payload against foreign metadata and writes output slice
 /// Writes the signing message of the transaction `payload` against a borrowed [`MetadataView`].
 pub fn write_validated_transaction_in_view(
     metadata: &MetadataView<'_, '_>,
     payload: &Payload<'_>,
     output: &mut [u8],
 ) -> Result<usize, PayloadError> {
-    walk::validate(metadata, metadata.call_ty(), payload.call)
-        .map_err(PayloadError::InvalidCall)?;
-    let signed = SignedExtensions::validate_in_view(metadata, payload.extension, payload.implicit)
-        .map_err(PayloadError::InvalidSignedExtensions)?;
+    walk::validate(metadata, metadata.call_ty(), payload.call)?;
+    let signed = SignedExtensions::validate_in_view(metadata, payload.extension, payload.implicit)?;
     let validated = signed.payload(payload.call);
     let total = validated.byte_len().ok_or(PayloadError::TooLarge)?;
     of_parts(&validated.parts(), total, output).map_err(
@@ -325,6 +473,7 @@ pub fn write_validated_transaction_in_view(
     )
 }
 
+// laws: unverified -- validates payload against foreign metadata and writes output slice
 /// Writes the signing payload of the transaction `payload`, the call then the extension and
 /// implicit values, to `output` once they are valid, and returns its length.
 pub fn write_payload(
@@ -335,16 +484,15 @@ pub fn write_payload(
     write_payload_in_view(&metadata.view(), payload, output)
 }
 
+// laws: unverified -- validates payload against foreign metadata and writes output slice
 /// Writes the signing payload of the transaction `payload` against a borrowed [`MetadataView`].
 pub fn write_payload_in_view(
     metadata: &MetadataView<'_, '_>,
     payload: &Payload<'_>,
     output: &mut [u8],
 ) -> Result<usize, PayloadError> {
-    walk::validate(metadata, metadata.call_ty(), payload.call)
-        .map_err(PayloadError::InvalidCall)?;
-    let signed = SignedExtensions::validate_in_view(metadata, payload.extension, payload.implicit)
-        .map_err(PayloadError::InvalidSignedExtensions)?;
+    walk::validate(metadata, metadata.call_ty(), payload.call)?;
+    let signed = SignedExtensions::validate_in_view(metadata, payload.extension, payload.implicit)?;
     let validated = signed.payload(payload.call);
     let total = validated.byte_len().ok_or(PayloadError::TooLarge)?;
     if output.len() < total {
@@ -397,6 +545,7 @@ pub(crate) fn of_parts(
 /// Returns the sum of the three part lengths.
 /// # Errors
 /// `None` when the payload length overflows.
+#[must_use]
 pub const fn payload_len(call: usize, extension: usize, implicit: usize) -> Option<usize> {
     match call.checked_add(extension) {
         Some(head) => head.checked_add(implicit),
@@ -411,7 +560,7 @@ pub const fn is_direct(total: usize) -> bool {
 }
 
 /// The explicit and implicit extension values of a signing payload.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ExtensionValues<'bytes> {
     /// The encoded explicit values, in metadata order.
     pub explicit: &'bytes [u8],
@@ -420,6 +569,7 @@ pub struct ExtensionValues<'bytes> {
 }
 
 impl ExtensionValues<'_> {
+    // laws: unverified -- copies extension slices into mutable output via core::slice
     /// Writes the extension values after an encoded call in a direct signing message.
     /// # Errors
     /// `None` when the output cannot hold both values. It may then hold the explicit values.
@@ -427,6 +577,7 @@ impl ExtensionValues<'_> {
         extrinsic::concatenate(&[self.explicit, self.implicit], output)
     }
 
+    // laws: unverified -- updates foreign bittensor_crypto Blake2b hasher state
     /// Completes the digest of the encoded call with the extension values in order.
     pub fn digest(
         &self,

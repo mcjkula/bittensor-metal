@@ -5,17 +5,18 @@
 //! the bytes after it. The call moves to the end of the extrinsic first, as a memory move; the
 //! extension values move through a staging buffer when the extrinsic's bytes cover them.
 
+use core::error::Error;
 use core::ops::Range;
-use core::slice;
+use core::{fmt, slice};
 
-use scale::compact;
+use bittensor_scale::compact;
 
 use crate::extrinsic;
-use crate::extrinsic::signed::{self, AddressSigner, Lengths, Signer};
+use crate::signed::{self, AddressSigner, Lengths, Signer};
 
 /// Bytes that may lie partly inside an output: those before it, the range of the output that
 /// holds the middle, and those after it, in that order.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Placed<'bytes> {
     /// The bytes that lie before the output.
     pub before: &'bytes [u8],
@@ -26,7 +27,7 @@ pub struct Placed<'bytes> {
 }
 
 /// Reasons a signed extrinsic is not written in place.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InPlaceError {
     /// The output is shorter than the extrinsic.
     OutputTooSmall {
@@ -40,6 +41,28 @@ pub enum InPlaceError {
     /// The extrinsic's length overflows, or exceeds `u32::MAX`.
     TooLarge,
 }
+
+impl fmt::Display for InPlaceError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::OutputTooSmall { required } => {
+                write!(f, "in-place signed extrinsic output buffer requires {required} bytes")
+            }
+            Self::OutsideOutput => {
+                f.write_str("in-place extrinsic part range lies outside the output buffer")
+            }
+            Self::StagingMismatch => {
+                f.write_str("staging buffer length does not match the extension values")
+            }
+            Self::TooLarge => {
+                f.write_str("in-place signed extrinsic length exceeds the encodable bound")
+            }
+        }
+    }
+}
+
+impl Error for InPlaceError {}
 
 impl Placed<'_> {
     /// Bytes that lie wholly outside the output.
@@ -86,6 +109,7 @@ impl Placed<'_> {
     }
 }
 
+// laws: unverified -- moves overlapping slices in place and writes compact length
 /// Writes the signed extrinsic of `signer` with the extension values `extension` and the call
 /// `call` to `output`, which may hold either of them, and returns its length.
 ///
@@ -101,6 +125,7 @@ pub fn write_constructed(
     write_constructed_address(&signer.as_address_signer(), extension, call, staging, output)
 }
 
+// laws: unverified -- moves overlapping slices in place and writes compact length
 /// Writes the signed extrinsic of `signer` to `output`, which may hold its extension or call,
 /// and returns its length.
 ///
@@ -202,10 +227,10 @@ mod tests {
 
     use alloc::vec::Vec;
 
-    use crypto::ss58;
+    use bittensor_crypto::ss58;
 
     use super::*;
-    use crate::extrinsic::signed::{self, MultiSignature};
+    use crate::signed::{self, MultiSignature};
 
     /// Bytes of the example extension values.
     const EXTENSION: [u8; 5] = [0xE1, 0xE2, 0xE3, 0xE4, 0xE5];

@@ -1,22 +1,22 @@
 //! `MultiAddress::Raw` signed framing, streaming unshortened signing payloads (`<= 16 MiB`),
 //! and General-v5 (`0x45`, `ext_version == 0`) extrinsic decoding in mixed blocks.
 
-use crypto::hash;
-use metadata::decode::extrinsic::ExtensionOrder;
-use metadata::decode::open::Metadata;
-use metadata::registry::static_registry::{Definition, Entry, Records, StaticRegistry};
-use metadata::registry::{Primitive, TypeDef, TypeId};
-use metadata::value::WalkError;
-use runtime::extrinsic::cursor::static_decoder::StaticDecoder;
-use runtime::extrinsic::cursor::{CursorError, Decoder, ExtrinsicCursor, PartKind};
-use runtime::extrinsic::encoding::{self, TagError, VariantError};
-use runtime::extrinsic::message::{self, FeedError, Payload};
-use runtime::extrinsic::signed::in_place::{self, InPlaceError, Placed};
-use runtime::extrinsic::signed::{
+use bittensor_crypto::hash;
+use bittensor_metadata::decode::extrinsic::ExtensionOrder;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::registry::static_registry::{Definition, Entry, Records, StaticRegistry};
+use bittensor_metadata::registry::{Primitive, TypeDef, TypeId};
+use bittensor_metadata::value::WalkError;
+use bittensor_runtime::cursor::static_decoder::StaticDecoder;
+use bittensor_runtime::cursor::{CursorError, Decoder, ExtrinsicCursor, PartKind};
+use bittensor_runtime::encoding::{self, TagError, VariantError};
+use bittensor_runtime::extrinsic::{self, SigningScheme};
+use bittensor_runtime::message::{self, FeedError, Payload};
+use bittensor_runtime::signed::in_place::{self, InPlaceError, Placed};
+use bittensor_runtime::signed::{
     self, Address, AddressSigner, EncodeError, MultiSignature, PartsError, Signer,
 };
-use runtime::extrinsic::{self, SigningScheme};
-use scale::{compact, primitive, sequence};
+use bittensor_scale::{compact, primitive, sequence};
 
 use crate::fixture;
 

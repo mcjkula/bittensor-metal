@@ -3,7 +3,7 @@
 //!
 //! Every temporary that holds a value derived from an operand is wiped before returning.
 
-use timing::Choice;
+use bittensor_timing::Choice;
 
 use crate::cast;
 use crate::curve25519::field::{self, FieldCodec, FieldLinear, FieldProduct, FieldSelect};
@@ -59,6 +59,7 @@ pub(crate) const fn from_radix51(limbs: &[u64; field::RADIX51_LIMB_COUNT]) -> [u
 }
 
 impl FieldCodec for [u64; LIMB_COUNT] {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn from_bytes(bytes: &[u8; field::ENCODED_BYTES]) -> Self {
         let mut loaded = [0_u64; WORD_COUNT];
         let (chunks, _) = bytes.as_chunks::<WORD_BYTES>();
@@ -76,6 +77,7 @@ impl FieldCodec for [u64; LIMB_COUNT] {
         ]
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn encode(&self) -> [u8; field::ENCODED_BYTES] {
         let words = self.to_canonical_words();
         let mut bytes = [0_u8; field::ENCODED_BYTES];
@@ -87,6 +89,7 @@ impl FieldCodec for [u64; LIMB_COUNT] {
         bytes
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn to_canonical_words(&self) -> [u64; field::CANONICAL_WORDS] {
         let [limb0, limb1, limb2, limb3, limb4] = reduce(self);
         [
@@ -108,13 +111,15 @@ impl FieldCodec for [u64; LIMB_COUNT] {
         ]
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn is_zero(&self) -> bool {
         let [limb0, limb1, limb2, limb3, limb4] = reduce(self);
-        timing::is_zero_u64(limb0 | limb1 | limb2 | limb3 | limb4)
+        bittensor_timing::is_zero_u64(limb0 | limb1 | limb2 | limb3 | limb4)
     }
 }
 
 impl FieldLinear for [u64; LIMB_COUNT] {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn add_into(&self, right: &Self, output: &mut Self) {
         // reason: both operands and the output hold `LIMB_COUNT` limbs by their type.
         for ((out_limb, left_limb), right_limb) in output.iter_mut().zip(self).zip(right) {
@@ -122,6 +127,7 @@ impl FieldLinear for [u64; LIMB_COUNT] {
         }
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn sub_into(&self, right: &Self, output: &mut Self) {
         let [left0, left_rest @ ..] = self;
         let [right0, right_rest @ ..] = right;
@@ -140,6 +146,7 @@ impl FieldLinear for [u64; LIMB_COUNT] {
         *out0 = out0.wrapping_add(TOP_CARRY_FACTOR.wrapping_mul(carry));
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     // reason: barrier keeping the 40-byte negation to 1 out-of-line copy for cold callers.
     #[inline(never)]
     fn neg(&self) -> Self {
@@ -167,10 +174,12 @@ impl FieldLinear for [u64; LIMB_COUNT] {
 impl FieldSelect for [u64; LIMB_COUNT] {
     type Mask = u64;
 
+    // laws: unverified -- uses bittensor_timing constant-time mask and barrier primitives
     fn mask_of(&self, choice: Choice) -> Self::Mask {
-        u64::from(timing::opaque(choice.get())).wrapping_neg()
+        u64::from(bittensor_timing::opaque(choice.get())).wrapping_neg()
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn conditional_assign_masked(&self, mask: Self::Mask, target: &mut Self) {
         // reason: both elements hold `LIMB_COUNT` limbs by their type.
         for (target_limb, source_limb) in target.iter_mut().zip(self) {
@@ -178,6 +187,7 @@ impl FieldSelect for [u64; LIMB_COUNT] {
         }
     }
 
+    // laws: unverified -- uses bittensor_timing constant-time mask and barrier primitives
     fn conditional_swap(&mut self, right: &mut Self, choice: Choice) {
         let mask = self.mask_of(choice);
         // reason: both elements hold `LIMB_COUNT` limbs by their type.
@@ -255,6 +265,7 @@ impl FieldProduct for [u64; LIMB_COUNT] {
         carry_columns(&columns)
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn double_limbs(&self) -> Self {
         self.map(|limb| limb << 1_u32)
     }

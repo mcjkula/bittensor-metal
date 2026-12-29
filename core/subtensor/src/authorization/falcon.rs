@@ -5,18 +5,19 @@
 //! Commitments bind the exact profile byte (`[2, profile]`), and transaction digests SCALE-prefix
 //! `b"bittensor/falcon/v1/tx"` with compact length `0x58`.
 
+use core::error::Error;
 use core::fmt;
 
-use crypto::falcon::{
+use bittensor_crypto::falcon::{
     KeygenError, KeygenScratch512, KeygenScratch1024, SecretKey512, SecretKey1024, SignScratch512,
     SignScratch1024, VerifyScratch512, VerifyScratch1024,
 };
-use crypto::hash::hkdf::HkdfSha512;
-use crypto::hash::keccak::Shake256;
-use crypto::{ss58, wipe};
-use runtime::extrinsic::message::{FeedError, Payload};
-use scale::compact;
-use zeroize::Zeroizing;
+use bittensor_crypto::hash::hkdf::HkdfSha512;
+use bittensor_crypto::hash::keccak::Shake256;
+use bittensor_crypto::{ss58, wipe};
+use bittensor_runtime::message::{FeedError, Payload};
+use bittensor_scale::compact;
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::authorization::pq_descriptor::{
     self, FixedAccount, PqAuthority, PqDescriptor, PqDescriptorError, PqProfile,
@@ -39,16 +40,16 @@ pub const ROTATING_1024_ALGORITHM: u8 = pq_descriptor::FALCON_1024_ROTATING_TAG;
 pub const FIXED_1024_ALGORITHM: u8 = pq_descriptor::FALCON_1024_FIXED_TAG;
 
 /// Bytes of an encoded Falcon-512 public key (`897`).
-pub const PUBLIC_KEY_BYTES_512: usize = crypto::falcon::PUBLIC_KEY_BYTES_512;
+pub const PUBLIC_KEY_BYTES_512: usize = bittensor_crypto::falcon::PUBLIC_KEY_BYTES_512;
 
 /// Bytes of an encoded Falcon-1024 public key (`1,793`).
-pub const PUBLIC_KEY_BYTES_1024: usize = crypto::falcon::PUBLIC_KEY_BYTES_1024;
+pub const PUBLIC_KEY_BYTES_1024: usize = bittensor_crypto::falcon::PUBLIC_KEY_BYTES_1024;
 
 /// Bytes of an encoded padded Falcon-512 signature (`666`).
-pub const SIGNATURE_BYTES_512: usize = crypto::falcon::SIGNATURE_BYTES_512;
+pub const SIGNATURE_BYTES_512: usize = bittensor_crypto::falcon::SIGNATURE_BYTES_512;
 
 /// Bytes of an encoded padded Falcon-1024 signature (`1,280`).
-pub const SIGNATURE_BYTES_1024: usize = crypto::falcon::SIGNATURE_BYTES_1024;
+pub const SIGNATURE_BYTES_1024: usize = bittensor_crypto::falcon::SIGNATURE_BYTES_1024;
 
 /// Bytes of a Falcon public-key commitment (`64`).
 pub const COMMITMENT_BYTES: usize = pq_descriptor::COMMITMENT_BYTES;
@@ -137,7 +138,7 @@ const _: () = {
 };
 
 /// Falcon authorization profile (`6..=9`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(u8)]
 pub enum FalconProfile {
     /// Rotating Falcon-512 (`6`).
@@ -201,7 +202,7 @@ impl FalconProfile {
 }
 
 /// Rotation mode for Falcon-512 (`6` rotating or `7` fixed).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(u8)]
 pub enum Falcon512Mode {
     /// Registered rotating Falcon-512 (`6`).
@@ -249,7 +250,7 @@ impl Falcon512Mode {
 }
 
 /// Rotation mode for Falcon-1024 (`8` rotating or `9` fixed).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(u8)]
 pub enum Falcon1024Mode {
     /// Registered rotating Falcon-1024 (`8`).
@@ -308,8 +309,21 @@ pub enum ParseError {
     UnsupportedVersion,
 }
 
+impl fmt::Display for ParseError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidLength => "Falcon header or signer address length is invalid",
+            Self::UnsupportedProfile => "Falcon algorithm tag does not match parameter set",
+            Self::UnsupportedVersion => "Falcon version byte is not 2",
+        })
+    }
+}
+
+impl Error for ParseError {}
+
 /// Zero-copy borrowed view over an encoded 1,003-byte Falcon-512 header.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Header512Ref<'bytes> {
     /// Raw 1,003-byte wire header.
     bytes: &'bytes [u8; HEADER_BYTES_512],
@@ -318,6 +332,7 @@ pub struct Header512Ref<'bytes> {
 }
 
 impl<'bytes> Header512Ref<'bytes> {
+    // laws: unverified -- splits fixed 1,003-byte wire header via split_first_chunk
     /// Parses a 1,003-byte Falcon-512 header without allocating.
     pub fn parse(bytes: &'bytes [u8]) -> Result<Self, ParseError> {
         let Some((array, trailing)) = bytes.split_first_chunk::<HEADER_BYTES_512>() else {
@@ -335,6 +350,7 @@ impl<'bytes> Header512Ref<'bytes> {
         self.bytes
     }
 
+    // laws: unverified -- borrows fixed leading account chunk via split_first_chunk
     /// Borrows the 32-byte permanent account identifier.
     #[must_use]
     pub fn account(self) -> &'bytes [u8; ss58::ACCOUNT_ID_BYTES] {
@@ -351,12 +367,14 @@ impl<'bytes> Header512Ref<'bytes> {
         self.mode
     }
 
+    // laws: unverified -- reads little-endian generation field via split_at_checked
     /// Returns the little-endian signing generation.
     #[must_use]
     pub fn generation(self) -> u64 {
         read_generation(self.bytes)
     }
 
+    // laws: unverified -- borrows fixed public-key chunk via split_at_checked
     /// Borrows the 897-byte Falcon-512 public key.
     #[must_use]
     pub fn public_key(self) -> &'bytes [u8; PUBLIC_KEY_BYTES_512] {
@@ -370,6 +388,7 @@ impl<'bytes> Header512Ref<'bytes> {
         public_key
     }
 
+    // laws: unverified -- borrows fixed next-commitment chunk via split_at_checked
     /// Borrows the 64-byte next commitment.
     #[must_use]
     pub fn next_commitment(self) -> &'bytes [u8; COMMITMENT_BYTES] {
@@ -382,6 +401,7 @@ impl<'bytes> Header512Ref<'bytes> {
         next
     }
 
+    // laws: unverified -- checks stateless off-curve invariants via foreign SHAKE256 and curve25519
     /// Returns whether this header satisfies all stateless fixed-profile (`7`) authority
     /// invariants, including `rejects_legacy_public_keys`.
     #[must_use]
@@ -418,7 +438,7 @@ impl<'bytes> Header512Ref<'bytes> {
 }
 
 /// Zero-copy borrowed view over an encoded 1,669-byte Falcon-512 `SignerAddress`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SignerAddress512Ref<'bytes> {
     /// Raw 1,669-byte wire `MultiAddress::Raw` payload.
     bytes: &'bytes [u8; SIGNER_ADDRESS_BYTES_512],
@@ -427,6 +447,7 @@ pub struct SignerAddress512Ref<'bytes> {
 }
 
 impl<'bytes> SignerAddress512Ref<'bytes> {
+    // laws: unverified -- splits fixed 1,669-byte wire payload via split_first_chunk
     /// Parses a 1,669-byte `MultiAddress::Raw` payload as a Falcon-512 `SignerAddress`.
     pub fn parse(bytes: &'bytes [u8]) -> Result<Self, ParseError> {
         let Some((array, trailing)) = bytes.split_first_chunk::<SIGNER_ADDRESS_BYTES_512>() else {
@@ -448,6 +469,7 @@ impl<'bytes> SignerAddress512Ref<'bytes> {
         self.bytes
     }
 
+    // laws: unverified -- borrows fixed leading header chunk via split_first_chunk
     /// Borrows the leading 1,003-byte [`Header512Ref`].
     #[must_use]
     pub fn header(self) -> Header512Ref<'bytes> {
@@ -457,6 +479,7 @@ impl<'bytes> SignerAddress512Ref<'bytes> {
         Header512Ref { bytes: header_bytes, mode: self.mode }
     }
 
+    // laws: unverified -- borrows fixed trailing signature chunk via split_at_checked
     /// Borrows the trailing 666-byte padded Falcon-512 signature.
     #[must_use]
     pub fn signature(self) -> &'bytes [u8; SIGNATURE_BYTES_512] {
@@ -471,7 +494,7 @@ impl<'bytes> SignerAddress512Ref<'bytes> {
 }
 
 /// Zero-copy borrowed view over an encoded 1,899-byte Falcon-1024 header.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Header1024Ref<'bytes> {
     /// Raw 1,899-byte wire header.
     bytes: &'bytes [u8; HEADER_BYTES_1024],
@@ -480,6 +503,7 @@ pub struct Header1024Ref<'bytes> {
 }
 
 impl<'bytes> Header1024Ref<'bytes> {
+    // laws: unverified -- splits fixed 1,899-byte wire header via split_first_chunk
     /// Parses a 1,899-byte Falcon-1024 header without allocating.
     pub fn parse(bytes: &'bytes [u8]) -> Result<Self, ParseError> {
         let Some((array, trailing)) = bytes.split_first_chunk::<HEADER_BYTES_1024>() else {
@@ -497,6 +521,7 @@ impl<'bytes> Header1024Ref<'bytes> {
         self.bytes
     }
 
+    // laws: unverified -- borrows fixed leading account chunk via split_first_chunk
     /// Borrows the 32-byte permanent account identifier.
     #[must_use]
     pub fn account(self) -> &'bytes [u8; ss58::ACCOUNT_ID_BYTES] {
@@ -513,12 +538,14 @@ impl<'bytes> Header1024Ref<'bytes> {
         self.mode
     }
 
+    // laws: unverified -- reads little-endian generation field via split_at_checked
     /// Returns the little-endian signing generation.
     #[must_use]
     pub fn generation(self) -> u64 {
         read_generation(self.bytes)
     }
 
+    // laws: unverified -- borrows fixed public-key chunk via split_at_checked
     /// Borrows the 1,793-byte Falcon-1024 public key.
     #[must_use]
     pub fn public_key(self) -> &'bytes [u8; PUBLIC_KEY_BYTES_1024] {
@@ -532,6 +559,7 @@ impl<'bytes> Header1024Ref<'bytes> {
         public_key
     }
 
+    // laws: unverified -- borrows fixed next-commitment chunk via split_at_checked
     /// Borrows the 64-byte next commitment.
     #[must_use]
     pub fn next_commitment(self) -> &'bytes [u8; COMMITMENT_BYTES] {
@@ -544,6 +572,7 @@ impl<'bytes> Header1024Ref<'bytes> {
         next
     }
 
+    // laws: unverified -- checks stateless off-curve invariants via foreign SHAKE256 and curve25519
     /// Returns whether this header satisfies all stateless fixed-profile (`9`) authority
     /// invariants, including `rejects_legacy_public_keys`.
     #[must_use]
@@ -580,7 +609,7 @@ impl<'bytes> Header1024Ref<'bytes> {
 }
 
 /// Zero-copy borrowed view over an encoded 3,179-byte Falcon-1024 `SignerAddress`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SignerAddress1024Ref<'bytes> {
     /// Raw 3,179-byte wire `MultiAddress::Raw` payload.
     bytes: &'bytes [u8; SIGNER_ADDRESS_BYTES_1024],
@@ -589,6 +618,7 @@ pub struct SignerAddress1024Ref<'bytes> {
 }
 
 impl<'bytes> SignerAddress1024Ref<'bytes> {
+    // laws: unverified -- splits fixed 3,179-byte wire payload via split_first_chunk
     /// Parses a 3,179-byte `MultiAddress::Raw` payload as a Falcon-1024 `SignerAddress`.
     pub fn parse(bytes: &'bytes [u8]) -> Result<Self, ParseError> {
         let Some((array, trailing)) = bytes.split_first_chunk::<SIGNER_ADDRESS_BYTES_1024>() else {
@@ -610,6 +640,7 @@ impl<'bytes> SignerAddress1024Ref<'bytes> {
         self.bytes
     }
 
+    // laws: unverified -- borrows fixed leading header chunk via split_first_chunk
     /// Borrows the leading 1,899-byte [`Header1024Ref`].
     #[must_use]
     pub fn header(self) -> Header1024Ref<'bytes> {
@@ -619,6 +650,7 @@ impl<'bytes> SignerAddress1024Ref<'bytes> {
         Header1024Ref { bytes: header_bytes, mode: self.mode }
     }
 
+    // laws: unverified -- borrows fixed trailing signature chunk via split_at_checked
     /// Borrows the trailing 1,280-byte padded Falcon-1024 signature.
     #[must_use]
     pub fn signature(self) -> &'bytes [u8; SIGNATURE_BYTES_1024] {
@@ -690,6 +722,44 @@ pub enum DeriveError {
     UnsupportedRole,
 }
 
+impl From<PqDescriptorError> for DeriveError {
+    fn from(source: PqDescriptorError) -> Self {
+        Self::InvalidDescriptor(source)
+    }
+}
+
+impl From<KeygenError> for DeriveError {
+    // laws: unverified -- wraps foreign bittensor_crypto Falcon keygen error type
+    fn from(source: KeygenError) -> Self {
+        Self::Keygen(source)
+    }
+}
+
+impl fmt::Display for DeriveError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidDescriptor(_) => {
+                "derived Falcon commitment produced an invalid descriptor"
+            }
+            Self::Keygen(_) => "Falcon key generation failed",
+            Self::SearchExhausted => "fixed Falcon off-curve account search was exhausted",
+            Self::UnsupportedRole => "Falcon HKDF role byte is not supported",
+        })
+    }
+}
+
+impl Error for DeriveError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidDescriptor(source) => Some(source),
+            Self::Keygen(source) => Some(source),
+            Self::SearchExhausted | Self::UnsupportedRole => None,
+        }
+    }
+}
+
 /// Reasons Falcon signing fails.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SignError {
@@ -706,7 +776,51 @@ pub enum SignError {
     /// The unshortened signing payload or detached message exceeds `16 MiB`.
     PayloadTooLarge,
     /// The underlying original-Falcon signing primitive failed.
-    Sign(crypto::falcon::SignError),
+    Sign(bittensor_crypto::falcon::SignError),
+}
+
+impl From<KeygenError> for SignError {
+    // laws: unverified -- wraps foreign bittensor_crypto Falcon keygen error type
+    fn from(source: KeygenError) -> Self {
+        Self::Keygen(source)
+    }
+}
+
+impl From<bittensor_crypto::falcon::SignError> for SignError {
+    // laws: unverified -- wraps foreign bittensor_crypto Falcon signing error type
+    fn from(source: bittensor_crypto::falcon::SignError) -> Self {
+        Self::Sign(source)
+    }
+}
+
+impl fmt::Display for SignError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::ContextTooLong => "Falcon detached message context exceeds 255 bytes",
+            Self::GenerationExhausted => "Falcon signing generation reached u64::MAX",
+            Self::InvalidNextCommitment => "Falcon next commitment violates rotating policy",
+            Self::InvalidStatelessAuthority => "Falcon fixed-profile authority invariants failed",
+            Self::Keygen(_) => "Falcon key generation failed during signing",
+            Self::PayloadTooLarge => "Falcon signing payload or message exceeds 16 MiB",
+            Self::Sign(_) => "Falcon signing primitive failed",
+        })
+    }
+}
+
+impl Error for SignError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Keygen(source) => Some(source),
+            Self::Sign(source) => Some(source),
+            Self::ContextTooLong
+            | Self::GenerationExhausted
+            | Self::InvalidNextCommitment
+            | Self::InvalidStatelessAuthority
+            | Self::PayloadTooLarge => None,
+        }
+    }
 }
 
 /// Reasons Falcon authorization verification fails.
@@ -723,7 +837,7 @@ pub enum VerifyError {
     /// The proof next commitment violates the descriptor's rotation policy.
     InvalidNextCommitment,
     /// The Falcon signature or public key fails original-Falcon verification.
-    InvalidSignature(crypto::falcon::VerifyError),
+    InvalidSignature(bittensor_crypto::falcon::VerifyError),
     /// Fixed-profile stateless authority invariants (including off-curve check) failed.
     InvalidStatelessAuthority,
     /// The unshortened signing payload overflows or exceeds `16 MiB`.
@@ -732,6 +846,51 @@ pub enum VerifyError {
     ProfileMismatch,
     /// The supplied `PqAuthority` descriptor does not match this Falcon parameter set.
     UnsupportedDescriptorProfile,
+}
+
+impl From<bittensor_crypto::falcon::VerifyError> for VerifyError {
+    // laws: unverified -- wraps foreign bittensor_crypto Falcon verification error type
+    fn from(source: bittensor_crypto::falcon::VerifyError) -> Self {
+        Self::InvalidSignature(source)
+    }
+}
+
+impl fmt::Display for VerifyError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::AccountMismatch => "Falcon proof account disagrees with authority",
+            Self::CommitmentMismatch => "Falcon public key commitment disagrees with authority",
+            Self::GenerationExhausted => "Falcon authority generation reached u64::MAX",
+            Self::GenerationMismatch => "Falcon proof generation disagrees with authority",
+            Self::InvalidNextCommitment => "Falcon next commitment violates rotation policy",
+            Self::InvalidSignature(_) => "Falcon signature or public key failed verification",
+            Self::InvalidStatelessAuthority => "Falcon fixed-profile authority invariants failed",
+            Self::PayloadTooLarge => "Falcon signing payload exceeds 16 MiB",
+            Self::ProfileMismatch => "Falcon proof profile disagrees with authority",
+            Self::UnsupportedDescriptorProfile => {
+                "authority descriptor does not match Falcon parameter set"
+            }
+        })
+    }
+}
+
+impl Error for VerifyError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidSignature(source) => Some(source),
+            Self::AccountMismatch
+            | Self::CommitmentMismatch
+            | Self::GenerationExhausted
+            | Self::GenerationMismatch
+            | Self::InvalidNextCommitment
+            | Self::InvalidStatelessAuthority
+            | Self::PayloadTooLarge
+            | Self::ProfileMismatch
+            | Self::UnsupportedDescriptorProfile => None,
+        }
+    }
 }
 
 /// Zeroize-on-drop buffer for the 125-byte Falcon signing stream input.
@@ -772,13 +931,24 @@ impl SigningStreamInput {
     }
 }
 
-impl Drop for SigningStreamInput {
-    fn drop(&mut self) {
+impl Zeroize for SigningStreamInput {
+    // laws: unverified -- wipes signing stream input through foreign zeroize crate
+    fn zeroize(&mut self) {
         wipe::bytes(&mut self.bytes);
     }
 }
 
+impl Drop for SigningStreamInput {
+    // laws: unverified -- wipes signing stream input on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for SigningStreamInput {}
+
 impl fmt::Debug for SigningStreamInput {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("SigningStreamInput(<redacted>)")
     }
@@ -791,12 +961,23 @@ struct SecretBinding {
     bytes: [u8; DIGEST_BYTES],
 }
 
-impl Drop for SecretBinding {
-    fn drop(&mut self) {
+impl Zeroize for SecretBinding {
+    // laws: unverified -- wipes signing binding digest through foreign zeroize crate
+    fn zeroize(&mut self) {
         wipe::bytes(&mut self.bytes);
     }
 }
 
+impl Drop for SecretBinding {
+    // laws: unverified -- wipes signing binding digest on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for SecretBinding {}
+
+// laws: unverified -- hashes Falcon-512 public key via foreign bittensor_crypto SHAKE256
 /// Writes the 64-byte Falcon-512 commitment binding the exact `mode` (`6` or `7`) into `output`.
 pub fn commitment_512(
     mode: Falcon512Mode,
@@ -806,6 +987,7 @@ pub fn commitment_512(
     commitment_raw(mode.as_byte(), public_key, output);
 }
 
+// laws: unverified -- hashes Falcon-512 public key via foreign bittensor_crypto SHAKE256
 /// Computes and returns the 64-byte Falcon-512 commitment binding `mode`.
 #[must_use]
 pub fn commitment_512_bytes(
@@ -817,6 +999,7 @@ pub fn commitment_512_bytes(
     digest
 }
 
+// laws: unverified -- hashes Falcon-1024 public key via foreign bittensor_crypto SHAKE256
 /// Writes the 64-byte Falcon-1024 commitment binding the exact `mode` (`8` or `9`) into `output`.
 pub fn commitment_1024(
     mode: Falcon1024Mode,
@@ -826,6 +1009,7 @@ pub fn commitment_1024(
     commitment_raw(mode.as_byte(), public_key, output);
 }
 
+// laws: unverified -- hashes Falcon-1024 public key via foreign bittensor_crypto SHAKE256
 /// Computes and returns the 64-byte Falcon-1024 commitment binding `mode`.
 #[must_use]
 pub fn commitment_1024_bytes(
@@ -837,6 +1021,7 @@ pub fn commitment_1024_bytes(
     digest
 }
 
+// laws: unverified -- streams foreign bittensor_runtime Payload through foreign SHAKE256
 /// Streams a Falcon-512 `header` and unshortened `payload` (`<= 16 MiB`) into its 64-byte
 /// transaction digest.
 pub fn compute_512_digest(
@@ -853,6 +1038,7 @@ pub fn compute_512_digest(
     )
 }
 
+// laws: unverified -- streams foreign bittensor_runtime Payload through foreign SHAKE256
 /// Streams a Falcon-1024 `header` and unshortened `payload` (`<= 16 MiB`) into its 64-byte
 /// transaction digest.
 pub fn compute_1024_digest(
@@ -869,6 +1055,7 @@ pub fn compute_1024_digest(
     )
 }
 
+// laws: unverified -- derives Falcon seed via foreign bittensor_crypto HKDF-SHA-512
 /// Derives the 32-byte Falcon seed for `(profile, role, index)` via RFC 5869 `HKDF-SHA-512`
 /// into `output`.
 pub fn derive_seed(
@@ -885,6 +1072,7 @@ pub fn derive_seed(
     Ok(())
 }
 
+// laws: unverified -- generates foreign bittensor_crypto Falcon-512 keypair from seed
 /// Expands a derived 32-byte seed into a deterministic Falcon-512 keypair via the pinned
 /// `bittensor/falcon/v1/keygen` SHAKE256 recovery stream.
 pub fn keygen_512_from_derived_seed(
@@ -896,7 +1084,7 @@ pub fn keygen_512_from_derived_seed(
 ) -> Result<(), DeriveError> {
     let mut kgen_seed = DerivedSeed::ZERO;
     expand_keygen_seed(mode.as_byte(), seed, &mut kgen_seed);
-    crypto::falcon::keygen_512_from_seed(
+    bittensor_crypto::falcon::keygen_512_from_seed(
         kgen_seed.expose_secret(),
         scratch,
         output_public,
@@ -905,6 +1093,7 @@ pub fn keygen_512_from_derived_seed(
     .map_err(DeriveError::Keygen)
 }
 
+// laws: unverified -- generates foreign bittensor_crypto Falcon-1024 keypair from seed
 /// Expands a derived 32-byte seed into a deterministic Falcon-1024 keypair via the pinned
 /// `bittensor/falcon/v1/keygen` SHAKE256 recovery stream.
 pub fn keygen_1024_from_derived_seed(
@@ -916,7 +1105,7 @@ pub fn keygen_1024_from_derived_seed(
 ) -> Result<(), DeriveError> {
     let mut kgen_seed = DerivedSeed::ZERO;
     expand_keygen_seed(mode.as_byte(), seed, &mut kgen_seed);
-    crypto::falcon::keygen_1024_from_seed(
+    bittensor_crypto::falcon::keygen_1024_from_seed(
         kgen_seed.expose_secret(),
         scratch,
         output_public,
@@ -925,6 +1114,7 @@ pub fn keygen_1024_from_derived_seed(
     .map_err(DeriveError::Keygen)
 }
 
+// laws: unverified -- derives foreign bittensor_crypto Falcon-512 keypair from master seed
 /// Derives the Falcon-512 keypair for `(mode, index)` from `master`.
 pub fn derive_512_keypair(
     master: &MasterSeed,
@@ -939,6 +1129,7 @@ pub fn derive_512_keypair(
     keygen_512_from_derived_seed(mode, &seed, scratch, output_public, output_secret)
 }
 
+// laws: unverified -- derives foreign bittensor_crypto Falcon-1024 keypair from master seed
 /// Derives the Falcon-1024 keypair for `(mode, index)` from `master`.
 pub fn derive_1024_keypair(
     master: &MasterSeed,
@@ -953,6 +1144,7 @@ pub fn derive_1024_keypair(
     keygen_1024_from_derived_seed(mode, &seed, scratch, output_public, output_secret)
 }
 
+// laws: unverified -- derives foreign Falcon-512 keypair and SHAKE256 descriptor commitment
 /// Derives the rotating Falcon-512 (`profile = 6`) generation-0 keypair and permanent descriptor.
 pub fn derive_512_rotating_descriptor(
     master: &MasterSeed,
@@ -966,6 +1158,7 @@ pub fn derive_512_rotating_descriptor(
         .map_err(DeriveError::InvalidDescriptor)
 }
 
+// laws: unverified -- derives foreign Falcon-1024 keypair and SHAKE256 descriptor commitment
 /// Derives the rotating Falcon-1024 (`profile = 8`) generation-0 keypair and permanent descriptor.
 pub fn derive_1024_rotating_descriptor(
     master: &MasterSeed,
@@ -986,6 +1179,7 @@ pub fn derive_1024_rotating_descriptor(
         .map_err(DeriveError::InvalidDescriptor)
 }
 
+// laws: unverified -- scans foreign Falcon-512 keypairs for an off-curve fixed account
 /// Derives the fixed Falcon-512 (`profile = 7`) account by scanning `0..256` for the first
 /// off-curve account.
 pub fn derive_512_fixed_account(
@@ -1003,6 +1197,7 @@ pub fn derive_512_fixed_account(
     )
 }
 
+// laws: unverified -- scans foreign Falcon-512 keypairs in bounded loop for off-curve account
 /// Derives the fixed Falcon-512 (`profile = 7`) account within `0..limit.min(256)` indices.
 pub fn derive_512_fixed_account_within(
     master: &MasterSeed,
@@ -1031,6 +1226,7 @@ pub fn derive_512_fixed_account_within(
     Err(DeriveError::SearchExhausted)
 }
 
+// laws: unverified -- scans foreign Falcon-1024 keypairs for an off-curve fixed account
 /// Derives the fixed Falcon-1024 (`profile = 9`) account by scanning `0..256` for the first
 /// off-curve account.
 pub fn derive_1024_fixed_account(
@@ -1048,6 +1244,7 @@ pub fn derive_1024_fixed_account(
     )
 }
 
+// laws: unverified -- scans foreign Falcon-1024 keypairs in bounded loop for off-curve account
 /// Derives the fixed Falcon-1024 (`profile = 9`) account within `0..limit.min(256)` indices.
 pub fn derive_1024_fixed_account_within(
     master: &MasterSeed,
@@ -1076,6 +1273,7 @@ pub fn derive_1024_fixed_account_within(
     Err(DeriveError::SearchExhausted)
 }
 
+// laws: unverified -- derives foreign Falcon-512 keypair and signs foreign Payload
 /// Signs a Falcon-512 transaction proof from a derived `seed`, writing the 1,669-byte
 /// `SignerAddress` into `output`.
 pub fn sign_512_from_seed(
@@ -1109,6 +1307,7 @@ pub fn sign_512_from_seed(
     sign_512_with_key(seed, &secret_key, &public_key, request, sign_scratch, output)
 }
 
+// laws: unverified -- signs transaction proof with foreign bittensor_crypto Falcon-512 key
 /// Signs a Falcon-512 transaction proof using a pre-derived `secret_key`, `public_key`, and
 /// `seed` (used for the Subtensor signing binding digest), writing 1,669 bytes into `output`.
 pub fn sign_512_with_key(
@@ -1159,7 +1358,7 @@ pub fn sign_512_with_key(
         wipe::bytes(output);
         return Err(SignError::PayloadTooLarge);
     };
-    if let Err(failure) = crypto::falcon::sign_512_original(
+    if let Err(failure) = bittensor_crypto::falcon::sign_512_original(
         secret_key,
         &digest,
         &stream_input.bytes,
@@ -1172,6 +1371,7 @@ pub fn sign_512_with_key(
     Ok(())
 }
 
+// laws: unverified -- derives foreign Falcon-1024 keypair and signs foreign Payload
 /// Signs a Falcon-1024 transaction proof from a derived `seed`, writing the 3,179-byte
 /// `SignerAddress` into `output`.
 pub fn sign_1024_from_seed(
@@ -1205,6 +1405,7 @@ pub fn sign_1024_from_seed(
     sign_1024_with_key(seed, &secret_key, &public_key, request, sign_scratch, output)
 }
 
+// laws: unverified -- signs transaction proof with foreign bittensor_crypto Falcon-1024 key
 /// Signs a Falcon-1024 transaction proof using a pre-derived `secret_key`, `public_key`, and
 /// `seed`, writing 3,179 bytes into `output`.
 pub fn sign_1024_with_key(
@@ -1255,7 +1456,7 @@ pub fn sign_1024_with_key(
         wipe::bytes(output);
         return Err(SignError::PayloadTooLarge);
     };
-    if let Err(failure) = crypto::falcon::sign_1024_original(
+    if let Err(failure) = bittensor_crypto::falcon::sign_1024_original(
         secret_key,
         &digest,
         &stream_input.bytes,
@@ -1268,6 +1469,7 @@ pub fn sign_1024_with_key(
     Ok(())
 }
 
+// laws: unverified -- verifies Falcon-512 signature over foreign Payload via foreign crypto
 /// Verifies a Falcon-512 `SignerAddress512Ref` over the complete unshortened `payload`.
 pub fn verify_512_proof(
     proof: SignerAddress512Ref<'_>,
@@ -1281,6 +1483,7 @@ pub fn verify_512_proof(
     verify_512_signature(header, proof.signature(), payload, scratch)
 }
 
+// laws: unverified -- verifies Falcon-512 proof against authority and foreign Payload
 /// Verifies a Falcon-512 `SignerAddress512Ref` against independently trusted `authority`.
 pub fn verify_512_authorization(
     proof: SignerAddress512Ref<'_>,
@@ -1305,6 +1508,7 @@ pub fn verify_512_authorization(
     verify_512_signature(header, proof.signature(), payload, scratch)
 }
 
+// laws: unverified -- verifies Falcon-1024 signature over foreign Payload via foreign crypto
 /// Verifies a Falcon-1024 `SignerAddress1024Ref` over the complete unshortened `payload`.
 pub fn verify_1024_proof(
     proof: SignerAddress1024Ref<'_>,
@@ -1318,6 +1522,7 @@ pub fn verify_1024_proof(
     verify_1024_signature(header, proof.signature(), payload, scratch)
 }
 
+// laws: unverified -- verifies Falcon-1024 proof against authority and foreign Payload
 /// Verifies a Falcon-1024 `SignerAddress1024Ref` against independently trusted `authority`.
 pub fn verify_1024_authorization(
     proof: SignerAddress1024Ref<'_>,
@@ -1352,10 +1557,13 @@ fn verify_512_signature(
     let mut digest = [0_u8; DIGEST_BYTES];
     compute_512_digest(header, payload, &mut digest)
         .map_err(|FeedError::TooLarge| VerifyError::PayloadTooLarge)?;
-    if header.public_key().first().copied() != Some(crypto::falcon::PUBLIC_KEY_HEADER_512) {
-        return Err(VerifyError::InvalidSignature(crypto::falcon::VerifyError::InvalidPublicKey));
+    if header.public_key().first().copied() != Some(bittensor_crypto::falcon::PUBLIC_KEY_HEADER_512)
+    {
+        return Err(VerifyError::InvalidSignature(
+            bittensor_crypto::falcon::VerifyError::InvalidPublicKey,
+        ));
     }
-    crypto::falcon::verify_512_original(header.public_key(), &digest, signature, scratch)
+    bittensor_crypto::falcon::verify_512_original(header.public_key(), &digest, signature, scratch)
         .map_err(VerifyError::InvalidSignature)
 }
 
@@ -1369,13 +1577,18 @@ fn verify_1024_signature(
     let mut digest = [0_u8; DIGEST_BYTES];
     compute_1024_digest(header, payload, &mut digest)
         .map_err(|FeedError::TooLarge| VerifyError::PayloadTooLarge)?;
-    if header.public_key().first().copied() != Some(crypto::falcon::PUBLIC_KEY_HEADER_1024) {
-        return Err(VerifyError::InvalidSignature(crypto::falcon::VerifyError::InvalidPublicKey));
+    if header.public_key().first().copied()
+        != Some(bittensor_crypto::falcon::PUBLIC_KEY_HEADER_1024)
+    {
+        return Err(VerifyError::InvalidSignature(
+            bittensor_crypto::falcon::VerifyError::InvalidPublicKey,
+        ));
     }
-    crypto::falcon::verify_1024_original(header.public_key(), &digest, signature, scratch)
+    bittensor_crypto::falcon::verify_1024_original(header.public_key(), &digest, signature, scratch)
         .map_err(VerifyError::InvalidSignature)
 }
 
+// laws: unverified -- signs detached message with foreign bittensor_crypto Falcon-512 key
 /// Signs a detached Falcon-512 message with `request.context` (`<= 255` bytes) and
 /// `request.message` (`<= 16 MiB`), writing the 666-byte signature into `output`.
 pub fn sign_512_message(
@@ -1397,10 +1610,17 @@ pub fn sign_512_message(
     )?;
     let stream_input =
         SigningStreamInput::build(mode.as_byte(), seed, &digest, public_key, request.randomness);
-    crypto::falcon::sign_512_original(secret_key, &digest, &stream_input.bytes, scratch, output)
-        .map_err(SignError::Sign)
+    bittensor_crypto::falcon::sign_512_original(
+        secret_key,
+        &digest,
+        &stream_input.bytes,
+        scratch,
+        output,
+    )
+    .map_err(SignError::Sign)
 }
 
+// laws: unverified -- signs detached message with foreign bittensor_crypto Falcon-1024 key
 /// Signs a detached Falcon-1024 message with `request.context` (`<= 255` bytes) and
 /// `request.message` (`<= 16 MiB`), writing the 1,280-byte signature into `output`.
 pub fn sign_1024_message(
@@ -1422,10 +1642,17 @@ pub fn sign_1024_message(
     )?;
     let stream_input =
         SigningStreamInput::build(mode.as_byte(), seed, &digest, public_key, request.randomness);
-    crypto::falcon::sign_1024_original(secret_key, &digest, &stream_input.bytes, scratch, output)
-        .map_err(SignError::Sign)
+    bittensor_crypto::falcon::sign_1024_original(
+        secret_key,
+        &digest,
+        &stream_input.bytes,
+        scratch,
+        output,
+    )
+    .map_err(SignError::Sign)
 }
 
+// laws: unverified -- verifies detached message via foreign bittensor_crypto Falcon-512 verifier
 /// Verifies a detached Falcon-512 message signature with `context` (`<= 255` bytes) and `message`
 /// (`<= 16 MiB`).
 #[must_use]
@@ -1437,16 +1664,17 @@ pub fn verify_512_message(
     signature: &[u8; SIGNATURE_BYTES_512],
     scratch: &mut VerifyScratch512,
 ) -> bool {
-    if public_key.first().copied() != Some(crypto::falcon::PUBLIC_KEY_HEADER_512) {
+    if public_key.first().copied() != Some(bittensor_crypto::falcon::PUBLIC_KEY_HEADER_512) {
         return false;
     }
     let mut digest = [0_u8; DIGEST_BYTES];
     if compute_detached_digest(mode.as_byte(), public_key, context, message, &mut digest).is_err() {
         return false;
     }
-    crypto::falcon::verify_512_original(public_key, &digest, signature, scratch).is_ok()
+    bittensor_crypto::falcon::verify_512_original(public_key, &digest, signature, scratch).is_ok()
 }
 
+// laws: unverified -- verifies detached message via foreign bittensor_crypto Falcon-1024 verifier
 /// Verifies a detached Falcon-1024 message signature with `context` (`<= 255` bytes) and `message`
 /// (`<= 16 MiB`).
 #[must_use]
@@ -1458,14 +1686,14 @@ pub fn verify_1024_message(
     signature: &[u8; SIGNATURE_BYTES_1024],
     scratch: &mut VerifyScratch1024,
 ) -> bool {
-    if public_key.first().copied() != Some(crypto::falcon::PUBLIC_KEY_HEADER_1024) {
+    if public_key.first().copied() != Some(bittensor_crypto::falcon::PUBLIC_KEY_HEADER_1024) {
         return false;
     }
     let mut digest = [0_u8; DIGEST_BYTES];
     if compute_detached_digest(mode.as_byte(), public_key, context, message, &mut digest).is_err() {
         return false;
     }
-    crypto::falcon::verify_1024_original(public_key, &digest, signature, scratch).is_ok()
+    bittensor_crypto::falcon::verify_1024_original(public_key, &digest, signature, scratch).is_ok()
 }
 
 /// Derives the 32-byte Falcon transaction seed (`role = 0`) without a panic path.

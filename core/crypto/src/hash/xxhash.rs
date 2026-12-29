@@ -55,6 +55,7 @@ const AVALANCHE_THIRD_SHIFT: u32 = 32;
 /// Accumulator lanes of a stripe.
 const LANES: usize = 4;
 
+// laws: unverified -- derived Debug formats inner unverified Pending state
 /// The xxHash64 state of a message being hashed under one seed. Finishing does not consume it.
 #[derive(Debug)]
 pub struct XxHash64 {
@@ -70,11 +71,14 @@ pub struct XxHash64 {
 
 impl XxHash64 {
     /// The state of no input yet under `seed`; Substrate names the seed of each lane it uses.
+    #[must_use]
     pub const fn with_seed(seed: u64) -> Self {
         Self { seed, total_len: 0, lanes: initial_lanes(seed), pending: Pending::EMPTY }
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// The hash of the input so far, as a number; the caller chooses its byte order.
+    #[must_use]
     pub fn finish(&self) -> u64 {
         let hash = if self.total_len >= cast::widen_usize_to_u64(STRIPE_BYTES) {
             converged_lanes(&self.lanes)
@@ -84,6 +88,7 @@ impl XxHash64 {
         finalize_tail(hash.wrapping_add(self.total_len), self.pending.input())
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Absorbs `input`; nothing of it is kept borrowed.
     pub fn update(&mut self, input: &[u8]) {
         self.total_len = self.total_len.wrapping_add(cast::widen_usize_to_u64(input.len()));
@@ -96,7 +101,9 @@ impl XxHash64 {
 /// named entries, hash at compile time.
 // reason: one copy for every twox width: inlined, each export carried its own and the Cortex-M33
 // KAT link took 1,128 more bytes of code, with the stack of each within 20 bytes.
+// laws: unverified -- iterates or splits byte slices via core::slice
 #[inline(never)]
+#[must_use]
 pub const fn digest(seed: u64, input: &[u8]) -> u64 {
     let (stripes, tail) = input.as_chunks::<STRIPE_BYTES>();
     let hash =

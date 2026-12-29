@@ -1,8 +1,8 @@
 //! Field and scalar arithmetic against the same arithmetic on wide
 //! integers, at the limb, byte and carry boundaries.
 
-use crypto::curve25519::field::FieldElement;
-use crypto::curve25519::scalar::CanonicalScalar;
+use bittensor_crypto::curve25519::field::FieldElement;
+use bittensor_crypto::curve25519::scalar::CanonicalScalar;
 
 use crate::wide::Wide;
 

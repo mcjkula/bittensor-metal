@@ -7,7 +7,7 @@ use crate::registry::TypeId;
 pub const MAX_BITS: u32 = 0x1FFF_FFFF;
 
 /// A bit sequence type: the type of its store and the type of its order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct BitSequenceDef {
     /// The unsigned integer type that carries the bits.
     pub store_type: TypeId,
@@ -16,7 +16,7 @@ pub struct BitSequenceDef {
 }
 
 /// The unsigned integer that carries the bits, by its width in bytes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum BitStore {
     /// One byte.
     U8 = 1,
@@ -30,6 +30,7 @@ pub enum BitStore {
 
 impl BitStore {
     /// Returns the width of the store in bytes.
+    #[must_use]
     pub const fn byte_len(self) -> usize {
         match self {
             Self::U8 => size_of::<u8>(),
@@ -40,6 +41,7 @@ impl BitStore {
     }
 
     /// Returns the width of the store in bits.
+    #[must_use]
     pub const fn bit_len(self) -> u32 {
         match self {
             Self::U8 => u8::BITS,
@@ -72,7 +74,7 @@ impl BitStore {
 }
 
 /// The order of the bits within a store.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum BitOrder {
     /// The least significant bit first: bitvec's `Lsb0`.
     Lsb0,
@@ -81,7 +83,7 @@ pub enum BitOrder {
 }
 
 /// The store and the order of a bit sequence.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct BitSequenceFormat {
     /// The integer that carries the bits.
     pub store: BitStore,
@@ -91,12 +93,15 @@ pub struct BitSequenceFormat {
 
 impl BitSequenceFormat {
     /// Returns the number of bytes of `bit_len` bits in whole stores.
+    #[must_use]
     pub const fn byte_len(self, bit_len: u32) -> usize {
         cast::widen_u32_to_usize(self.store.stores(bit_len)).saturating_mul(self.store.byte_len())
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Returns whether `bytes` are exactly the stores of `bit_len` bits with every unused bit of
     /// the last store clear.
+    #[must_use]
     pub fn valid_bytes(self, bit_len: u32, bytes: &[u8]) -> bool {
         if bytes.len() != self.byte_len(bit_len) {
             return false;

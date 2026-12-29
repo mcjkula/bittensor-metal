@@ -1,12 +1,12 @@
 //! Every row of the secp256k1 tables of `vectors::evm`, and the scalar arithmetic against wide
 //! integers that share no code with the crate.
 
-use crypto::hash::keccak::Keccak256;
-use crypto::hash::sha2::Sha256;
-use crypto::secp256k1::ecdsa::{self, RecoverError, Signature};
-use crypto::secp256k1::group::Point;
-use crypto::secp256k1::scalar::{DecodeError, PrivateKeyError, Scalar};
-use crypto::secp256k1::{self, PrivateKey};
+use bittensor_crypto::hash::keccak::Keccak256;
+use bittensor_crypto::hash::sha2::Sha256;
+use bittensor_crypto::secp256k1::ecdsa::{self, RecoverError, Signature};
+use bittensor_crypto::secp256k1::group::Point;
+use bittensor_crypto::secp256k1::scalar::{DecodeError, PrivateKeyError, Scalar};
+use bittensor_crypto::secp256k1::{self, PrivateKey};
 use vectors::evm;
 use vectors::table::Row;
 
@@ -88,15 +88,19 @@ fn ecdsa_rows_sign_recover_and_encode() {
         let output = secp256k1::sign_with_public_key(&private_key, &hash).unwrap();
         let signature = secp256k1::sign(&private_key, &hash).unwrap();
         let public_key = secp256k1::public_key(&private_key).unwrap();
+        let derived_key = ecdsa::public_key_derive(&private_key).unwrap();
         drop(private_key);
+        assert_eq!(derived_key, public_key, "{id}");
         assert_eq!(signature.r_scalar.encode(), bytes::<32>(&row, "r"), "{id}");
         assert_eq!(signature.s_scalar.encode(), bytes::<32>(&row, "s"), "{id}");
         let recovery_id = row.get("recovery_id").unwrap().parse_unsigned().unwrap();
         assert_eq!(u128::from(signature.recovery_id), recovery_id, "{id}");
-        assert_eq!(encoded(&signature), bytes::<65>(&row, "signature"), "{id}");
-        assert_eq!(encoded(&output.signature), encoded(&signature), "{id}");
+        let encoded_sig = encoded(&signature);
+        assert_eq!(encoded_sig, bytes::<65>(&row, "signature"), "{id}");
+        assert_eq!(encoded(&output.signature), encoded_sig, "{id}");
         assert_eq!(output.public_key, bytes::<33>(&row, "compressed_public_key"), "{id}");
         assert_eq!(public_key, output.public_key, "{id}");
+        assert_eq!(ecdsa::verify(&encoded_sig, &derived_key, &hash), Ok(true), "{id}");
         let nonce_point = Point::mul_generator_affine(&scalar(&row, "nonce")).to_compressed();
         let nonce_x = <[u8; 32]>::try_from(&nonce_point[1..]).unwrap();
         assert_eq!(Scalar::reduce(&nonce_x).encode(), signature.r_scalar.encode(), "{id}");
@@ -133,8 +137,10 @@ fn private_keys_outside_the_group_are_rejected() {
             Some(ecdsa::SignError::InvalidPrivateKey)
         );
         let public_key = secp256k1::public_key(&private_key);
+        let derived_key = ecdsa::public_key_derive(&private_key);
         drop(private_key);
         assert_eq!(public_key, Err(PrivateKeyError::InvalidPrivateKey));
+        assert_eq!(derived_key, Err(PrivateKeyError::InvalidPrivateKey));
     }
 }
 

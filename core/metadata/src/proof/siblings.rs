@@ -10,6 +10,7 @@ const WALK_LEVELS: usize = 32;
 /// Children of a tree node.
 const CHILD_COUNT: usize = 2;
 
+// laws: unverified -- derived Debug formats borrowed slices through a trait object
 /// What the proof-node walk does with each sibling node.
 #[derive(Debug)]
 pub(crate) enum NodeVisit<'sink, 'output, 'tree> {

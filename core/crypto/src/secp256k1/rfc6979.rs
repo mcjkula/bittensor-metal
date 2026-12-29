@@ -5,8 +5,8 @@
 
 use core::fmt;
 
-use timing::DataIndependentTiming;
-use zeroize::{Zeroize, Zeroizing};
+use bittensor_timing::DataIndependentTiming;
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::hash::hmac::HmacSha256;
 use crate::hash::sha2;
@@ -110,6 +110,7 @@ impl Generator {
 }
 
 impl Zeroize for Generator {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::bytes(&mut self.key);
         wipe::bytes(&mut self.value);
@@ -117,12 +118,16 @@ impl Zeroize for Generator {
 }
 
 impl Drop for Generator {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl ZeroizeOnDrop for Generator {}
+
 impl fmt::Debug for Generator {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Generator(<redacted>)")
     }

@@ -1,5 +1,5 @@
 [package]
-name = "weight_types"
+name = "bittensor-weights"
 version.workspace = true
 description = "The weight carriers that subtensor and timelock share."
 edition.workspace = true

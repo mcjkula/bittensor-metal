@@ -1,18 +1,18 @@
 //! Proofs whose values hold zero-sized elements: sequences and arrays of units, zero arrays in
 //! the `CheckMetadataHash` binding, and calls beside huge zero-sized siblings.
 
-use metadata::cursor::{Shape, ValueCursor};
-use metadata::decode::open::Metadata;
-use metadata::encoder::cursor::EncoderCursor;
-use metadata::proof::generate::TransactionParts;
-use metadata::proof::transaction::Transaction;
-use metadata::proof::value::ProofValueCursor;
-use metadata::proof::verify::{self, VerifiedView};
-use metadata::proof::{ProofError, wire};
-use metadata::registry::reference::{self, TypeRef};
-use metadata::registry::{TypeDef, TypeId};
-use metadata::value::Resolver as _;
-use scale::compact;
+use bittensor_metadata::cursor::{Shape, ValueCursor};
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::encoder::cursor::EncoderCursor;
+use bittensor_metadata::proof::generate::TransactionParts;
+use bittensor_metadata::proof::transaction::Transaction;
+use bittensor_metadata::proof::value::ProofValueCursor;
+use bittensor_metadata::proof::verify::{self, VerifiedView};
+use bittensor_metadata::proof::{ProofError, wire};
+use bittensor_metadata::registry::reference::{self, TypeRef};
+use bittensor_metadata::registry::{TypeDef, TypeId};
+use bittensor_metadata::value::Resolver as _;
+use bittensor_scale::compact;
 use vectors::{call_preimage, metadata_proof};
 
 use crate::{builder, proof_support};

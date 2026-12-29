@@ -3,21 +3,24 @@
 //!
 //! Spec: `sp_runtime::MultiSignature::verify` and `sp_io::crypto` for each scheme.
 
-use crypto::ed25519::{self, Seed};
-use crypto::secp256k1::ecdsa::{self, RecoverError};
-use crypto::secp256k1::scalar::{self, Scalar};
-use crypto::secp256k1::{self, PrivateKey};
-use crypto::sr25519::{self, Keypair, SignInput};
-use crypto::wipe::{self, SecretBytes};
-use crypto::{hash, ss58};
-use metadata::decode::open::{Metadata, MetadataView};
-use metadata::value::{WalkError, walk};
+use core::error::Error;
+use core::fmt;
+
+use bittensor_crypto::ed25519::{self, Seed};
+use bittensor_crypto::secp256k1::ecdsa::{self, RecoverError};
+use bittensor_crypto::secp256k1::scalar::{self, Scalar};
+use bittensor_crypto::secp256k1::{self, PrivateKey};
+use bittensor_crypto::sr25519::{self, Keypair, SignInput};
+use bittensor_crypto::wipe::{self, SecretBytes};
+use bittensor_crypto::{hash, ss58};
+use bittensor_metadata::decode::open::{Metadata, MetadataView};
+use bittensor_metadata::value::{WalkError, walk};
 use zeroize::Zeroizing;
 
-use crate::extrinsic::encoding::{self, TagError};
-use crate::extrinsic::message::{self, Payload, SignedExtensions, SignedExtensionsError};
-use crate::extrinsic::signed::{self, Lengths, MultiSignature, Signer, WriteError};
+use crate::encoding::{self, TagError};
 use crate::extrinsic::{self, SigningScheme};
+use crate::message::{self, Payload, SignedExtensions, SignedExtensionsError};
+use crate::signed::{self, Lengths, MultiSignature, Signer, WriteError};
 
 /// The recovery ids Ethereum offsets by 27, which `sp_io` accepts beside the bare ones.
 const RECOVERY_ID_OFFSET: u8 = 27;
@@ -44,6 +47,58 @@ pub enum SignError<E> {
     TooLarge,
 }
 
+impl<E> From<WalkError> for SignError<E> {
+    // laws: unverified -- wraps foreign bittensor_metadata error with generic parameter
+    fn from(source: WalkError) -> Self {
+        Self::InvalidCall(source)
+    }
+}
+
+impl<E> From<SignedExtensionsError> for SignError<E> {
+    // laws: unverified -- wraps extension error with foreign types and generic parameter
+    fn from(source: SignedExtensionsError) -> Self {
+        Self::InvalidSignedExtensions(source)
+    }
+}
+
+impl<E> fmt::Display for SignError<E> {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::InvalidAddressTag(_) => {
+                f.write_str("metadata gives no tag for an account address")
+            }
+            Self::InvalidCall(_) => {
+                f.write_str("transaction call does not match the metadata call type")
+            }
+            Self::InvalidSignatureTag(_) => {
+                f.write_str("metadata gives no tag for the signature scheme")
+            }
+            Self::InvalidSignedExtensions(_) => {
+                f.write_str("transaction signed extensions do not fit the metadata")
+            }
+            Self::OutputTooSmall { required } => {
+                write!(f, "signed extrinsic output buffer requires {required} bytes")
+            }
+            Self::Sign(_) => f.write_str("signing key failed to produce a signature"),
+            Self::TooLarge => f.write_str("signed extrinsic length exceeds the encodable bound"),
+        }
+    }
+}
+
+impl<E: Error + 'static> Error for SignError<E> {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidAddressTag(source) | Self::InvalidSignatureTag(source) => Some(source),
+            Self::InvalidCall(source) => Some(source),
+            Self::InvalidSignedExtensions(source) => Some(source),
+            Self::Sign(source) => Some(source),
+            Self::OutputTooSmall { required: _ } | Self::TooLarge => None,
+        }
+    }
+}
+
 /// Reasons a signature is not judged against an account.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VerifyError {
@@ -57,6 +112,59 @@ pub enum VerifyError {
     InvalidSr25519Signature(sr25519::VerifyError),
 }
 
+impl From<RecoverError> for VerifyError {
+    // laws: unverified -- wraps foreign bittensor_crypto verification error type
+    fn from(source: RecoverError) -> Self {
+        Self::InvalidEcdsaSignature(source)
+    }
+}
+
+impl From<ed25519::VerifyError> for VerifyError {
+    // laws: unverified -- wraps foreign bittensor_crypto verification error type
+    fn from(source: ed25519::VerifyError) -> Self {
+        Self::InvalidEd25519Signature(source)
+    }
+}
+
+impl From<scalar::DecodeError> for VerifyError {
+    // laws: unverified -- wraps foreign bittensor_crypto verification error type
+    fn from(source: scalar::DecodeError) -> Self {
+        Self::InvalidScalar(source)
+    }
+}
+
+impl From<sr25519::VerifyError> for VerifyError {
+    // laws: unverified -- wraps foreign bittensor_crypto verification error type
+    fn from(source: sr25519::VerifyError) -> Self {
+        Self::InvalidSr25519Signature(source)
+    }
+}
+
+impl fmt::Display for VerifyError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidEcdsaSignature(_) => "ECDSA signature recovers no public key",
+            Self::InvalidEd25519Signature(_) => "Ed25519 signature or public key is invalid",
+            Self::InvalidScalar(_) => "ECDSA signature scalar is not canonical",
+            Self::InvalidSr25519Signature(_) => "sr25519 signature or public key is invalid",
+        })
+    }
+}
+
+impl Error for VerifyError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidEcdsaSignature(source) => Some(source),
+            Self::InvalidEd25519Signature(source) => Some(source),
+            Self::InvalidScalar(source) => Some(source),
+            Self::InvalidSr25519Signature(source) => Some(source),
+        }
+    }
+}
+
+// laws: unverified -- validates payload against foreign metadata and signs via bittensor_crypto
 /// Signs the transaction `payload` with `seed`, and writes the signed extrinsic to `output`.
 ///
 /// The account is the seed's public key. Returns the extrinsic's length.
@@ -69,6 +177,7 @@ pub fn ed25519(
     ed25519_in_view(&metadata.view(), payload, seed, output)
 }
 
+// laws: unverified -- validates payload against foreign metadata and signs via bittensor_crypto
 /// Signs the transaction `payload` with `seed` using a borrowed [`MetadataView`].
 pub fn ed25519_in_view(
     metadata: &MetadataView<'_, '_>,
@@ -81,6 +190,7 @@ pub fn ed25519_in_view(
     })
 }
 
+// laws: unverified -- signs validated payload into generic buffer acquisition callback
 /// Signs `payload` with `seed` using a borrowed [`MetadataView`] into a lazily acquired output.
 ///
 /// Calls `acquire` only after validation, capacity check against `output_len`, and signing
@@ -103,6 +213,7 @@ pub fn ed25519_in_view_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8
     )
 }
 
+// laws: unverified -- validates payload against foreign metadata and signs via bittensor_crypto
 /// Signs the transaction `payload` with `keypair`, and writes the signed extrinsic to `output`.
 ///
 /// The signing context is `substrate`, the witness is drawn with `entropy`, and the account is
@@ -118,6 +229,7 @@ pub fn sr25519(
     sr25519_in_view(&metadata.view(), payload, keypair, entropy, output)
 }
 
+// laws: unverified -- validates payload against foreign metadata and signs via bittensor_crypto
 /// Signs the transaction `payload` with `keypair` using a borrowed [`MetadataView`].
 pub fn sr25519_in_view(
     metadata: &MetadataView<'_, '_>,
@@ -131,6 +243,7 @@ pub fn sr25519_in_view(
     })
 }
 
+// laws: unverified -- signs validated payload into generic buffer acquisition callback
 /// Signs `payload` with `keypair` using a borrowed [`MetadataView`] into a lazily acquired output.
 ///
 /// Calls `acquire` only after validation, capacity check against `output_len`, and signing
@@ -156,6 +269,7 @@ pub fn sr25519_in_view_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8
     )
 }
 
+// laws: unverified -- validates payload against foreign metadata and signs via bittensor_crypto
 /// Signs the transaction `payload` with `private_key`, and writes the signed extrinsic to
 /// `output`.
 ///
@@ -170,6 +284,7 @@ pub fn ecdsa(
     ecdsa_in_view(&metadata.view(), payload, private_key, output)
 }
 
+// laws: unverified -- validates payload against foreign metadata and signs via bittensor_crypto
 /// Signs the transaction `payload` with `private_key` using a borrowed [`MetadataView`].
 pub fn ecdsa_in_view(
     metadata: &MetadataView<'_, '_>,
@@ -182,6 +297,7 @@ pub fn ecdsa_in_view(
     })
 }
 
+// laws: unverified -- signs validated payload into generic buffer acquisition callback
 /// Signs `payload` with `private_key` using a borrowed [`MetadataView`] into a lazily acquired
 /// output.
 ///
@@ -205,6 +321,7 @@ pub fn ecdsa_in_view_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>
     )
 }
 
+// laws: unverified -- signs message bytes through foreign bittensor_crypto key type
 /// Writes the account and signature of an Ed25519 signing message.
 pub fn ed25519_message(
     seed: &Seed,
@@ -219,6 +336,7 @@ pub fn ed25519_message(
     Ok(())
 }
 
+// laws: unverified -- signs message bytes through foreign bittensor_crypto key type
 /// Writes the account and signature of an sr25519 signing message in the Substrate context.
 pub fn sr25519_message(
     keypair: &Keypair,
@@ -232,6 +350,7 @@ pub fn sr25519_message(
     Ok(())
 }
 
+// laws: unverified -- signs message bytes through foreign bittensor_crypto key type
 /// Writes the account and recoverable ECDSA signature of a signing message.
 pub fn ecdsa_message(
     private_key: &PrivateKey,
@@ -248,6 +367,7 @@ pub fn ecdsa_message(
     Ok(())
 }
 
+// laws: unverified -- verifies signature bytes through foreign bittensor_crypto primitive
 /// Returns whether `signature` signs `message` for `account_id`.
 ///
 /// The account is the public key for Ed25519 and sr25519, and for ECDSA the account of the
@@ -264,20 +384,21 @@ pub fn verify_constructed_signature(
     }
 }
 
+// laws: unverified -- verifies signature bytes through foreign bittensor_crypto primitive
 /// Returns whether the Ed25519 `signature` signs `message` for `account_id`, its public key.
 pub fn verify_ed25519(
     account_id: &[u8; ss58::ACCOUNT_ID_BYTES],
     signature: &[u8; ed25519::SIGNATURE_BYTES],
     message: &[u8],
 ) -> Result<bool, VerifyError> {
-    ed25519::verify(
+    Ok(ed25519::verify(
         &ed25519::Signature { bytes: *signature },
         &ed25519::PublicKey { bytes: *account_id },
         message,
-    )
-    .map_err(VerifyError::InvalidEd25519Signature)
+    )?)
 }
 
+// laws: unverified -- verifies signature bytes through foreign bittensor_crypto primitive
 /// Returns whether the sr25519 `signature` signs `message` in the Substrate context for
 /// `account_id`, its public key.
 pub fn verify_sr25519(
@@ -285,14 +406,14 @@ pub fn verify_sr25519(
     signature: &[u8; sr25519::SIGNATURE_BYTES],
     message: &[u8],
 ) -> Result<bool, VerifyError> {
-    sr25519::verify(
+    Ok(sr25519::verify(
         &sr25519::Signature { bytes: *signature },
         &sr25519::PublicKey { bytes: *account_id },
         &SignInput { context: extrinsic::SUBSTRATE, message },
-    )
-    .map_err(VerifyError::InvalidSr25519Signature)
+    )?)
 }
 
+// laws: unverified -- verifies signature bytes through foreign bittensor_crypto primitive
 /// Returns whether the ECDSA `signature` of `message` recovers the key of `account_id`, whose
 /// recovery id may be offset by 27.
 pub fn verify_ecdsa(
@@ -307,8 +428,8 @@ pub fn verify_ecdsa(
         *slot = *byte;
     }
     let [.., recovery_byte] = *signature;
-    let r_scalar = Scalar::decode(&r_bytes).map_err(VerifyError::InvalidScalar)?;
-    let s_scalar = Scalar::decode(&s_bytes).map_err(VerifyError::InvalidScalar)?;
+    let r_scalar = Scalar::decode(&r_bytes)?;
+    let s_scalar = Scalar::decode(&s_bytes)?;
     let mut message_hash = Zeroizing::new(SecretBytes::<{ hash::BLAKE2_256_BYTES }>::ZERO);
     hash::blake2_256(message, message_hash.expose_secret_mut());
     let recovery_id = if recovery_byte >= RECOVERY_ID_OFFSET {
@@ -316,10 +437,12 @@ pub fn verify_ecdsa(
     } else {
         recovery_byte
     };
-    let public_key = Zeroizing::new(
-        ecdsa::recover(message_hash.expose_secret(), &r_scalar, &s_scalar, recovery_id)
-            .map_err(VerifyError::InvalidEcdsaSignature)?,
-    );
+    let public_key = Zeroizing::new(ecdsa::recover(
+        message_hash.expose_secret(),
+        &r_scalar,
+        &s_scalar,
+        recovery_id,
+    )?);
     let compressed = Zeroizing::new(SecretBytes::new(public_key.to_compressed()));
     let mut recovered = Zeroizing::new(SecretBytes::<{ ss58::ACCOUNT_ID_BYTES }>::ZERO);
     hash::blake2_256(compressed.expose_secret(), recovered.expose_secret_mut());
@@ -343,9 +466,8 @@ fn transaction_with<
     output_len: usize,
     acquire: A,
 ) -> Result<usize, SignError<E>> {
-    let signed = SignedExtensions::validate_in_view(metadata, payload.extension, payload.implicit)
-        .map_err(SignError::InvalidSignedExtensions)?;
-    walk::validate(metadata, metadata.call_ty(), payload.call).map_err(SignError::InvalidCall)?;
+    let signed = SignedExtensions::validate_in_view(metadata, payload.extension, payload.implicit)?;
+    walk::validate(metadata, metadata.call_ty(), payload.call)?;
     let validated = signed.payload(payload.call);
     let address_tag =
         encoding::address_tag_in_view(metadata).map_err(SignError::InvalidAddressTag)?;

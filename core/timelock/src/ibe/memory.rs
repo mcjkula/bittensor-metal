@@ -5,8 +5,8 @@
 //! hold every phase in the same bytes; the safe [`crate::ibe::Scratch`] and
 //! [`crate::ibe::DecryptScratch`] overlap phases through `PhaseScratch`.
 
-use crypto::wipe::SecretBytes;
-use zeroize::Zeroize;
+use bittensor_crypto::wipe::SecretBytes;
+use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use crate::bls12_381::field::FrReductionScratch;
 use crate::bls12_381::fp2::Fp2;
@@ -102,6 +102,7 @@ pub trait EncryptMemory: DecryptMemory {
 }
 
 /// U, V and W as the ciphertext encodes them.
+#[clippy::has_significant_drop]
 #[derive(Debug)]
 #[expect(clippy::min_ident_chars, reason = "u, v and w are the names of FullIdent")]
 pub struct EncodedHeader {
@@ -113,6 +114,7 @@ pub struct EncodedHeader {
     w: SecretBytes<{ ibe::MASK_BYTES }>,
 }
 
+// laws: unverified -- derived Debug formats inner unverified phase scratch variants
 /// The mutually exclusive working memory of the timelock phases, overlapped in one enum so Rust
 /// callers pay only for the largest phase instead of the sum of all four.
 #[derive(Debug)]
@@ -170,12 +172,22 @@ impl EncodedHeader {
 }
 
 impl Zeroize for EncodedHeader {
+    // laws: unverified -- wipes encoded header secrets through foreign zeroize crate
     fn zeroize(&mut self) {
         self.u.zeroize();
         self.v.zeroize();
         self.w.zeroize();
     }
 }
+
+impl Drop for EncodedHeader {
+    // laws: unverified -- wipes encoded header secrets on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for EncodedHeader {}
 
 impl PhaseScratch {
     /// Scratch of zeros.
@@ -197,6 +209,7 @@ impl PhaseScratch {
 }
 
 impl Zeroize for PhaseScratch {
+    // laws: unverified -- wipes active phase scratch through foreign zeroize crate
     fn zeroize(&mut self) {
         match self {
             Self::Reduction(scratch) => scratch.zeroize(),
@@ -208,6 +221,7 @@ impl Zeroize for PhaseScratch {
 }
 
 impl DecryptMemory for PhaseScratch {
+    // laws: unverified -- switches phase scratch by zeroizing previous variant
     fn scalar(&mut self) -> &mut ScalarScratch<Fp2> {
         if !matches!(self, Self::Scalar(_)) {
             self.zeroize();
@@ -221,6 +235,7 @@ impl DecryptMemory for PhaseScratch {
         }
     }
 
+    // laws: unverified -- switches phase scratch by zeroizing previous variant
     fn pairing(&mut self) -> &mut pairing::SecretScratch {
         if !matches!(self, Self::Pairing(_)) {
             self.zeroize();
@@ -234,6 +249,7 @@ impl DecryptMemory for PhaseScratch {
         }
     }
 
+    // laws: unverified -- switches phase scratch by zeroizing previous variant
     fn aes_gcm(&mut self) -> &mut aes_gcm::Scratch {
         if !matches!(self, Self::AesGcm(_)) {
             self.zeroize();

@@ -3,15 +3,7 @@
 //!
 //! Spec: `sp_runtime::generic::UncheckedExtrinsic` versions 4 and 5 and `SignedPayload`.
 
-use crypto::{ed25519, secp256k1, sr25519, ss58};
-
-pub mod cursor;
-pub mod encoding;
-pub mod era;
-pub mod extensions;
-pub mod message;
-pub mod sign;
-pub mod signed;
+use bittensor_crypto::{ed25519, secp256k1, sr25519, ss58};
 
 /// The longest payload signed as it is; a longer one is signed through its BLAKE2b-256.
 pub const MAX_SIGNING_MESSAGE_BYTES: usize = 256;
@@ -29,7 +21,7 @@ pub const SP_RUNTIME: &[u8] = b"sp_runtime";
 pub const ACCOUNT_ID_ADDRESS_BYTES: usize = 1 + ss58::ACCOUNT_ID_BYTES;
 
 /// The signature scheme of a signed extrinsic, a variant of `MultiSignature`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SigningScheme {
     /// An RFC 8032 Ed25519 signature.
     Ed25519,

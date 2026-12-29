@@ -9,6 +9,8 @@ mod builder;
 #[cfg(test)]
 mod census;
 #[cfg(test)]
+mod conformance;
+#[cfg(test)]
 mod constants;
 #[cfg(test)]
 mod encoder;

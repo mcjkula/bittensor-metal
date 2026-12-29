@@ -2,7 +2,7 @@
 
 use core::fmt;
 
-use timing::DataIndependentTiming;
+use bittensor_timing::DataIndependentTiming;
 use zeroize::Zeroize;
 
 use crate::hash::block::{self, Pending};
@@ -173,6 +173,7 @@ impl Blake2bCore {
 }
 
 impl Zeroize for Blake2bCore {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::u64s(&mut self.chain.state);
         self.chain.counter.zeroize();
@@ -193,6 +194,7 @@ impl<const BYTES: usize> Blake2b<BYTES> {
     /// Writes the digest of the concatenated `parts` and wipes the state.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn hash_parts(parts: &[&[u8]], output: &mut [u8; BYTES]) {
         let _timing_guard = DataIndependentTiming::enable();
@@ -203,6 +205,7 @@ impl<const BYTES: usize> Blake2b<BYTES> {
         state.core.finalize_and_wipe(output);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Writes the digest of public `input` without enabling DIT or wiping state.
     pub fn hash_public(input: &[u8], output: &mut [u8; BYTES]) {
         let mut state = Self::EMPTY;
@@ -210,6 +213,7 @@ impl<const BYTES: usize> Blake2b<BYTES> {
         state.core.finalize_raw(Scrub::Keep, output);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Writes the digest of public `parts` without enabling DIT or wiping state.
     pub fn hash_parts_public(parts: &[&[u8]], output: &mut [u8; BYTES]) {
         let mut state = Self::EMPTY;
@@ -232,12 +236,14 @@ impl<const BYTES: usize> Blake2b<BYTES> {
     /// Absorbs `input`; nothing of it is kept borrowed.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn update(&mut self, input: &[u8]) {
         let _timing_guard = DataIndependentTiming::enable();
         self.core.update(input, Scrub::Wipe);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Absorbs public `input` without changing processor timing mode.
     pub fn update_public(&mut self, input: &[u8]) {
         self.core.update(input, Scrub::Keep);
@@ -246,12 +252,14 @@ impl<const BYTES: usize> Blake2b<BYTES> {
     /// Writes the digest and wipes the state.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn finalize(&mut self, output: &mut [u8; BYTES]) {
         let _timing_guard = DataIndependentTiming::enable();
         self.core.finalize_and_wipe(output);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Writes the digest of public input without changing processor timing mode or wiping.
     pub fn finalize_public(&mut self, output: &mut [u8; BYTES]) {
         self.core.finalize_raw(Scrub::Keep, output);
@@ -274,23 +282,27 @@ impl<const BYTES: usize> Default for Blake2b<BYTES> {
     }
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Writes the `BYTES`-byte `BLAKE2b` digest of public `input` without enabling DIT or wiping state.
 pub fn hash_public<const BYTES: usize>(input: &[u8], output: &mut [u8; BYTES]) {
     Blake2b::<BYTES>::hash_public(input, output);
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Writes the `BYTES`-byte `BLAKE2b` digest of public `parts` without enabling DIT or wiping state.
 pub fn hash_parts_public<const BYTES: usize>(parts: &[&[u8]], output: &mut [u8; BYTES]) {
     Blake2b::<BYTES>::hash_parts_public(parts, output);
 }
 
 impl<const BYTES: usize> Zeroize for Blake2b<BYTES> {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         self.core.zeroize();
     }
 }
 
 impl<const BYTES: usize> fmt::Debug for Blake2b<BYTES> {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Blake2b(<redacted>)")
     }

@@ -1,7 +1,9 @@
 //! Every row of the ML-KEM-768 tables of `vectors::foreign` and malformed key rejections:
 //! each class is named by its error, and no output is written on failure.
 
-use shield::kem::{self, DecapsulationKey, DecapsulationKeyError, EncapsulationKeyError, Scratch};
+use bittensor_shield::kem::{
+    self, DecapsulationKey, DecapsulationKeyError, EncapsulationKeyError, Scratch,
+};
 use vectors::foreign;
 use vectors::table::{Row, Table};
 
@@ -106,9 +108,10 @@ fn a_decoded_key_generates_and_decapsulates_as_the_byte_operations() {
 #[test]
 fn validation_accepts_every_vector_key() {
     for row in foreign::ML_KEM768.rows() {
-        let mut scratch = Scratch::EMPTY;
-        assert_eq!(kem::validate_encapsulation_key(&bytes(&row, "ek"), &mut scratch), Ok(()));
-        assert_eq!(kem::validate_decapsulation_key(&bytes(&row, "dk"), &mut scratch), Ok(()));
+        let encapsulation_key = bytes(&row, "ek");
+        let decapsulation_key = bytes(&row, "dk");
+        assert_eq!(kem::validate_encapsulation_key(&encapsulation_key), Ok(&encapsulation_key));
+        assert_eq!(kem::validate_decapsulation_key(&decapsulation_key), Ok(&decapsulation_key));
     }
 }
 
@@ -120,10 +123,7 @@ fn a_noncanonical_encapsulation_key_is_rejected_and_nothing_is_written() {
         "enc_key_noncanonical",
     );
     let mut scratch = Scratch::EMPTY;
-    assert_eq!(
-        kem::validate_encapsulation_key(&key, &mut scratch),
-        Err(EncapsulationKeyError::NonCanonical)
-    );
+    assert_eq!(kem::validate_encapsulation_key(&key), Err(EncapsulationKeyError::NonCanonical));
     let mut ciphertext = [0xCC; kem::CIPHERTEXT_BYTES];
     let mut shared_secret = [0xCC; kem::SHARED_SECRET_BYTES];
     assert_eq!(
@@ -154,7 +154,7 @@ fn every_malformed_decapsulation_key_class_is_named_and_nothing_is_written() {
     ] {
         let key = malformed(valid, id);
         let mut scratch = Scratch::EMPTY;
-        assert_eq!(kem::validate_decapsulation_key(&key, &mut scratch), Err(expected), "{id}");
+        assert_eq!(kem::validate_decapsulation_key(&key), Err(expected), "{id}");
         let mut shared_secret = [0xCC; kem::SHARED_SECRET_BYTES];
         assert_eq!(
             kem::decapsulate(&key, &ciphertext, &mut scratch, &mut shared_secret),
@@ -174,7 +174,7 @@ fn every_flipped_hash_bit_is_a_hash_mismatch() {
         key[index] ^= 1;
         let mut scratch = Scratch::EMPTY;
         assert_eq!(
-            kem::validate_decapsulation_key(&key, &mut scratch),
+            kem::validate_decapsulation_key(&key),
             Err(DecapsulationKeyError::HashMismatch),
             "{index}"
         );
@@ -201,7 +201,7 @@ fn a_noncanonical_coefficient_is_named_before_a_hash_mismatch() {
         let mut key = saturated(valid, offset);
         key[HASH_OFFSET] ^= 1;
         let mut scratch = Scratch::EMPTY;
-        assert_eq!(kem::validate_decapsulation_key(&key, &mut scratch), Err(expected));
+        assert_eq!(kem::validate_decapsulation_key(&key), Err(expected));
         let mut shared_secret = [0xCC; kem::SHARED_SECRET_BYTES];
         assert_eq!(
             kem::decapsulate(&key, &[0; kem::CIPHERTEXT_BYTES], &mut scratch, &mut shared_secret),
@@ -250,10 +250,7 @@ fn a_noncanonical_decapsulation_key_at_either_end_of_either_vector_writes_nothin
         assert_eq!(shared_secret, [0xCC; kem::SHARED_SECRET_BYTES]);
     }
     let both = saturated(saturated(decapsulation_key, 0), decryption_key_bytes);
-    assert_eq!(
-        kem::validate_decapsulation_key(&both, &mut scratch),
-        Err(DecapsulationKeyError::NonCanonical)
-    );
+    assert_eq!(kem::validate_decapsulation_key(&both), Err(DecapsulationKeyError::NonCanonical));
 }
 
 #[test]

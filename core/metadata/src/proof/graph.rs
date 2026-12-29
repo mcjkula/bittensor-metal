@@ -264,7 +264,7 @@ mod tests {
 
     use alloc::vec::Vec;
 
-    use scale::compact;
+    use bittensor_scale::compact;
 
     use super::*;
     use crate::decode::census;

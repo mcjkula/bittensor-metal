@@ -46,16 +46,19 @@ impl<'bytes> Nibbles<'bytes> {
     }
 
     /// Returns the number of nibbles.
+    #[must_use]
     pub const fn len(&self) -> usize {
         self.len
     }
 
     /// Returns whether there is no nibble.
+    #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.len == 0
     }
 
     /// Returns the bytes that hold the nibbles.
+    #[must_use]
     pub const fn bytes(&self) -> &'bytes [u8] {
         self.bytes
     }

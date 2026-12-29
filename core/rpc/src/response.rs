@@ -3,6 +3,9 @@
 //!
 //! Every slice a decoder returns borrows the input it was given.
 
+use core::error::Error;
+use core::fmt;
+
 use crate::json::reader::{self, ParseError, Reader, Token};
 
 pub mod results;
@@ -20,6 +23,34 @@ pub enum ResponseError {
     MalformedJson(ParseError),
     /// The response holds neither a result nor an error.
     MissingResult,
+}
+
+impl From<ParseError> for ResponseError {
+    fn from(source: ParseError) -> Self {
+        Self::MalformedJson(source)
+    }
+}
+
+impl fmt::Display for ResponseError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::DuplicateResult => "JSON-RPC response has duplicate result or error",
+            Self::IdMismatch => "JSON-RPC response id does not match request id",
+            Self::MalformedJson(_) => "JSON-RPC response envelope is malformed",
+            Self::MissingResult => "JSON-RPC response has neither result nor error",
+        })
+    }
+}
+
+impl Error for ResponseError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::MalformedJson(source) => Some(source),
+            Self::DuplicateResult | Self::IdMismatch | Self::MissingResult => None,
+        }
+    }
 }
 
 /// The JSON-RPC error object of a response.
@@ -115,29 +146,25 @@ impl Field {
     }
 }
 
+// laws: unverified -- loops over arbitrary JSON response envelope with Reader
 /// Validates the response `input` to the request `expected_id` and returns its result or its
 /// error.
 pub fn parse(input: &[u8], expected_id: u64) -> Result<Response<'_>, ResponseError> {
     let mut reader = Reader::new(input);
-    if reader.read_required().map_err(ResponseError::MalformedJson)? != Token::BeginObject {
+    if reader.read_required()? != Token::BeginObject {
         return Err(ResponseError::MalformedJson(ParseError::Malformed));
     }
     let mut has_jsonrpc = false;
     let mut id = Id::Missing;
     let mut response = None;
     // Bound: every pass reads a member, consuming input, until the object closes.
-    while let Some(key) = reader
-        .read_required()
-        .map_err(ResponseError::MalformedJson)?
-        .key_or_end()
-        .map_err(ResponseError::MalformedJson)?
-    {
-        let value = reader.read_required().map_err(ResponseError::MalformedJson)?;
+    while let Some(key) = reader.read_required()?.key_or_end()? {
+        let value = reader.read_required()?;
         let value_start = reader.value_start();
-        let field = Field::of(key).map_err(ResponseError::MalformedJson)?;
+        let field = Field::of(key)?;
         match field {
             Some(Field::Jsonrpc) => {
-                if has_jsonrpc || !version(&value).map_err(ResponseError::MalformedJson)? {
+                if has_jsonrpc || !version(&value)? {
                     return Err(ResponseError::MalformedJson(ParseError::Malformed));
                 }
                 has_jsonrpc = true;
@@ -152,15 +179,14 @@ pub fn parse(input: &[u8], expected_id: u64) -> Result<Response<'_>, ResponseErr
                 if response.is_some() {
                     return Err(ResponseError::DuplicateResult);
                 }
-                reader.skip_value(&value).map_err(ResponseError::MalformedJson)?;
+                reader.skip_value(&value)?;
                 response = Some(Response::Result(reader.span(value_start)));
             }
             Some(Field::Error) => {
                 if response.is_some() {
                     return Err(ResponseError::DuplicateResult);
                 }
-                let fields =
-                    error_object(&mut reader, &value).map_err(ResponseError::MalformedJson)?;
+                let fields = error_object(&mut reader, &value)?;
                 let json = reader.span(value_start);
                 response = Some(Response::Error(RpcError {
                     code: fields.code,
@@ -168,10 +194,10 @@ pub fn parse(input: &[u8], expected_id: u64) -> Result<Response<'_>, ResponseErr
                     json,
                 }));
             }
-            None => reader.skip_value(&value).map_err(ResponseError::MalformedJson)?,
+            None => reader.skip_value(&value)?,
         }
     }
-    let rest = reader.read().map_err(ResponseError::MalformedJson)?;
+    let rest = reader.read()?;
     if rest.is_some() || !has_jsonrpc || id == Id::Missing {
         return Err(ResponseError::MalformedJson(ParseError::Malformed));
     }
@@ -192,7 +218,7 @@ fn request_id(value: &Token<'_>, expected_id: u64) -> Result<Id, ResponseError> 
     if *value == Token::Null {
         return Ok(Id::Null);
     }
-    let raw = token::number(value).map_err(ResponseError::MalformedJson)?;
+    let raw = token::number(value)?;
     let actual = parse_id(raw)?;
     if actual != expected_id {
         return Err(ResponseError::IdMismatch);
@@ -205,6 +231,7 @@ fn parse_id(raw: &[u8]) -> Result<u64, ResponseError> {
     reader::parse_u64(raw).ok_or(ResponseError::MalformedJson(ParseError::Malformed))
 }
 
+// laws: unverified -- loops over arbitrary JSON notification envelope with Reader
 /// Validates the notification `input` and returns its method, subscription and result.
 pub fn parse_notification(input: &[u8]) -> Result<Notification<'_>, ParseError> {
     let mut reader = Reader::new(input);
@@ -251,6 +278,7 @@ pub fn parse_notification(input: &[u8]) -> Result<Notification<'_>, ParseError> 
     })
 }
 
+// laws: unverified -- loops over arbitrary JSON error object with Reader
 /// Decodes the JSON-RPC error object `input`.
 pub fn decode_error(input: &[u8]) -> Result<ErrorResponse<'_>, ParseError> {
     let mut reader = Reader::new(input);

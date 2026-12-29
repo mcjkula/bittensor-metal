@@ -1,7 +1,7 @@
 //! The second pass over metadata: one decode that writes every workspace table at its final
 //! place and runs the checks that need the workspace.
 
-use scale::compact;
+use bittensor_scale::compact;
 
 use crate::cast;
 use crate::decode::extrinsic::{self, CompactIndexes, ExtensionOrder, ExtrinsicMetadata};
@@ -26,6 +26,7 @@ const SEEN_WORDS: usize = 8;
 /// Bits per word in the seen-pallet bit set.
 const SEEN_WORD_BITS: u8 = 32;
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// What the fill learned besides the tables.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Filled<'bytes> {
@@ -67,6 +68,7 @@ impl<'bytes> PalletConstants<'bytes> {
     }
 }
 
+// laws: unverified -- derived Debug formats borrowed slices through a trait object
 /// The tables the type registry fills.
 #[derive(Debug)]
 struct RegistryTables<'tables, 'names, 'bytes> {
@@ -95,6 +97,7 @@ struct Written {
     variant_children: usize,
 }
 
+// laws: unverified -- derived Debug formats borrowed slices through a trait object
 /// The tables the pallet pass fills.
 #[derive(Debug)]
 pub(crate) struct PalletTables<'tables> {
@@ -104,6 +107,7 @@ pub(crate) struct PalletTables<'tables> {
     pub storage_offsets: &'tables mut [[u8; table::NAME_OFFSET_BYTES]],
 }
 
+// laws: unverified -- derived Debug formats borrowed slices through a trait object
 /// The state of the pallet pass.
 #[derive(Debug)]
 struct PalletFill<'tables, 'bytes> {

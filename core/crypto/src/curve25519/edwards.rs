@@ -4,7 +4,7 @@
 //! The methods of [`Edwards25519`] hold the data-independent timing mode
 //! while they run.
 
-use timing::{Choice, DataIndependentTiming};
+use bittensor_timing::{Choice, DataIndependentTiming};
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::curve25519::field::{FieldElement, FieldScratch, arithmetic};
@@ -76,6 +76,7 @@ impl Edwards25519 {
         t: FieldElement::ZERO,
     };
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the point whose compressed encoding is `bytes`, the
     /// little-endian y with the sign of x in the top bit, or `None` when no
     /// point has that y.
@@ -83,6 +84,7 @@ impl Edwards25519 {
     /// A y of p or more is reduced. With u = y^2 - 1 and v = d y^2 + 1, the
     /// candidate x is u (u v)^((p-5)/8), kept when v x^2 = u, multiplied by
     /// the square root of -1 when v x^2 = -u, and rejected otherwise.
+    #[must_use]
     pub fn decode(bytes: &[u8; ENCODED_BYTES]) -> Option<Self> {
         let _timing_guard = DataIndependentTiming::enable();
         let mut scratch = Zeroizing::new(FieldScratch::<5>::ZERO);
@@ -129,8 +131,10 @@ impl Edwards25519 {
         (encode_with_inverse(first, first_inv), encode_with_inverse(second, second_inv))
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `scalar` times the base point, through every signed radix-16
     /// digit of `scalar` and a constant-time selection from the table.
+    #[must_use]
     pub fn mul_base(scalar: &CanonicalScalar) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         fixed_base::mul_base(scalar)
@@ -140,6 +144,7 @@ impl Edwards25519 {
     /// has x = 0, as a zero scalar gives.
     // reason: the product is written in place; returned in an `Option`, it was copied four
     // times through the caller's frame, which made sr25519 signing 624 bytes deeper.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[must_use]
     pub fn mul_base_checked(scalar: &CanonicalScalar, output: &mut Self) -> bool {
         let _timing_guard = DataIndependentTiming::enable();
@@ -147,11 +152,13 @@ impl Edwards25519 {
         !arithmetic::is_zero(&output.x)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the base point times `bytes` clamped as X25519 does, and
     /// leaves `bytes` unchanged.
     ///
     /// The clamped value is a multiple of 8 between 2^254 and 2^255, below
     /// 8L, so its reduction modulo L gives the same point.
+    #[must_use]
     pub fn clamped_mul_base(bytes: &[u8; ENCODED_BYTES]) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         let mut clamped = Zeroizing::new(SecretBytes::<ENCODED_BYTES>::ZERO);
@@ -160,10 +167,12 @@ impl Edwards25519 {
         fixed_base::mul_base(&canonical)
     }
 
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     /// Returns `base_scalar` times the base point plus `point_scalar` times
     /// `point`, in time that depends on both scalars.
     ///
     /// Signature verification uses it, where both scalars are public.
+    #[must_use]
     pub fn mul_double_base_vartime(
         base_scalar: &CanonicalScalar,
         point: &Self,
@@ -172,15 +181,19 @@ impl Edwards25519 {
         double_base::mul_double_base_vartime(base_scalar, point, point_scalar)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the compressed encoding: the canonical little-endian y with
     /// the sign of x in the top bit.
+    #[must_use]
     pub fn encode(&self) -> [u8; ENCODED_BYTES] {
         let _timing_guard = DataIndependentTiming::enable();
         let inverse = Zeroizing::new(arithmetic::invert(&self.z));
         encode_with_inverse(self, &inverse)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns whether the point is the identity: X = 0 and Y = Z.
+    #[must_use]
     pub fn is_identity(&self) -> bool {
         let _timing_guard = DataIndependentTiming::enable();
         let is_x_zero = u8::from(arithmetic::is_zero(&self.x));
@@ -191,7 +204,9 @@ impl Edwards25519 {
     /// Returns the point multiplied by the cofactor 8.
     // reason: out of line, so that the doublings' frame is released before verification goes
     // on: ed25519 verification peaks 160 bytes of stack lower on Cortex-M33 with it.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
+    #[must_use]
     pub fn clear_cofactor(&self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         let mut output = self.clone();
@@ -199,14 +214,18 @@ impl Edwards25519 {
         output
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the negated point: x and xy negated.
+    #[must_use]
     pub fn neg(&self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         coordinates::neg(self)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the sum, by the complete addition law of extended
     /// coordinates.
+    #[must_use]
     pub fn add(&self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         coordinates::add(self, other)
@@ -215,15 +234,19 @@ impl Edwards25519 {
     /// Returns the difference: the sum with the negation of `other`.
     // reason: out of line, so that the addition's temporaries are released before verification
     // goes on: ed25519 verification peaks 560 bytes of stack lower on Cortex-M33 with it.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
+    #[must_use]
     pub fn sub(&self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         let negated = Zeroizing::new(coordinates::neg(other));
         coordinates::add(self, &negated)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the point, or `None` when x is zero: the identity and the
     /// point of order two that signing and key generation reject.
+    #[must_use]
     pub fn into_non_identity(self) -> Option<Self> {
         let _timing_guard = DataIndependentTiming::enable();
         if arithmetic::is_zero(&self.x) { None } else { Some(self) }
@@ -243,6 +266,7 @@ fn encode_with_inverse(point: &Edwards25519, inverse: &FieldElement) -> [u8; ENC
 }
 
 impl Zeroize for Edwards25519 {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn zeroize(&mut self) {
         self.x.zeroize();
         self.y.zeroize();

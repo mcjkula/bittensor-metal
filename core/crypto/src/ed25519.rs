@@ -6,10 +6,11 @@
 //! `sp-core`'s `Ed25519HDKD`: the BLAKE2b-256 of the SCALE-encoded label, the seed and the chain
 //! code.
 
+use core::error::Error;
 use core::fmt;
 
-use timing::DataIndependentTiming;
-use zeroize::{Zeroize, Zeroizing};
+use bittensor_timing::DataIndependentTiming;
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::curve25519::edwards::Edwards25519;
 use crate::curve25519::scalar::CanonicalScalar;
@@ -37,7 +38,7 @@ pub const CHAIN_CODE_BYTES: usize = 32;
 const HDKD_LABEL: &[u8; 12] = b"\x2cEd25519HDKD";
 
 /// Words of stack below [`Seed::public_key`]'s and [`sign_into`]'s frames that their calls reach
-/// on the Cortex-M33, which [`timing::wipe_stack`] clears before returning.
+/// on the Cortex-M33, which [`bittensor_timing::wipe_stack`] clears before returning.
 const PUBLIC_KEY_STACK_WORDS: usize = 316;
 
 /// Mask that clears the sign bit in the top byte of a compressed Edwards25519 encoding.
@@ -81,21 +82,21 @@ const SMALL_ORDER_ENCODINGS: [[u8; PUBLIC_KEY_BYTES]; 7] = [
 ];
 
 /// An RFC 8032 compressed Edwards public key.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PublicKey {
     /// The encoding.
     pub bytes: [u8; PUBLIC_KEY_BYTES],
 }
 
 /// An RFC 8032 signature: the encoded commitment R, then the response scalar S.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Signature {
     /// The encoding, `R || S`.
     pub bytes: [u8; SIGNATURE_BYTES],
 }
 
 /// A signature and the public key of its signer, derived once.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SigningOutput {
     /// The signature.
     pub signature: Signature,
@@ -129,6 +130,7 @@ impl Seed {
     /// The seeds are read and written in place so that no copy of either is left behind.
     // reason: barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn derive_hard_into(
         seed: &[u8; SEED_BYTES],
@@ -144,6 +146,7 @@ impl Seed {
     }
 
     /// Exposes the seed to the one operation that needs its bytes.
+    #[must_use]
     pub const fn expose_secret(&self) -> &[u8; SEED_BYTES] {
         &self.bytes
     }
@@ -152,7 +155,9 @@ impl Seed {
     /// SHA-512 of the seed.
     // reason: barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
+    #[must_use]
     pub fn public_key(&self) -> PublicKey {
         let _timing_guard = DataIndependentTiming::enable();
         // The blocks wipe each secret where it lies, before the stack wipe: `drop` would move it
@@ -175,16 +180,18 @@ impl Seed {
         };
         // The scalar reduction leaves words of the scalar, and the wipes of the expanded seed
         // words of the seed, in the dead frames of the calls.
-        timing::wipe_stack::<PUBLIC_KEY_STACK_WORDS>();
+        bittensor_timing::wipe_stack::<PUBLIC_KEY_STACK_WORDS>();
         PublicKey { bytes }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Writes to `child` the hard child of this seed at `chain_code`, as
     /// [`Seed::derive_hard_into`].
     pub fn derive_hard(&self, chain_code: &[u8; CHAIN_CODE_BYTES], child: &mut Self) {
         Self::derive_hard_into(&self.bytes, chain_code, &mut child.bytes);
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Signs the exact bytes of `message`.
     pub fn sign(&self, message: &[u8]) -> Result<Signature, SignError> {
         let mut signature = Signature { bytes: [0; SIGNATURE_BYTES] };
@@ -193,6 +200,7 @@ impl Seed {
         Ok(signature)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Signs the exact bytes of `message` and returns the public key the signing derived.
     pub fn sign_with_public_key(&self, message: &[u8]) -> Result<SigningOutput, SignError> {
         let mut output = SigningOutput {
@@ -220,18 +228,23 @@ impl Seed {
 }
 
 impl Zeroize for Seed {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::bytes(&mut self.bytes);
     }
 }
 
 impl Drop for Seed {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl ZeroizeOnDrop for Seed {}
+
 impl fmt::Debug for Seed {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Seed(<redacted>)")
     }
@@ -244,6 +257,17 @@ pub enum SignError {
     UnexpectedIdentity,
 }
 
+impl fmt::Display for SignError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::UnexpectedIdentity => f.write_str("Ed25519 nonce commitment has x equal to zero"),
+        }
+    }
+}
+
+impl Error for SignError {}
+
 /// Reasons a signature or a public key is not well formed for verification.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VerifyError {
@@ -255,18 +279,30 @@ pub enum VerifyError {
     NonCanonical,
 }
 
+impl fmt::Display for VerifyError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidCommitment => "Ed25519 signature commitment is not a curve point",
+            Self::InvalidPublicKey => "Ed25519 public key is not a curve point",
+            Self::NonCanonical => "Ed25519 signature scalar is not below the group order",
+        })
+    }
+}
+
+impl Error for VerifyError {}
+
 /// Returns whether `bytes` is one of the 14 small-order Ed25519 encodings: the seven canonical
 /// 8-torsion encodings and their sign-bit twins (`bytes[31] |= 0x80`).
+#[must_use]
 pub fn is_small_order_encoding(bytes: &[u8; PUBLIC_KEY_BYTES]) -> bool {
-    let [prefix @ .., last] = *bytes;
-    let canonical_last = last & SIGN_BIT_CLEAR_MASK;
-    for encoding in SMALL_ORDER_ENCODINGS {
-        let [banned_prefix @ .., banned_last] = encoding;
-        if banned_prefix == prefix && banned_last == canonical_last {
-            return true;
-        }
-    }
-    false
+    let mut canonical = *bytes;
+    let [.., last] = &mut canonical;
+    *last &= SIGN_BIT_CLEAR_MASK;
+    let [enc0, enc1, enc2, enc3, enc4, enc5, enc6] = SMALL_ORDER_ENCODINGS;
+    let low_torsion = canonical == enc0 || canonical == enc1 || canonical == enc2;
+    let mid_torsion = canonical == enc3 || canonical == enc4 || canonical == enc5;
+    low_torsion || mid_torsion || canonical == enc6
 }
 
 /// Hashes `R || A || message` with public SHA-512 and reduces the wide digest into `challenge`.
@@ -288,6 +324,7 @@ fn hash_challenge_public(
     CanonicalScalar::from_wide_bytes_into(&challenge_wide, challenge);
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Returns whether `signature` signs `message` under `public_key`, by the cofactored equation
 /// `[8](S B - k A - R) = 0` with k the reduced SHA-512 of `R || A || message`.
 pub fn verify(
@@ -324,7 +361,7 @@ fn sign_into(
 ) -> Result<(), SignError> {
     let _timing_guard = DataIndependentTiming::enable();
     let signed = sign_steps(seed, message, signature, public_key);
-    timing::wipe_stack::<PUBLIC_KEY_STACK_WORDS>();
+    bittensor_timing::wipe_stack::<PUBLIC_KEY_STACK_WORDS>();
     signed
 }
 

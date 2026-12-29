@@ -2,14 +2,14 @@
 //! tables of `vectors::foreign`, plus field edge-case tests: selection, secret
 //! inversion, the square roots of Fp2 and the products of the extension tower.
 
-use timelock::bls12_381::field::{
+use bittensor_timelock::bls12_381::field::{
     self, DecodeError, Fp, Fr, FrReductionScratch, InverseError, SecretScratch, SqrtError,
 };
-use timelock::bls12_381::fp2::Fp2;
-use timelock::bls12_381::fp6::Fp6;
-use timelock::bls12_381::fp12::{self, Fp12};
-use timelock::bls12_381::jacobian::{Arithmetic as _, PublicField as _};
-use timing::Choice;
+use bittensor_timelock::bls12_381::fp2::Fp2;
+use bittensor_timelock::bls12_381::fp6::Fp6;
+use bittensor_timelock::bls12_381::fp12::{self, Fp12};
+use bittensor_timelock::bls12_381::jacobian::{Arithmetic as _, PublicField as _};
+use bittensor_timing::Choice;
 use vectors::foreign;
 use vectors::table::{Row, Table};
 

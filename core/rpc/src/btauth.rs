@@ -3,11 +3,13 @@
 //! Encoders run in two passes: `measure` validates the fields and counts the bytes, and the plan
 //! it returns writes them. Decoders and verifiers borrow inputs and use caller-owned buffers.
 
-use core::str;
+use core::error::Error;
+use core::{fmt, str};
 
-use crypto::hash::blake2b::Blake2b;
-use crypto::hash::{self, sha2};
-use crypto::{ed25519, sr25519, ss58, wipe};
+use bittensor_crypto::hash::blake2b::Blake2b;
+use bittensor_crypto::hash::{self, sha2};
+use bittensor_crypto::{ed25519, sr25519, ss58, wipe};
+use bittensor_scale::compact;
 
 use crate::json::hex;
 use crate::sink::Sink;
@@ -76,32 +78,8 @@ const HASHED_MESSAGE_DOMAIN: &[u8] = b"bittensor/hashed/v1/message";
 /// Substrate signing context used for sr25519 signatures.
 const SR25519_CONTEXT: &[u8] = b"substrate";
 
-/// Maximum bytes of a SCALE `Compact<u32>` length prefix.
-const MAX_COMPACT_U32_BYTES: usize = 5;
-
-/// Largest value encoded in one compact byte.
-const MAX_COMPACT_SINGLE: u32 = 0x3F;
-
-/// Largest value encoded in two compact bytes.
-const MAX_COMPACT_TWO: u32 = 0x3FFF;
-
-/// Largest value encoded in four compact bytes.
-const MAX_COMPACT_FOUR: u32 = 0x3FFF_FFFF;
-
 /// Largest value representable as a SCALE `Compact<u32>` length in `usize`.
 const MAX_COMPACT_U32_LEN: usize = 0xFFFF_FFFF;
-
-/// Bit shift for SCALE compact mode tags.
-const COMPACT_MODE_SHIFT: u32 = 2;
-
-/// Mode tag for two-byte SCALE compact integers.
-const COMPACT_TWO_TAG: u32 = 0b01;
-
-/// Mode tag for four-byte SCALE compact integers.
-const COMPACT_FOUR_TAG: u32 = 0b10;
-
-/// Prefix byte for a four-byte big-integer SCALE compact `u32`.
-const COMPACT_FIVE_PREFIX: u8 = 0b11;
 
 /// Canonical and alias names of post-quantum schemes rejected by `btauth/1`.
 const POST_QUANTUM_NAMES: [&[u8]; 11] = [
@@ -135,8 +113,48 @@ pub enum EncodeError {
     LengthOverflow,
     /// The method or the target is not UTF-8, or a legacy header uses a hashed scheme.
     MalformedLine,
+    /// The output buffer is shorter than the encoded payload or headers.
+    OutputTooSmall {
+        /// Exact bytes the encoding needs.
+        required: usize,
+    },
     /// The method or the target holds a line feed or a carriage return.
     UnexpectedLineBreak,
+}
+
+impl From<ss58::DecodeError> for EncodeError {
+    // laws: unverified -- wraps foreign error type from bittensor_crypto
+    fn from(source: ss58::DecodeError) -> Self {
+        Self::InvalidAddress(source)
+    }
+}
+
+impl fmt::Display for EncodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::InvalidAddress(_) => f.write_str("SS58 address is invalid"),
+            Self::LengthOverflow => f.write_str("btauth/1 encoding length overflows usize"),
+            Self::MalformedLine => f.write_str("btauth/1 line or scheme is malformed"),
+            Self::OutputTooSmall { required } => {
+                write!(f, "output buffer is smaller than the {required} required bytes")
+            }
+            Self::UnexpectedLineBreak => f.write_str("btauth/1 method or target has a line break"),
+        }
+    }
+}
+
+impl Error for EncodeError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidAddress(source) => Some(source),
+            Self::LengthOverflow
+            | Self::MalformedLine
+            | Self::OutputTooSmall { required: _ }
+            | Self::UnexpectedLineBreak => None,
+        }
+    }
 }
 
 /// Reasons a signature scheme identifier or name is rejected by `btauth/1`.
@@ -148,6 +166,20 @@ pub enum SchemeError {
     /// `btauth/1`.
     UnsupportedPostQuantum,
 }
+
+impl fmt::Display for SchemeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::UnknownScheme => "btauth/1 signature scheme is unknown",
+            Self::UnsupportedPostQuantum => {
+                "post-quantum signature scheme is unsupported in btauth/1"
+            }
+        })
+    }
+}
+
+impl Error for SchemeError {}
 
 /// Reasons [`decode_headers`] rejects a `btauth/1` HTTP header block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -180,6 +212,61 @@ pub enum DecodeError {
     UnsupportedVersion,
 }
 
+impl From<ss58::DecodeError> for DecodeError {
+    // laws: unverified -- wraps foreign error type from bittensor_crypto
+    fn from(source: ss58::DecodeError) -> Self {
+        Self::InvalidAddress(source)
+    }
+}
+
+impl From<SchemeError> for DecodeError {
+    fn from(source: SchemeError) -> Self {
+        Self::InvalidScheme(source)
+    }
+}
+
+impl fmt::Display for DecodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::DuplicateHeader => "btauth/1 header appears more than once",
+            Self::InvalidAddress(_) => "btauth/1 SS58 address header is invalid",
+            Self::InvalidScheme(_) => "btauth/1 crypto header scheme is invalid",
+            Self::MalformedHeader => "btauth/1 HTTP header line is malformed",
+            Self::MalformedNonce => "btauth/1 nonce header is not a valid u64 decimal",
+            Self::MalformedSignature => "btauth/1 signature header is not valid hex",
+            Self::MissingNonce => "btauth/1 nonce header is missing",
+            Self::MissingSender => "btauth/1 hotkey header is missing",
+            Self::MissingSignature => "btauth/1 signature header is missing",
+            Self::MissingVersion => "btauth/1 version header is missing",
+            Self::OutputTooSmall => "signature output buffer is too small",
+            Self::SignatureLengthMismatch => "decoded signature length does not match scheme",
+            Self::UnsupportedVersion => "btauth/1 version header is unsupported",
+        })
+    }
+}
+
+impl Error for DecodeError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidAddress(source) => Some(source),
+            Self::InvalidScheme(source) => Some(source),
+            Self::DuplicateHeader
+            | Self::MalformedHeader
+            | Self::MalformedNonce
+            | Self::MalformedSignature
+            | Self::MissingNonce
+            | Self::MissingSender
+            | Self::MissingSignature
+            | Self::MissingVersion
+            | Self::OutputTooSmall
+            | Self::SignatureLengthMismatch
+            | Self::UnsupportedVersion => None,
+        }
+    }
+}
+
 /// Reasons [`encode_hashed_envelope`] rejects a `BTHMSG01` envelope construction request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EnvelopeError {
@@ -192,6 +279,20 @@ pub enum EnvelopeError {
     /// Only hashed schemes (`Hashed` and `HashedEd25519`) use a `BTHMSG01` envelope.
     UnsupportedScheme,
 }
+
+impl fmt::Display for EnvelopeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::CommitmentMismatch => "generation-0 public key does not match initial commitment",
+            Self::InvalidCommitment => "hashed account initial commitment is all zeros",
+            Self::InvalidGeneration => "hashed message signing requires generation 1 or higher",
+            Self::UnsupportedScheme => "signature scheme does not use a BTHMSG01 envelope",
+        })
+    }
+}
+
+impl Error for EnvelopeError {}
 
 /// Reasons `btauth/1` signature or request verification fails.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -218,6 +319,67 @@ pub enum VerifyError {
     SignatureMismatch,
     /// The `BTHMSG01` descriptor version is not supported.
     UnsupportedEnvelopeVersion,
+}
+
+impl From<ed25519::VerifyError> for VerifyError {
+    // laws: unverified -- wraps foreign error type from bittensor_crypto
+    fn from(source: ed25519::VerifyError) -> Self {
+        Self::InvalidEd25519(source)
+    }
+}
+
+impl From<EncodeError> for VerifyError {
+    // laws: unverified -- wraps EncodeError carrying foreign bittensor_crypto error type
+    fn from(source: EncodeError) -> Self {
+        Self::InvalidPayload(source)
+    }
+}
+
+impl From<sr25519::VerifyError> for VerifyError {
+    // laws: unverified -- wraps foreign error type from bittensor_crypto
+    fn from(source: sr25519::VerifyError) -> Self {
+        Self::InvalidSr25519(source)
+    }
+}
+
+impl fmt::Display for VerifyError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::AccountMismatch => "hashed descriptor account does not match sender",
+            Self::CommitmentMismatch => {
+                "generation-0 public key does not match descriptor commitment"
+            }
+            Self::InvalidEd25519(_) => "ed25519 signature or public key is malformed",
+            Self::InvalidPayload(_) => "btauth/1 signing payload is invalid",
+            Self::InvalidSr25519(_) => "sr25519 signature or public key is malformed",
+            Self::MalformedEnvelope => "BTHMSG01 signature envelope is malformed",
+            Self::ReceiverMismatch => "btauth/1 receiver header does not match policy",
+            Self::SchemeMismatch => "signature scheme does not match expected scheme",
+            Self::ScratchTooSmall => "scratch buffer is too small for verification",
+            Self::SignatureMismatch => "btauth/1 signature does not verify",
+            Self::UnsupportedEnvelopeVersion => "BTHMSG01 envelope version is unsupported",
+        })
+    }
+}
+
+impl Error for VerifyError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidEd25519(source) => Some(source),
+            Self::InvalidPayload(source) => Some(source),
+            Self::InvalidSr25519(source) => Some(source),
+            Self::AccountMismatch
+            | Self::CommitmentMismatch
+            | Self::MalformedEnvelope
+            | Self::ReceiverMismatch
+            | Self::SchemeMismatch
+            | Self::ScratchTooSmall
+            | Self::SignatureMismatch
+            | Self::UnsupportedEnvelopeVersion => None,
+        }
+    }
 }
 
 /// The scheme of the signature over a `btauth/1` payload.
@@ -423,6 +585,7 @@ impl SignatureScheme {
         }
     }
 
+    // laws: unverified -- trims ASCII whitespace and scans scheme name bytes
     /// Parses an `X-Bittensor-Crypto` value (canonical name, short alias, or decimal code),
     /// rejecting post-quantum profiles with [`SchemeError::UnsupportedPostQuantum`].
     pub fn parse(text: &[u8]) -> Result<Self, SchemeError> {
@@ -512,6 +675,7 @@ impl SignatureScheme {
 }
 
 impl<'input> Signature<'input> {
+    // laws: unverified -- converts slice reference to fixed array via TryFrom
     /// Wraps `bytes` under `scheme` when `bytes.len()` matches `scheme.signature_len()`.
     #[must_use]
     pub fn decode(scheme: SignatureScheme, bytes: &'input [u8]) -> Option<Self> {
@@ -557,19 +721,29 @@ impl<'input> Signature<'input> {
 }
 
 impl<'input> Payload<'input> {
+    // laws: unverified -- validates UTF-8 lines, SS58 addresses, and measures payload
     /// Validates the fields and counts the bytes of the payload.
     pub fn measure(&self) -> Result<PayloadPlan<'_, 'input>, EncodeError> {
         let (plan, _) = self.measure_with(address_prefix)?;
         Ok(plan)
     }
 
+    // laws: unverified -- validates payload, hashes body, and slices mutable output
+    /// Validates the fields, hashes the body, and writes the payload at the front of `output`,
+    /// returning its length.
+    ///
+    /// Nothing is hashed or written when validation fails or `output` is too short.
+    pub fn encode_into(&self, output: &mut [u8]) -> Result<usize, EncodeError> {
+        let plan = self.measure()?;
+        let required = plan.len();
+        plan.write(output).ok_or(EncodeError::OutputTooSmall { required })
+    }
+
     /// Validates the fields, counts the bytes of the payload, and returns the sender's account id.
     fn measure_returning_sender(
         &self,
     ) -> Result<(PayloadPlan<'_, 'input>, [u8; ACCOUNT_BYTES]), EncodeError> {
-        self.measure_with(|sender| {
-            Ok(ss58::decode(sender).map_err(EncodeError::InvalidAddress)?.account_id)
-        })
+        self.measure_with(|sender| Ok(ss58::decode(sender)?.account_id))
     }
 
     /// Validates the fields with `validate_sender` and counts the bytes of the payload.
@@ -634,6 +808,7 @@ impl PayloadPlan<'_, '_> {
         self.len == 0
     }
 
+    // laws: unverified -- slices mutable output buffer and hashes body via SHA-256
     /// Hashes the body and writes the payload at the front of `output`, and returns its length;
     /// returns `None` without hashing or writing when `output` is shorter than
     /// [`PayloadPlan::len`].
@@ -648,6 +823,7 @@ impl PayloadPlan<'_, '_> {
 }
 
 impl<'input> Headers<'input> {
+    // laws: unverified -- validates SS58 addresses through bittensor_crypto and measures headers
     /// Validates the addresses and counts the bytes of the classical headers.
     pub fn measure(&self) -> Result<HeadersPlan<'_, 'input>, EncodeError> {
         let signature = match self.scheme {
@@ -657,14 +833,19 @@ impl<'input> Headers<'input> {
                 return Err(EncodeError::MalformedLine);
             }
         };
-        let _: u16 = address_prefix(self.sender)?;
-        if let Some(receiver) = self.receiver {
-            let _: u16 = address_prefix(receiver)?;
-        }
-        let mut measure = Sink::measure();
-        write_signed_headers(self.nonce_ns, self.sender, self.receiver, signature, &mut measure);
-        let len = measure.total().ok_or(EncodeError::LengthOverflow)?;
+        let len = measure_signed_headers(self.nonce_ns, self.sender, self.receiver, signature)?;
         Ok(HeadersPlan { headers: self, signature, len })
+    }
+
+    // laws: unverified -- validates addresses and writes classical headers into output slice
+    /// Validates the addresses and writes the classical headers at the front of `output`,
+    /// returning their length.
+    ///
+    /// Nothing is written when validation fails or `output` is too short.
+    pub fn encode_into(&self, output: &mut [u8]) -> Result<usize, EncodeError> {
+        let plan = self.measure()?;
+        let required = plan.len();
+        plan.write(output).ok_or(EncodeError::OutputTooSmall { required })
     }
 }
 
@@ -681,6 +862,7 @@ impl HeadersPlan<'_, '_> {
         self.len == 0
     }
 
+    // laws: unverified -- slices mutable output buffer and writes classical headers
     /// Writes the headers at the front of `output` and returns their length, or returns `None`
     /// without writing when `output` is shorter than [`HeadersPlan::len`].
     pub fn write(self, output: &mut [u8]) -> Option<usize> {
@@ -697,22 +879,23 @@ impl HeadersPlan<'_, '_> {
 }
 
 impl<'input> SignedHeaders<'input> {
+    // laws: unverified -- validates SS58 addresses through bittensor_crypto and measures headers
     /// Validates the addresses and counts the bytes of the headers.
     pub fn measure(&self) -> Result<SignedHeadersPlan<'_, 'input>, EncodeError> {
-        let _: u16 = address_prefix(self.sender)?;
-        if let Some(receiver) = self.receiver {
-            let _: u16 = address_prefix(receiver)?;
-        }
-        let mut measure = Sink::measure();
-        write_signed_headers(
-            self.nonce_ns,
-            self.sender,
-            self.receiver,
-            self.signature,
-            &mut measure,
-        );
-        let len = measure.total().ok_or(EncodeError::LengthOverflow)?;
+        let len =
+            measure_signed_headers(self.nonce_ns, self.sender, self.receiver, self.signature)?;
         Ok(SignedHeadersPlan { headers: self, len })
+    }
+
+    // laws: unverified -- validates addresses and writes signed headers into output slice
+    /// Validates the addresses and writes the headers at the front of `output`, returning their
+    /// length.
+    ///
+    /// Nothing is written when validation fails or `output` is too short.
+    pub fn encode_into(&self, output: &mut [u8]) -> Result<usize, EncodeError> {
+        let plan = self.measure()?;
+        let required = plan.len();
+        plan.write(output).ok_or(EncodeError::OutputTooSmall { required })
     }
 }
 
@@ -729,6 +912,7 @@ impl SignedHeadersPlan<'_, '_> {
         self.len == 0
     }
 
+    // laws: unverified -- slices mutable output buffer and writes signed headers
     /// Writes the headers at the front of `output` and returns their length, or returns `None`
     /// without writing when `output` is shorter than [`SignedHeadersPlan::len`].
     pub fn write(self, output: &mut [u8]) -> Option<usize> {
@@ -752,6 +936,7 @@ impl DecodedHeaders<'_, '_> {
     }
 }
 
+// laws: unverified -- splits HTTP header lines, validates SS58, and decodes hex signature
 /// Decodes a `btauth/1` HTTP header block and writes the decoded signature bytes into
 /// `signature_output`.
 ///
@@ -793,14 +978,14 @@ pub fn decode_headers<'input, 'signature>(
         return Err(DecodeError::UnsupportedVersion);
     }
     let sender = fields.sender.ok_or(DecodeError::MissingSender)?;
-    let _: u16 = ss58::decode(sender).map_err(DecodeError::InvalidAddress)?.prefix;
+    let _: u16 = ss58::decode(sender)?.prefix;
     if let Some(receiver) = fields.receiver {
-        let _: u16 = ss58::decode(receiver).map_err(DecodeError::InvalidAddress)?.prefix;
+        let _: u16 = ss58::decode(receiver)?.prefix;
     }
     let raw_nonce = fields.nonce.ok_or(DecodeError::MissingNonce)?;
     let nonce_ns = parse_decimal_u64(raw_nonce).ok_or(DecodeError::MalformedNonce)?;
     let scheme = match fields.crypto {
-        Some(value) => SignatureScheme::parse(value).map_err(DecodeError::InvalidScheme)?,
+        Some(value) => SignatureScheme::parse(value)?,
         None => SignatureScheme::Sr25519,
     };
     let raw_signature = fields.signature.ok_or(DecodeError::MissingSignature)?;
@@ -816,6 +1001,7 @@ pub fn decode_headers<'input, 'signature>(
     Ok(DecodedHeaders { nonce_ns, sender, receiver: fields.receiver, signature })
 }
 
+// laws: unverified -- hashes key commitment through bittensor_crypto::hash::blake2b
 /// Computes the 32-byte hashed v1 key commitment of `public_key` under `scheme`, or returns `None`
 /// for classical schemes.
 #[must_use]
@@ -832,6 +1018,7 @@ pub fn hashed_key_commitment(
     Some(commitment)
 }
 
+// laws: unverified -- hashes descriptor account id through bittensor_crypto::hash::blake2b
 /// Computes the 32-byte permanent account identifier of a 34-byte hashed v1 `descriptor`.
 #[must_use]
 pub fn hashed_account_id(descriptor: &[u8; HASHED_DESCRIPTOR_BYTES]) -> [u8; ACCOUNT_BYTES] {
@@ -840,6 +1027,7 @@ pub fn hashed_account_id(descriptor: &[u8; HASHED_DESCRIPTOR_BYTES]) -> [u8; ACC
     account
 }
 
+// laws: unverified -- delegates compact length to bittensor_scale::compact::byte_len
 /// Exact byte length of the domain-separated `BTHMSG01` message payload for a message of
 /// `message_len` bytes, or `None` when `message_len` exceeds `u32::MAX` or the total overflows.
 #[must_use]
@@ -848,12 +1036,15 @@ pub const fn hashed_message_payload_len(message_len: usize) -> Option<usize> {
         return None;
     }
     let [first, second, third, fourth, ..] = message_len.to_le_bytes();
-    let compact_len = compact_u32_len(u32::from_le_bytes([first, second, third, fourth]));
+    let compact_len = compact::byte_len(u128::from_le_bytes([
+        first, second, third, fourth, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    ]));
     let prefix_len = HASHED_MESSAGE_DOMAIN.len() + ACCOUNT_BYTES;
     let Some(header_len) = prefix_len.checked_add(compact_len) else { return None };
     header_len.checked_add(message_len)
 }
 
+// laws: unverified -- slices mutable output buffer and encodes compact length prefix
 /// Writes `b"bittensor/hashed/v1/message" || account || Compact<u32>(message.len()) || message`
 /// at the front of `output` and returns its length, or returns `None` without writing on overflow
 /// or a short buffer.
@@ -871,6 +1062,7 @@ pub fn encode_hashed_message_payload(
     Some(needed)
 }
 
+// laws: unverified -- hashes commitment and account id through bittensor_crypto::hash::blake2b
 /// Encodes a 138-byte `BTHMSG01` hashed v1 signature envelope into `output` and returns the
 /// permanent 32-byte account identifier bound to the descriptor.
 ///
@@ -909,6 +1101,7 @@ pub fn encode_hashed_envelope(
     Ok(account)
 }
 
+// laws: unverified -- splits envelope chunks and verifies BLAKE2b commitments
 /// Parses and validates the descriptor, account binding, and key commitment of a 138-byte
 /// `BTHMSG01` envelope against `expected_scheme` and `expected_account`.
 pub fn parse_hashed_envelope<'input>(
@@ -967,6 +1160,7 @@ pub fn parse_hashed_envelope<'input>(
     })
 }
 
+// laws: unverified -- delegates hashed payload length to bittensor_scale::compact::byte_len
 /// Bytes of scratch [`verify_payload_signature`] requires for `scheme` and `payload_len`.
 #[must_use]
 pub const fn verify_payload_scratch_len(
@@ -981,6 +1175,7 @@ pub const fn verify_payload_scratch_len(
     }
 }
 
+// laws: unverified -- verifies cryptographic signature via bittensor_crypto and wipes scratch
 /// Verifies `signature` over an encoded `btauth/1` `payload` for `sender_account` under the
 /// caller-trusted `expected_scheme`.
 ///
@@ -1028,25 +1223,14 @@ pub fn verify_payload_signature(
     }
 }
 
+// laws: unverified -- checks receiver slices and measures payload through bittensor_crypto
 /// Exact bytes of scratch [`verify_request`] requires for `request` and `headers`.
 pub fn verify_request_scratch_len(
     request: &VerifyRequest<'_>,
     headers: &DecodedHeaders<'_, '_>,
 ) -> Result<usize, VerifyError> {
-    if headers.signature.scheme() != request.expected_scheme {
-        return Err(VerifyError::SchemeMismatch);
-    }
-    check_receiver_policy(&request.receiver_policy, headers.receiver)?;
-    let payload = Payload {
-        scheme: request.expected_scheme,
-        method: request.method,
-        target: request.target,
-        body: request.body,
-        nonce_ns: headers.nonce_ns,
-        sender: headers.sender,
-        receiver: headers.receiver,
-    };
-    let plan = payload.measure().map_err(VerifyError::InvalidPayload)?;
+    let payload = verified_payload(request, headers)?;
+    let plan = payload.measure()?;
     if request.expected_scheme.is_hashed() {
         hashed_message_payload_len(plan.len())
             .ok_or(VerifyError::InvalidPayload(EncodeError::LengthOverflow))
@@ -1055,6 +1239,7 @@ pub fn verify_request_scratch_len(
     }
 }
 
+// laws: unverified -- rebuilds payload in scratch, verifies via bittensor_crypto, and wipes
 /// Verifies `headers` against `request`, rebuilding the canonical `btauth/1` payload in `scratch`
 /// under the caller-trusted `request.expected_scheme` and wiping `scratch` before returning.
 ///
@@ -1065,21 +1250,8 @@ pub fn verify_request(
     headers: &DecodedHeaders<'_, '_>,
     scratch: &mut [u8],
 ) -> Result<(), VerifyError> {
-    if headers.signature.scheme() != request.expected_scheme {
-        return Err(VerifyError::SchemeMismatch);
-    }
-    check_receiver_policy(&request.receiver_policy, headers.receiver)?;
-    let payload = Payload {
-        scheme: request.expected_scheme,
-        method: request.method,
-        target: request.target,
-        body: request.body,
-        nonce_ns: headers.nonce_ns,
-        sender: headers.sender,
-        receiver: headers.receiver,
-    };
-    let (plan, sender_account) =
-        payload.measure_returning_sender().map_err(VerifyError::InvalidPayload)?;
+    let payload = verified_payload(request, headers)?;
+    let (plan, sender_account) = payload.measure_returning_sender()?;
     match headers.signature {
         Signature::Sr25519(sig_bytes) | Signature::Ed25519(sig_bytes) => {
             let exact = scratch.get_mut(..plan.len()).ok_or(VerifyError::ScratchTooSmall)?;
@@ -1106,6 +1278,43 @@ pub fn verify_request(
             scratch,
         ),
     }
+}
+
+/// Checks `request`'s expected scheme and receiver policy against `headers` and constructs the
+/// canonical [`Payload`].
+fn verified_payload<'input>(
+    request: &VerifyRequest<'input>,
+    headers: &DecodedHeaders<'input, '_>,
+) -> Result<Payload<'input>, VerifyError> {
+    if headers.signature.scheme() != request.expected_scheme {
+        return Err(VerifyError::SchemeMismatch);
+    }
+    check_receiver_policy(&request.receiver_policy, headers.receiver)?;
+    Ok(Payload {
+        scheme: request.expected_scheme,
+        method: request.method,
+        target: request.target,
+        body: request.body,
+        nonce_ns: headers.nonce_ns,
+        sender: headers.sender,
+        receiver: headers.receiver,
+    })
+}
+
+/// Validates `sender` and optional `receiver` and counts the bytes of the signed headers.
+fn measure_signed_headers(
+    nonce_ns: u64,
+    sender: &[u8],
+    receiver: Option<&[u8]>,
+    signature: Signature<'_>,
+) -> Result<usize, EncodeError> {
+    let _: u16 = address_prefix(sender)?;
+    if let Some(receiver) = receiver {
+        let _: u16 = address_prefix(receiver)?;
+    }
+    let mut measure = Sink::measure();
+    write_signed_headers(nonce_ns, sender, receiver, signature, &mut measure);
+    measure.total().ok_or(EncodeError::LengthOverflow)
 }
 
 /// Writes the `btauth/1` HTTP header lines for `signature` into `sink`.
@@ -1139,10 +1348,12 @@ fn write_hashed_message_prefix(
     message_len: u32,
     sink: &mut Sink<'_>,
 ) {
-    let (compact, compact_len) = compact_u32_bytes(message_len);
-    sink.bytes(HASHED_MESSAGE_DOMAIN);
-    sink.bytes(account);
-    sink.bytes(compact.get(..compact_len).unwrap_or(&[]));
+    let mut compact = [0_u8; compact::MAX_ENCODED_BYTES];
+    if let Ok(compact_len) = compact::encode_into(u128::from(message_len), &mut compact) {
+        sink.bytes(HASHED_MESSAGE_DOMAIN);
+        sink.bytes(account);
+        sink.bytes(compact.get(..compact_len).unwrap_or(&[]));
+    }
 }
 
 /// Verifies a hashed `btauth/1` request in one scratch buffer: `prefix || payload`.
@@ -1190,8 +1401,7 @@ fn verify_classical_bytes(
                 &sr25519::Signature { bytes: *signature },
                 &sr25519::PublicKey { bytes: *public_key },
                 &sr25519::SignInput { context: SR25519_CONTEXT, message },
-            )
-            .map_err(VerifyError::InvalidSr25519)?;
+            )?;
             if valid { Ok(()) } else { Err(VerifyError::SignatureMismatch) }
         }
         SignatureScheme::Ed25519 | SignatureScheme::HashedEd25519 => {
@@ -1199,8 +1409,7 @@ fn verify_classical_bytes(
                 &ed25519::Signature { bytes: *signature },
                 &ed25519::PublicKey { bytes: *public_key },
                 message,
-            )
-            .map_err(VerifyError::InvalidEd25519)?;
+            )?;
             if valid { Ok(()) } else { Err(VerifyError::SignatureMismatch) }
         }
     }
@@ -1310,38 +1519,6 @@ fn parse_decimal_u8(text: &[u8]) -> Option<u8> {
     u8::try_from(parse_decimal_u64(text)?).ok()
 }
 
-/// Byte length of the SCALE `Compact<u32>` encoding of `value`.
-const fn compact_u32_len(value: u32) -> usize {
-    if value <= MAX_COMPACT_SINGLE {
-        1
-    } else if value <= MAX_COMPACT_TWO {
-        2
-    } else if value <= MAX_COMPACT_FOUR {
-        4
-    } else {
-        MAX_COMPACT_U32_BYTES
-    }
-}
-
-/// SCALE `Compact<u32>` encoding of `value` and its exact byte length (`1..=5`).
-const fn compact_u32_bytes(value: u32) -> ([u8; MAX_COMPACT_U32_BYTES], usize) {
-    if value <= MAX_COMPACT_SINGLE {
-        let [low, ..] = (value << COMPACT_MODE_SHIFT).to_le_bytes();
-        return ([low, 0, 0, 0, 0], 1);
-    }
-    if value <= MAX_COMPACT_TWO {
-        let [first, second, ..] = ((value << COMPACT_MODE_SHIFT) | COMPACT_TWO_TAG).to_le_bytes();
-        return ([first, second, 0, 0, 0], 2);
-    }
-    if value <= MAX_COMPACT_FOUR {
-        let [first, second, third, fourth] =
-            ((value << COMPACT_MODE_SHIFT) | COMPACT_FOUR_TAG).to_le_bytes();
-        return ([first, second, third, fourth, 0], 4);
-    }
-    let [first, second, third, fourth] = value.to_le_bytes();
-    ([COMPACT_FIVE_PREFIX, first, second, third, fourth], MAX_COMPACT_U32_BYTES)
-}
-
 /// `text` as one line of UTF-8.
 fn line(text: &[u8]) -> Result<&str, EncodeError> {
     let decoded = str::from_utf8(text).map_err(|_invalid| EncodeError::MalformedLine)?;
@@ -1355,7 +1532,7 @@ fn line(text: &[u8]) -> Result<&str, EncodeError> {
 // Only the prefix leaves: returning the account as well pushed the headers encoders to 1,048 bytes
 // of stack on Cortex-M33 once the decode was inlined.
 fn address_prefix(text: &[u8]) -> Result<u16, EncodeError> {
-    let decoded = ss58::decode(text).map_err(EncodeError::InvalidAddress)?;
+    let decoded = ss58::decode(text)?;
     Ok(decoded.prefix)
 }
 
@@ -1496,8 +1673,47 @@ mod tests {
         for capacity in 0..plan.len() {
             assert_eq!(plan.write(&mut output[..capacity]), None);
             assert_eq!(output, [0xA5; 256]);
+            assert_eq!(
+                plan_source.encode_into(&mut output[..capacity]),
+                Err(EncodeError::OutputTooSmall { required: plan.len() })
+            );
+            assert_eq!(output, [0xA5; 256]);
         }
+        assert_eq!(plan_source.encode_into(&mut output), Ok(plan.len()));
         assert!(!plan.is_empty());
+
+        let signature = [0x5A_u8; SIGNATURE_BYTES];
+        let headers = Headers {
+            scheme: SignatureScheme::Sr25519,
+            nonce_ns: 7,
+            sender: SENDER,
+            receiver: None,
+            signature: &signature,
+        };
+        let headers_len = headers.measure().unwrap().len();
+        let mut short = [0xA5_u8; 32];
+        assert_eq!(
+            headers.encode_into(&mut short),
+            Err(EncodeError::OutputTooSmall { required: headers_len })
+        );
+        assert_eq!(short, [0xA5; 32]);
+        let mut full = [0_u8; 512];
+        assert_eq!(headers.encode_into(&mut full), Ok(headers_len));
+
+        let signed = SignedHeaders {
+            nonce_ns: 7,
+            sender: SENDER,
+            receiver: None,
+            signature: Signature::Sr25519(&signature),
+        };
+        assert_eq!(
+            signed.encode_into(&mut short),
+            Err(EncodeError::OutputTooSmall { required: headers_len })
+        );
+        assert_eq!(short, [0xA5; 32]);
+        let mut full_signed = [0_u8; 512];
+        assert_eq!(signed.encode_into(&mut full_signed), Ok(headers_len));
+        assert_eq!(&full[..headers_len], &full_signed[..headers_len]);
     }
 
     #[test]
@@ -1569,6 +1785,8 @@ mod tests {
 
     #[test]
     fn compact_u32_prefix_matches_scale_boundaries() {
+        let account = [0x11_u8; ACCOUNT_BYTES];
+        let prefix_base = HASHED_MESSAGE_DOMAIN.len() + ACCOUNT_BYTES;
         let cases: [(u32, &[u8]); 8] = [
             (0, &[0x00]),
             (0x3F, &[0xFC]),
@@ -1580,9 +1798,18 @@ mod tests {
             (u32::MAX, &[0x03, 0xFF, 0xFF, 0xFF, 0xFF]),
         ];
         for (value, expected) in cases {
-            let (bytes, len) = compact_u32_bytes(value);
-            assert_eq!(len, compact_u32_len(value));
-            assert_eq!(&bytes[..len], expected);
+            let expected_len = prefix_base.checked_add(expected.len()).unwrap();
+            let mut buffer = [0_u8; 64];
+            let mut sink = Sink::write(&mut buffer[..expected_len]);
+            write_hashed_message_prefix(&account, value, &mut sink);
+            assert_eq!(sink.total(), Some(expected_len));
+            assert_eq!(&buffer[prefix_base..expected_len], expected);
+            if let Ok(value_usize) = usize::try_from(value) {
+                assert_eq!(
+                    hashed_message_payload_len(value_usize),
+                    expected_len.checked_add(value_usize)
+                );
+            }
         }
     }
 }

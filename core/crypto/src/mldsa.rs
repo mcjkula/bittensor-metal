@@ -9,7 +9,7 @@
 use core::error::Error;
 use core::fmt;
 
-use zeroize::Zeroize;
+use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use crate::hash::keccak::Shake256;
 use crate::mldsa::poly::Poly;
@@ -102,6 +102,7 @@ impl KeygenScratch {
 }
 
 impl Zeroize for KeygenScratch {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn zeroize(&mut self) {
         for poly in &mut self.s1_hat {
             poly.zeroize();
@@ -111,12 +112,16 @@ impl Zeroize for KeygenScratch {
 }
 
 impl Drop for KeygenScratch {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl ZeroizeOnDrop for KeygenScratch {}
+
 impl fmt::Debug for KeygenScratch {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("KeygenScratch(<redacted>)")
     }
@@ -176,6 +181,7 @@ impl SignScratch {
 }
 
 impl Zeroize for SignScratch {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn zeroize(&mut self) {
         for poly in &mut self.commitment {
             poly.zeroize();
@@ -186,12 +192,16 @@ impl Zeroize for SignScratch {
 }
 
 impl Drop for SignScratch {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl ZeroizeOnDrop for SignScratch {}
+
 impl fmt::Debug for SignScratch {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("SignScratch(<redacted>)")
     }
@@ -229,6 +239,7 @@ impl VerifyScratch {
 }
 
 impl Zeroize for VerifyScratch {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn zeroize(&mut self) {
         for poly in &mut self.z_hat {
             poly.zeroize();
@@ -239,6 +250,7 @@ impl Zeroize for VerifyScratch {
 }
 
 impl fmt::Debug for VerifyScratch {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("VerifyScratch(..)")
     }
@@ -252,6 +264,7 @@ pub enum ContextError {
 }
 
 impl fmt::Display for ContextError {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::TooLong => f.write_str("ML-DSA context exceeds 255 bytes"),
@@ -269,6 +282,7 @@ pub enum KeyDecodeError {
 }
 
 impl fmt::Display for KeyDecodeError {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidSecretCoefficient => {
@@ -292,6 +306,7 @@ pub enum SignError {
 }
 
 impl fmt::Display for SignError {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::ContextTooLong => "ML-DSA context exceeds 255 bytes",
@@ -307,7 +322,7 @@ impl Error for SignError {}
 ///
 /// Every 1,952-byte array is a canonical ML-DSA-65 public key because `t1` uses all 10 bits per
 /// coefficient (`[0, 1023]`).
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(transparent)]
 pub struct VerifyingKey {
     /// The 1,952-byte FIPS 204 encoding `rho || t1`.
@@ -329,11 +344,13 @@ impl VerifyingKey {
         &self.bytes
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Computes `tr = SHAKE256(pk, 64)` into `output`.
     pub fn tr(&self, output: &mut [u8; TR_BYTES]) {
         compute_tr(&self.bytes, output);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Verifies pure-mode `signature` over `context` and `message` under this key.
     #[must_use]
     pub fn verify(
@@ -346,6 +363,7 @@ impl VerifyingKey {
         verify::with_context(&self.bytes, context, message, signature, scratch)
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Verifies `signature` over precomputed message representative `mu` under this key.
     #[must_use]
     pub fn verify_mu(
@@ -364,6 +382,7 @@ impl VerifyingKey {
 }
 
 impl fmt::Debug for VerifyingKey {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("VerifyingKey(..)")
     }
@@ -389,6 +408,7 @@ impl SigningKey {
     /// The all-zero signing key, to be overwritten in place.
     pub const ZERO: Self = Self { bytes: [0; SECRET_KEY_BYTES] };
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Derives a key pair from `seed` directly into `output_public` and `output_secret`.
     pub fn generate_into(
         seed: &[u8; SEED_BYTES],
@@ -399,6 +419,7 @@ impl SigningKey {
         Self::generate_into_bytes(seed, scratch, &mut output_public.bytes, output_secret);
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Derives a key pair from `seed` directly into raw public-key bytes `output_public` and
     /// `output_secret`.
     pub fn generate_into_bytes(
@@ -410,6 +431,7 @@ impl SigningKey {
         keygen::from_seed(seed, scratch, output_public, &mut output_secret.bytes);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Validates `bytes` and copies them into `output`, wiping `output` on error.
     pub fn decode_into(
         bytes: &[u8; SECRET_KEY_BYTES],
@@ -429,11 +451,13 @@ impl SigningKey {
         &self.bytes
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Copies the embedded 64-byte public key hash `tr` into `output`.
     pub fn tr(&self, output: &mut [u8; TR_BYTES]) {
         sign::copy_secret_tr(&self.bytes, output);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Produces a pure-mode signature over `context` and `message` using randomness `rnd`.
     pub fn sign_with_context(
         &self,
@@ -446,6 +470,7 @@ impl SigningKey {
         sign::with_context(&self.bytes, context, message, rnd, scratch, output_signature)
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Produces a deterministic (`rnd = [0; 32]`) pure-mode signature over `context` and `message`.
     pub fn sign_deterministic(
         &self,
@@ -457,6 +482,7 @@ impl SigningKey {
         sign::deterministic(&self.bytes, context, message, scratch, output_signature)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Signs a precomputed 64-byte message representative `mu` with randomness `rnd`.
     pub fn sign_mu(
         &self,
@@ -470,23 +496,29 @@ impl SigningKey {
 }
 
 impl Zeroize for SigningKey {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::bytes(&mut self.bytes);
     }
 }
 
 impl Drop for SigningKey {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl ZeroizeOnDrop for SigningKey {}
+
 impl fmt::Debug for SigningKey {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("SigningKey(<redacted>)")
     }
 }
 
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 /// Derives an ML-DSA-65 public/secret key pair from a 32-byte seed `xi` (FIPS 204 Algorithm 6),
 /// streaming `A` one polynomial at a time so peak working memory stays at `6,144` bytes.
 ///
@@ -500,6 +532,7 @@ pub fn keygen_from_seed(
     keygen::from_seed(seed, scratch, output_public, output_secret);
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Computes the 64-byte public key digest `tr = SHAKE256(public_key, 64)`.
 pub fn compute_tr(public_key: &[u8; PUBLIC_KEY_BYTES], output: &mut [u8; TR_BYTES]) {
     let mut xof = Shake256::EMPTY;
@@ -508,6 +541,7 @@ pub fn compute_tr(public_key: &[u8; PUBLIC_KEY_BYTES], output: &mut [u8; TR_BYTE
     reader.squeeze_public(output);
 }
 
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 /// Computes the FIPS 204 pure-mode message representative
 /// `mu = SHAKE256(tr || [0x00, ctx.len()] || ctx || message, 64)`.
 ///
@@ -547,6 +581,7 @@ pub(crate) fn compute_mu_public(
     Ok(())
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Signs `message` under FIPS 204 pure-mode `context` with caller-supplied randomness `rnd`
 /// (pass `[0; 32]` for deterministic signing).
 pub fn sign_with_context(
@@ -560,6 +595,7 @@ pub fn sign_with_context(
     sign::with_context(secret_key, context, message, rnd, scratch, output_signature)
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Signs `message` deterministically (`rnd = [0; 32]`) under FIPS 204 pure-mode `context`.
 pub fn sign_deterministic(
     secret_key: &[u8; SECRET_KEY_BYTES],
@@ -571,6 +607,7 @@ pub fn sign_deterministic(
     sign::deterministic(secret_key, context, message, scratch, output_signature)
 }
 
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 /// Signs a precomputed 64-byte message representative `mu` with randomness `rnd`.
 pub fn sign_mu(
     secret_key: &[u8; SECRET_KEY_BYTES],
@@ -582,6 +619,7 @@ pub fn sign_mu(
     sign::for_mu(secret_key, mu, rnd, scratch, output_signature)
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Verifies a FIPS 204 pure-mode `signature` over `context` and `message` under `public_key` with
 /// Subtensor consensus bounded rejection sampling.
 #[must_use]
@@ -595,6 +633,7 @@ pub fn verify(
     verify::with_context(public_key, context, message, signature, scratch)
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Verifies `signature` over a caller-computed 64-byte message representative `mu` under
 /// `public_key` with Subtensor consensus bounded rejection sampling.
 ///

@@ -1,10 +1,10 @@
 //! K-PKE, the public-key encryption scheme inside ML-KEM: its keys, key generation from a seed,
 //! encryption and decryption.
 
-use crypto::hash::keccak::Sha3_512;
-use crypto::wipe::{self, SecretBytes};
-use timing::Choice;
-use zeroize::{Zeroize, Zeroizing};
+use bittensor_crypto::hash::keccak::Sha3_512;
+use bittensor_crypto::wipe::{self, SecretBytes};
+use bittensor_timing::Choice;
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::array;
 use crate::kem::poly::{self, Poly};
@@ -66,7 +66,8 @@ pub(crate) struct EncryptionKey {
 
 /// A K-PKE decryption key: the transformed secret vector.
 ///
-/// It is secret; its owner wipes it.
+/// It is secret; it is wiped on drop.
+#[clippy::has_significant_drop]
 #[repr(C)]
 pub(crate) struct DecryptionKey {
     /// The secret vector s, in the transform domain.
@@ -107,7 +108,7 @@ impl EncryptionKey {
             noise,
             EncryptSink::Compare { expected, diff: &mut diff },
         );
-        let observed = timing::opaque(diff);
+        let observed = bittensor_timing::opaque(diff);
         let nonzero = (observed | observed.wrapping_neg()).wrapping_shr(u8::BITS - 1);
         Choice::from_low_bit(nonzero)
     }
@@ -151,7 +152,7 @@ impl EncryptionKey {
         noise.noise(seed, 0);
         noise.ntt();
         noise.barrett_reduce();
-        let mut cache = Zeroizing::new(VectorCache::ZERO);
+        let mut cache = VectorCache::ZERO;
         cache.fill_from(noise);
         let mut poly = Zeroizing::new(Poly::ZERO);
         for row in vector::COLUMNS {
@@ -179,6 +180,7 @@ impl EncryptionKey {
 }
 
 impl Zeroize for EncryptionKey {
+    // laws: unverified -- wipes K-PKE encryption key through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::bytes(&mut self.matrix_seed);
         self.public_vector.zeroize();
@@ -232,10 +234,20 @@ impl DecryptionKey {
 }
 
 impl Zeroize for DecryptionKey {
+    // laws: unverified -- wipes K-PKE decryption key through foreign zeroize crate
     fn zeroize(&mut self) {
         self.secret_vector.zeroize();
     }
 }
+
+impl Drop for DecryptionKey {
+    // laws: unverified -- wipes K-PKE decryption key on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for DecryptionKey {}
 
 /// Writes into `encryption_key` and `decryption_key` the K-PKE key pair that SHA3-512 and the
 /// noise expand from `seed`.

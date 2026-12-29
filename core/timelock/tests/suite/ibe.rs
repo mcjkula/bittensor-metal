@@ -3,15 +3,15 @@
 
 use core::{array, iter};
 
-use crypto::hash::sha2::Sha256;
-use timelock::bls12_381::field::Fr;
-use timelock::bls12_381::group::{self, g1, g2};
-use timelock::bls12_381::jacobian::{CanonicalScalar, ScalarScratch};
-use timelock::bls12_381::{fp12, hash_to_g1, pairing};
-use timelock::ibe::{
+use bittensor_crypto::hash::sha2::Sha256;
+use bittensor_timelock::bls12_381::field::Fr;
+use bittensor_timelock::bls12_381::group::{self, g1, g2};
+use bittensor_timelock::bls12_381::jacobian::{CanonicalScalar, ScalarScratch};
+use bittensor_timelock::bls12_381::{fp12, hash_to_g1, pairing};
+use bittensor_timelock::ibe::{
     self, CiphertextError, DecryptError, DecryptScratch, EncryptError, Entropy, Scratch,
 };
-use timelock::quicknet::{self, VerifyError};
+use bittensor_timelock::quicknet::{self, VerifyError};
 use vectors::foreign;
 use vectors::table::{Row, Table};
 

@@ -5,7 +5,7 @@
 //! `u32::carrying_mul_add` (`UMAAL` on Cortex-M33).
 //! Every function here runs in the timing mode of its caller, which holds it.
 
-use timing::Choice;
+use bittensor_timing::Choice;
 use zeroize::{Zeroize, Zeroizing};
 
 mod limbs32;
@@ -124,11 +124,13 @@ impl FieldElement {
 }
 
 impl Zeroize for FieldElement {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     #[cfg(not(target_pointer_width = "32"))]
     fn zeroize(&mut self) {
         crate::wipe::u64s(&mut self.limbs);
     }
 
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     #[cfg(target_pointer_width = "32")]
     fn zeroize(&mut self) {
         crate::wipe::u32s(&mut self.limbs);

@@ -38,7 +38,7 @@ pub(crate) const MSB0_OFFSET: u32 = 23;
 pub(crate) const SYNTHETIC_TYPES: u32 = 24;
 
 /// A type reference of an RFC-0078 proof.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum TypeRef {
     /// The primitive with this wire index.
     Primitive(u8),
@@ -89,6 +89,7 @@ pub(crate) fn synthetic(synthetic_start: u32, offset: u32) -> Result<TypeId, Vie
     Ok(TypeId::new(id))
 }
 
+// laws: unverified -- splits input byte slice prefix via core::slice::split_first
 /// Decodes a type reference.
 pub fn decode(input: &[u8]) -> Result<(TypeRef, &[u8]), ViewError> {
     let (tag, rest) = wire::byte(input)?;

@@ -1,12 +1,144 @@
 //! The results that carry sequences of hex byte strings: headers and blocks with their digest
 //! logs and extrinsics, storage key pages, storage changes and read proofs.
 //!
-//! Each decoder measures the sequences first, and writes them only when every output holds what
-//! it needs; the measure is returned either way.
+//! Each decoder validates and measures the sequences first, and writes them only when every
+//! output holds what it needs; when any output is too short, nothing is written and the error
+//! reports the exact required extent.
+
+use core::error::Error;
+use core::fmt;
 
 use crate::json::reader::{ParseError, Reader, Token};
 use crate::response::results;
 use crate::response::token::{self, HexEncoding};
+
+/// Reasons a byte-sequence result is not decoded into the caller's outputs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SequenceDecodeError {
+    /// The JSON or a hex item is malformed, or nests past [`crate::json::reader::MAX_JSON_DEPTH`].
+    MalformedJson(ParseError),
+    /// The byte or length output buffer is shorter than the decoded sequence.
+    OutputTooSmall {
+        /// Exact item count and total byte length required.
+        required: ByteSequenceExtent,
+    },
+}
+
+impl From<ParseError> for SequenceDecodeError {
+    fn from(source: ParseError) -> Self {
+        Self::MalformedJson(source)
+    }
+}
+
+impl fmt::Display for SequenceDecodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::MalformedJson(_) => f.write_str("JSON-RPC sequence result is malformed"),
+            Self::OutputTooSmall { required } => write!(
+                f,
+                "output buffers are smaller than the {} required items ({} bytes)",
+                required.count, required.byte_count
+            ),
+        }
+    }
+}
+
+impl Error for SequenceDecodeError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::MalformedJson(source) => Some(source),
+            Self::OutputTooSmall { required: _ } => None,
+        }
+    }
+}
+
+/// Reasons a `chain_getBlock` result is not decoded into the caller's outputs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BlockDecodeError {
+    /// The JSON or a hex item is malformed, or nests past [`crate::json::reader::MAX_JSON_DEPTH`].
+    MalformedJson(ParseError),
+    /// At least one digest or extrinsic output buffer is shorter than the block requires.
+    OutputTooSmall {
+        /// Exact extent required for header digest logs.
+        digest: ByteSequenceExtent,
+        /// Exact extent required for block extrinsics.
+        extrinsics: ByteSequenceExtent,
+    },
+}
+
+impl From<ParseError> for BlockDecodeError {
+    fn from(source: ParseError) -> Self {
+        Self::MalformedJson(source)
+    }
+}
+
+impl fmt::Display for BlockDecodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::MalformedJson(_) => f.write_str("JSON-RPC block result is malformed"),
+            Self::OutputTooSmall { digest, extrinsics } => write!(
+                f,
+                "output buffers are smaller than {} digest logs ({} bytes) and {} extrinsics ({} bytes)",
+                digest.count, digest.byte_count, extrinsics.count, extrinsics.byte_count
+            ),
+        }
+    }
+}
+
+impl Error for BlockDecodeError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::MalformedJson(source) => Some(source),
+            Self::OutputTooSmall { digest: _, extrinsics: _ } => None,
+        }
+    }
+}
+
+/// Reasons a `state_queryStorageAt` result is not decoded into the caller's outputs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StorageChangeDecodeError {
+    /// The JSON or a hex item is malformed, or nests past [`crate::json::reader::MAX_JSON_DEPTH`].
+    MalformedJson(ParseError),
+    /// At least one block, change, or byte output buffer is shorter than the result requires.
+    OutputTooSmall {
+        /// Exact counts and total bytes required.
+        required: StorageChangeExtent,
+    },
+}
+
+impl From<ParseError> for StorageChangeDecodeError {
+    fn from(source: ParseError) -> Self {
+        Self::MalformedJson(source)
+    }
+}
+
+impl fmt::Display for StorageChangeDecodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::MalformedJson(_) => f.write_str("JSON-RPC storage changes result is malformed"),
+            Self::OutputTooSmall { required } => write!(
+                f,
+                "output buffers are smaller than {} blocks, {} changes, and {} bytes",
+                required.block_count, required.change_count, required.byte_count
+            ),
+        }
+    }
+}
+
+impl Error for StorageChangeDecodeError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::MalformedJson(source) => Some(source),
+            Self::OutputTooSmall { required: _ } => None,
+        }
+    }
+}
 
 /// The count of byte strings in a sequence and their bytes together.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +211,7 @@ pub trait StorageChanges {
     /// Number of slots.
     fn len(&self) -> usize;
 
+    // laws: unverified -- default trait method takes unsized Self parameter
     /// Whether there is no slot.
     fn is_empty(&self) -> bool {
         self.len() == 0
@@ -152,13 +285,17 @@ struct ChangeStart {
     byte_count: usize,
 }
 
+// laws: unverified -- parses arbitrary JSON header with Reader and writes output slices
 /// The `chain_getHeader` result, or `None` for `null`; the digest logs are written into
-/// `digest_bytes` and their lengths into `digest_lengths` when both hold what they need.
+/// `digest_bytes` and their lengths into `digest_lengths`.
+///
+/// Nothing is written on error; when either output is too short, returns
+/// [`SequenceDecodeError::OutputTooSmall`] with the required extent.
 pub fn decode_chain_get_header_result(
     input: &[u8],
-    digest_bytes: Option<&mut [u8]>,
-    digest_lengths: Option<&mut [usize]>,
-) -> Result<Option<Header>, ParseError> {
+    digest_bytes: &mut [u8],
+    digest_lengths: &mut [usize],
+) -> Result<Option<Header>, SequenceDecodeError> {
     let mut reader = Reader::new(input);
     let first = reader.read_required()?;
     if first == Token::Null {
@@ -168,75 +305,88 @@ pub fn decode_chain_get_header_result(
     let mut header = EMPTY_HEADER;
     let logs_json = parse_header(&mut reader, &first, &mut header)?;
     results::end(&mut reader)?;
-    if let (Some(bytes), Some(lengths)) = (digest_bytes, digest_lengths) {
-        write_sequence(&logs_json, header.digest, bytes, lengths)?;
-    }
+    write_sequence(&logs_json, header.digest, digest_bytes, digest_lengths)?;
     Ok(Some(header))
 }
 
+// laws: unverified -- parses arbitrary JSON block with Reader and writes output slices
 /// The `chain_getBlock` result, or `None` for `null`; the digest logs and the extrinsics are
-/// written, with their lengths, when all four outputs hold what they need.
+/// written with their lengths when all four outputs hold what they need.
+///
+/// Nothing is written on error; when any output is too short, returns
+/// [`BlockDecodeError::OutputTooSmall`] with both required extents.
 pub fn decode_chain_get_block_result(
     input: &[u8],
-    digest_bytes: Option<&mut [u8]>,
-    digest_lengths: Option<&mut [usize]>,
-    extrinsic_bytes: Option<&mut [u8]>,
-    extrinsic_lengths: Option<&mut [usize]>,
-) -> Result<Option<Block>, ParseError> {
+    digest_bytes: &mut [u8],
+    digest_lengths: &mut [usize],
+    extrinsic_bytes: &mut [u8],
+    extrinsic_lengths: &mut [usize],
+) -> Result<Option<Block>, BlockDecodeError> {
     let mut block = Block { header: EMPTY_HEADER, extrinsics: EMPTY_EXTENT };
     let Some(parsed) = parse_block_result(input, &mut block)? else { return Ok(None) };
-    let (Some(digest_out), Some(digest_len_out)) = (digest_bytes, digest_lengths) else {
-        return Ok(Some(block));
-    };
-    let (Some(extrinsic_out), Some(extrinsic_len_out)) = (extrinsic_bytes, extrinsic_lengths)
-    else {
-        return Ok(Some(block));
-    };
-    let digest = exact(block.header.digest, digest_out, digest_len_out);
-    let extrinsics = exact(block.extrinsics, extrinsic_out, extrinsic_len_out);
-    if let (Some((digest_bytes_exact, digest_lengths_exact)), Some((bytes_exact, lengths_exact))) =
+    let digest = exact(block.header.digest, digest_bytes, digest_lengths);
+    let extrinsics = exact(block.extrinsics, extrinsic_bytes, extrinsic_lengths);
+    let (Some((digest_bytes_exact, digest_lengths_exact)), Some((bytes_exact, lengths_exact))) =
         (digest, extrinsics)
-    {
+    else {
+        return Err(BlockDecodeError::OutputTooSmall {
+            digest: block.header.digest,
+            extrinsics: block.extrinsics,
+        });
+    };
+    if block.header.digest.count != 0 {
         write_hex_sequence(&parsed.logs, digest_bytes_exact, digest_lengths_exact)?;
+    }
+    if block.extrinsics.count != 0 {
         write_hex_sequence(&parsed.extrinsics, bytes_exact, lengths_exact)?;
     }
     Ok(Some(block))
 }
 
-/// The keys of a `state_getKeysPaged` result; they are written into `output` and their lengths
-/// into `lengths` when both hold what they need.
+// laws: unverified -- parses arbitrary JSON key array with Reader and writes output slices
+/// The keys of a `state_getKeysPaged` result; they are written into `bytes` and their lengths
+/// into `lengths`.
+///
+/// Nothing is written on error; when either output is too short, returns
+/// [`SequenceDecodeError::OutputTooSmall`] with the required extent.
 pub fn decode_state_get_keys_paged_result(
     input: &[u8],
-    output: Option<&mut [u8]>,
-    lengths: Option<&mut [usize]>,
-) -> Result<ByteSequenceExtent, ParseError> {
+    bytes: &mut [u8],
+    lengths: &mut [usize],
+) -> Result<ByteSequenceExtent, SequenceDecodeError> {
     let mut reader = Reader::new(input);
     let first = reader.read_required()?;
     let (required, keys_json) = measure_hex_sequence(&mut reader, &first)?;
     results::end(&mut reader)?;
-    if let (Some(bytes), Some(sizes)) = (output, lengths) {
-        write_sequence(&keys_json, required, bytes, sizes)?;
-    }
+    write_sequence(&keys_json, required, bytes, lengths)?;
     Ok(required)
 }
 
+// laws: unverified -- generic unsized StorageChanges output and arbitrary JSON parsing loop
 /// The extent of a `state_queryStorageAt` result; the block hashes, the changes and the packed
 /// keys and values are written when all three outputs hold what they need.
+///
+/// Nothing is written on error; when any output is too short, returns
+/// [`StorageChangeDecodeError::OutputTooSmall`] with the required extent.
 pub fn decode_state_query_storage_at_result<C: StorageChanges + ?Sized>(
     input: &[u8],
-    blocks: Option<&mut [[u8; results::HASH_BYTES]]>,
-    changes: Option<&mut C>,
-    output: Option<&mut [u8]>,
-) -> Result<StorageChangeExtent, ParseError> {
+    blocks: &mut [[u8; results::HASH_BYTES]],
+    changes: &mut C,
+    output: &mut [u8],
+) -> Result<StorageChangeExtent, StorageChangeDecodeError> {
     let (required, encoding) = storage_change_extent::<C>(input, None)?;
-    let (Some(blocks), Some(changes), Some(bytes)) = (blocks, changes, output) else {
-        return Ok(required);
+    let Some(blocks) = blocks.get_mut(..required.block_count) else {
+        return Err(StorageChangeDecodeError::OutputTooSmall { required });
     };
-    let Some(blocks) = blocks.get_mut(..required.block_count) else { return Ok(required) };
     if changes.len() < required.change_count {
+        return Err(StorageChangeDecodeError::OutputTooSmall { required });
+    }
+    let Some(bytes) = output.get_mut(..required.byte_count) else {
+        return Err(StorageChangeDecodeError::OutputTooSmall { required });
+    };
+    if required.block_count == 0 && required.change_count == 0 && required.byte_count == 0 {
         return Ok(required);
     }
-    let Some(bytes) = bytes.get_mut(..required.byte_count) else { return Ok(required) };
     let (written, _) = storage_change_extent(
         input,
         Some(&mut ChangeOutputs { blocks, changes, bytes, encoding }),
@@ -244,16 +394,20 @@ pub fn decode_state_query_storage_at_result<C: StorageChanges + ?Sized>(
     Ok(written)
 }
 
-/// The `state_getReadProof` result; the proof nodes are written into `output` and their lengths
-/// into `lengths` when both hold what they need.
+// laws: unverified -- parses arbitrary JSON read proof with Reader and writes output slices
+/// The `state_getReadProof` result; the proof nodes are written into `bytes` and their lengths
+/// into `lengths`.
+///
+/// Nothing is written on error; when either output is too short, returns
+/// [`SequenceDecodeError::OutputTooSmall`] with the required extent.
 pub fn decode_state_get_read_proof_result(
     input: &[u8],
-    output: Option<&mut [u8]>,
-    lengths: Option<&mut [usize]>,
-) -> Result<ReadProof, ParseError> {
+    bytes: &mut [u8],
+    lengths: &mut [usize],
+) -> Result<ReadProof, SequenceDecodeError> {
     let mut reader = Reader::new(input);
     if reader.read_required()? != Token::BeginObject {
-        return Err(ParseError::Malformed);
+        return Err(SequenceDecodeError::MalformedJson(ParseError::Malformed));
     }
     let mut at = None;
     let mut proof = None;
@@ -262,12 +416,12 @@ pub fn decode_state_get_read_proof_result(
         let value = reader.read_required()?;
         if token::eq(key, b"at")? {
             if at.is_some() {
-                return Err(ParseError::Malformed);
+                return Err(SequenceDecodeError::MalformedJson(ParseError::Malformed));
             }
             at = Some(token::fixed_hex::<{ results::HASH_BYTES }>(token::string(&value)?)?);
         } else if token::eq(key, b"proof")? {
             if proof.is_some() {
-                return Err(ParseError::Malformed);
+                return Err(SequenceDecodeError::MalformedJson(ParseError::Malformed));
             }
             proof = Some(measure_hex_sequence(&mut reader, &value)?);
         } else {
@@ -275,11 +429,10 @@ pub fn decode_state_get_read_proof_result(
         }
     }
     results::end(&mut reader)?;
-    let at = at.ok_or(ParseError::Malformed)?;
-    let (extent, proof_json) = proof.ok_or(ParseError::Malformed)?;
-    if let (Some(bytes), Some(sizes)) = (output, lengths) {
-        write_sequence(&proof_json, extent, bytes, sizes)?;
-    }
+    let at = at.ok_or(SequenceDecodeError::MalformedJson(ParseError::Malformed))?;
+    let (extent, proof_json) =
+        proof.ok_or(SequenceDecodeError::MalformedJson(ParseError::Malformed))?;
+    write_sequence(&proof_json, extent, bytes, lengths)?;
     Ok(ReadProof { at, proof: extent })
 }
 
@@ -292,17 +445,21 @@ fn exact<'output>(
     Some((bytes.get_mut(..extent.byte_count)?, lengths.get_mut(..extent.count)?))
 }
 
-/// Writes the sequence `sequence` of `extent` when both outputs hold what it needs.
+/// Writes the sequence `sequence` of `extent` when both outputs hold what it needs, or returns
+/// [`SequenceDecodeError::OutputTooSmall`] without writing.
 fn write_sequence(
     sequence: &SequenceJson<'_>,
     extent: ByteSequenceExtent,
     bytes: &mut [u8],
     lengths: &mut [usize],
-) -> Result<(), ParseError> {
-    match exact(extent, bytes, lengths) {
-        Some((bytes, lengths)) => write_hex_sequence(sequence, bytes, lengths),
-        None => Ok(()),
+) -> Result<(), SequenceDecodeError> {
+    let Some((bytes, lengths)) = exact(extent, bytes, lengths) else {
+        return Err(SequenceDecodeError::OutputTooSmall { required: extent });
+    };
+    if extent.count != 0 {
+        write_hex_sequence(sequence, bytes, lengths)?;
     }
+    Ok(())
 }
 
 /// Reads a header object, whose first token `first` was just read, into `header`, and returns
@@ -689,11 +846,7 @@ mod tests {
     fn headers_and_blocks_write_their_sequences() {
         let mut digest_bytes = [0_u8; 3];
         let mut digest_lengths = [0_usize; 2];
-        let header = decode_chain_get_header_result(
-            HEADER,
-            Some(&mut digest_bytes),
-            Some(&mut digest_lengths),
-        );
+        let header = decode_chain_get_header_result(HEADER, &mut digest_bytes, &mut digest_lengths);
         assert_eq!(header.map(|parsed| parsed.map(|value| value.number)), Ok(Some(42)));
         assert_eq!(
             header.map(|parsed| parsed.map(|value| value.parent_hash)),
@@ -705,10 +858,10 @@ mod tests {
         let mut extrinsic_lengths = [0_usize; 2];
         let block = decode_chain_get_block_result(
             BLOCK,
-            Some(&mut digest_bytes),
-            Some(&mut digest_lengths),
-            Some(&mut extrinsic_bytes),
-            Some(&mut extrinsic_lengths),
+            &mut digest_bytes,
+            &mut digest_lengths,
+            &mut extrinsic_bytes,
+            &mut extrinsic_lengths,
         );
         assert_eq!(
             block.map(|parsed| parsed.map(|value| value.extrinsics)),
@@ -716,22 +869,23 @@ mod tests {
         );
         assert_eq!(extrinsic_bytes, [0xAA, 0xBB, 0xCC]);
         assert_eq!(extrinsic_lengths, [2, 1]);
-        assert_eq!(decode_chain_get_header_result(b"null", None, None), Ok(None));
-        assert_eq!(decode_chain_get_block_result(b"null", None, None, None, None), Ok(None));
+        assert_eq!(decode_chain_get_header_result(b"null", &mut [], &mut []), Ok(None));
+        assert_eq!(
+            decode_chain_get_block_result(b"null", &mut [], &mut [], &mut [], &mut []),
+            Ok(None)
+        );
     }
 
     #[test]
     fn short_outputs_are_left_untouched() {
         let mut digest_bytes = [0xA5_u8; 2];
         let mut digest_lengths = [7_usize; 2];
-        let header = decode_chain_get_header_result(
-            HEADER,
-            Some(&mut digest_bytes),
-            Some(&mut digest_lengths),
-        );
+        let header = decode_chain_get_header_result(HEADER, &mut digest_bytes, &mut digest_lengths);
         assert_eq!(
-            header.map(|parsed| parsed.map(|value| value.digest)),
-            Ok(Some(ByteSequenceExtent { count: 2, byte_count: 3 }))
+            header,
+            Err(SequenceDecodeError::OutputTooSmall {
+                required: ByteSequenceExtent { count: 2, byte_count: 3 },
+            })
         );
         assert_eq!(digest_bytes, [0xA5; 2]);
         assert_eq!(digest_lengths, [7; 2]);
@@ -741,18 +895,42 @@ mod tests {
         let mut extrinsic_lengths = [7_usize; 1];
         let block = decode_chain_get_block_result(
             BLOCK,
-            Some(&mut full_bytes),
-            Some(&mut full_lengths),
-            Some(&mut extrinsic_bytes),
-            Some(&mut extrinsic_lengths),
+            &mut full_bytes,
+            &mut full_lengths,
+            &mut extrinsic_bytes,
+            &mut extrinsic_lengths,
         );
-        assert_eq!(block.map(|parsed| parsed.map(|value| value.extrinsics.count)), Ok(Some(2)));
+        assert_eq!(
+            block,
+            Err(BlockDecodeError::OutputTooSmall {
+                digest: ByteSequenceExtent { count: 2, byte_count: 3 },
+                extrinsics: ByteSequenceExtent { count: 2, byte_count: 3 },
+            })
+        );
         assert_eq!(full_bytes, [0xA5; 3]);
         assert_eq!(extrinsic_lengths, [7]);
+        let mut short_blocks = [[0xA5_u8; 32]; 1];
+        let mut short_changes = [EMPTY_CHANGE; 1];
+        let mut short_bytes = [0xA5_u8; 4];
+        let storage_err = decode_state_query_storage_at_result(
+            br#"[{"block":"0x1111111111111111111111111111111111111111111111111111111111111111","changes":[["0x01","0x0203"],["0x04",null]]}]"#,
+            &mut short_blocks,
+            &mut short_changes[..],
+            &mut short_bytes,
+        );
+        assert_eq!(
+            storage_err,
+            Err(StorageChangeDecodeError::OutputTooSmall {
+                required: StorageChangeExtent { block_count: 1, change_count: 2, byte_count: 4 },
+            })
+        );
+        assert_eq!(short_blocks, [[0xA5; 32]]);
+        assert_eq!(short_changes, [EMPTY_CHANGE]);
+        assert_eq!(short_bytes, [0xA5; 4]);
     }
 
     /// The number of the header whose `number` field holds `number`.
-    fn header_number(number: &[u8]) -> Result<Option<u64>, ParseError> {
+    fn header_number(number: &[u8]) -> Result<Option<u64>, SequenceDecodeError> {
         let hash: &[u8] = b"0x1111111111111111111111111111111111111111111111111111111111111111";
         let parts: [&[u8]; 9] = [
             br#"{"parentHash":""#,
@@ -774,17 +952,27 @@ mod tests {
             }
             length = length.saturating_add(part.len());
         }
-        let header = decode_chain_get_header_result(text.get(..length).unwrap_or(&[]), None, None)?;
+        let header =
+            decode_chain_get_header_result(text.get(..length).unwrap_or(&[]), &mut [], &mut [])?;
         Ok(header.map(|value| value.number))
     }
 
     #[test]
     fn header_numbers_need_one_hex_digit_after_json_unescaping() {
-        assert_eq!(header_number(b"0x"), Err(ParseError::Malformed));
-        assert_eq!(header_number(br"\u0030x"), Err(ParseError::Malformed));
+        assert_eq!(
+            header_number(b"0x"),
+            Err(SequenceDecodeError::MalformedJson(ParseError::Malformed))
+        );
+        assert_eq!(
+            header_number(br"\u0030x"),
+            Err(SequenceDecodeError::MalformedJson(ParseError::Malformed))
+        );
         assert_eq!(header_number(br"0x\u0032a"), Ok(Some(42)));
         assert_eq!(header_number(b"0xffffffffffffffff"), Ok(Some(u64::MAX)));
-        assert_eq!(header_number(b"0x10000000000000000"), Err(ParseError::Malformed));
+        assert_eq!(
+            header_number(b"0x10000000000000000"),
+            Err(SequenceDecodeError::MalformedJson(ParseError::Malformed))
+        );
     }
 
     #[test]
@@ -792,11 +980,7 @@ mod tests {
         let mut bytes = [0_u8; 3];
         let mut lengths = [0_usize; 2];
         assert_eq!(
-            decode_state_get_keys_paged_result(
-                br#"["0x0102","0x03"]"#,
-                Some(&mut bytes),
-                Some(&mut lengths)
-            ),
+            decode_state_get_keys_paged_result(br#"["0x0102","0x03"]"#, &mut bytes, &mut lengths),
             Ok(ByteSequenceExtent { count: 2, byte_count: 3 })
         );
         assert_eq!((bytes, lengths), ([1, 2, 3], [2, 1]));
@@ -805,9 +989,9 @@ mod tests {
         let mut change_bytes = [0_u8; 4];
         let storage = decode_state_query_storage_at_result(
             br#"[{"block":"0x1111111111111111111111111111111111111111111111111111111111111111","changes":[["0x01","0x0203"],["0x04",null]]}]"#,
-            Some(&mut blocks),
-            Some(&mut changes[..]),
-            Some(&mut change_bytes),
+            &mut blocks,
+            &mut changes[..],
+            &mut change_bytes,
         );
         assert_eq!(
             storage,
@@ -826,8 +1010,8 @@ mod tests {
         let mut proof_lengths = [0_usize; 2];
         let proof = decode_state_get_read_proof_result(
             br#"{"at":"0x2222222222222222222222222222222222222222222222222222222222222222","proof":["0x0102","0x03"]}"#,
-            Some(&mut proof_bytes),
-            Some(&mut proof_lengths),
+            &mut proof_bytes,
+            &mut proof_lengths,
         );
         assert_eq!(
             proof,
@@ -844,10 +1028,16 @@ mod tests {
             br#"[{"block":"0x1111111111111111111111111111111111111111111111111111111111111111","changes":[["0x01",1]]}]"#,
             br#"[{"block":"0x1111111111111111111111111111111111111111111111111111111111111111","changes":[],"changes":[]}]"#,
         ];
+        let mut empty_changes: [StorageChange; 0] = [];
         for input in rejected {
             assert_eq!(
-                decode_state_query_storage_at_result::<[StorageChange]>(input, None, None, None),
-                Err(ParseError::Malformed)
+                decode_state_query_storage_at_result(
+                    input,
+                    &mut [],
+                    &mut empty_changes[..],
+                    &mut []
+                ),
+                Err(StorageChangeDecodeError::MalformedJson(ParseError::Malformed))
             );
         }
     }
@@ -857,8 +1047,8 @@ mod tests {
         assert_eq!(
             decode_state_get_read_proof_result(
                 br#"{"at":"0x2222222222222222222222222222222222222222222222222222222222222222","proof":[],"x":[[[[[[[0]]]]]]]}"#,
-                None,
-                None
+                &mut [],
+                &mut []
             )
             .map(|proof| proof.proof),
             Ok(ByteSequenceExtent { count: 0, byte_count: 0 })
@@ -866,10 +1056,10 @@ mod tests {
         assert_eq!(
             decode_state_get_read_proof_result(
                 br#"{"at":"0x2222222222222222222222222222222222222222222222222222222222222222","proof":[],"x":[[[[[[[[0]]]]]]]]}"#,
-                None,
-                None
+                &mut [],
+                &mut []
             ),
-            Err(ParseError::NestingTooDeep)
+            Err(SequenceDecodeError::MalformedJson(ParseError::NestingTooDeep))
         );
     }
 
@@ -880,8 +1070,8 @@ mod tests {
         assert_eq!(
             decode_state_get_keys_paged_result(
                 br#"["0x\u0030\u003102","0x03"]"#,
-                Some(&mut bytes),
-                Some(&mut lengths)
+                &mut bytes,
+                &mut lengths
             ),
             Ok(ByteSequenceExtent { count: 2, byte_count: 3 })
         );
@@ -892,9 +1082,9 @@ mod tests {
         let mut change_bytes = [0_u8; 4];
         let storage = decode_state_query_storage_at_result(
             br#"[{"block":"0x1111111111111111111111111111111111111111111111111111111111111111","changes":[["\u0030x01","0x02\u00303"],["0x04",null]]}]"#,
-            Some(&mut blocks),
-            Some(&mut changes[..]),
-            Some(&mut change_bytes),
+            &mut blocks,
+            &mut changes[..],
+            &mut change_bytes,
         );
         assert_eq!(
             storage,

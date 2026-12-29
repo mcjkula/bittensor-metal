@@ -1,8 +1,8 @@
 //! `XChaCha20-Poly1305` against the authenticated part of the small Shield ciphertext of
 //! `vectors::foreign`, and rejection checks: a changed tag or ciphertext writes nothing.
 
-use shield::aead::{self, DecryptError, EncryptError};
-use shield::kem::{self, Scratch};
+use bittensor_shield::aead::{self, DecryptError, EncryptError};
+use bittensor_shield::kem::{self, Scratch};
 use vectors::foreign;
 use vectors::table::{Row, Table};
 

@@ -37,7 +37,7 @@ impl CallEncoding {
 }
 
 /// Where a sequence of runtime API or view function parameters is in the metadata.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ParameterTypeSequenceRef {
     /// Offset of the first parameter.
     pub offset: usize,
@@ -59,7 +59,7 @@ impl ParameterTypeSequenceRef {
 }
 
 /// Where a byte string is in the metadata.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ByteSliceRef {
     /// Offset of the first byte.
     pub offset: usize,

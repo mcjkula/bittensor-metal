@@ -1,6 +1,6 @@
 //! The three parts of an encoded recoverable signature.
 
-use crypto::secp256k1::{ecdsa, scalar};
+use bittensor_crypto::secp256k1::{ecdsa, scalar};
 
 /// Bytes of one secp256k1 scalar in big-endian form.
 pub(crate) const SCALAR_BYTES: usize = scalar::ENCODED_BYTES;

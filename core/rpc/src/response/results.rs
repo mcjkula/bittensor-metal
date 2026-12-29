@@ -1,6 +1,9 @@
 //! The results of the requests whose answer is one value: a subscription, a flag, hex data, a
 //! hash, an integer, or one object of fixed fields.
 
+use core::error::Error;
+use core::fmt;
+
 use crate::json::hex;
 use crate::json::reader::{self, DecodedString, ParseError, Reader, Token};
 use crate::response::token;
@@ -22,6 +25,46 @@ const API_ID_BYTES: usize = 8;
 
 /// Bits of one hex digit.
 const NIBBLE_BITS: u32 = 4;
+
+/// Reasons a variable-length hex result is not decoded into an output buffer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BytesDecodeError {
+    /// The JSON or hex text is malformed, or nests past [`reader::MAX_JSON_DEPTH`].
+    MalformedJson(ParseError),
+    /// The output buffer is shorter than the decoded byte count.
+    OutputTooSmall {
+        /// Exact bytes the decoded value needs.
+        required: usize,
+    },
+}
+
+impl From<ParseError> for BytesDecodeError {
+    fn from(source: ParseError) -> Self {
+        Self::MalformedJson(source)
+    }
+}
+
+impl fmt::Display for BytesDecodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::MalformedJson(_) => f.write_str("JSON-RPC byte result is malformed"),
+            Self::OutputTooSmall { required } => {
+                write!(f, "output buffer is smaller than the {required} required bytes")
+            }
+        }
+    }
+}
+
+impl Error for BytesDecodeError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::MalformedJson(source) => Some(source),
+            Self::OutputTooSmall { required: _ } => None,
+        }
+    }
+}
 
 /// The dispatch class of an extrinsic.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,6 +133,7 @@ struct Weight {
     proof_size: u64,
 }
 
+// laws: unverified -- parses arbitrary JSON subscription string with Reader
 /// The subscription id a subscribe request returns, which holds no escape.
 pub fn decode_subscription_result(input: &[u8]) -> Result<&[u8], ParseError> {
     let mut reader = Reader::new(input);
@@ -98,6 +142,7 @@ pub fn decode_subscription_result(input: &[u8]) -> Result<&[u8], ParseError> {
     Ok(subscription)
 }
 
+// laws: unverified -- parses arbitrary JSON boolean with Reader
 /// The flag an unsubscribe request returns.
 pub fn decode_boolean_result(input: &[u8]) -> Result<bool, ParseError> {
     let mut reader = Reader::new(input);
@@ -116,46 +161,51 @@ pub fn decode_boolean_result(input: &[u8]) -> Result<bool, ParseError> {
     }
 }
 
-/// Decodes the hex `state_call` result into `output`, when it holds the bytes, and returns their
-/// count.
+// laws: unverified -- parses arbitrary JSON hex result and writes output slice
+/// Decodes the hex `state_call` result into the front of `output` and returns its byte count.
+///
+/// Validates the entire JSON string and hex digits before checking `output.len()` or writing;
+/// returns [`BytesDecodeError::OutputTooSmall`] without writing when `output` is too short.
 pub fn decode_state_call_result(
     input: &[u8],
-    output: Option<&mut [u8]>,
-) -> Result<usize, ParseError> {
+    output: &mut [u8],
+) -> Result<usize, BytesDecodeError> {
     required_hex(input, output)
 }
 
+// laws: unverified -- parses arbitrary JSON hex result and writes output slice
 /// Decodes the hex `eth_call` result as [`decode_state_call_result`] does.
-pub fn decode_eth_call_result(
-    input: &[u8],
-    output: Option<&mut [u8]>,
-) -> Result<usize, ParseError> {
+pub fn decode_eth_call_result(input: &[u8], output: &mut [u8]) -> Result<usize, BytesDecodeError> {
     required_hex(input, output)
 }
 
+// laws: unverified -- parses arbitrary JSON hex result and writes output slice
 /// Decodes the hex metadata a `Metadata_metadata_at_version` call returns as
 /// [`decode_state_call_result`] does.
 pub fn decode_metadata_at_version_result(
     input: &[u8],
-    output: Option<&mut [u8]>,
-) -> Result<usize, ParseError> {
+    output: &mut [u8],
+) -> Result<usize, BytesDecodeError> {
     required_hex(input, output)
 }
 
+// laws: unverified -- parses arbitrary JSON optional hex result and writes output slice
 /// Decodes the hex `state_getStorage` result as [`decode_state_call_result`] does, or returns
 /// `None` for `null`.
 pub fn decode_state_get_storage_result(
     input: &[u8],
-    output: Option<&mut [u8]>,
-) -> Result<Option<usize>, ParseError> {
+    output: &mut [u8],
+) -> Result<Option<usize>, BytesDecodeError> {
     optional_hex(input, output)
 }
 
+// laws: unverified -- parses arbitrary JSON hash string with Reader
 /// The extrinsic hash `author_submitExtrinsic` returns.
 pub fn decode_author_submit_extrinsic_result(input: &[u8]) -> Result<[u8; HASH_BYTES], ParseError> {
     required_hash(input)
 }
 
+// laws: unverified -- parses arbitrary JSON hash string with Reader
 /// The transaction hash `eth_sendRawTransaction` returns.
 pub fn decode_eth_send_raw_transaction_result(
     input: &[u8],
@@ -163,6 +213,7 @@ pub fn decode_eth_send_raw_transaction_result(
     required_hash(input)
 }
 
+// laws: unverified -- parses arbitrary JSON hash string with Reader
 /// The block hash `chain_getFinalizedHead` returns.
 pub fn decode_chain_get_finalized_head_result(
     input: &[u8],
@@ -170,6 +221,7 @@ pub fn decode_chain_get_finalized_head_result(
     required_hash(input)
 }
 
+// laws: unverified -- parses arbitrary JSON optional hash string with Reader
 /// The block hash `chain_getBlockHash` returns, or `None` for `null`.
 pub fn decode_chain_get_block_hash_result(
     input: &[u8],
@@ -190,6 +242,7 @@ pub fn decode_chain_get_block_hash_result(
     Ok(hash)
 }
 
+// laws: unverified -- parses arbitrary JSON nonce integer with Reader
 /// The account nonce `system_accountNextIndex` returns.
 pub fn decode_system_account_next_index_result(input: &[u8]) -> Result<u64, ParseError> {
     let mut reader = Reader::new(input);
@@ -199,6 +252,7 @@ pub fn decode_system_account_next_index_result(input: &[u8]) -> Result<u64, Pars
     Ok(value)
 }
 
+// laws: unverified -- parses arbitrary JSON hex quantity with Reader
 /// The 256-bit quantity, little-endian, an Ethereum quantity result holds.
 pub fn decode_eth_quantity_result(input: &[u8]) -> Result<[u8; QUANTITY_BYTES], ParseError> {
     let mut reader = Reader::new(input);
@@ -235,6 +289,7 @@ pub fn decode_eth_quantity_result(input: &[u8]) -> Result<[u8; QUANTITY_BYTES], 
     Ok(value)
 }
 
+// laws: unverified -- parses arbitrary JSON system properties object with Reader
 /// The `system_properties` result; a value in a one-element array counts as the value.
 pub fn decode_system_properties_result(input: &[u8]) -> Result<SystemProperties<'_>, ParseError> {
     let mut reader = Reader::new(input);
@@ -276,6 +331,7 @@ pub fn decode_system_properties_result(input: &[u8]) -> Result<SystemProperties<
     })
 }
 
+// laws: unverified -- parses arbitrary JSON dispatch info object with Reader
 /// The `payment_queryInfo` result.
 pub fn decode_payment_query_info_result(input: &[u8]) -> Result<RuntimeDispatch, ParseError> {
     let mut reader = Reader::new(input);
@@ -318,6 +374,7 @@ pub fn decode_payment_query_info_result(input: &[u8]) -> Result<RuntimeDispatch,
     })
 }
 
+// laws: unverified -- parses arbitrary JSON runtime version object with Reader
 /// The `state_getRuntimeVersion` result.
 pub fn decode_state_get_runtime_version_result(
     input: &[u8],
@@ -518,13 +575,13 @@ fn required_hash(input: &[u8]) -> Result<[u8; HASH_BYTES], ParseError> {
 }
 
 /// [`optional_hex`] of a result that is never `null`.
-fn required_hex(input: &[u8], output: Option<&mut [u8]>) -> Result<usize, ParseError> {
-    optional_hex(input, output)?.ok_or(ParseError::Malformed)
+fn required_hex(input: &[u8], output: &mut [u8]) -> Result<usize, BytesDecodeError> {
+    optional_hex(input, output)?.ok_or(BytesDecodeError::MalformedJson(ParseError::Malformed))
 }
 
-/// Decodes one `0x` string of whole hex bytes into `output` when it holds them, and returns their
-/// count, or `None` for `null`.
-fn optional_hex(input: &[u8], output: Option<&mut [u8]>) -> Result<Option<usize>, ParseError> {
+/// Decodes one `0x` string of whole hex bytes into the front of `output` and returns their count,
+/// or `None` for `null`.
+fn optional_hex(input: &[u8], output: &mut [u8]) -> Result<Option<usize>, BytesDecodeError> {
     let mut reader = Reader::new(input);
     let raw = match reader.read_required()? {
         Token::Null => {
@@ -538,10 +595,10 @@ fn optional_hex(input: &[u8], output: Option<&mut [u8]>) -> Result<Option<usize>
         | Token::EndArray
         | Token::Key(_)
         | Token::Number(_)
-        | Token::Boolean(_) => return Err(ParseError::Malformed),
+        | Token::Boolean(_) => return Err(BytesDecodeError::MalformedJson(ParseError::Malformed)),
     };
     end(&mut reader)?;
-    let decoded_len = token::decode_hex_if_fits(raw, output)?;
+    let decoded_len = token::decode_hex_into(raw, output)?;
     Ok(Some(decoded_len))
 }
 
@@ -554,19 +611,22 @@ mod tests {
     #[test]
     fn method_result_decoders_require_exact_json_types() {
         let mut output = [FILL; 4];
-        assert_eq!(decode_state_call_result(br#""0x0102""#, Some(&mut output)), Ok(2));
+        assert_eq!(decode_state_call_result(br#""0x0102""#, &mut output), Ok(2));
         assert_eq!(output, [1, 2, FILL, FILL]);
-        assert_eq!(decode_state_get_storage_result(b"null", Some(&mut output)), Ok(None));
+        assert_eq!(decode_state_get_storage_result(b"null", &mut output), Ok(None));
         assert_eq!(output, [1, 2, FILL, FILL]);
         assert_eq!(
-            decode_state_call_result(br#""plain""#, Some(&mut output)),
-            Err(ParseError::Malformed)
+            decode_state_call_result(br#""plain""#, &mut output),
+            Err(BytesDecodeError::MalformedJson(ParseError::Malformed))
         );
         assert_eq!(
-            decode_state_call_result(br#"{"value":"0x00"}"#, Some(&mut output)),
-            Err(ParseError::Malformed)
+            decode_state_call_result(br#"{"value":"0x00"}"#, &mut output),
+            Err(BytesDecodeError::MalformedJson(ParseError::Malformed))
         );
-        assert_eq!(decode_state_call_result(b"null", None), Err(ParseError::Malformed));
+        assert_eq!(
+            decode_state_call_result(b"null", &mut []),
+            Err(BytesDecodeError::MalformedJson(ParseError::Malformed))
+        );
         assert_eq!(decode_subscription_result(br#""abc""#), Ok(&b"abc"[..]));
         assert_eq!(decode_subscription_result(br#""a\u0062""#), Err(ParseError::Malformed));
         assert_eq!(decode_boolean_result(b"true"), Ok(true));
@@ -578,26 +638,26 @@ mod tests {
     #[test]
     fn variable_hex_results_validate_completely_before_exact_emission() {
         let mut decoded = [FILL];
-        assert_eq!(
-            decode_state_call_result(br#""\u0030\u0078\u0031\u0061""#, Some(&mut decoded)),
-            Ok(1)
-        );
+        assert_eq!(decode_state_call_result(br#""\u0030\u0078\u0031\u0061""#, &mut decoded), Ok(1));
         assert_eq!(decoded, [0x1A]);
         let mut output = [FILL; 4];
         for capacity in 0..output.len() {
             assert_eq!(
-                decode_state_call_result(br#""0x01025aff""#, output.get_mut(..capacity)),
-                Ok(4)
+                decode_state_call_result(
+                    br#""0x01025aff""#,
+                    output.get_mut(..capacity).unwrap_or(&mut [])
+                ),
+                Err(BytesDecodeError::OutputTooSmall { required: 4 })
             );
             assert_eq!(output, [FILL; 4]);
         }
         assert_eq!(
-            decode_state_call_result(br#""0x01025afg""#, Some(&mut output)),
-            Err(ParseError::Malformed)
+            decode_state_call_result(br#""0x01025afg""#, &mut output),
+            Err(BytesDecodeError::MalformedJson(ParseError::Malformed))
         );
         assert_eq!(output, [FILL; 4]);
         let mut metadata = [0_u8; 2];
-        assert_eq!(decode_metadata_at_version_result(br#""0x6d65""#, Some(&mut metadata)), Ok(2));
+        assert_eq!(decode_metadata_at_version_result(br#""0x6d65""#, &mut metadata), Ok(2));
         assert_eq!(&metadata, b"me");
     }
 

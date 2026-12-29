@@ -1,6 +1,6 @@
 //! 64-bit Bernstein-Yang `safegcd` (`divsteps62`, 18 batches = 1,116 steps).
 
-use timing::Choice;
+use bittensor_timing::Choice;
 
 use crate::bls12_381::field::{self, montgomery};
 use crate::wipe;
@@ -120,7 +120,8 @@ fn finish_de(aligned: &[u64; EXT_LIMBS]) -> [u64; field::FP_LIMBS] {
     let shifted = shr_62(aligned);
     let [.., top] = shifted;
     let is_neg = Choice::from_low_bit(montgomery::low_byte(top >> 63_u32));
-    let addend = timing::select(*montgomery::FP_MODULUS.limbs(), [0; field::FP_LIMBS], is_neg);
+    let addend =
+        bittensor_timing::select(*montgomery::FP_MODULUS.limbs(), [0; field::FP_LIMBS], is_neg);
     let nonneg = montgomery::add_unreduced_fp(&shifted, &addend);
     montgomery::conditional_subtract(&nonneg, &montgomery::FP_MODULUS)
 }
@@ -243,7 +244,7 @@ pub(crate) fn invert_fp(value: &[u64; field::FP_LIMBS]) -> [u64; field::FP_LIMBS
     let [.., f_top] = f;
     let neg_f = Choice::from_low_bit(montgomery::low_byte(f_top >> 63_u32));
     let mut neg_d = montgomery::sub(&[0; field::FP_LIMBS], &d, &montgomery::FP_MODULUS);
-    let result = timing::select(neg_d, d, neg_f);
+    let result = bittensor_timing::select(neg_d, d, neg_f);
     wipe::words(&mut f);
     wipe::words(&mut g);
     wipe::words(&mut d);

@@ -8,4 +8,4 @@ pub mod json;
 pub mod request;
 pub mod response;
 mod sink;
-pub mod unicode_uppercase;
+mod unicode_uppercase;

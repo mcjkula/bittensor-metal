@@ -4,6 +4,8 @@
 //! one by the hash of its encoding. Verification reads the value of one key from the proof nodes
 //! against a state root: it builds no trie and changes nothing.
 
+use core::error::Error;
+use core::fmt;
 use core::marker::PhantomData;
 
 pub mod nibble;
@@ -29,6 +31,20 @@ pub enum TrieError {
     ProofNodeMissing,
 }
 
+impl fmt::Display for TrieError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidProofNodeLengths => "proof node is not readable as bytes",
+            Self::Malformed => "trie proof node is malformed",
+            Self::Overflow => "trie nibble count overflows",
+            Self::ProofNodeMissing => "trie proof node is missing",
+        })
+    }
+}
+
+impl Error for TrieError {}
+
 /// Why a proof index cannot be built.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IndexError {
@@ -39,6 +55,19 @@ pub enum IndexError {
     /// The workspace size overflows a `usize`.
     Overflow,
 }
+
+impl fmt::Display for IndexError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InsufficientWorkspace => "proof index workspace is too small",
+            Self::InvalidProofNodeLengths => "proof node is not readable as bytes",
+            Self::Overflow => "proof index workspace size overflows",
+        })
+    }
+}
+
+impl Error for IndexError {}
 
 /// The encoded nodes of a storage proof, in any order.
 pub trait ProofNodes<'bytes> {
@@ -54,6 +83,7 @@ pub trait Lookup<'bytes> {
     /// Returns the node whose hash is `expected`.
     fn lookup(&self, expected: &[u8; node::HASH_BYTES]) -> Result<&'bytes [u8], TrieError>;
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Returns the node whose hash is `expected`, scanning cyclically from `*hint` and updating
     /// `*hint` to the next slot after a match.
     fn lookup_from(
@@ -88,10 +118,12 @@ impl<'bytes> ProofNodes<'bytes> for [&'bytes [u8]] {
 }
 
 impl<'bytes> Lookup<'bytes> for [&'bytes [u8]] {
+    // laws: unverified -- hashes bytes via foreign bittensor_crypto BLAKE2b-256 function
     fn lookup(&self, expected: &[u8; node::HASH_BYTES]) -> Result<&'bytes [u8], TrieError> {
         scan(self, expected)
     }
 
+    // laws: unverified -- hashes bytes via foreign bittensor_crypto BLAKE2b-256 function
     fn lookup_from(
         &self,
         expected: &[u8; node::HASH_BYTES],
@@ -102,6 +134,7 @@ impl<'bytes> Lookup<'bytes> for [&'bytes [u8]] {
 }
 
 impl<'nodes, 'bytes, N: ProofNodes<'bytes> + ?Sized> ProofIndex<'nodes, 'bytes, N> {
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Hashes every node of `nodes` into `workspace`.
     pub fn try_new(nodes: &'nodes N, workspace: &'nodes mut [u8]) -> Result<Self, IndexError> {
         let count = nodes.count();
@@ -121,11 +154,13 @@ impl<'nodes, 'bytes, N: ProofNodes<'bytes> + ?Sized> ProofIndex<'nodes, 'bytes, 
 }
 
 impl<'bytes, N: ProofNodes<'bytes> + ?Sized> Lookup<'bytes> for ProofIndex<'_, 'bytes, N> {
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     fn lookup(&self, expected: &[u8; node::HASH_BYTES]) -> Result<&'bytes [u8], TrieError> {
         let mut hint: usize = 0;
         self.lookup_from(expected, &mut hint)
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     fn lookup_from(
         &self,
         expected: &[u8; node::HASH_BYTES],
@@ -146,6 +181,7 @@ impl<'bytes, N: ProofNodes<'bytes> + ?Sized> Lookup<'bytes> for ProofIndex<'_, '
     }
 }
 
+// laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
 /// Returns the node of `nodes` whose hash is `expected`, hashing each in turn.
 pub fn scan<'bytes, N: ProofNodes<'bytes> + ?Sized>(
     nodes: &N,
@@ -155,6 +191,7 @@ pub fn scan<'bytes, N: ProofNodes<'bytes> + ?Sized>(
     scan_from(nodes, expected, &mut hint)
 }
 
+// laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
 /// Returns the node of `nodes` whose hash is `expected`, scanning cyclically from `*hint` and
 /// advancing `*hint` past the matched index.
 pub fn scan_from<'bytes, N: ProofNodes<'bytes> + ?Sized>(
@@ -180,6 +217,7 @@ pub fn scan_from<'bytes, N: ProofNodes<'bytes> + ?Sized>(
 
 /// Returns the workspace bytes [`ProofIndex::try_new`] needs for `count` nodes, or `None` when the
 /// size overflows a `usize`.
+#[must_use]
 pub const fn index_workspace_len(count: usize) -> Option<usize> {
     count.checked_mul(INDEX_ENTRY_BYTES)
 }

@@ -4,8 +4,8 @@
 //! `Ed25519` or post-quantum code, and linking Hashed v1 `Ed25519` retains zero `sr25519` or
 //! post-quantum code.
 
-use runtime::extrinsic::SigningScheme;
-use runtime::extrinsic::signed::{Address, AddressSigner, MultiSignature};
+use bittensor_runtime::extrinsic::SigningScheme;
+use bittensor_runtime::signed::{Address, AddressSigner, MultiSignature};
 
 use crate::authorization::hashed::{self, SignerAddressRef, VerifyError};
 use crate::signing_transaction::authority::{self, HashedAuthority};

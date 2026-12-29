@@ -1,10 +1,10 @@
-//! Golden vectors, hashed-mode round trips, PQ rejection, and negative tests for `rpc::btauth`.
+//! Golden vectors, hashed-mode round trips, PQ rejection, and negative tests for `bittensor_rpc::btauth`.
 
 use core::str;
 
-use crypto::hash::hkdf::HkdfSha256;
-use crypto::{ed25519, sr25519, ss58};
-use rpc::btauth::{
+use bittensor_crypto::hash::hkdf::HkdfSha256;
+use bittensor_crypto::{ed25519, sr25519, ss58};
+use bittensor_rpc::btauth::{
     self, DecodeError, DecodedHeaders, EncodeError, EnvelopeError, HashedEnvelopeInput, Payload,
     ReceiverPolicy, SchemeError, Signature, SignatureScheme, SignedHeaders, VerifyError,
     VerifyRequest,

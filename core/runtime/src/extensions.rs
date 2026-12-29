@@ -1,13 +1,16 @@
 //! The extension and implicit values of a transaction, encoded in metadata order from values
 //! named by extension identifier.
 
-use metadata::decode::open::{Metadata, MetadataView};
-use metadata::registry::TypeId;
-use metadata::registry::wire::ViewError;
-use metadata::value::{WalkError, walk};
+use core::error::Error;
+use core::fmt;
+
+use bittensor_metadata::decode::open::{Metadata, MetadataView};
+use bittensor_metadata::registry::TypeId;
+use bittensor_metadata::registry::wire::ViewError;
+use bittensor_metadata::value::{WalkError, walk};
 
 /// One transaction extension's values, named by its identifier.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct IdentifiedExtension<'bytes> {
     /// The extension's identifier.
     pub identifier: &'bytes [u8],
@@ -37,7 +40,7 @@ impl<'bytes> IdentifiedExtensions<'bytes> for [IdentifiedExtension<'bytes>] {
 }
 
 /// The lengths of the encoded extension and implicit values.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Encoded {
     /// Bytes of the explicit values.
     pub extension: usize,
@@ -62,6 +65,63 @@ pub enum EncodeError {
     UnsupportedExtrinsicVersion,
 }
 
+impl From<ViewError> for EncodeError {
+    // laws: unverified -- wraps foreign bittensor_metadata error type
+    fn from(source: ViewError) -> Self {
+        Self::InvalidExtension(source)
+    }
+}
+
+impl From<WalkError> for EncodeError {
+    // laws: unverified -- wraps foreign bittensor_metadata error type
+    fn from(source: WalkError) -> Self {
+        Self::InvalidValue(source)
+    }
+}
+
+impl fmt::Display for EncodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::InvalidExtension(_) => {
+                f.write_str("metadata transaction extension is unreadable")
+            }
+            Self::InvalidValue(_) => {
+                f.write_str("transaction extension value does not match its type")
+            }
+            Self::OutputTooSmall(required) => write!(
+                f,
+                "transaction extension output requires {} explicit and {} implicit bytes",
+                required.extension, required.implicit
+            ),
+            Self::TooLarge => {
+                f.write_str("transaction extension total byte length overflows usize")
+            }
+            Self::UnknownTransactionExtension => {
+                f.write_str("transaction extension set does not match metadata extensions")
+            }
+            Self::UnsupportedExtrinsicVersion => {
+                f.write_str("metadata has no transaction extensions for extrinsic version 4")
+            }
+        }
+    }
+}
+
+impl Error for EncodeError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidExtension(source) => Some(source),
+            Self::InvalidValue(source) => Some(source),
+            Self::OutputTooSmall(_)
+            | Self::TooLarge
+            | Self::UnknownTransactionExtension
+            | Self::UnsupportedExtrinsicVersion => None,
+        }
+    }
+}
+
+// laws: unverified -- validates and copies extensions via generic trait and foreign metadata
 /// Writes the explicit values of `values` to `extension_output` and the implicit ones to
 /// `implicit_output`, each in the metadata's extension order, and returns their lengths.
 ///
@@ -75,6 +135,7 @@ pub fn encode<'bytes, V: IdentifiedExtensions<'bytes> + ?Sized>(
     encode_in_view(&metadata.view(), values, extension_output, implicit_output)
 }
 
+// laws: unverified -- validates and copies extensions via generic trait and foreign metadata
 /// Writes the explicit and implicit extension values against a compact [`MetadataView`].
 pub fn encode_in_view<'bytes, V: IdentifiedExtensions<'bytes> + ?Sized>(
     metadata: &MetadataView<'_, '_>,
@@ -88,9 +149,7 @@ pub fn encode_in_view<'bytes, V: IdentifiedExtensions<'bytes> + ?Sized>(
     let mut lengths = Encoded { extension: 0, implicit: 0 };
     let mut count: usize = 0;
     // Bound: each pass consumes one transaction extension from `extensions` until empty.
-    while let Some(item) =
-        extensions.next_in_view(metadata).map_err(EncodeError::InvalidExtension)?
-    {
+    while let Some(item) = extensions.next_in_view(metadata)? {
         let value = identified(values, item.identifier)?;
         validated(metadata, item.ty, value.extension)?;
         validated(metadata, item.implicit, value.implicit)?;
@@ -112,7 +171,7 @@ pub fn encode_in_view<'bytes, V: IdentifiedExtensions<'bytes> + ?Sized>(
     let mut extension_rest = extension_output;
     let mut implicit_rest = implicit_output;
     // Bound: each pass consumes one transaction extension from `copies` until empty.
-    while let Some(item) = copies.next_in_view(metadata).map_err(EncodeError::InvalidExtension)? {
+    while let Some(item) = copies.next_in_view(metadata)? {
         let value = identified(values, item.identifier)?;
         extension_rest = put(value.extension, lengths, extension_rest)?;
         implicit_rest = put(value.implicit, lengths, implicit_rest)?;
@@ -124,7 +183,8 @@ pub fn encode_in_view<'bytes, V: IdentifiedExtensions<'bytes> + ?Sized>(
 // reason: not generic, so the walk is the one instance the other transaction writers use, not a
 // second one in the caller's crate: Cortex-M33 module/runtime 151,195 -> 147,635 bytes.
 fn validated(metadata: &MetadataView<'_, '_>, ty: TypeId, value: &[u8]) -> Result<(), EncodeError> {
-    walk::validate(metadata, ty, value).map_err(EncodeError::InvalidValue)
+    walk::validate(metadata, ty, value)?;
+    Ok(())
 }
 
 /// Returns the one value of `values` named `identifier`.

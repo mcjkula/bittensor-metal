@@ -4,7 +4,7 @@
 //! Every temporary that holds a value derived from an operand is wiped
 //! before the operation returns.
 
-use timing::Choice;
+use bittensor_timing::Choice;
 use zeroize::Zeroizing;
 
 use crate::curve25519::field::{
@@ -70,7 +70,7 @@ pub(crate) fn is_canonical(bytes: &[u8; field::ENCODED_BYTES]) -> bool {
         u16::from(MAX_CANONICAL_LOW_BYTE).wrapping_sub(u16::from(first)) >> u8::BITS;
     let top_bit = u16::from(last >> TOP_BIT_SHIFT);
     let [rejected, _] = ((high_all_ones & low_at_least_p) | top_bit).to_le_bytes();
-    timing::opaque_predicate(rejected ^ 1)
+    bittensor_timing::opaque_predicate(rejected ^ 1)
 }
 
 /// Returns whether `element` is zero, whatever form its limbs hold.
@@ -94,7 +94,7 @@ pub(crate) fn is_negative(element: &FieldElement) -> bool {
 /// Returns whether the low bit of `bit` is set, read after the timing
 /// barrier so that the optimizer cannot branch on the comparison that produced it.
 pub(crate) fn opaque_predicate(bit: u8) -> bool {
-    timing::opaque_predicate(bit)
+    bittensor_timing::opaque_predicate(bit)
 }
 
 /// Writes the limb-wise sum of `left` and `right` into `output`.
@@ -150,7 +150,7 @@ pub(crate) fn neg(element: &FieldElement) -> FieldElement {
 pub(crate) fn abs(element: &FieldElement) -> FieldElement {
     let negative = Zeroizing::new(neg(element));
     let sign = Choice::from_low_bit(u8::from(is_negative(element)));
-    FieldElement { limbs: timing::select(negative.limbs, element.limbs, sign) }
+    FieldElement { limbs: bittensor_timing::select(negative.limbs, element.limbs, sign) }
 }
 
 /// Replaces `target` by `source` when `choice` is 1, without a branch or an

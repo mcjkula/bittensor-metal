@@ -1,7 +1,10 @@
 //! A plain storage value of the runtime, read from a storage proof against a state root.
 
-use metadata::storage;
-use metadata::trie::{Lookup, TrieError, node, verify};
+use core::error::Error;
+use core::fmt;
+
+use bittensor_metadata::storage;
+use bittensor_metadata::trie::{Lookup, TrieError, node, verify};
 
 /// Why a storage value cannot be read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -12,12 +15,42 @@ pub enum LookupError {
     Proof(TrieError),
 }
 
+impl From<TrieError> for LookupError {
+    // laws: unverified -- wraps foreign bittensor_metadata trie error type
+    fn from(source: TrieError) -> Self {
+        Self::Proof(source)
+    }
+}
+
+impl fmt::Display for LookupError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::Absent => "storage value is absent from the state proof",
+            Self::Proof(_) => "storage proof verification failed",
+        })
+    }
+}
+
+impl Error for LookupError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Absent => None,
+            Self::Proof(source) => Some(source),
+        }
+    }
+}
+
+// laws: unverified -- computes hashed storage prefix via foreign bittensor_metadata
 /// Returns the key of the plain storage value `entry` of the pallet `pallet`: the hashed pallet
 /// prefix and the hashed entry name.
+#[must_use]
 pub const fn hashed_key(pallet: &[u8], entry: &[u8]) -> [u8; storage::PREFIX_BYTES] {
     storage::hashed_key_prefix(pallet, entry)
 }
 
+// laws: unverified -- verifies trie proof via generic unsized Lookup parameter
 /// Returns the encoded value at `key` that the proof `nodes` holds under `state_root`.
 pub fn lookup<'bytes, L: Lookup<'bytes> + ?Sized>(
     state_root: &[u8; node::HASH_BYTES],

@@ -1,5 +1,5 @@
 [package]
-name = "metadata"
+name = "bittensor-metadata"
 version.workspace = true
 description = "Metadata V16 decoding, traversal, encoding and RFC-0078 proofs."
 edition.workspace = true
@@ -8,8 +8,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-crypto.workspace = true
-scale.workspace = true
+bittensor-crypto.workspace = true
+bittensor-scale.workspace = true
 
 [dev-dependencies]
 subtensor_metadata.workspace = true

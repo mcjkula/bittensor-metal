@@ -1,6 +1,9 @@
 //! Portable types: the id, path, type parameters, definition and documentation of each type of the
 //! registry.
 
+use core::error::Error;
+use core::fmt;
+
 use crate::cast;
 use crate::registry::bits::BitSequenceDef;
 use crate::registry::path::Path;
@@ -22,6 +25,21 @@ pub enum DefinitionError {
     },
 }
 
+impl fmt::Display for DefinitionError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::Malformed => f.write_str("portable type is malformed"),
+            Self::UnknownTypeDef { index } => {
+                write!(f, "unknown type definition index {index}")
+            }
+        }
+    }
+}
+
+impl Error for DefinitionError {}
+
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// The id and the path of a portable type, which precede its definition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PortableTypeHeader<'bytes> {
@@ -31,6 +49,7 @@ pub struct PortableTypeHeader<'bytes> {
     pub path: Path<'bytes>,
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// A decoded definition with the counts the workspace sizes from it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct DecodedDefinition<'bytes> {
@@ -64,6 +83,7 @@ impl<'bytes> DecodedDefinition<'bytes> {
     }
 }
 
+// laws: unverified -- splits input byte slice prefix via core::slice::split_first
 /// Decodes the id and the path of a portable type.
 pub fn decode_header(input: &[u8]) -> Result<(PortableTypeHeader<'_>, &[u8]), ViewError> {
     let (id, rest) = wire::compact_u32(input)?;
@@ -180,6 +200,7 @@ fn decode_kind_unchecked(
     }
 }
 
+// laws: unverified -- splits input byte slice prefix via core::slice::split_first
 /// Decodes a whole portable type of a registry of `type_count` types.
 pub fn decode_portable_type(
     input: &[u8],

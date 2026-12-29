@@ -36,7 +36,7 @@ const EXPANSION_FIELDS: usize = 4;
 const STRIDE_FLAG: u32 = 63;
 
 /// Most scalars one scalar maps to.
-pub const MAX_UPPERCASE_SCALARS: usize = 3;
+const MAX_UPPERCASE_SCALARS: usize = 3;
 
 /// Ranges of scalars that map to a range of uppercase scalars, packed as described on
 /// [`STRIDE_FLAG`].
@@ -126,7 +126,7 @@ static EXPANSION_MAPPINGS: [[u16; EXPANSION_FIELDS]; 54] = [
 
 /// The uppercase scalars of one scalar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Uppercase {
+pub(crate) struct Uppercase {
     /// The scalars, of which the first `len` are in use.
     scalars: [char; MAX_UPPERCASE_SCALARS],
     /// Scalars in use, from one to three.
@@ -134,9 +134,9 @@ pub struct Uppercase {
 }
 
 impl Uppercase {
+    // laws: unverified -- slices fixed scalar array with runtime length
     /// The uppercase scalars.
-    #[must_use]
-    pub fn scalars(&self) -> &[char] {
+    pub(crate) fn scalars(&self) -> &[char] {
         self.scalars.get(..usize::from(self.len)).unwrap_or(&[])
     }
 
@@ -146,9 +146,9 @@ impl Uppercase {
     }
 }
 
+// laws: unverified -- searches sorted Unicode uppercase tables via binary search
 /// The full uppercase mapping of `scalar`.
-#[must_use]
-pub fn full_mapping(scalar: char) -> Uppercase {
+pub(crate) fn full_mapping(scalar: char) -> Uppercase {
     if scalar.is_ascii() {
         return Uppercase::one(scalar.to_ascii_uppercase());
     }
@@ -227,7 +227,7 @@ mod tests {
 
     use alloc::vec::Vec;
 
-    use crypto::hash;
+    use bittensor_crypto::hash;
 
     use super::*;
 

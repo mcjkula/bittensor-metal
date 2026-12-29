@@ -1,14 +1,14 @@
 //! Admission of the bit-sequence metadata patch sets that metadata admission or a later encode
 //! rejects.
 
-use crypto::hash::{self, sha2};
-use metadata::cursor::{CursorError, Node, ValueCursor};
-use metadata::decode::open::Metadata;
-use metadata::decode::{DecodeError, OpenError, census};
-use metadata::encoder::EncodeError;
-use metadata::encoder::cursor::EncoderCursor;
-use metadata::registry::TypeId;
-use metadata::value::BitSequenceInput;
+use bittensor_crypto::hash::{self, sha2};
+use bittensor_metadata::cursor::{CursorError, Node, ValueCursor};
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::decode::{DecodeError, OpenError, census};
+use bittensor_metadata::encoder::EncodeError;
+use bittensor_metadata::encoder::cursor::EncoderCursor;
+use bittensor_metadata::registry::TypeId;
+use bittensor_metadata::value::BitSequenceInput;
 use vectors::bit_sequence;
 use vectors::table::Cell;
 

@@ -1,7 +1,7 @@
 //! Where an encoder is in the type of the value it encodes: the type expected next and the
 //! aggregates still open around it.
 
-use scale::compact;
+use bittensor_scale::compact;
 
 use crate::cursor::Shape;
 use crate::decode::open::MetadataView;

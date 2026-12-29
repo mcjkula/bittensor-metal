@@ -1,10 +1,10 @@
 //! drand quicknet against the `quicknet_round_message` and `quicknet_verify` tables of
 //! `vectors::foreign`.
 
-use crypto::hash::sha2::Sha256;
-use timelock::bls12_381::group::g1;
-use timelock::bls12_381::{hash_to_g1, pairing};
-use timelock::quicknet::{self, RoundError, VerifyError};
+use bittensor_crypto::hash::sha2::Sha256;
+use bittensor_timelock::bls12_381::group::g1;
+use bittensor_timelock::bls12_381::{hash_to_g1, pairing};
+use bittensor_timelock::quicknet::{self, RoundError, VerifyError};
 use vectors::foreign;
 use vectors::table::Row;
 

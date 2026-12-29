@@ -1,12 +1,12 @@
 //! Leaf encodings at their exact boundaries, against a registry of synthetic types.
 
-use metadata::decode::QueryError;
-use metadata::encoder::{self, EncodeError};
-use metadata::query;
-use metadata::registry::bits::{BitOrder, BitSequenceDef, BitSequenceFormat, BitStore};
-use metadata::registry::{Primitive, TypeId};
-use metadata::value::{self, BitSequenceInput, Scalar, WalkError, walk};
-use scale::compact;
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::encoder::{self, EncodeError};
+use bittensor_metadata::query;
+use bittensor_metadata::registry::bits::{BitOrder, BitSequenceDef, BitSequenceFormat, BitStore};
+use bittensor_metadata::registry::{Primitive, TypeId};
+use bittensor_metadata::value::{self, BitSequenceInput, Scalar, WalkError, walk};
+use bittensor_scale::compact;
 
 use crate::builder::{self, Registry};
 
@@ -93,6 +93,12 @@ fn char_values_round_trip_at_exact_boundaries() {
             encoder::encode_primitive(Primitive::Char, &Scalar::Char(character), &mut encoded),
             Ok(4)
         );
+        let mut short = [0xA5_u8; 3];
+        assert_eq!(
+            encoder::encode_primitive(Primitive::Char, &Scalar::Char(character), &mut short),
+            Err(EncodeError::OutputTooSmall { required: 4 })
+        );
+        assert_eq!(short, [0xA5; 3]);
         assert_eq!(
             value::decode_primitive(Primitive::Char, &encoded),
             Ok((Scalar::Char(character), &[][..]))

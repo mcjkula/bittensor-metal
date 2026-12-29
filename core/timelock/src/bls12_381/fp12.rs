@@ -3,10 +3,10 @@
 
 use core::fmt;
 
-use crypto::hash::sha2::Sha256;
-use crypto::wipe;
-use timing::DataIndependentTiming;
-use zeroize::Zeroize;
+use bittensor_crypto::hash::sha2::Sha256;
+use bittensor_crypto::wipe;
+use bittensor_timing::DataIndependentTiming;
+use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use crate::bls12_381::field::{self, InverseError, montgomery};
 use crate::bls12_381::fp2::{self, Fp2, Fp2Double};
@@ -32,6 +32,7 @@ pub struct Fp12 {
 }
 
 /// The scratch of the secret products, inversion and encoding in Fp12.
+#[clippy::has_significant_drop]
 pub struct SecretScratch {
     /// The intermediate values.
     values: [Fp6; SCRATCH_VALUES],
@@ -47,6 +48,7 @@ impl Fp12 {
     /// The additive identity.
     pub const ZERO: Self = Self { c0: Fp6::ZERO, c1: Fp6::ZERO };
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Writes `value * (c0 + c1 v + c4 v w)`, the product with the sparse value of a line of the
     /// Miller loop, into `output`.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
@@ -56,6 +58,7 @@ impl Fp12 {
         Self::mul_by_014_into_in_timing(value, c0, c1, c4, output);
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Writes `value^2` into `output`.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
@@ -64,6 +67,7 @@ impl Fp12 {
         Self::square_into_in_timing(value, scratch, output);
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Writes the inverse of a secret element into `output`.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
@@ -177,11 +181,14 @@ impl Fp12 {
         Ok(())
     }
 
+    // laws: unverified -- compares multi-limb Montgomery coordinates via slice iterators
     /// Returns whether two elements are equal, after reading every limb of both.
+    #[must_use]
     pub fn eql(&self, other: &Self) -> bool {
         self.c0.eql(&other.c0) & self.c1.eql(&other.c1)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Writes the arkworks encoding of the element: its twelve coordinates in Fp, each as 48
     /// little-endian bytes, in the order c0.c0.c0, c0.c0.c1, c0.c1.c0, ..., c1.c2.c1.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
@@ -216,6 +223,7 @@ impl Fp12 {
         wipe::bytes(&mut scratch.encoded);
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Writes `self * other` into `self`.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
@@ -224,6 +232,7 @@ impl Fp12 {
         self.mul_assign_in_timing(other, scratch);
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Replaces `self` by its conjugate c0 - c1 w.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
@@ -232,6 +241,7 @@ impl Fp12 {
         self.conjugate_assign_in_timing();
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Writes `selected` into `self` when the low bit of `on` is 1 and keeps `self` when it is 0,
     /// with no branch.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
@@ -300,6 +310,7 @@ fn fp6_mul_by_01_double_into(
 }
 
 impl Zeroize for Fp12 {
+    // laws: unverified -- wipes Fp12 limbs through foreign zeroize crate
     fn zeroize(&mut self) {
         self.c0.zeroize();
         self.c1.zeroize();
@@ -321,6 +332,7 @@ impl SecretScratch {
 }
 
 impl Zeroize for SecretScratch {
+    // laws: unverified -- wipes Fp12 scratch through foreign zeroize crate
     fn zeroize(&mut self) {
         for value in &mut self.values {
             value.zeroize();
@@ -330,6 +342,15 @@ impl Zeroize for SecretScratch {
     }
 }
 
+impl Drop for SecretScratch {
+    // laws: unverified -- wipes Fp12 scratch on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for SecretScratch {}
+
 /// Writes `value` into `output` in reverse byte order.
 // reason: kept out of line so that each byte is moved once, through the timing barrier, for an
 // unknown operand.
@@ -337,11 +358,12 @@ impl Zeroize for SecretScratch {
 fn reverse_into(value: &[u8; field::FP_BYTES], output: &mut [u8; field::FP_BYTES]) {
     // reason: both arrays hold 48 bytes by their types.
     for (byte, source) in output.iter_mut().zip(value.iter().rev()) {
-        *byte = timing::opaque(*source);
+        *byte = bittensor_timing::opaque(*source);
     }
 }
 
 impl fmt::Debug for SecretScratch {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("SecretScratch(<redacted>)")
     }

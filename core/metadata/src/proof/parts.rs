@@ -44,7 +44,7 @@ const SPEC_VERSION_BYTES: usize = size_of::<u32>();
 const DIGEST_COMMITMENT_BYTES: usize = 33;
 
 /// Where one extension's values end, and where its metadata starts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ExtensionBounds {
     /// End of its explicit value in the extension bytes.
     pub explicit_end: usize,
@@ -124,6 +124,7 @@ pub struct Parts<'bytes> {
 }
 
 impl<'bytes> Parts<'bytes> {
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     /// Returns the workspace bytes [`Self::open`] needs for `proof`.
     pub fn workspace_len(proof: &[u8]) -> Result<usize, ProofError> {
         Self::measured_workspace_len(&verify::measure(proof)?)
@@ -135,6 +136,7 @@ impl<'bytes> Parts<'bytes> {
         bounds_bytes(count)?.checked_add(measurement.scratch_size).ok_or(ProofError::TooLarge)
     }
 
+    // laws: unverified -- splits mutable byte slice via core::slice::split_at_mut_checked
     /// Verifies a measured proof and the extension and implicit values it covers.
     pub fn open(
         proof: &'bytes [u8],
@@ -162,6 +164,7 @@ impl<'bytes> Parts<'bytes> {
         Ok(Self { proof, extension, implicit, view, bounds })
     }
 
+    // laws: unverified -- splits mutable byte slice via core::slice::split_at_mut_checked
     /// Verifies a measured proof and its extension and implicit values into `workspace`, writes
     /// its [`Verified`] record into `output`, and returns its compact [`LeafView`].
     // reason: keeps 1 `Parts::open_into` frame separate from `verify_and_write_transaction` on Cortex-M33.
@@ -195,6 +198,7 @@ impl<'bytes> Parts<'bytes> {
         Ok(leaf)
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Rebuilds the parts [`Self::open`] returned from the proof that `verified` records, the
     /// same extension and implicit values, and the `workspace` it filled.
     pub fn reopen(
@@ -212,11 +216,13 @@ impl<'bytes> Parts<'bytes> {
         Ok(Self { proof, extension, implicit, view, bounds })
     }
 
+    // laws: unverified -- computes byte offset inside slice via slice::as_ptr
     /// Returns these parts as integers: the proof's verification, for [`Self::reopen`].
     pub fn verified(&self) -> Result<Verified, ProofError> {
         self.view.verified(self.proof)
     }
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     /// Returns these parts with other extension and implicit values, checked against the same
     /// proof, their bounds kept in `boundaries`.
     pub fn with_extensions<'other>(
@@ -288,12 +294,14 @@ impl<'bytes> Parts<'bytes> {
         self.bounds.len()
     }
 
+    // laws: unverified -- dispatches dynamically through Resolver trait object during value walk
     /// Returns `call` once it is one value of the proof's call type.
     pub fn validate_call<'call>(&self, call: &'call [u8]) -> Result<&'call [u8], ProofError> {
         walk::validate(&self.view, self.view.call_ty(), call).map_err(ProofError::walk)?;
         Ok(call)
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Returns the extension at `index`.
     pub fn extension_at(&self, index: usize) -> Result<TransactionExtension<'bytes>, ProofError> {
         let input = ExtensionSlice {
@@ -306,6 +314,7 @@ impl<'bytes> Parts<'bytes> {
         extension_at_bounds(&input, index)
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Returns the extension `identifier`, if the proof has it.
     pub fn extension_by_identifier(
         &self,
@@ -320,6 +329,7 @@ impl<'bytes> Parts<'bytes> {
         Ok(None)
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Returns a cursor over the explicit value of the extension at `index`.
     pub fn extension_value_cursor(
         &self,
@@ -329,6 +339,7 @@ impl<'bytes> Parts<'bytes> {
         Ok(ValueCursor::new(&self.view, extension.explicit_type_id, extension.explicit))
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Returns a cursor over the implicit value of the extension at `index`.
     pub fn implicit_value_cursor(
         &self,
@@ -338,12 +349,14 @@ impl<'bytes> Parts<'bytes> {
         Ok(ValueCursor::new(&self.view, extension.implicit_type_id, extension.implicit))
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     /// Returns the path of `type_id`.
     pub fn path(&self, type_id: TypeId) -> Result<Path<'bytes>, ProofError> {
         self.view.path(type_id).map_err(proof::incomplete)
     }
 }
 
+// laws: unverified -- splits byte slice via core::slice::split_at_checked
 /// Rebuilds the compact [`LeafView`] of a verified transaction from `proof`, `workspace` and
 /// `verified`, skipping the extension bounds at the start of `workspace`.
 pub fn leaf_view<'bytes>(
@@ -357,6 +370,7 @@ pub fn leaf_view<'bytes>(
     LeafView::reopen(proof, scratch, verified)
 }
 
+// laws: unverified -- indexes slice subrange via core::slice::get
 /// Returns the extension at `index` directly from a verified transaction's buffers without
 /// reconstructing [`Parts`] or [`VerifiedView`].
 #[inline]
@@ -376,7 +390,7 @@ pub fn extension_at<'bytes>(
 }
 
 /// Which value of a transaction extension to read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ExtensionPart {
     /// The explicit value carried in the extrinsic.
     Explicit,
@@ -384,6 +398,7 @@ pub enum ExtensionPart {
     Implicit,
 }
 
+// laws: unverified -- indexes slice subrange via core::slice::get
 /// Returns the explicit or implicit value and type id of the extension at `index`.
 ///
 /// Reads directly from `workspace` and `verified` so callers avoid staging a full
@@ -405,6 +420,7 @@ pub fn extension_value_at<'bytes>(
     extension_value_at_recorded(proof, extension, implicit, bounds, verified, index, part)
 }
 
+// laws: unverified -- indexes slice subrange via core::slice::get
 /// Returns the explicit or implicit value and type id of the extension at `index` from
 /// pre-recorded `bounds`.
 pub fn extension_value_at_recorded<'bytes>(
@@ -459,6 +475,7 @@ struct ExtensionSlice<'bytes> {
     synthetic_start: u32,
 }
 
+// laws: unverified -- indexes slice subrange via core::slice::get
 /// Returns the extension at `index` from pre-recorded `bounds` without reconstructing [`Parts`]
 /// or [`VerifiedView`].
 #[inline]
@@ -726,7 +743,7 @@ mod tests {
 
     use alloc::vec::Vec;
 
-    use scale::compact;
+    use bittensor_scale::compact;
     use vectors::metadata_proof;
 
     use super::*;

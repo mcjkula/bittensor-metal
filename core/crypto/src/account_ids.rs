@@ -6,6 +6,9 @@
 //! `subtensor-hashed::safe` (`safe_multi_account_id`, `safe_derivative_account_id`,
 //! `safe_pure_account_id`).
 
+use core::error::Error;
+use core::fmt;
+
 use crate::hash::blake2b::Blake2b;
 use crate::secp256k1::group;
 use crate::ss58::ACCOUNT_ID_BYTES;
@@ -57,12 +60,38 @@ pub enum EcdsaAccountError {
     InvalidPrefix,
 }
 
+impl fmt::Display for EcdsaAccountError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::InvalidPrefix => {
+                f.write_str("compressed secp256k1 public key prefix is neither 0x02 nor 0x03")
+            }
+        }
+    }
+}
+
+impl Error for EcdsaAccountError {}
+
 /// Reasons a safe composite account derivation yields no off-curve account.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SafeAccountError {
     /// All [`MAX_SAFE_DERIVATION_ATTEMPTS`] candidates decoded as a legacy Curve25519 key.
     DerivationExhausted,
 }
+
+impl fmt::Display for SafeAccountError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::DerivationExhausted => {
+                f.write_str("safe account derivation exhausted all attempts")
+            }
+        }
+    }
+}
+
+impl Error for SafeAccountError {}
 
 /// Reasons signatories and a threshold give no safe multisig account.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,6 +112,23 @@ pub enum SafeMultisigError {
     ZeroThreshold,
 }
 
+impl fmt::Display for SafeMultisigError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::DerivationExhausted => "safe multisig derivation exhausted all attempts",
+            Self::DuplicateSignatory => "multisig signatories contain a duplicate",
+            Self::SignatoriesOutOfOrder => "multisig signatories are not strictly ascending",
+            Self::ThresholdTooHigh => "multisig threshold exceeds the number of signatories",
+            Self::TooFewSignatories => "safe multisig requires at least two signatories",
+            Self::TooManySignatories => "safe multisig exceeds the maximum number of signatories",
+            Self::ZeroThreshold => "safe multisig threshold is zero",
+        })
+    }
+}
+
+impl Error for SafeMultisigError {}
+
 /// Reasons signatories give no multisig account.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MultisigError {
@@ -94,8 +140,21 @@ pub enum MultisigError {
     TooManySignatories,
 }
 
+impl fmt::Display for MultisigError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::DuplicateSignatory => "multisig signatories contain a duplicate",
+            Self::SignatoriesOutOfOrder => "multisig signatories are not strictly ascending",
+            Self::TooManySignatories => "multisig signatory count exceeds u32::MAX",
+        })
+    }
+}
+
+impl Error for MultisigError {}
+
 /// Where a pure proxy was created: the block and the extrinsic within it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Location {
     /// The block number.
     pub block_number: u32,
@@ -103,6 +162,7 @@ pub struct Location {
     pub extrinsic_index: u32,
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// The multisig account of strictly ascending `signatories` under `threshold`. The threshold is
 /// hashed as it is; whether it admits a dispatch is the runtime's rule.
 pub fn multi_account_id(
@@ -114,6 +174,7 @@ pub fn multi_account_id(
     Ok(account_id)
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Writes to `account_id` the multisig account of [`multi_account_id`]. Nothing is written on
 /// failure.
 pub fn multi_account_id_into(
@@ -144,7 +205,9 @@ fn signatory_count(count: usize) -> Result<u32, MultisigError> {
     u32::try_from(count).ok().ok_or(MultisigError::TooManySignatories)
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// The derivative account of `who` at `index`.
+#[must_use]
 pub fn derivative_account_id(who: &[u8; ACCOUNT_ID_BYTES], index: u16) -> [u8; ACCOUNT_ID_BYTES] {
     let mut hash = Blake2b::<ACCOUNT_ID_BYTES>::EMPTY;
     hash.update_public(UTILITY_PALLET_ID);
@@ -155,8 +218,10 @@ pub fn derivative_account_id(who: &[u8; ACCOUNT_ID_BYTES], index: u16) -> [u8; A
     account_id
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// The pure proxy account that `who` created at `location` with the SCALE-encoded `proxy_type`
 /// and `index`.
+#[must_use]
 pub fn pure_account_id(
     who: &[u8; ACCOUNT_ID_BYTES],
     location: Location,
@@ -175,6 +240,7 @@ pub fn pure_account_id(
     account_id
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// The Substrate account id of the compressed SEC1 secp256k1 public key
 /// `compressed_public_key`: `blake2_256(compressed_public_key)`.
 ///
@@ -191,6 +257,7 @@ pub fn ecdsa_account_id(
     Ok(account_id)
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// The off-curve safe multisig account of strictly ascending `signatories` (`2..=100`) under
 /// `threshold` (`1..=signatories.len()`).
 ///
@@ -206,6 +273,7 @@ pub fn safe_multi_account_id(
     Ok(account_id)
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Writes to `account_id` the safe multisig account of [`safe_multi_account_id`]. Nothing is
 /// written on failure.
 pub fn safe_multi_account_id_into(
@@ -244,6 +312,7 @@ pub fn safe_multi_account_id_into(
     Ok(())
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// The off-curve safe derivative account of `who` at `index`.
 ///
 /// Searches `attempt` in `0..64` over `blake2_256(SCALE(domain, (who, index), attempt))` and
@@ -259,6 +328,7 @@ pub fn safe_derivative_account_id(
     })
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// The off-curve safe pure proxy account that `who` created at `location` with the SCALE-encoded
 /// `proxy_type` and `index`.
 ///

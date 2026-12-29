@@ -4,8 +4,8 @@
 //! Falcon-512 and Falcon-1024 are distinct concrete functions so linking Falcon-512 retains zero
 //! Falcon-1024, ML-DSA-65, or Hashed v1 code (and vice versa).
 
-use crypto::falcon::{VerifyScratch512, VerifyScratch1024};
-use runtime::extrinsic::SigningScheme;
+use bittensor_crypto::falcon::{VerifyScratch512, VerifyScratch1024};
+use bittensor_runtime::extrinsic::SigningScheme;
 
 use crate::authorization::RotationMode;
 use crate::authorization::falcon::{

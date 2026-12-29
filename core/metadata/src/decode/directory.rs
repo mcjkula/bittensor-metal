@@ -21,6 +21,7 @@ pub struct StorageEntryRef<'metadata> {
     pub entry: StorageEntry<'metadata>,
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// A call of a pallet: the pallet index and the call's variant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PalletCallRef<'metadata> {

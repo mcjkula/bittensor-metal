@@ -1,6 +1,9 @@
 //! Decoding of Metadata V15 and V16: the header, pallets, extrinsic metadata, runtime APIs, outer
 //! enum types and custom values.
 
+use core::error::Error;
+use core::fmt;
+
 use crate::decode::header::{HeaderError, Version};
 use crate::registry::portable::DefinitionError;
 use crate::registry::wire::ViewError;
@@ -45,6 +48,26 @@ pub enum DecodeError {
     },
 }
 
+impl fmt::Display for DecodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::Malformed => f.write_str("metadata body is malformed"),
+            Self::UnknownStorageEntryType { index } => {
+                write!(f, "unknown storage entry type index {index}")
+            }
+            Self::UnknownStorageHasher { index } => {
+                write!(f, "unknown storage hasher index {index}")
+            }
+            Self::UnknownTypeDef { index } => {
+                write!(f, "unknown type definition index {index}")
+            }
+        }
+    }
+}
+
+impl Error for DecodeError {}
+
 /// Reasons [`open::Metadata::open`] rejects metadata or its workspace.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpenError {
@@ -56,6 +79,40 @@ pub enum OpenError {
     MalformedMetadata(DecodeError),
 }
 
+impl From<HeaderError> for OpenError {
+    fn from(source: HeaderError) -> Self {
+        Self::InvalidHeader(source)
+    }
+}
+
+impl From<DecodeError> for OpenError {
+    fn from(source: DecodeError) -> Self {
+        Self::MalformedMetadata(source)
+    }
+}
+
+impl fmt::Display for OpenError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InsufficientWorkspace => "metadata workspace is too small",
+            Self::InvalidHeader(_) => "metadata header is invalid",
+            Self::MalformedMetadata(_) => "metadata body is malformed",
+        })
+    }
+}
+
+impl Error for OpenError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InsufficientWorkspace => None,
+            Self::InvalidHeader(source) => Some(source),
+            Self::MalformedMetadata(source) => Some(source),
+        }
+    }
+}
+
 /// Reasons a lookup in a decoded metadata fails.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QueryError {
@@ -65,8 +122,20 @@ pub enum QueryError {
     UnknownType,
 }
 
+impl fmt::Display for QueryError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::Malformed => "metadata or workspace is malformed",
+            Self::UnknownType => "type id names no registered type",
+        })
+    }
+}
+
+impl Error for QueryError {}
+
 /// The metadata version and the registry size every item after the registry decodes against.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Scope {
     /// The metadata version.
     pub version: Version,
@@ -86,6 +155,19 @@ pub enum FixedSizeError {
     UnknownType,
 }
 
+impl fmt::Display for FixedSizeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::Malformed => "metadata or workspace is malformed",
+            Self::NestingTooDeep => "type nesting exceeds the limit",
+            Self::UnknownType => "type id names no registered type",
+        })
+    }
+}
+
+impl Error for FixedSizeError {}
+
 /// Reasons a lookup of a named item fails.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemError {
@@ -103,6 +185,22 @@ pub enum ItemError {
     UnknownViewFunction,
 }
 
+impl fmt::Display for ItemError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::Malformed => "metadata or workspace is malformed",
+            Self::UnknownApiMethod => "runtime API has no such method",
+            Self::UnknownConstant => "pallet has no such constant",
+            Self::UnknownStorageEntry => "pallet has no such storage entry",
+            Self::UnknownType => "type id names no registered type",
+            Self::UnknownViewFunction => "pallet has no such view function",
+        })
+    }
+}
+
+impl Error for ItemError {}
+
 /// Reasons a variant lookup fails.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VariantError {
@@ -116,12 +214,37 @@ pub enum VariantError {
     VariantNotFound,
 }
 
+impl fmt::Display for VariantError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::Malformed => "metadata or workspace is malformed",
+            Self::NotVariant => "type is not an enum",
+            Self::UnknownType => "type id names no registered type",
+            Self::VariantNotFound => "enum has no variant at that index",
+        })
+    }
+}
+
+impl Error for VariantError {}
+
 /// Reasons the transaction extensions of an extrinsic cannot be listed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExtensionsError {
     /// The metadata has no transaction extensions for extrinsic version 4.
     UnsupportedExtrinsicVersion,
 }
+
+impl fmt::Display for ExtensionsError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::UnsupportedExtrinsicVersion => "metadata has no extrinsic version 4 extensions",
+        })
+    }
+}
+
+impl Error for ExtensionsError {}
 
 /// Maps a malformed view to a malformed metadata.
 pub(crate) const fn malformed(_: ViewError) -> DecodeError {

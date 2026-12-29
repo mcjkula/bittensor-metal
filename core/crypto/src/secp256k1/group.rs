@@ -5,9 +5,10 @@
 //! points, so 42 doublings replace 256. Its public operations hold the data-independent timing
 //! mode while they run.
 
-use core::array;
+use core::error::Error;
+use core::{array, fmt};
 
-use timing::{Choice, DataIndependentTiming};
+use bittensor_timing::{Choice, DataIndependentTiming};
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::cast;
@@ -114,7 +115,9 @@ pub struct Affine {
 impl Affine {
     /// Zero placeholder to be overwritten in place before use.
     const ZERO: Self = Self { x_coordinate: FieldElement::ZERO, y_coordinate: FieldElement::ZERO };
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the compressed SEC1 encoding: 2 or 3 by the parity of y, then x big-endian.
+    #[must_use]
     pub fn to_compressed(&self) -> [u8; COMPRESSED_BYTES] {
         let _timing_guard = DataIndependentTiming::enable();
         let mut bytes = [0_u8; COMPRESSED_BYTES];
@@ -124,7 +127,9 @@ impl Affine {
         bytes
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the uncompressed SEC1 encoding: 4, then x and y big-endian.
+    #[must_use]
     pub fn to_uncompressed(&self) -> [u8; UNCOMPRESSED_BYTES] {
         let _timing_guard = DataIndependentTiming::enable();
         let mut bytes = [0_u8; UNCOMPRESSED_BYTES];
@@ -150,6 +155,7 @@ impl Affine {
 }
 
 impl Zeroize for Affine {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         self.x_coordinate.zeroize();
         self.y_coordinate.zeroize();
@@ -178,15 +184,18 @@ impl Point {
 
     /// Returns `scalar` times the generator, in affine coordinates.
     // reason: with EVM signing and address derivation as further callers, keeping this out of
-    // line pushed `bittensor_metal_crypto_ecdsa_sign` to 3,088 bytes of stack on Cortex-M33;
+    // line pushed `bt_crypto_ecdsa_sign` to 3,088 bytes of stack on Cortex-M33;
     // inlined into the signer, it peaks at 2,864.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline]
+    #[must_use]
     pub fn mul_generator_affine(scalar: &Scalar) -> Affine {
         let _timing_guard = DataIndependentTiming::enable();
         let point = Zeroizing::new(mul_generator(scalar));
         normalize(&point)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the point of the compressed SEC1 encoding `bytes`.
     pub fn decode_compressed(
         bytes: &[u8; COMPRESSED_BYTES],
@@ -211,6 +220,7 @@ impl Point {
         })
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the point of the uncompressed SEC1 encoding `bytes`.
     pub fn decode_uncompressed(
         bytes: &[u8; UNCOMPRESSED_BYTES],
@@ -235,11 +245,13 @@ impl Point {
         Ok(Self { x_coordinate, y_coordinate, z_factor: FieldElement::ONE })
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Returns `left` times the generator plus `right` times `other`, in time that depends on
     /// the scalars: for verification and recovery, whose inputs are public.
     ///
     /// Splits both scalars with the secp256k1 GLV endomorphism into four 128-bit half-scalars
     /// and evaluates all four streams jointly via 4-stream interleaved wNAF-5 (Straus/Shamir).
+    #[must_use]
     pub fn mul_double_scalar_public(left: &Scalar, right: &Scalar, other: &Self) -> Self {
         let g_split = left.split_lambda_public();
         let p_split = if is_infinity(other) { GlvSplit::ZERO } else { right.split_lambda_public() };
@@ -255,7 +267,9 @@ impl Point {
         eval_glv_wnaf(&g_split, &p_split, &p_table)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the affine point, or `None` for the point at infinity.
+    #[must_use]
     pub fn to_affine(&self) -> Option<Affine> {
         let _timing_guard = DataIndependentTiming::enable();
         if is_infinity(self) {
@@ -266,6 +280,7 @@ impl Point {
 }
 
 impl Zeroize for Point {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         self.x_coordinate.zeroize();
         self.y_coordinate.zeroize();
@@ -284,6 +299,19 @@ pub enum CompressedDecodeError {
     NonCanonical,
 }
 
+impl fmt::Display for CompressedDecodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidPrefix => "compressed secp256k1 point prefix is neither 0x02 nor 0x03",
+            Self::MissingSquareRoot => "compressed secp256k1 x coordinate has no curve point",
+            Self::NonCanonical => "compressed secp256k1 x coordinate is not below the field prime",
+        })
+    }
+}
+
+impl Error for CompressedDecodeError {}
+
 /// Reasons bytes are no uncompressed point.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UncompressedDecodeError {
@@ -294,6 +322,19 @@ pub enum UncompressedDecodeError {
     /// x or y is p or more.
     NonCanonical,
 }
+
+impl fmt::Display for UncompressedDecodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidPoint => "uncompressed secp256k1 coordinates do not lie on the curve",
+            Self::InvalidPrefix => "uncompressed secp256k1 point prefix is not 0x04",
+            Self::NonCanonical => "uncompressed secp256k1 coordinate is not below the field prime",
+        })
+    }
+}
+
+impl Error for UncompressedDecodeError {}
 
 /// Returns `x^3 + 7`.
 fn curve_rhs(x_coordinate: &FieldElement) -> FieldElement {
@@ -721,7 +762,7 @@ fn signed_bit(limbs: &[u64; scalar::LIMB_COUNT], bit_pos: u32) -> u8 {
 /// calls between two digits, where a callee would save it to the stack.
 fn bit_of(limbs: &[u64; scalar::LIMB_COUNT], index: u32) -> u64 {
     let Some(limb) = limbs.get(cast::widen_u32_to_usize(index / LIMB_SHIFTS)) else { return 0 };
-    let [word] = timing::read_opaque(array::from_ref(limb));
+    let [word] = bittensor_timing::read_opaque(array::from_ref(limb));
     word.unbounded_shr(index % LIMB_SHIFTS) & 1
 }
 
@@ -731,7 +772,8 @@ fn select_table(index: u8, negate_entry: u8) -> Affine {
     let mut selected = Zeroizing::new([0_u64; comb_table::ENTRY_WORDS]);
     // reason: the 32 entries take indices 0 to 31.
     for (entry, entry_index) in comb_table::COMB_TABLE.iter().zip(0_u8..COMB_ENTRIES) {
-        let mask = u64::from(timing::opaque(equal_digit(index, entry_index))).wrapping_neg();
+        let mask =
+            u64::from(bittensor_timing::opaque(equal_digit(index, entry_index))).wrapping_neg();
         // reason: both arrays hold `ENTRY_WORDS` words by their types.
         for (target, source) in selected.iter_mut().zip(entry) {
             *target ^= mask & (*target ^ *source);

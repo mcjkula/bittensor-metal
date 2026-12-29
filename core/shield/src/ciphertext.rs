@@ -6,10 +6,11 @@
 //! unsealing checks the key hash before it decapsulates and authenticates. Each wipes the shared
 //! secret once the message is encrypted or decrypted.
 
+use core::error::Error;
 use core::fmt;
 
-use crypto::{hash, wipe};
-use zeroize::Zeroize;
+use bittensor_crypto::{hash, wipe};
+use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use crate::aead::{self, DecryptError};
 use crate::array;
@@ -60,9 +61,20 @@ const _: () = assert!(
 
 /// The working memory of sealing and unsealing: the ML-KEM scratch and the shared secret.
 ///
-/// Every bit pattern is a value, so a C caller's buffer can hold one; it is laid out as the
-/// header's `BITTENSOR_METAL_SHIELD_SCRATCH_BYTES`. It holds secrets, so it is neither `Clone`
-/// nor `PartialEq`, and its `Debug` output holds nothing.
+/// Every bit pattern is a value, so a C caller's buffer can hold one; its size and alignment
+/// match `bt_shield_scratch_len()` and `bt_shield_scratch_align()`. It holds secrets and is wiped on drop, so it
+/// is neither `Clone` nor `PartialEq`, and its `Debug` output holds nothing.
+///
+/// ```compile_fail,E0599
+/// let scratch = bittensor_shield::ciphertext::Scratch::EMPTY;
+/// let copy = scratch.clone();
+/// ```
+///
+/// ```compile_fail,E0369
+/// let scratch = bittensor_shield::ciphertext::Scratch::EMPTY;
+/// let same = scratch == bittensor_shield::ciphertext::Scratch::EMPTY;
+/// ```
+#[clippy::has_significant_drop]
 #[repr(C)]
 pub struct Scratch {
     /// The scratch of the ML-KEM operation, which wipes it.
@@ -73,7 +85,7 @@ pub struct Scratch {
 
 const _: () = assert!(
     size_of::<Scratch>() == 3200 && align_of::<Scratch>() == 2,
-    "the scratch of BITTENSOR_METAL_SHIELD_SCRATCH_BYTES and _ALIGNMENT"
+    "the Shield scratch layout matches bt_shield_scratch_len() and bt_shield_scratch_align()"
 );
 
 /// Why a message's ciphertext has no size.
@@ -84,6 +96,18 @@ pub enum SizeError {
     /// The ciphertext would be longer than [`MAX_CIPHERTEXT_BYTES`].
     MessageTooLong,
 }
+
+impl fmt::Display for SizeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::LengthOverflow => "shield ciphertext length overflows usize",
+            Self::MessageTooLong => "shield ciphertext exceeds maximum length",
+        })
+    }
+}
+
+impl Error for SizeError {}
 
 /// Why a message is not sealed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,6 +121,42 @@ pub enum EncryptError {
         /// Bytes of the ciphertext.
         required: usize,
     },
+}
+
+impl From<EncapsulationKeyError> for EncryptError {
+    fn from(source: EncapsulationKeyError) -> Self {
+        Self::InvalidKey(source)
+    }
+}
+
+impl From<SizeError> for EncryptError {
+    fn from(source: SizeError) -> Self {
+        Self::InvalidSize(source)
+    }
+}
+
+impl fmt::Display for EncryptError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::InvalidKey(_) => f.write_str("shield encapsulation key is invalid"),
+            Self::InvalidSize(_) => f.write_str("shield plaintext cannot fit a ciphertext"),
+            Self::OutputTooSmall { required } => {
+                write!(f, "shield ciphertext output buffer requires {required} bytes")
+            }
+        }
+    }
+}
+
+impl Error for EncryptError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidKey(source) => Some(source),
+            Self::InvalidSize(source) => Some(source),
+            Self::OutputTooSmall { required: _ } => None,
+        }
+    }
 }
 
 /// Why a ciphertext is not unsealed.
@@ -121,6 +181,52 @@ pub enum UnshieldError {
     TagMismatch,
 }
 
+impl From<DecapsulationKeyError> for UnshieldError {
+    fn from(source: DecapsulationKeyError) -> Self {
+        Self::InvalidKey(source)
+    }
+}
+
+impl fmt::Display for UnshieldError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::CiphertextTooShort => {
+                f.write_str("shield ciphertext is shorter than the envelope overhead")
+            }
+            Self::InvalidKemLength => {
+                f.write_str("shield ciphertext records an invalid ML-KEM length")
+            }
+            Self::InvalidKey(_) => f.write_str("shield decapsulation key is invalid"),
+            Self::KeyHashMismatch => {
+                f.write_str("shield ciphertext key hash does not match the decapsulation key")
+            }
+            Self::MessageTooLong => f.write_str("shield ciphertext exceeds maximum length"),
+            Self::OutputTooSmall { required } => {
+                write!(f, "shield plaintext output buffer requires {required} bytes")
+            }
+            Self::TagMismatch => {
+                f.write_str("shield ciphertext tag does not authenticate the payload")
+            }
+        }
+    }
+}
+
+impl Error for UnshieldError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidKey(source) => Some(source),
+            Self::CiphertextTooShort
+            | Self::InvalidKemLength
+            | Self::KeyHashMismatch
+            | Self::MessageTooLong
+            | Self::OutputTooSmall { required: _ }
+            | Self::TagMismatch => None,
+        }
+    }
+}
+
 /// A ciphertext's parts, borrowed from its bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Shielded<'bytes> {
@@ -142,19 +248,32 @@ impl Scratch {
         Self { kem: kem::Scratch::EMPTY, shared_secret: [0; kem::SHARED_SECRET_BYTES] };
 
     /// The ML-KEM part, which every ML-KEM operation wipes.
+    // laws: unverified -- lends mutable reference into internal secret scratch
+    #[must_use]
     pub const fn kem(&mut self) -> &mut kem::Scratch {
         &mut self.kem
     }
 }
 
 impl Zeroize for Scratch {
+    // laws: unverified -- wipes shield scratch through foreign zeroize crate
     fn zeroize(&mut self) {
         self.kem.zeroize();
         wipe::bytes(&mut self.shared_secret);
     }
 }
 
+impl Drop for Scratch {
+    // laws: unverified -- wipes shield scratch on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for Scratch {}
+
 impl fmt::Debug for Scratch {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Scratch(<redacted>)")
     }
@@ -176,6 +295,7 @@ pub const fn encoded_len(plaintext_len: usize) -> Result<usize, SizeError> {
 ///
 /// The encapsulation seed and `nonce` determine the ciphertext. The ML-KEM scratch is wiped,
 /// and the shared secret is wiped once the message is encrypted. Nothing is written on failure.
+// laws: unverified -- splits output slices and seals via ML-KEM and AEAD
 pub fn encrypt(
     encapsulation_key: &[u8; kem::ENCAPSULATION_KEY_BYTES],
     plaintext: &[u8],
@@ -184,7 +304,7 @@ pub fn encrypt(
     scratch: &mut Scratch,
     output: &mut [u8],
 ) -> Result<usize, EncryptError> {
-    let required = encoded_len(plaintext.len()).map_err(EncryptError::InvalidSize)?;
+    let required = encoded_len(plaintext.len())?;
     let too_small = EncryptError::OutputTooSmall { required };
     let ciphertext = output.get_mut(..required).ok_or(too_small)?;
     let (key_hash, rest) = ciphertext.split_first_chunk_mut::<KEY_HASH_BYTES>().ok_or(too_small)?;
@@ -200,8 +320,7 @@ pub fn encrypt(
         &mut scratch.kem,
         kem_ciphertext,
         &mut scratch.shared_secret,
-    )
-    .map_err(EncryptError::InvalidKey)?;
+    )?;
     let sealed = aead::encrypt(plaintext, nonce, &scratch.shared_secret, body, tag);
     wipe::bytes(&mut scratch.shared_secret);
     sealed.map_err(|_unsealed| EncryptError::InvalidSize(SizeError::MessageTooLong))?;
@@ -213,6 +332,7 @@ pub fn encrypt(
 
 /// Unseals `encoded` with `decapsulation_key` into `output`, and returns the message's length.
 /// `scratch` is wiped. Nothing is written on failure.
+// laws: unverified -- unseals shield ciphertext via ML-KEM, AEAD, and bittensor_timing
 pub fn unshield(
     decapsulation_key: &[u8; kem::DECAPSULATION_KEY_BYTES],
     encoded: &[u8],
@@ -232,6 +352,7 @@ pub fn unshield(
 ///
 /// Calls `output` only after capacity, decapsulation, and tag verification succeed. `scratch` is
 /// wiped, and nothing is acquired or written on failure.
+// laws: unverified -- generic callback and ML-KEM, AEAD, and bittensor_timing unsealing
 pub fn unshield_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
     decapsulation_key: &[u8; kem::DECAPSULATION_KEY_BYTES],
     encoded: &[u8],
@@ -242,7 +363,7 @@ pub fn unshield_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
     let shielded = decode(encoded)?;
     let mut expected = [0_u8; KEY_HASH_BYTES];
     hash::twox_128(embedded_encapsulation_key(decapsulation_key), &mut expected);
-    if !timing::eql(&expected, shielded.key_hash) {
+    if !bittensor_timing::eql(&expected, shielded.key_hash) {
         return Err(UnshieldError::KeyHashMismatch);
     }
     let required = shielded.sealed.len();
@@ -254,8 +375,7 @@ pub fn unshield_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
         shielded.kem_ciphertext,
         &mut scratch.kem,
         &mut scratch.shared_secret,
-    )
-    .map_err(UnshieldError::InvalidKey)?;
+    )?;
     let opened = aead::decrypt_with(
         shielded.sealed,
         shielded.tag,

@@ -1,5 +1,5 @@
 [package]
-name = "runtime"
+name = "bittensor-runtime"
 version.workspace = true
 description = "Substrate extrinsic construction and decoding, including Era."
 edition.workspace = true
@@ -8,9 +8,9 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-crypto.workspace = true
-metadata.workspace = true
-scale.workspace = true
+bittensor-crypto.workspace = true
+bittensor-metadata.workspace = true
+bittensor-scale.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]

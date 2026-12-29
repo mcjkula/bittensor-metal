@@ -1,7 +1,7 @@
 //! Secp256k1 field arithmetic in five 52-bit `u64` limbs (top limb 48 bits) for 64-bit targets
 //! and as the portable reference twin.
 
-use timing::Choice;
+use bittensor_timing::Choice;
 
 use crate::cast;
 use crate::secp256k1::field::{self, FieldArithmetic, FieldCodec, FieldPredicate, FieldSelect};
@@ -97,6 +97,7 @@ pub(crate) fn words_of(bytes: &[u8; field::ENCODED_BYTES]) -> [u64; field::WORD_
 }
 
 impl FieldCodec for [u64; LIMB_COUNT] {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn decode(bytes: &[u8; field::ENCODED_BYTES]) -> Option<Self> {
         let words = words_of(bytes);
         let mut borrow: u64 = 0;
@@ -111,6 +112,7 @@ impl FieldCodec for [u64; LIMB_COUNT] {
         Some(from_words(&words))
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn encode(&self) -> [u8; field::ENCODED_BYTES] {
         let words = self.to_words();
         let mut bytes = [0_u8; field::ENCODED_BYTES];
@@ -169,19 +171,22 @@ impl FieldCodec for [u64; LIMB_COUNT] {
 }
 
 impl FieldPredicate for [u64; LIMB_COUNT] {
+    // laws: unverified -- uses bittensor_timing constant-time mask and barrier primitives
     fn is_zero(&self) -> bool {
         let [limb0, limb1, limb2, limb3, limb4] = self.reduce();
-        timing::is_zero_u64(limb0 | limb1 | limb2 | limb3 | limb4)
+        bittensor_timing::is_zero_u64(limb0 | limb1 | limb2 | limb3 | limb4)
     }
 
+    // laws: unverified -- uses bittensor_timing constant-time mask and barrier primitives
     fn is_odd(&self) -> bool {
         let [limb0, ..] = self.reduce();
-        let [low, ..] = timing::opaque_u64(limb0).to_le_bytes();
-        timing::opaque_predicate(low & 1)
+        let [low, ..] = bittensor_timing::opaque_u64(limb0).to_le_bytes();
+        bittensor_timing::opaque_predicate(low & 1)
     }
 }
 
 impl FieldSelect for [u64; LIMB_COUNT] {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn is_equivalent(&self, right: &Self) -> bool {
         let left_canonical = self.reduce();
         let right_canonical = right.reduce();
@@ -190,11 +195,12 @@ impl FieldSelect for [u64; LIMB_COUNT] {
         for (left_limb, right_limb) in left_canonical.iter().zip(right_canonical.iter()) {
             differing |= left_limb ^ right_limb;
         }
-        timing::is_zero_u64(differing)
+        bittensor_timing::is_zero_u64(differing)
     }
 
+    // laws: unverified -- uses bittensor_timing constant-time mask and barrier primitives
     fn conditional_assign(&self, choice: Choice, target: &mut Self) {
-        *target = timing::select(*self, *target, choice);
+        *target = bittensor_timing::select(*self, *target, choice);
     }
 }
 
@@ -239,6 +245,7 @@ impl FieldArithmetic for [u64; LIMB_COUNT] {
         [0_u64; LIMB_COUNT].sub(self)
     }
 
+    // laws: unverified -- multi-limb cryptographic arithmetic exceeds SMT step limit
     fn mul(&self, right: &Self) -> Self {
         let [a0, a1, a2, a3, a4] = *self;
         let [b0, b1, b2, b3, b4] = *right;

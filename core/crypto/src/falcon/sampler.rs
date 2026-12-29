@@ -3,7 +3,7 @@
 
 use core::fmt;
 
-use zeroize::Zeroize;
+use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use crate::cast;
 use crate::falcon::fft;
@@ -587,6 +587,7 @@ fn finish_left_child(flr: &mut [Fpr], frame: SampleFrame) {
 }
 
 impl Zeroize for Sampler {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         self.rng.zeroize();
         self.inv_sigma.zeroize();
@@ -596,12 +597,16 @@ impl Zeroize for Sampler {
 }
 
 impl Drop for Sampler {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl ZeroizeOnDrop for Sampler {}
+
 impl fmt::Debug for Sampler {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Sampler(<redacted>)")
     }

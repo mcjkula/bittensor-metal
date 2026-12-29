@@ -1,10 +1,10 @@
 //! The signed encoding of the pinned metadata, and its rejection when an authenticated byte
 //! array holds another element type.
 
-use metadata::registry::{Primitive, TypeDef, TypeId};
-use metadata::schema::SchemaError;
-use runtime::extrinsic::SigningScheme;
-use runtime::extrinsic::encoding::{self, EncodingError, SignedEncoding, TagError, VariantError};
+use bittensor_metadata::registry::{Primitive, TypeDef, TypeId};
+use bittensor_metadata::schema::SchemaError;
+use bittensor_runtime::encoding::{self, EncodingError, SignedEncoding, TagError, VariantError};
+use bittensor_runtime::extrinsic::SigningScheme;
 
 use crate::fixture;
 

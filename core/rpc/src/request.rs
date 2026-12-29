@@ -3,9 +3,10 @@
 //!
 //! The method names are the node's transport protocol names, not runtime metadata.
 
+use core::error::Error;
 use core::{fmt, str};
 
-use crypto::ss58;
+use bittensor_crypto::ss58;
 
 use crate::json::reader;
 use crate::sink::Sink;
@@ -45,6 +46,46 @@ pub enum RequestError {
     LengthOverflow,
     /// A name or a subscription is not UTF-8.
     MalformedText,
+    /// The output buffer is shorter than the encoded request.
+    OutputTooSmall {
+        /// Exact bytes the encoded request needs.
+        required: usize,
+    },
+}
+
+impl From<ss58::DecodeError> for RequestError {
+    // laws: unverified -- wraps foreign error type from bittensor_crypto
+    fn from(source: ss58::DecodeError) -> Self {
+        Self::InvalidAddress(source)
+    }
+}
+
+impl fmt::Display for RequestError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::InvalidAddress(_) => f.write_str("SS58 account address is invalid"),
+            Self::InvalidKey => f.write_str("storage key cannot be read"),
+            Self::LengthOverflow => f.write_str("JSON-RPC request length overflows usize"),
+            Self::MalformedText => f.write_str("JSON-RPC text parameter is not valid UTF-8"),
+            Self::OutputTooSmall { required } => {
+                write!(f, "output buffer is smaller than the {required} required bytes")
+            }
+        }
+    }
+}
+
+impl Error for RequestError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidAddress(source) => Some(source),
+            Self::InvalidKey
+            | Self::LengthOverflow
+            | Self::MalformedText
+            | Self::OutputTooSmall { required: _ } => None,
+        }
+    }
 }
 
 /// One Frontier block selector: a number, a hash, or a named block.
@@ -129,6 +170,7 @@ impl<'keys> StorageKeys<'keys> for &'keys [&'keys [u8]] {
     }
 }
 
+// laws: unverified -- holds dynamic StorageKeys trait object reference
 /// The positional parameters of a request.
 #[derive(Clone, Copy)]
 enum Params<'input> {
@@ -186,11 +228,13 @@ enum Params<'input> {
 }
 
 impl fmt::Debug for Params<'_> {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Params")
     }
 }
 
+// laws: unverified -- holds Params containing dynamic StorageKeys trait object
 /// One JSON-RPC request: a method, its parameters and an id.
 #[derive(Debug, Clone, Copy)]
 pub struct Request<'input> {
@@ -202,6 +246,7 @@ pub struct Request<'input> {
     id: u64,
 }
 
+// laws: unverified -- holds Request containing dynamic StorageKeys trait object
 /// A validated request and the exact length of its encoding.
 #[derive(Debug, Clone, Copy)]
 pub struct Plan<'request, 'input> {
@@ -212,6 +257,7 @@ pub struct Plan<'request, 'input> {
 }
 
 impl<'input> Request<'input> {
+    // laws: unverified -- validates Request containing dynamic StorageKeys trait object
     /// Validates the parameters and counts the bytes of the encoding.
     pub fn measure(&self) -> Result<Plan<'_, 'input>, RequestError> {
         match self.params {
@@ -228,8 +274,7 @@ impl<'input> Request<'input> {
                 let _: &str = utf8(text)?;
             }
             Params::Ss58(address) => {
-                let _: ss58::Decoded =
-                    ss58::decode(address).map_err(RequestError::InvalidAddress)?;
+                let _: ss58::Decoded = ss58::decode(address)?;
             }
             Params::KeysAt { keys, at: _ } => {
                 for index in 0..keys.count() {
@@ -247,6 +292,17 @@ impl<'input> Request<'input> {
         Ok(Plan { request: self, len })
     }
 
+    // laws: unverified -- validates Request containing dynamic StorageKeys and writes slice
+    /// Validates the parameters and writes the encoding at the front of `output`, returning its
+    /// length.
+    ///
+    /// Nothing is written when validation fails or `output` is shorter than the encoded request.
+    pub fn encode_into(&self, output: &mut [u8]) -> Result<usize, RequestError> {
+        let plan = self.measure()?;
+        let required = plan.len();
+        plan.write(output).ok_or(RequestError::OutputTooSmall { required })
+    }
+
     /// Writes the request.
     fn write_to(&self, sink: &mut Sink<'_>) {
         sink.bytes(br#"{"jsonrpc":"2.0","id":"#);
@@ -260,18 +316,21 @@ impl<'input> Request<'input> {
 }
 
 impl Plan<'_, '_> {
+    // laws: unverified -- holds Request containing dynamic StorageKeys trait object
     /// Bytes of the encoding.
     #[must_use]
     pub const fn len(self) -> usize {
         self.len
     }
 
+    // laws: unverified -- holds Request containing dynamic StorageKeys trait object
     /// Whether the encoding is empty, which it never is.
     #[must_use]
     pub const fn is_empty(self) -> bool {
         self.len == 0
     }
 
+    // laws: unverified -- slices output buffer and writes Request with StorageKeys
     /// Writes the encoding at the front of `output` and returns its length, or returns `None`
     /// without writing when `output` is shorter than [`Plan::len`].
     pub fn write(self, output: &mut [u8]) -> Option<usize> {
@@ -421,6 +480,7 @@ pub const fn state_get_keys_paged<'input>(paged: &KeysPaged<'input>, id: u64) ->
     Request { method: b"state_getKeysPaged", params: Params::KeysPaged(*paged), id }
 }
 
+// laws: unverified -- accepts dynamic StorageKeys trait object reference
 /// `state_queryStorageAt` of `keys` at the block `at`.
 #[must_use]
 pub const fn state_query_storage_at<'input>(
@@ -431,6 +491,7 @@ pub const fn state_query_storage_at<'input>(
     Request { method: b"state_queryStorageAt", params: Params::KeysAt { keys, at }, id }
 }
 
+// laws: unverified -- accepts dynamic StorageKeys trait object reference
 /// `state_getReadProof` of `keys` at the block `at`.
 #[must_use]
 pub const fn state_get_read_proof<'input>(
@@ -815,6 +876,14 @@ mod tests {
         assert_eq!(short.len(), expected.len() - 1);
         assert_eq!(plan.write(&mut short), None);
         assert_eq!(short, [0xA5; 74]);
+        assert_eq!(
+            request.encode_into(&mut short),
+            Err(RequestError::OutputTooSmall { required: expected.len() })
+        );
+        assert_eq!(short, [0xA5; 74]);
+        let mut exact = [0_u8; 75];
+        assert_eq!(request.encode_into(&mut exact), Ok(expected.len()));
+        assert_eq!(&exact, expected);
         let bad_api =
             StateCall { api_name: b"\xFF", method_name: b"", encoded_params: &[], at: None };
         assert_eq!(state_call(&bad_api, 1).measure().unwrap_err(), RequestError::MalformedText);

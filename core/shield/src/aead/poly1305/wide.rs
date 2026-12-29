@@ -1,8 +1,8 @@
 //! 64-bit Poly1305 in 3x44-bit limbs (44/44/42-bit representation, 9 `u64 * u64 -> u128`
 //! multiplies per 16-byte block).
 
-use timing::{Choice, Select};
-use zeroize::{Zeroize, Zeroizing};
+use bittensor_timing::{Choice, Select};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::aead::poly1305;
 use crate::{array, cast};
@@ -48,7 +48,8 @@ const TOP_BIAS: u64 = 1 << TOP_BITS;
 
 /// The state of one 64-bit Poly1305 computation.
 ///
-/// It is secret; its owner wipes it.
+/// It is secret; it is wiped on drop.
+#[clippy::has_significant_drop]
 pub(crate) struct Poly1305 {
     /// Clamped key r in `[r0, r1, r2]` (44, 44, 36 bits).
     multiplier: [u64; LIMBS],
@@ -98,7 +99,7 @@ impl Poly1305 {
         let g1 = g1_raw & MASK_44;
         let g2 = h2.wrapping_add(g1_carry).wrapping_sub(TOP_BIAS);
         let reduced = Zeroizing::new([g0, g1, g2]);
-        let negative = timing::opaque_u64(g2) >> 63_u32;
+        let negative = bittensor_timing::opaque_u64(g2) >> 63_u32;
         let not_below_modulus = Choice::from_low_bit(cast::truncate_u64_to_u8(negative ^ 1));
         let mut selected = Zeroizing::new([0_u64; LIMBS]);
         Select::select_into(&*reduced, &*accumulator, not_below_modulus, &mut selected);
@@ -193,6 +194,7 @@ impl Poly1305 {
 }
 
 impl Zeroize for Poly1305 {
+    // laws: unverified -- wipes Poly1305 state through foreign zeroize crate
     fn zeroize(&mut self) {
         self.multiplier.zeroize();
         self.scaled_multiplier.zeroize();
@@ -200,6 +202,15 @@ impl Zeroize for Poly1305 {
         self.pad.zeroize();
     }
 }
+
+impl Drop for Poly1305 {
+    // laws: unverified -- wipes Poly1305 state on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for Poly1305 {}
 
 #[cfg(test)]
 mod tests {

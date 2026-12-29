@@ -3,7 +3,7 @@
 
 use core::{fmt, mem};
 
-use timing::DataIndependentTiming;
+use bittensor_timing::DataIndependentTiming;
 use zeroize::Zeroize;
 
 use crate::hash::block::Pending;
@@ -179,6 +179,7 @@ impl<const RATE: usize> Keccak<RATE> {
 }
 
 impl<const RATE: usize> Zeroize for Keccak<RATE> {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::u64s(&mut self.lanes);
         self.pending.zeroize();
@@ -186,6 +187,7 @@ impl<const RATE: usize> Zeroize for Keccak<RATE> {
 }
 
 impl<const RATE: usize> fmt::Debug for Keccak<RATE> {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Keccak(<redacted>)")
     }
@@ -204,12 +206,14 @@ impl<const RATE: usize, const SUFFIX: u8, const BYTES: usize> KeccakDigest<RATE,
     /// Writes the digest of `input`.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn hash(input: &[u8], output: &mut [u8; BYTES]) {
         let _timing_guard = DataIndependentTiming::enable();
         Self::hash_in_timing(input, output);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Writes the digest of public `input` without enabling DIT or wiping state.
     pub fn hash_public(input: &[u8], output: &mut [u8; BYTES]) {
         let mut digest = Self::EMPTY;
@@ -227,12 +231,14 @@ impl<const RATE: usize, const SUFFIX: u8, const BYTES: usize> KeccakDigest<RATE,
     /// Absorbs `input`; nothing of it is kept borrowed.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn update(&mut self, input: &[u8]) {
         let _timing_guard = DataIndependentTiming::enable();
         self.state.update(input, Scrub::Wipe);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Absorbs public `input` without changing processor timing mode.
     pub fn update_public(&mut self, input: &[u8]) {
         self.state.update(input, Scrub::Keep);
@@ -241,12 +247,14 @@ impl<const RATE: usize, const SUFFIX: u8, const BYTES: usize> KeccakDigest<RATE,
     /// Writes the digest and wipes the state.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn finalize(&mut self, output: &mut [u8; BYTES]) {
         let _timing_guard = DataIndependentTiming::enable();
         self.finalize_in_timing(output);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Writes the digest of public input without changing processor timing mode or wiping.
     pub fn finalize_public(&mut self, output: &mut [u8; BYTES]) {
         let (bytes, len) = self.state.pending.parts_mut();
@@ -269,11 +277,13 @@ impl<const RATE: usize, const SUFFIX: u8, const BYTES: usize> Default
     }
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Writes the Keccak-256 digest of public `input` without enabling DIT or wiping state.
 pub fn keccak256_public(input: &[u8], output: &mut [u8; DIGEST_256_BYTES]) {
     Keccak256::hash_public(input, output);
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Writes the FIPS 202 SHA3-256 digest of public `input` without enabling DIT or wiping state.
 pub fn sha3_256_public(input: &[u8], output: &mut [u8; DIGEST_256_BYTES]) {
     Sha3_256::hash_public(input, output);
@@ -282,6 +292,7 @@ pub fn sha3_256_public(input: &[u8], output: &mut [u8; DIGEST_256_BYTES]) {
 impl<const RATE: usize, const SUFFIX: u8, const BYTES: usize> Zeroize
     for KeccakDigest<RATE, SUFFIX, BYTES>
 {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         self.state.zeroize();
     }
@@ -290,6 +301,7 @@ impl<const RATE: usize, const SUFFIX: u8, const BYTES: usize> Zeroize
 impl<const RATE: usize, const SUFFIX: u8, const BYTES: usize> fmt::Debug
     for KeccakDigest<RATE, SUFFIX, BYTES>
 {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("KeccakDigest(<redacted>)")
     }
@@ -302,12 +314,14 @@ impl<const RATE: usize> KeccakXof<RATE> {
     /// Absorbs `input`; nothing of it is kept borrowed.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn update(&mut self, input: &[u8]) {
         let _timing_guard = DataIndependentTiming::enable();
         self.state.update(input, Scrub::Wipe);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Absorbs public `input` without changing processor timing mode or wiping scratch.
     pub fn update_public(&mut self, input: &[u8]) {
         self.state.update(input, Scrub::Keep);
@@ -317,7 +331,9 @@ impl<const RATE: usize> KeccakXof<RATE> {
     /// the reader holds the sponge until its owner wipes it.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
+    #[must_use]
     pub fn reader(&mut self) -> KeccakReader<RATE> {
         let _timing_guard = DataIndependentTiming::enable();
         self.state.pad(SHAKE_SUFFIX, Scrub::Wipe);
@@ -326,8 +342,10 @@ impl<const RATE: usize> KeccakXof<RATE> {
         reader
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Finishes public input and returns a reader without changing processor timing mode or
     /// wiping state.
+    #[must_use]
     pub fn reader_public(&mut self) -> KeccakReader<RATE> {
         self.state.pad(SHAKE_SUFFIX, Scrub::Keep);
         KeccakReader { lanes: self.state.lanes, offset: 0 }
@@ -335,12 +353,14 @@ impl<const RATE: usize> KeccakXof<RATE> {
 }
 
 impl<const RATE: usize> Zeroize for KeccakXof<RATE> {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         self.state.zeroize();
     }
 }
 
 impl<const RATE: usize> fmt::Debug for KeccakXof<RATE> {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("KeccakXof(<redacted>)")
     }
@@ -350,12 +370,14 @@ impl<const RATE: usize> KeccakReader<RATE> {
     /// Fills `output` with the next bytes of the output.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn squeeze(&mut self, output: &mut [u8]) {
         let _timing_guard = DataIndependentTiming::enable();
         self.squeeze_in_timing(output);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Fills `output` from a public sponge without changing processor timing mode or wiping
     /// scratch.
     pub fn squeeze_public(&mut self, output: &mut [u8]) {
@@ -383,6 +405,7 @@ impl<const RATE: usize> KeccakReader<RATE> {
 }
 
 impl<const RATE: usize> Zeroize for KeccakReader<RATE> {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::u64s(&mut self.lanes);
         self.offset.zeroize();
@@ -390,6 +413,7 @@ impl<const RATE: usize> Zeroize for KeccakReader<RATE> {
 }
 
 impl<const RATE: usize> fmt::Debug for KeccakReader<RATE> {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("KeccakReader(<redacted>)")
     }
@@ -499,6 +523,7 @@ fn squeeze_core(
 /// stays the caller's.
 // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
 // of the timing mode.
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 #[inline(never)]
 pub fn f1600(state: &mut [u64; LANES]) {
     let _timing_guard = DataIndependentTiming::enable();

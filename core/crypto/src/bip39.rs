@@ -8,6 +8,8 @@
 //! variable-time binary search.
 
 use core::cmp::Ordering;
+use core::error::Error;
+use core::fmt;
 
 use zeroize::Zeroizing;
 
@@ -73,7 +75,7 @@ const ENTROPY_BYTES_PER_CHECKSUM_BIT: usize = ENTROPY_BITS_PER_CHECKSUM_BIT / BY
 const SEPARATOR: u8 = b' ';
 
 /// The words of the list whose spelling starts with a prefix: indices `first..end`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct WordRange {
     /// The first index whose word has the prefix, or where such a word would sort.
     pub first: u16,
@@ -96,6 +98,21 @@ pub enum MnemonicError {
     UnknownWord,
 }
 
+impl fmt::Display for MnemonicError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::ChecksumMismatch => "BIP-39 mnemonic checksum does not match its entropy",
+            Self::InvalidWordCount => "BIP-39 mnemonic word count is not 12, 15, 18, 21, or 24",
+            Self::TooLong => "BIP-39 mnemonic exceeds maximum byte length",
+            Self::TooManyWords => "BIP-39 mnemonic has more than 24 words",
+            Self::UnknownWord => "BIP-39 mnemonic contains an unknown English word",
+        })
+    }
+}
+
+impl Error for MnemonicError {}
+
 /// Reasons entropy encodes to no mnemonic.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EntropyError {
@@ -109,12 +126,39 @@ pub enum EntropyError {
     },
 }
 
+impl fmt::Display for EntropyError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::InvalidLength => {
+                f.write_str("BIP-39 entropy length is not 16, 20, 24, 28, or 32 bytes")
+            }
+            Self::OutputTooSmall { required } => {
+                write!(f, "mnemonic output buffer needs {required} bytes")
+            }
+        }
+    }
+}
+
+impl Error for EntropyError {}
+
 /// Reasons [`word`] names no word.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WordError {
     /// The index is not below [`WORD_COUNT`].
     InvalidIndex,
 }
+
+impl fmt::Display for WordError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::InvalidIndex => f.write_str("BIP-39 word index is outside the 2048-word list"),
+        }
+    }
+}
+
+impl Error for WordError {}
 
 /// Reasons [`prefix_range`] gives no range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -123,6 +167,20 @@ pub enum PrefixError {
     InvalidCharacter,
 }
 
+impl fmt::Display for PrefixError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::InvalidCharacter => {
+                f.write_str("BIP-39 word prefix contains a non-lowercase ASCII byte")
+            }
+        }
+    }
+}
+
+impl Error for PrefixError {}
+
+// laws: unverified -- wipes secret state through foreign zeroize crate
 /// Decodes `mnemonic` into `output`: its entropy, then zeros, and returns the bytes of entropy.
 /// Nothing is written on failure.
 pub fn mnemonic_to_entropy(
@@ -164,6 +222,7 @@ pub fn mnemonic_to_entropy(
     Ok(entropy_len)
 }
 
+// laws: unverified -- wipes secret state through foreign zeroize crate
 /// Derives into `output` Substrate's mini-secret of `mnemonic` and `password`.
 ///
 /// The mini-secret is the first half of the PBKDF2 seed of the mnemonic's entropy. The password
@@ -188,6 +247,7 @@ pub fn mnemonic_to_mini_secret(
     Ok(())
 }
 
+// laws: unverified -- wipes secret state through foreign zeroize crate
 /// Derives into `output` the 64-byte standard BIP-39 seed of `mnemonic` and `passphrase`.
 ///
 /// Validates `mnemonic` against the English word list and checksum, normalizes its words to
@@ -221,6 +281,7 @@ fn checksum_byte(entropy: &[u8]) -> u8 {
     first
 }
 
+// laws: unverified -- wipes secret state through foreign zeroize crate
 /// Writes the mnemonic of `entropy` to the start of `output`, words separated by single spaces,
 /// and returns its length.
 pub fn entropy_to_mnemonic(entropy: &[u8], output: &mut [u8]) -> Result<usize, EntropyError> {
@@ -229,6 +290,7 @@ pub fn entropy_to_mnemonic(entropy: &[u8], output: &mut [u8]) -> Result<usize, E
     })
 }
 
+// laws: unverified -- generic callback or type parameter outside SMT subset
 /// Formats the mnemonic of `entropy` into a caller sink of capacity `output_len` bytes, invoking
 /// `write(offset, chunk)` only after confirming the full mnemonic fits.
 pub fn entropy_to_mnemonic_with<F: FnMut(usize, &[u8])>(
@@ -268,6 +330,7 @@ pub fn entropy_to_mnemonic_with<F: FnMut(usize, &[u8])>(
     Ok(written)
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Returns the word at `index` of the English list.
 pub fn word(index: u16) -> Result<&'static [u8], WordError> {
     if index >= WORD_COUNT {
@@ -276,6 +339,7 @@ pub fn word(index: u16) -> Result<&'static [u8], WordError> {
     Ok(word_at(index))
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Returns the indices of the words that start with `prefix`; an empty prefix gives every word.
 pub fn prefix_range(prefix: &[u8]) -> Result<WordRange, PrefixError> {
     if !prefix.iter().all(u8::is_ascii_lowercase) {

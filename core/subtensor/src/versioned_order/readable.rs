@@ -1,7 +1,7 @@
 //! The readable payload of an order: its fields as text between `<Bytes>` and `</Bytes>`.
 
-use crypto::hash::blake2b::Blake2b;
-use crypto::{hash, ss58};
+use bittensor_crypto::hash::blake2b::Blake2b;
+use bittensor_crypto::{hash, ss58};
 
 use crate::versioned_order::{self, Amount, Fields, OrderType, PayloadError};
 
@@ -20,6 +20,7 @@ const NIBBLE_BITS: u32 = 4;
 /// The low digit of a byte.
 const LOW_NIBBLE: u8 = 0x0F;
 
+// laws: unverified -- derived Debug formats foreign bittensor_crypto Blake2b hasher
 /// Where readable text goes.
 #[derive(Debug)]
 enum Destination<'output> {
@@ -31,6 +32,7 @@ enum Destination<'output> {
     Hash(&'output mut Blake2b<{ hash::BLAKE2_256_BYTES }>),
 }
 
+// laws: unverified -- derived Debug formats foreign bittensor_crypto Blake2b hasher
 /// Writes the readable payload of an order.
 #[derive(Debug)]
 struct Writer<'output> {

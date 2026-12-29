@@ -1,7 +1,10 @@
 //! The drand quicknet network: its constants, its round arithmetic, and the
 //! verification of one of its pulses.
 
-use crypto::hash::sha2;
+use core::error::Error;
+use core::fmt;
+
+use bittensor_crypto::hash::sha2;
 
 use crate::bls12_381::field::{self, InverseError};
 use crate::bls12_381::group::{DecodeError, g1, g2};
@@ -33,6 +36,17 @@ pub enum RoundError {
     InvalidRound,
 }
 
+impl fmt::Display for RoundError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidRound => "drand quicknet round zero does not exist",
+        })
+    }
+}
+
+impl Error for RoundError {}
+
 /// Why a round has no time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RoundTimeError {
@@ -41,6 +55,18 @@ pub enum RoundTimeError {
     /// The time of the round does not fit 64 bits.
     Overflow,
 }
+
+impl fmt::Display for RoundTimeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidRound => "drand quicknet round zero does not exist",
+            Self::Overflow => "drand quicknet round timestamp overflows u64",
+        })
+    }
+}
+
+impl Error for RoundTimeError {}
 
 /// Why a pulse does not verify.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,16 +87,58 @@ pub enum VerifyError {
     RandomnessMismatch,
 }
 
+impl From<DecodeError> for VerifyError {
+    fn from(source: DecodeError) -> Self {
+        Self::Decode(source)
+    }
+}
+
+impl From<InverseError> for VerifyError {
+    fn from(source: InverseError) -> Self {
+        Self::Pairing(source)
+    }
+}
+
+impl fmt::Display for VerifyError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::Decode(_) => "drand quicknet pulse point encoding is invalid",
+            Self::InfinityPublicKey => "drand quicknet public key is the point at infinity",
+            Self::InfinitySignature => "drand quicknet signature is the point at infinity",
+            Self::InvalidRound => "drand quicknet round zero does not exist",
+            Self::Pairing(_) => "drand quicknet pairing inversion failed",
+            Self::PairingMismatch => "drand quicknet pairing verification failed",
+            Self::RandomnessMismatch => "drand quicknet randomness does not match signature digest",
+        })
+    }
+}
+
+impl Error for VerifyError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Decode(source) => Some(source),
+            Self::Pairing(source) => Some(source),
+            Self::InfinityPublicKey
+            | Self::InfinitySignature
+            | Self::InvalidRound
+            | Self::PairingMismatch
+            | Self::RandomnessMismatch => None,
+        }
+    }
+}
+
 /// Returns the first round whose time is at or after `unix_seconds`.
+#[must_use]
 pub const fn round_at(unix_seconds: u64) -> u64 {
     if unix_seconds <= GENESIS_TIME {
         return 1;
     }
-    // reason: the time is above the genesis time, so the difference does not wrap.
-    let elapsed = unix_seconds.wrapping_sub(GENESIS_TIME);
-    let partial = if elapsed.is_multiple_of(PERIOD) { 0 } else { 1 };
-    // reason: elapsed / 3 + 2 cannot overflow, since elapsed is below 2^64.
-    1_u64.wrapping_add(elapsed / PERIOD).wrapping_add(partial)
+    // reason: `unix_seconds > GENESIS_TIME`, so subtracting `GENESIS_TIME + 1` does not wrap,
+    // and `(elapsed - 1) / 3 + 2` stays below `2^64`.
+    let since_first = unix_seconds.wrapping_sub(GENESIS_TIME).wrapping_sub(1);
+    2_u64.wrapping_add(since_first / PERIOD)
 }
 
 /// Returns the Unix time of `round`.
@@ -87,6 +155,7 @@ pub const fn round_time(round: u64) -> Result<u64, RoundTimeError> {
     }
 }
 
+// laws: unverified -- hashes round bytes through foreign sha256_public
 /// Returns the message that the network signs for `round`: the SHA-256 digest of the round as
 /// 8 big-endian bytes.
 pub fn round_identity(round: u64) -> Result<[u8; sha2::SHA256_DIGEST_BYTES], RoundError> {
@@ -98,6 +167,7 @@ pub fn round_identity(round: u64) -> Result<[u8; sha2::SHA256_DIGEST_BYTES], Rou
     Ok(identity)
 }
 
+// laws: unverified -- hashes and pairs pulse through foreign crypto and timing crates
 /// Verifies the pulse of `round` against a public key and returns its decoded signature.
 pub fn verify(
     public_key: &[u8; g2::COMPRESSED_BYTES],
@@ -108,17 +178,17 @@ pub fn verify(
 ) -> Result<g1::SubgroupPoint, VerifyError> {
     let message =
         round_identity(round).map_err(|RoundError::InvalidRound| VerifyError::InvalidRound)?;
-    let decoded_public_key = g2::decode_compressed(public_key).map_err(VerifyError::Decode)?;
+    let decoded_public_key = g2::decode_compressed(public_key)?;
     if decoded_public_key.point().infinity {
         return Err(VerifyError::InfinityPublicKey);
     }
-    let signature = g1::decode_compressed(signature_bytes).map_err(VerifyError::Decode)?;
+    let signature = g1::decode_compressed(signature_bytes)?;
     if signature.point().infinity {
         return Err(VerifyError::InfinitySignature);
     }
     let mut expected_randomness = [0; sha2::SHA256_DIGEST_BYTES];
     sha2::sha256_public(signature_bytes, &mut expected_randomness);
-    if !timing::eql(&expected_randomness, randomness) {
+    if !bittensor_timing::eql(&expected_randomness, randomness) {
         return Err(VerifyError::RandomnessMismatch);
     }
     let message_on_curve = hash_to_g1::hash(&message, DST);
@@ -128,8 +198,7 @@ pub fn verify(
         message_on_curve.point(),
         decoded_public_key.point(),
         scratch,
-    )
-    .map_err(VerifyError::Pairing)?;
+    )?;
     if !equal {
         return Err(VerifyError::PairingMismatch);
     }

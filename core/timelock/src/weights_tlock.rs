@@ -5,10 +5,13 @@
 //! is read in the current form when it reads whole in that form with at least
 //! [`ss58::ACCOUNT_ID_BYTES`] hotkey bytes, and in the legacy form otherwise.
 
-use crypto::ss58;
-use scale::primitive;
-use scale::sequence::{self, Elements, SequenceError};
-use weight_types::{Uid, Weight};
+use core::error::Error;
+use core::fmt;
+
+use bittensor_crypto::ss58;
+use bittensor_scale::primitive;
+use bittensor_scale::sequence::{self, Elements, SequenceError};
+use bittensor_weights::{Uid, Weight};
 
 /// Reasons a weights payload of the given counts has no encoding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,6 +27,20 @@ pub enum LengthError {
     TooLong,
 }
 
+impl fmt::Display for LengthError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::CountMismatch { uids, values } => {
+                write!(f, "weights payload uid count {uids} does not match weight count {values}")
+            }
+            Self::TooLong => f.write_str("weights payload length exceeds the encodable bound"),
+        }
+    }
+}
+
+impl Error for LengthError {}
+
 /// Reasons [`encode_into`] writes nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EncodeError {
@@ -34,6 +51,34 @@ pub enum EncodeError {
         /// Bytes in the encoding.
         required: usize,
     },
+}
+
+impl From<LengthError> for EncodeError {
+    fn from(source: LengthError) -> Self {
+        Self::InvalidLength(source)
+    }
+}
+
+impl fmt::Display for EncodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::InvalidLength(_) => f.write_str("weights payload length is invalid"),
+            Self::OutputTooSmall { required } => {
+                write!(f, "weights payload output buffer requires {required} bytes")
+            }
+        }
+    }
+}
+
+impl Error for EncodeError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidLength(source) => Some(source),
+            Self::OutputTooSmall { required: _ } => None,
+        }
+    }
 }
 
 /// Reasons [`decode`] rejects its input. Every variant but `OutputTooSmall` and a current payload's
@@ -57,8 +102,38 @@ pub enum DecodeError {
     UnexpectedTrailingBytes,
 }
 
+impl fmt::Display for DecodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::MalformedUids(_) => f.write_str("weights payload uid sequence is invalid"),
+            Self::MalformedValues(_) => f.write_str("weights payload weight sequence is invalid"),
+            Self::OutputTooSmall { uid_count, value_count } => write!(
+                f,
+                "weights payload output buffers require {uid_count} uids and {value_count} weights"
+            ),
+            Self::UnexpectedEnd => f.write_str("weights payload ended inside version key"),
+            Self::UnexpectedTrailingBytes => {
+                f.write_str("weights payload has trailing bytes after version key")
+            }
+        }
+    }
+}
+
+impl Error for DecodeError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::MalformedUids(source) | Self::MalformedValues(source) => Some(source),
+            Self::OutputTooSmall { uid_count: _, value_count: _ }
+            | Self::UnexpectedEnd
+            | Self::UnexpectedTrailingBytes => None,
+        }
+    }
+}
+
 /// A decoded weights payload.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Payload<'input, 'output> {
     /// The first [`ss58::ACCOUNT_ID_BYTES`] hotkey bytes of a current payload, borrowed from the
     /// input; `None` for a legacy payload.
@@ -71,6 +146,7 @@ pub struct Payload<'input, 'output> {
     pub version_key: u64,
 }
 
+// laws: unverified -- derives Debug and Clone over foreign SCALE sequence iterators
 /// A payload read from its input, before its elements are written anywhere.
 #[derive(Debug, Clone)]
 struct PayloadView<'input> {
@@ -85,6 +161,7 @@ struct PayloadView<'input> {
     version_key: u64,
 }
 
+// laws: unverified -- delegates sequence byte length calculation to foreign bittensor_scale crate
 /// Number of bytes in the encoding of a payload of `uid_count` uids and `value_count` weights.
 pub fn byte_len(uid_count: usize, value_count: usize) -> Result<usize, LengthError> {
     if uid_count != value_count {
@@ -103,6 +180,7 @@ pub fn byte_len(uid_count: usize, value_count: usize) -> Result<usize, LengthErr
         .ok_or(LengthError::TooLong)
 }
 
+// laws: unverified -- encodes foreign Uid and Weight slices via bittensor_scale
 /// Encodes the payload of `hotkey`, `uids`, `values` and `version_key` at the front of `output`,
 /// and returns the number of bytes written.
 ///
@@ -114,7 +192,7 @@ pub fn encode_into(
     version_key: u64,
     output: &mut [u8],
 ) -> Result<usize, EncodeError> {
-    let required = byte_len(uids.len(), values.len()).map_err(EncodeError::InvalidLength)?;
+    let required = byte_len(uids.len(), values.len())?;
     let Some((target, _)) = output.split_at_mut_checked(required) else {
         return Err(EncodeError::OutputTooSmall { required });
     };
@@ -143,6 +221,7 @@ fn write_payload(
     hotkey_len.checked_add(uids_len)?.checked_add(values_len)?.checked_add(version_key_len)
 }
 
+// laws: unverified -- decodes foreign Uid and Weight slices via bittensor_scale
 /// Decodes the weights payload that is the whole of `input`, writing its uids to the front of
 /// `uids` and its weights to the front of `values`.
 ///
@@ -215,7 +294,7 @@ fn decode_legacy(input: &[u8]) -> Result<PayloadView<'_>, DecodeError> {
 
 #[cfg(test)]
 mod tests {
-    use scale::compact::CompactError;
+    use bittensor_scale::compact::CompactError;
 
     use super::*;
 

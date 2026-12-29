@@ -1,5 +1,5 @@
-//! The data-independent timing mode where there is none to set: on
-//! processors other than `AArch64`, and under Miri, which runs no assembly.
+//! The data-independent timing fallback where hardware DIT+SB is unavailable:
+//! on non-`AArch64` targets, on `AArch64` builds without `+dit,+sb`, and under Miri.
 
 #[cfg(not(miri))]
 use core::arch::asm;

@@ -10,48 +10,219 @@ version = "0.1.0"
 name = "bench"
 version = "0.1.0"
 dependencies = [
- "crypto",
- "evm",
- "metadata",
- "rpc",
- "runtime",
- "runtime_interface",
- "scale",
- "shield",
- "subtensor",
+ "bittensor-crypto",
+ "bittensor-evm",
+ "bittensor-metadata",
+ "bittensor-node-subtensor",
+ "bittensor-rpc",
+ "bittensor-runtime",
+ "bittensor-scale",
+ "bittensor-shield",
+ "bittensor-subtensor",
+ "bittensor-timelock",
+ "bittensor-weights",
  "subtensor_metadata",
- "timelock",
  "vectors",
- "weight_types",
  "zeroize",
 ]
 
 [[package]]
-name = "c"
+name = "bittensor-c"
 version = "0.1.0"
 dependencies = [
- "crypto",
- "evm",
- "metadata",
- "rpc",
- "runtime",
- "scale",
- "shield",
- "subtensor",
+ "bittensor-crypto",
+ "bittensor-evm",
+ "bittensor-metadata",
+ "bittensor-rpc",
+ "bittensor-runtime",
+ "bittensor-scale",
+ "bittensor-shield",
+ "bittensor-subtensor",
+ "bittensor-timelock",
+ "bittensor-timing",
+ "bittensor-weights",
  "subtensor_metadata",
- "timelock",
- "timing",
  "vectors",
- "weight_types",
  "zeroize",
 ]
+
+[[package]]
+name = "bittensor-crypto"
+version = "0.1.0"
+dependencies = [
+ "bittensor-scale",
+ "bittensor-timing",
+ "testing",
+ "vectors",
+ "zeroize",
+]
+
+[[package]]
+name = "bittensor-evm"
+version = "0.1.0"
+dependencies = [
+ "bittensor-crypto",
+ "bittensor-timing",
+ "testing",
+ "vectors",
+ "zeroize",
+]
+
+[[package]]
+name = "bittensor-link-root"
+version = "0.1.0"
+dependencies = [
+ "bittensor-c",
+]
+
+[[package]]
+name = "bittensor-metadata"
+version = "0.1.0"
+dependencies = [
+ "bittensor-crypto",
+ "bittensor-scale",
+ "subtensor_metadata",
+ "testing",
+ "vectors",
+]
+
+[[package]]
+name = "bittensor-node-subtensor"
+version = "0.1.0"
+dependencies = [
+ "bittensor-crypto",
+ "bittensor-metadata",
+ "bittensor-runtime",
+ "bittensor-scale",
+ "bittensor-subtensor",
+ "bittensor-weights",
+ "zeroize",
+]
+
+[[package]]
+name = "bittensor-node-subtensor-c"
+version = "0.1.0"
+dependencies = [
+ "bittensor-c",
+ "bittensor-crypto",
+ "bittensor-metadata",
+ "bittensor-runtime",
+ "bittensor-scale",
+ "bittensor-subtensor",
+ "zeroize",
+]
+
+[[package]]
+name = "bittensor-rpc"
+version = "0.1.0"
+dependencies = [
+ "bittensor-crypto",
+ "bittensor-scale",
+ "testing",
+ "vectors",
+]
+
+[[package]]
+name = "bittensor-runtime"
+version = "0.1.0"
+dependencies = [
+ "bittensor-crypto",
+ "bittensor-metadata",
+ "bittensor-scale",
+ "subtensor_metadata",
+ "testing",
+ "vectors",
+ "zeroize",
+]
+
+[[package]]
+name = "bittensor-runtime-compile"
+version = "0.1.0"
+dependencies = [
+ "allocators",
+ "bittensor-metadata",
+ "bittensor-runtime-compiler",
+]
+
+[[package]]
+name = "bittensor-runtime-compiler"
+version = "0.1.0"
+dependencies = [
+ "allocators",
+ "bittensor-crypto",
+ "bittensor-metadata",
+ "bittensor-runtime",
+ "bittensor-scale",
+ "subtensor_metadata",
+ "vectors",
+]
+
+[[package]]
+name = "bittensor-scale"
+version = "0.1.0"
+dependencies = [
+ "testing",
+ "vectors",
+]
+
+[[package]]
+name = "bittensor-shield"
+version = "0.1.0"
+dependencies = [
+ "bittensor-crypto",
+ "bittensor-metadata",
+ "bittensor-runtime",
+ "bittensor-scale",
+ "bittensor-subtensor",
+ "bittensor-timing",
+ "subtensor_metadata",
+ "testing",
+ "vectors",
+ "zeroize",
+]
+
+[[package]]
+name = "bittensor-subtensor"
+version = "0.1.0"
+dependencies = [
+ "bittensor-crypto",
+ "bittensor-metadata",
+ "bittensor-runtime",
+ "bittensor-scale",
+ "bittensor-weights",
+ "subtensor_metadata",
+ "testing",
+ "vectors",
+ "zeroize",
+]
+
+[[package]]
+name = "bittensor-timelock"
+version = "0.1.0"
+dependencies = [
+ "bittensor-crypto",
+ "bittensor-scale",
+ "bittensor-timing",
+ "bittensor-weights",
+ "testing",
+ "vectors",
+ "zeroize",
+]
+
+[[package]]
+name = "bittensor-timing"
+version = "0.1.0"
+
+[[package]]
+name = "bittensor-weights"
+version = "0.1.0"
 
 [[package]]
 name = "c_fixtures"
 version = "0.1.0"
 dependencies = [
  "allocators",
- "metadata",
+ "bittensor-metadata",
  "subtensor_metadata",
  "vectors",
 ]
@@ -60,10 +231,10 @@ dependencies = [
 name = "constant_time"
 version = "0.1.0"
 dependencies = [
- "crypto",
- "shield",
- "timelock",
- "timing",
+ "bittensor-crypto",
+ "bittensor-shield",
+ "bittensor-timelock",
+ "bittensor-timing",
 ]
 
 [[package]]
@@ -77,8 +248,8 @@ dependencies = [
 name = "constant_time_c"
 version = "0.1.0"
 dependencies = [
+ "bittensor-timing",
  "constant_time",
- "timing",
  "zeroize",
 ]
 
@@ -98,51 +269,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "crypto"
-version = "0.1.0"
-dependencies = [
- "scale",
- "testing",
- "timing",
- "vectors",
- "zeroize",
-]
-
-[[package]]
-name = "evm"
-version = "0.1.0"
-dependencies = [
- "crypto",
- "testing",
- "timing",
- "vectors",
- "zeroize",
-]
-
-[[package]]
-name = "link_root"
-version = "0.1.0"
-dependencies = [
- "c",
-]
-
-[[package]]
 name = "measure"
 version = "0.1.0"
 dependencies = [
  "allocators",
- "crypto",
-]
-
-[[package]]
-name = "metadata"
-version = "0.1.0"
-dependencies = [
- "crypto",
- "scale",
- "subtensor_metadata",
- "testing",
- "vectors",
+ "bittensor-crypto",
 ]
 
 [[package]]
@@ -150,121 +281,25 @@ name = "pico2"
 version = "0.1.0"
 dependencies = [
  "allocators",
- "crypto",
- "shield",
-]
-
-[[package]]
-name = "rpc"
-version = "0.1.0"
-dependencies = [
- "crypto",
- "testing",
- "vectors",
-]
-
-[[package]]
-name = "runtime"
-version = "0.1.0"
-dependencies = [
- "crypto",
- "metadata",
- "scale",
- "subtensor_metadata",
- "testing",
- "vectors",
- "zeroize",
-]
-
-[[package]]
-name = "runtime_compile"
-version = "0.1.0"
-dependencies = [
- "allocators",
- "metadata",
- "runtime_compiler",
-]
-
-[[package]]
-name = "runtime_compiler"
-version = "0.1.0"
-dependencies = [
- "allocators",
- "crypto",
- "metadata",
- "runtime",
- "scale",
- "subtensor_metadata",
- "vectors",
-]
-
-[[package]]
-name = "runtime_interface"
-version = "0.1.0"
-dependencies = [
- "metadata",
- "runtime",
- "scale",
-]
-
-[[package]]
-name = "runtime_interface_c"
-version = "0.1.0"
-dependencies = [
- "c",
- "crypto",
- "runtime",
- "runtime_interface",
- "scale",
- "zeroize",
-]
-
-[[package]]
-name = "runtime_interface_link_root"
-version = "0.1.0"
-dependencies = [
- "c",
- "runtime_interface_c",
+ "bittensor-crypto",
+ "bittensor-shield",
 ]
 
 [[package]]
 name = "runtime_kat"
 version = "0.1.0"
 dependencies = [
- "c",
- "crypto",
- "metadata",
- "runtime",
- "runtime_compiler",
- "runtime_interface",
- "runtime_interface_c",
- "scale",
+ "bittensor-c",
+ "bittensor-crypto",
+ "bittensor-metadata",
+ "bittensor-node-subtensor",
+ "bittensor-node-subtensor-c",
+ "bittensor-runtime",
+ "bittensor-runtime-compiler",
+ "bittensor-scale",
+ "bittensor-subtensor",
  "subtensor_metadata",
  "vectors",
-]
-
-[[package]]
-name = "scale"
-version = "0.1.0"
-dependencies = [
- "testing",
- "vectors",
-]
-
-[[package]]
-name = "shield"
-version = "0.1.0"
-dependencies = [
- "crypto",
- "metadata",
- "runtime",
- "scale",
- "subtensor",
- "subtensor_metadata",
- "testing",
- "timing",
- "vectors",
- "zeroize",
 ]
 
 [[package]]
@@ -272,21 +307,6 @@ name = "source_package"
 version = "0.1.0"
 dependencies = [
  "allocators",
-]
-
-[[package]]
-name = "subtensor"
-version = "0.1.0"
-dependencies = [
- "crypto",
- "metadata",
- "runtime",
- "scale",
- "subtensor_metadata",
- "testing",
- "vectors",
- "weight_types",
- "zeroize",
 ]
 
 [[package]]
@@ -301,32 +321,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "timelock"
-version = "0.1.0"
-dependencies = [
- "crypto",
- "scale",
- "testing",
- "timing",
- "vectors",
- "weight_types",
- "zeroize",
-]
-
-[[package]]
-name = "timing"
-version = "0.1.0"
-
-[[package]]
 name = "vectors"
 version = "0.1.0"
 dependencies = [
  "subtensor_metadata",
 ]
-
-[[package]]
-name = "weight_types"
-version = "0.1.0"
 
 [[package]]
 name = "zeroize"

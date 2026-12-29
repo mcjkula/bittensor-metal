@@ -1,6 +1,9 @@
 //! The canonical RLP of an EIP-2930 access list: one entry per address, each with the storage
 //! keys counted for it.
 
+use core::error::Error;
+use core::fmt;
+
 use crate::h160;
 use crate::rlp::{self, MeasureError};
 use crate::writer::Writer;
@@ -29,6 +32,18 @@ pub enum MeasureListError {
     LengthOverflow,
 }
 
+impl fmt::Display for MeasureListError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::CountMismatch => "access list storage key counts do not match addresses or keys",
+            Self::LengthOverflow => "access list RLP encoding length exceeds usize",
+        })
+    }
+}
+
+impl Error for MeasureListError {}
+
 /// Reasons an access list is not encoded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EncodeError {
@@ -43,6 +58,23 @@ pub enum EncodeError {
     },
 }
 
+impl fmt::Display for EncodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::CountMismatch => {
+                f.write_str("access list storage key counts do not match addresses or keys")
+            }
+            Self::LengthOverflow => f.write_str("access list RLP encoding length exceeds usize"),
+            Self::OutputTooSmall { required } => {
+                write!(f, "output buffer is smaller than the {required}-byte access list encoding")
+            }
+        }
+    }
+}
+
+impl Error for EncodeError {}
+
 /// The payload and encoded lengths of an access list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Layout {
@@ -52,6 +84,7 @@ struct Layout {
     encoded_len: usize,
 }
 
+// laws: unverified -- iterates arbitrary storage key count slice via core::slice
 /// Bytes of the encoding of the access list of `addresses`, each with the next
 /// `storage_key_counts` keys of `storage_keys`.
 pub fn byte_len(
@@ -62,6 +95,7 @@ pub fn byte_len(
     Ok(measure(addresses, storage_keys, storage_key_counts)?.encoded_len)
 }
 
+// laws: unverified -- iterates input slices and splits mutable output slice
 /// Writes at the front of `output` the access list of `addresses`, each with the next
 /// `storage_key_counts` keys of `storage_keys`, and returns the bytes written.
 pub fn encode(

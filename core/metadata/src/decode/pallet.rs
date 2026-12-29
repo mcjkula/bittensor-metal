@@ -1,6 +1,6 @@
 //! Pallets: storage, calls, events, constants, errors and view functions.
 
-use crypto::hash;
+use bittensor_crypto::hash;
 
 use crate::cast;
 use crate::decode::header::Version;
@@ -31,6 +31,7 @@ const DEPRECATED: u8 = 2;
 /// Bytes of a view function's query id.
 pub(crate) const QUERY_ID_BYTES: usize = 32;
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// One pallet, with its storage, item types, constants and view functions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Pallet<'bytes> {
@@ -53,6 +54,7 @@ pub struct Pallet<'bytes> {
 }
 
 impl<'bytes> Pallet<'bytes> {
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     /// Returns the constant named `name`, if the pallet has one.
     pub fn constant_by_name(&self, name: &[u8]) -> Result<Option<Constant<'bytes>>, DecodeError> {
         for constant in &self.constants {
@@ -70,6 +72,7 @@ impl<'bytes> Element<'bytes> for Pallet<'bytes> {
     type Error = DecodeError;
     const MALFORMED: DecodeError = DecodeError::Malformed;
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     fn decode(input: &'bytes [u8], context: Scope) -> Result<(Self, &'bytes [u8]), DecodeError> {
         let (name, rest) = wire::text(input).map_err(decode::malformed)?;
         let (present, rest) = wire::boolean(rest).map_err(decode::malformed)?;
@@ -83,6 +86,7 @@ impl<'bytes> Element<'bytes> for Pallet<'bytes> {
     }
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// A pallet's storage: its prefix and its entries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Storage<'bytes> {
@@ -93,7 +97,7 @@ pub struct Storage<'bytes> {
 }
 
 /// Whether a storage entry without a value reads as absent or as its default.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum StorageEntryModifier {
     /// An absent value reads as absent.
     Optional = 0,
@@ -119,6 +123,7 @@ impl<'bytes> Element<'bytes> for StorageEntry<'bytes> {
     type Error = DecodeError;
     const MALFORMED: DecodeError = DecodeError::Malformed;
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     fn decode(input: &'bytes [u8], context: Scope) -> Result<(Self, &'bytes [u8]), DecodeError> {
         let (name, rest) = wire::text(input).map_err(decode::malformed)?;
         let (modifier, rest) = wire::byte(rest).map_err(decode::malformed)?;
@@ -146,6 +151,7 @@ pub enum StorageEntryType<'bytes> {
 
 impl StorageEntryType<'_> {
     /// Returns the type of the stored value.
+    #[must_use]
     pub const fn value_ty(&self) -> TypeId {
         match self {
             Self::Map(map) => map.value_ty,
@@ -166,7 +172,7 @@ pub struct StorageMap<'bytes> {
 }
 
 /// A hasher of a storage key part, by its wire index.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum StorageHasher {
     /// `BLAKE2b` with a 16-byte digest.
     Blake2_128 = 0,
@@ -186,12 +192,14 @@ pub enum StorageHasher {
 
 impl StorageHasher {
     /// Returns the hasher with wire index `index`.
+    #[must_use]
     pub fn try_from_index(index: u8) -> Option<Self> {
         STORAGE_HASHERS.get(usize::from(index)).copied()
     }
 
     /// Returns whether the hashed key ends with the key itself, so that the key can be read
     /// back.
+    #[must_use]
     pub const fn carries_key(self) -> bool {
         match self {
             Self::Blake2_128Concat | Self::Twox64Concat | Self::Identity => true,
@@ -200,6 +208,7 @@ impl StorageHasher {
     }
 
     /// Returns the bytes of the digest the hasher writes before any key.
+    #[must_use]
     pub const fn digest_len(self) -> usize {
         match self {
             Self::Blake2_128 | Self::Blake2_128Concat => hash::BLAKE2_128_BYTES,
@@ -228,6 +237,7 @@ impl<'bytes> Element<'bytes> for Constant<'bytes> {
     type Error = DecodeError;
     const MALFORMED: DecodeError = DecodeError::Malformed;
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     fn decode(input: &'bytes [u8], context: Scope) -> Result<(Self, &'bytes [u8]), DecodeError> {
         let (name, rest) = wire::text(input).map_err(decode::malformed)?;
         let (ty, rest) = wire::type_id(rest, context.type_count).map_err(decode::malformed)?;
@@ -252,6 +262,7 @@ impl<'bytes> Element<'bytes> for MethodParam<'bytes> {
     type Error = DecodeError;
     const MALFORMED: DecodeError = DecodeError::Malformed;
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     fn decode(input: &'bytes [u8], context: u32) -> Result<(Self, &'bytes [u8]), DecodeError> {
         let (name, rest) = wire::text(input).map_err(decode::malformed)?;
         let (ty, rest) = wire::type_id(rest, context).map_err(decode::malformed)?;
@@ -259,6 +270,7 @@ impl<'bytes> Element<'bytes> for MethodParam<'bytes> {
     }
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// One view function of a pallet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ViewFunction<'bytes> {
@@ -273,6 +285,7 @@ pub struct ViewFunction<'bytes> {
 }
 
 impl<'bytes> ViewFunction<'bytes> {
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Returns the view function named `name` among `functions`, if there is one.
     pub fn by_name(
         functions: &Counted<'bytes, Self>,
@@ -293,6 +306,7 @@ impl<'bytes> Element<'bytes> for ViewFunction<'bytes> {
     type Error = DecodeError;
     const MALFORMED: DecodeError = DecodeError::Malformed;
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     fn decode(input: &'bytes [u8], context: u32) -> Result<(Self, &'bytes [u8]), DecodeError> {
         let (query_id, rest) = wire::take(input, QUERY_ID_BYTES).map_err(decode::malformed)?;
         let (name, rest) = wire::text(rest).map_err(decode::malformed)?;
@@ -625,7 +639,7 @@ mod tests {
 
     use alloc::vec::Vec;
 
-    use scale::compact;
+    use bittensor_scale::compact;
 
     use super::*;
     use crate::decode::open::Metadata;

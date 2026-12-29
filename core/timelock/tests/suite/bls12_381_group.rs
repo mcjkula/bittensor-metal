@@ -2,10 +2,10 @@
 //! `vectors::foreign`: the curve equation, the subgroup test, the signs, the compressed encodings
 //! and every rejection of the decoders.
 
-use timelock::bls12_381::field::{self, Fp};
-use timelock::bls12_381::fp2::Fp2;
-use timelock::bls12_381::group::{DecodeError, g1, g2};
-use timelock::bls12_381::jacobian::{Arithmetic as _, PublicField as _};
+use bittensor_timelock::bls12_381::field::{self, Fp};
+use bittensor_timelock::bls12_381::fp2::Fp2;
+use bittensor_timelock::bls12_381::group::{DecodeError, g1, g2};
+use bittensor_timelock::bls12_381::jacobian::{Arithmetic as _, PublicField as _};
 use vectors::foreign;
 use vectors::table::{Row, Table};
 

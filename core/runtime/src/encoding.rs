@@ -2,15 +2,18 @@
 //! extrinsic, read from its `MultiAddress` and `MultiSignature` types, and the genesis hash a
 //! transaction proof commits to.
 
-use metadata::decode::QueryError;
-use metadata::decode::open::{Metadata, MetadataView};
-use metadata::depth;
-use metadata::proof::ProofError;
-use metadata::proof::parts::Parts;
-use metadata::registry::wire::ViewError;
-use metadata::registry::{Primitive, TypeDef, TypeId};
-use metadata::schema::{self, SchemaError};
-use metadata::value::Resolver;
+use core::error::Error;
+use core::fmt;
+
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::decode::open::{Metadata, MetadataView};
+use bittensor_metadata::depth;
+use bittensor_metadata::proof::ProofError;
+use bittensor_metadata::proof::parts::Parts;
+use bittensor_metadata::registry::wire::ViewError;
+use bittensor_metadata::registry::{Primitive, TypeDef, TypeId};
+use bittensor_metadata::schema::{self, SchemaError};
+use bittensor_metadata::value::Resolver;
 
 use crate::extrinsic::{self, SigningScheme};
 
@@ -48,7 +51,7 @@ const ECDSA_SIGNATURE_BYTES: u32 = 65;
 const GENESIS_HASH_BYTES: usize = 32;
 
 /// The variant tags of an account address and of each signature scheme.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SignedEncoding {
     /// The tag of `MultiAddress::Id`.
     pub address: u8,
@@ -89,6 +92,55 @@ pub enum VariantError {
     NestingTooDeep,
 }
 
+impl From<SchemaError> for VariantError {
+    // laws: unverified -- wraps foreign bittensor_metadata error type
+    fn from(source: SchemaError) -> Self {
+        Self::InvalidField(source)
+    }
+}
+
+impl From<QueryError> for VariantError {
+    // laws: unverified -- wraps foreign bittensor_metadata error type
+    fn from(source: QueryError) -> Self {
+        Self::InvalidType(source)
+    }
+}
+
+impl From<ViewError> for VariantError {
+    // laws: unverified -- wraps foreign bittensor_metadata error type
+    fn from(source: ViewError) -> Self {
+        Self::InvalidVariant(source)
+    }
+}
+
+impl fmt::Display for VariantError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidField(_) => "address or signature variant field shape is invalid",
+            Self::InvalidType(_) => "address or signature type is unreadable",
+            Self::InvalidVariant(_) => "address or signature variant list is unreadable",
+            Self::MetadataMismatch => {
+                "address or signature metadata does not match expected enum shape"
+            }
+            Self::MissingVariant => "address or signature enum is missing the required variant",
+            Self::NestingTooDeep => "address or signature newtype nesting exceeds the limit",
+        })
+    }
+}
+
+impl Error for VariantError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidField(source) => Some(source),
+            Self::InvalidType(source) => Some(source),
+            Self::InvalidVariant(source) => Some(source),
+            Self::MetadataMismatch | Self::MissingVariant | Self::NestingTooDeep => None,
+        }
+    }
+}
+
 /// Reasons the address and signature types give no [`SignedEncoding`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EncodingError {
@@ -98,6 +150,40 @@ pub enum EncodingError {
     InvalidVariant(VariantError),
 }
 
+impl From<SchemaError> for EncodingError {
+    // laws: unverified -- wraps foreign bittensor_metadata error type
+    fn from(source: SchemaError) -> Self {
+        Self::InvalidPath(source)
+    }
+}
+
+impl From<VariantError> for EncodingError {
+    // laws: unverified -- wraps variant error containing foreign bittensor_metadata types
+    fn from(source: VariantError) -> Self {
+        Self::InvalidVariant(source)
+    }
+}
+
+impl fmt::Display for EncodingError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidPath(_) => "extrinsic address or signature type path is invalid",
+            Self::InvalidVariant(_) => "extrinsic address or signature variant gives no tag",
+        })
+    }
+}
+
+impl Error for EncodingError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidPath(source) => Some(source),
+            Self::InvalidVariant(source) => Some(source),
+        }
+    }
+}
+
 /// Reasons the metadata gives no tag for an extrinsic's address or signature.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TagError {
@@ -105,6 +191,40 @@ pub enum TagError {
     InvalidHeader(QueryError),
     /// The variant gives no tag.
     InvalidVariant(VariantError),
+}
+
+impl From<QueryError> for TagError {
+    // laws: unverified -- wraps foreign bittensor_metadata error type
+    fn from(source: QueryError) -> Self {
+        Self::InvalidHeader(source)
+    }
+}
+
+impl From<VariantError> for TagError {
+    // laws: unverified -- wraps variant error containing foreign bittensor_metadata types
+    fn from(source: VariantError) -> Self {
+        Self::InvalidVariant(source)
+    }
+}
+
+impl fmt::Display for TagError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidHeader(_) => "extrinsic metadata header is unreadable",
+            Self::InvalidVariant(_) => "extrinsic address or signature variant gives no tag",
+        })
+    }
+}
+
+impl Error for TagError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidHeader(source) => Some(source),
+            Self::InvalidVariant(source) => Some(source),
+        }
+    }
 }
 
 /// Reasons a transaction proof gives no genesis hash.
@@ -120,6 +240,46 @@ pub enum GenesisError {
     MissingExtension,
 }
 
+impl From<ProofError> for GenesisError {
+    // laws: unverified -- wraps foreign bittensor_metadata error type
+    fn from(source: ProofError) -> Self {
+        Self::InvalidProof(source)
+    }
+}
+
+impl From<SchemaError> for GenesisError {
+    // laws: unverified -- wraps foreign bittensor_metadata error type
+    fn from(source: SchemaError) -> Self {
+        Self::InvalidType(source)
+    }
+}
+
+impl fmt::Display for GenesisError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidProof(_) => "transaction proof extensions are unreadable",
+            Self::InvalidType(_) => "CheckGenesis extension types do not match expected schema",
+            Self::MetadataMismatch => {
+                "CheckGenesis extension explicit or implicit value length is invalid"
+            }
+            Self::MissingExtension => "transaction proof has no CheckGenesis extension",
+        })
+    }
+}
+
+impl Error for GenesisError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidProof(source) => Some(source),
+            Self::InvalidType(source) => Some(source),
+            Self::MetadataMismatch | Self::MissingExtension => None,
+        }
+    }
+}
+
+// laws: unverified -- inspects foreign Resolver metadata types with generic parameter
 /// Returns the tags of `MultiAddress::Id` in `address_type` and of each `MultiSignature`
 /// variant in `signature_type`, once the types have those paths.
 pub fn signed<'bytes, R: Resolver<'bytes>>(
@@ -140,10 +300,8 @@ fn signed_dyn(
         resolver,
         address_type,
         &[extrinsic::SP_RUNTIME, MULTIADDRESS, MULTI_ADDRESS],
-    )
-    .map_err(EncodingError::InvalidPath)?;
-    schema::require_path(resolver, signature_type, &[extrinsic::SP_RUNTIME, MULTI_SIGNATURE])
-        .map_err(EncodingError::InvalidPath)?;
+    )?;
+    schema::require_path(resolver, signature_type, &[extrinsic::SP_RUNTIME, MULTI_SIGNATURE])?;
     Ok(SignedEncoding {
         address: tag(resolver, address_type, None)?,
         ed25519: tag(resolver, signature_type, Some(SigningScheme::Ed25519))?,
@@ -159,9 +317,10 @@ fn tag(
     scheme: Option<SigningScheme>,
 ) -> Result<u8, EncodingError> {
     let (name, len) = variant_of(scheme);
-    signed_variant(resolver, type_id, name, len).map_err(EncodingError::InvalidVariant)
+    Ok(signed_variant(resolver, type_id, name, len)?)
 }
 
+// laws: unverified -- inspects foreign Resolver metadata types with generic parameter
 /// Returns the tag of `MultiAddress::Raw(Vec<u8>)` in `address_type`, once the type has the
 /// `MultiAddress` path, or `None` when it declares no `Raw` variant.
 pub fn raw_address_tag_of<'bytes, R: Resolver<'bytes>>(
@@ -180,20 +339,20 @@ fn raw_address_tag_dyn(
         resolver,
         address_type,
         &[extrinsic::SP_RUNTIME, MULTIADDRESS, MULTI_ADDRESS],
-    )
-    .map_err(EncodingError::InvalidPath)?;
-    variant_tag(resolver, address_type, RAW, FieldShape::ByteSequence)
-        .map_err(EncodingError::InvalidVariant)
+    )?;
+    Ok(variant_tag(resolver, address_type, RAW, FieldShape::ByteSequence)?)
 }
 
+// laws: unverified -- reads extrinsic variant tags through foreign metadata handle
 /// Returns the tag of `MultiAddress::Id` in the metadata's extrinsic address type.
 pub fn address_tag(metadata: &Metadata<'_>) -> Result<u8, TagError> {
     address_tag_in_view(&metadata.view())
 }
 
+// laws: unverified -- reads extrinsic variant tags through foreign metadata handle
 /// Returns the tag of `MultiAddress::Id` using a borrowed [`MetadataView`].
 pub fn address_tag_in_view(metadata: &MetadataView<'_, '_>) -> Result<u8, TagError> {
-    let header = metadata.extrinsic_header().map_err(TagError::InvalidHeader)?;
+    let header = metadata.extrinsic_header()?;
     schema::require_path(
         metadata,
         header.address_ty,
@@ -201,57 +360,57 @@ pub fn address_tag_in_view(metadata: &MetadataView<'_, '_>) -> Result<u8, TagErr
     )
     .map_err(|failure| TagError::InvalidVariant(VariantError::InvalidField(failure)))?;
     let (name, len) = variant_of(None);
-    signed_variant(metadata, header.address_ty, name, len).map_err(TagError::InvalidVariant)
+    Ok(signed_variant(metadata, header.address_ty, name, len)?)
 }
 
+// laws: unverified -- reads extrinsic variant tags through foreign metadata handle
 /// Returns the tag of `MultiAddress::Raw(Vec<u8>)` in the metadata's extrinsic address type, or
 /// `None` when it declares no `Raw` variant.
 pub fn raw_address_tag(metadata: &Metadata<'_>) -> Result<Option<u8>, TagError> {
     raw_address_tag_in_view(&metadata.view())
 }
 
+// laws: unverified -- reads extrinsic variant tags through foreign metadata handle
 /// Returns the tag of `MultiAddress::Raw(Vec<u8>)` using a borrowed [`MetadataView`], or `None`
 /// when it declares no `Raw` variant.
 pub fn raw_address_tag_in_view(metadata: &MetadataView<'_, '_>) -> Result<Option<u8>, TagError> {
-    let header = metadata.extrinsic_header().map_err(TagError::InvalidHeader)?;
+    let header = metadata.extrinsic_header()?;
     schema::require_path(
         metadata,
         header.address_ty,
         &[extrinsic::SP_RUNTIME, MULTIADDRESS, MULTI_ADDRESS],
     )
     .map_err(|failure| TagError::InvalidVariant(VariantError::InvalidField(failure)))?;
-    variant_tag(metadata, header.address_ty, RAW, FieldShape::ByteSequence)
-        .map_err(TagError::InvalidVariant)
+    Ok(variant_tag(metadata, header.address_ty, RAW, FieldShape::ByteSequence)?)
 }
 
+// laws: unverified -- reads extrinsic variant tags through foreign metadata handle
 /// Returns the tag of `scheme`'s variant in the metadata's extrinsic signature type.
 pub fn signature_tag(metadata: &Metadata<'_>, scheme: SigningScheme) -> Result<u8, TagError> {
     signature_tag_in_view(&metadata.view(), scheme)
 }
 
+// laws: unverified -- reads extrinsic variant tags through foreign metadata handle
 /// Returns the tag of `scheme`'s variant using a borrowed [`MetadataView`].
 pub fn signature_tag_in_view(
     metadata: &MetadataView<'_, '_>,
     scheme: SigningScheme,
 ) -> Result<u8, TagError> {
-    let header = metadata.extrinsic_header().map_err(TagError::InvalidHeader)?;
+    let header = metadata.extrinsic_header()?;
     schema::require_path(metadata, header.signature_ty, &[extrinsic::SP_RUNTIME, MULTI_SIGNATURE])
         .map_err(|failure| TagError::InvalidVariant(VariantError::InvalidField(failure)))?;
     let (name, len) = variant_of(Some(scheme));
-    signed_variant(metadata, header.signature_ty, name, len).map_err(TagError::InvalidVariant)
+    Ok(signed_variant(metadata, header.signature_ty, name, len)?)
 }
 
+// laws: unverified -- reads CheckGenesis implicit hash from foreign proof parts
 /// Returns the genesis hash a transaction proof commits to: the implicit value of its
 /// `CheckGenesis` extension, which carries nothing explicit.
 pub fn genesis_hash(parts: &Parts<'_>) -> Result<[u8; GENESIS_HASH_BYTES], GenesisError> {
-    let extension = parts
-        .extension_by_identifier(CHECK_GENESIS)
-        .map_err(GenesisError::InvalidProof)?
-        .ok_or(GenesisError::MissingExtension)?;
-    schema::require_void(parts.view(), extension.explicit_type_id)
-        .map_err(GenesisError::InvalidType)?;
-    schema::require_h256(parts.view(), extension.implicit_type_id)
-        .map_err(GenesisError::InvalidType)?;
+    let extension =
+        parts.extension_by_identifier(CHECK_GENESIS)?.ok_or(GenesisError::MissingExtension)?;
+    schema::require_void(parts.view(), extension.explicit_type_id)?;
+    schema::require_h256(parts.view(), extension.implicit_type_id)?;
     let Ok(hash) = <[u8; GENESIS_HASH_BYTES]>::try_from(extension.implicit) else {
         return Err(GenesisError::MetadataMismatch);
     };
@@ -301,13 +460,11 @@ fn variant_tag(
     name: &[u8],
     shape: FieldShape,
 ) -> Result<Option<u8>, VariantError> {
-    let TypeDef::Variant(variants) =
-        resolver.portable_type(type_id).map_err(VariantError::InvalidType)?.type_def
-    else {
+    let TypeDef::Variant(variants) = resolver.portable_type(type_id)?.type_def else {
         return Err(VariantError::MetadataMismatch);
     };
     for variant in variants.iter() {
-        let variant = variant.map_err(VariantError::InvalidVariant)?;
+        let variant = variant?;
         if variant.name != name {
             continue;
         }
@@ -315,29 +472,23 @@ fn variant_tag(
             return Err(VariantError::MetadataMismatch);
         }
         let mut fields = variant.fields.iter();
-        let field = fields
-            .next()
-            .ok_or(VariantError::MetadataMismatch)?
-            .map_err(VariantError::InvalidVariant)?;
+        let field = fields.next().ok_or(VariantError::MetadataMismatch)??;
         if fields.next().is_some() || field.name.is_some() {
             return Err(VariantError::MetadataMismatch);
         }
         let mut current = field.ty;
         for _ in 0..=depth::MAX_TYPE_NESTING {
-            let def = resolver.portable_type(current).map_err(VariantError::InvalidType)?.type_def;
+            let def = resolver.portable_type(current)?.type_def;
             match (def, shape) {
                 (TypeDef::Composite(_), _) => {
-                    current = schema::require_single_unnamed_field(resolver, current)
-                        .map_err(VariantError::InvalidField)?;
+                    current = schema::require_single_unnamed_field(resolver, current)?;
                 }
                 (TypeDef::Array { len: _, ty: _ }, FieldShape::ByteArray(expected_len)) => {
-                    schema::require_byte_array(resolver, current, expected_len)
-                        .map_err(VariantError::InvalidField)?;
+                    schema::require_byte_array(resolver, current, expected_len)?;
                     return Ok(Some(variant.index));
                 }
                 (TypeDef::Sequence(element), FieldShape::ByteSequence) => {
-                    schema::require_primitive(resolver, element, Primitive::U8)
-                        .map_err(VariantError::InvalidField)?;
+                    schema::require_primitive(resolver, element, Primitive::U8)?;
                     return Ok(Some(variant.index));
                 }
                 (

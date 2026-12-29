@@ -2,9 +2,9 @@
 //! `vectors::regression` whose operation is sr25519 or BIP-39, and the `u32` bound on junction
 //! texts, which needs an allocation of 4 GiB.
 
-use crypto::bip39::{self, MnemonicError};
-use crypto::sr25519::{self, Keypair};
-use crypto::suri::{self, JunctionError, PathError, UriError};
+use bittensor_crypto::bip39::{self, MnemonicError};
+use bittensor_crypto::sr25519::{self, Keypair};
+use bittensor_crypto::suri::{self, JunctionError, PathError, UriError};
 use vectors::regression;
 use vectors::table::Row;
 

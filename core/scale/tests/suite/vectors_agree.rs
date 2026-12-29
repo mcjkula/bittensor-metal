@@ -3,7 +3,7 @@
 
 use core::fmt::Debug;
 
-use scale::{compact, primitive, sequence};
+use bittensor_scale::{compact, primitive, sequence};
 use vectors::regression;
 use vectors::table::{Cell, Row};
 

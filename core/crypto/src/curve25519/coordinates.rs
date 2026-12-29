@@ -5,7 +5,7 @@
 //! Every function runs inside a data-independent timing mode that its
 //! caller holds, and wipes the temporaries it derives from its operands.
 
-use timing::Choice;
+use bittensor_timing::Choice;
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::curve25519::edwards::Edwards25519;
@@ -88,6 +88,7 @@ impl Projective {
 }
 
 impl Zeroize for Projective {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn zeroize(&mut self) {
         self.x.zeroize();
         self.y.zeroize();
@@ -126,6 +127,7 @@ impl Completed {
 }
 
 impl Zeroize for Completed {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn zeroize(&mut self) {
         FieldElement::wipe_slice(&mut self.coordinates);
     }
@@ -223,6 +225,7 @@ impl AffineNiels {
 }
 
 impl Zeroize for AffineNiels {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn zeroize(&mut self) {
         FieldElement::wipe_slice(&mut self.coordinates);
     }
@@ -292,7 +295,7 @@ impl PackedAffineNiels {
 
     /// Replaces `self` by `other` when `choice` is 1, without branching.
     pub(crate) fn conditional_assign(&mut self, other: &Self, choice: Choice) {
-        let mask = u32::from(timing::opaque(choice.get())).wrapping_neg();
+        let mask = u32::from(bittensor_timing::opaque(choice.get())).wrapping_neg();
         // reason: both packed points hold three coordinates of eight 32-bit words.
         for (target_coord, source_coord) in self.coordinates.iter_mut().zip(&other.coordinates) {
             // reason: both coordinates hold `PACKED_WORDS` 32-bit words by their types.
@@ -304,6 +307,7 @@ impl PackedAffineNiels {
 }
 
 impl Zeroize for PackedAffineNiels {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn zeroize(&mut self) {
         crate::wipe::u32s(self.coordinates.as_flattened_mut());
     }
@@ -380,6 +384,7 @@ impl ProjectiveNiels {
 }
 
 impl Zeroize for ProjectiveNiels {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn zeroize(&mut self) {
         FieldElement::wipe_slice(&mut self.coordinates);
     }

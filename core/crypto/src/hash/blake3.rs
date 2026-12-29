@@ -2,7 +2,7 @@
 
 use core::fmt;
 
-use timing::DataIndependentTiming;
+use bittensor_timing::DataIndependentTiming;
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::hash::block;
@@ -192,6 +192,7 @@ impl ChunkHasher {
 }
 
 impl Zeroize for ChunkHasher {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::u32s(&mut self.chaining);
         self.chunk_counter.zeroize();
@@ -236,6 +237,7 @@ impl Blake3 {
     /// The hash of no input yet.
     pub const EMPTY: Self = Self { chunk: ChunkHasher::EMPTY, stack: ChainStack::EMPTY };
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Writes the root hash of public input without changing processor timing mode or wiping.
     pub fn finalize_public(&self, digest: &mut [u8; DIGEST_BYTES]) {
         self.finalize_raw(digest, Scrub::Keep);
@@ -244,12 +246,14 @@ impl Blake3 {
     /// Absorbs `input`; nothing of it is kept borrowed.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn update(&mut self, input: &[u8]) {
         let _timing_guard = DataIndependentTiming::enable();
         self.update_core(input, Scrub::Wipe);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Absorbs public `input` without changing processor timing mode.
     pub fn update_public(&mut self, input: &[u8]) {
         self.update_core(input, Scrub::Keep);
@@ -258,6 +262,7 @@ impl Blake3 {
     /// Writes the root hash and wipes the state.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn finalize(&mut self, digest: &mut [u8; DIGEST_BYTES]) {
         let _timing_guard = DataIndependentTiming::enable();
@@ -310,6 +315,7 @@ impl Blake3 {
     }
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Writes the 32-byte BLAKE3 digest of public `input` without enabling DIT or wiping state.
 pub fn hash_public(input: &[u8], digest: &mut [u8; DIGEST_BYTES]) {
     hash_core(input, digest);
@@ -322,6 +328,7 @@ impl Default for Blake3 {
 }
 
 impl Zeroize for Blake3 {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         self.chunk.zeroize();
         self.stack.zeroize();
@@ -329,6 +336,7 @@ impl Zeroize for Blake3 {
 }
 
 impl fmt::Debug for Blake3 {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Blake3(<redacted>)")
     }
@@ -396,6 +404,7 @@ impl ChainStack<[[u32; CHAINING_WORDS]]> {
 }
 
 impl<const LEVELS: usize> Zeroize for ChainStack<[[u32; CHAINING_WORDS]; LEVELS]> {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn zeroize(&mut self) {
         wipe::u32s(self.values.as_flattened_mut());
         self.len.zeroize();
@@ -403,6 +412,7 @@ impl<const LEVELS: usize> Zeroize for ChainStack<[[u32; CHAINING_WORDS]; LEVELS]
 }
 
 impl<V: ?Sized> fmt::Debug for ChainStack<V> {
+    // laws: unverified -- writes text through a trait object for unsized state
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("ChainStack(<redacted>)")
     }
@@ -485,6 +495,7 @@ impl Node {
 }
 
 impl Zeroize for Node {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::u32s(&mut self.chaining);
         wipe::u32s(&mut self.block);

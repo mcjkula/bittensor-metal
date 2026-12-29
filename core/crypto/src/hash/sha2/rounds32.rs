@@ -185,7 +185,7 @@ pub(crate) fn rounds(
     // reason: both arrays hold the eight chaining words.
     for (state_word, pair) in state.iter_mut().zip(split_work) {
         // reason: as in SHA-256, the barrier keeps each chaining word one stored value.
-        *state_word = timing::opaque_u64(state_word.wrapping_add(join(pair)));
+        *state_word = bittensor_timing::opaque_u64(state_word.wrapping_add(join(pair)));
     }
     if scrub == Scrub::Wipe {
         for (hi, lo) in &mut split_work {

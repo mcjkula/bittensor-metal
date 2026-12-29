@@ -2,8 +2,8 @@
 
 use core::fmt;
 
-use timing::{Choice, DataIndependentTiming};
-use zeroize::{Zeroize, Zeroizing};
+use bittensor_timing::{Choice, DataIndependentTiming};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::bls12_381::field::product::FpDouble;
 use crate::bls12_381::field::{self, Fp, InverseError, SqrtError, montgomery};
@@ -80,6 +80,7 @@ impl Fp2Double {
 }
 
 /// The scratch of a secret inversion in Fp2.
+#[clippy::has_significant_drop]
 pub struct SecretScratch {
     /// The intermediate values.
     values: [Fp; INVERSE_VALUES],
@@ -93,6 +94,7 @@ impl Fp2 {
     /// The additive identity.
     pub const ZERO: Self = Self { c0: Fp::ZERO, c1: Fp::ZERO };
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Writes the inverse of a secret element into `output`.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
@@ -155,9 +157,11 @@ impl Fp2 {
         Ok(())
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns 1 when the element is zero and 0 otherwise, without a branch.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
+    #[must_use]
     pub fn zero_flag(&self) -> u64 {
         let _timing_guard = DataIndependentTiming::enable();
         self.zero_flag_in_timing()
@@ -168,9 +172,11 @@ impl Fp2 {
         Self { c0: self.c0.neg_in_timing(), c1: self.c1.neg_in_timing() }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the conjugate c0 - c1 u.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
+    #[must_use]
     pub fn conjugate(&self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         self.conjugate_in_timing()
@@ -181,9 +187,11 @@ impl Fp2 {
         Self { c0: self.c0, c1: self.c1.neg_in_timing() }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self * scalar` for an element `scalar` of Fp.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
+    #[must_use]
     pub fn mul_by_fp(&self, scalar: &Fp) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         self.mul_by_fp_in_timing(scalar)
@@ -194,9 +202,11 @@ impl Fp2 {
         Self { c0: self.c0.mul_in_timing(scalar), c1: self.c1.mul_in_timing(scalar) }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self * (u + 1)`, the nonresidue of the sextic extension.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
+    #[must_use]
     pub fn mul_by_nonresidue(&self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         self.mul_by_nonresidue_in_timing()
@@ -207,6 +217,7 @@ impl Fp2 {
         Self { c0: self.c0.sub_in_timing(&self.c1), c1: self.c0.add_in_timing(&self.c1) }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns a square root of the element in two `Fp` exponentiations and zero inversions.
     pub fn sqrt(&self) -> Result<Self, SqrtError> {
         let _timing_guard = DataIndependentTiming::enable();
@@ -232,8 +243,10 @@ impl Fp2 {
         }
     }
 
+    // laws: unverified -- converts Montgomery Fp2 coordinates via multi-limb product loop
     /// Returns the sign arkworks writes in a compressed G2 point: whether c1 is above (p - 1) / 2,
     /// or c1 is zero and c0 is.
+    #[must_use]
     pub fn ark_sort(&self) -> bool {
         self.c1.ark_sort() | (self.c1.eql(&Fp::ZERO) & self.c0.ark_sort())
     }
@@ -252,6 +265,7 @@ impl Arithmetic for Fp2 {
 
     const ONE: Self = Self::ONE;
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self + other`.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
@@ -260,6 +274,7 @@ impl Arithmetic for Fp2 {
         self.add_in_timing(other)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self - other`.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
@@ -268,6 +283,7 @@ impl Arithmetic for Fp2 {
         self.sub_in_timing(other)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `-self`.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
@@ -276,6 +292,7 @@ impl Arithmetic for Fp2 {
         self.neg_in_timing()
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self * other`.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
@@ -284,6 +301,7 @@ impl Arithmetic for Fp2 {
         self.mul_in_timing(other)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self^2`.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
@@ -294,22 +312,26 @@ impl Arithmetic for Fp2 {
 }
 
 impl PublicField for Fp2 {
+    // laws: unverified -- compares multi-limb Montgomery coordinates via slice iterators
     /// Returns whether two elements are equal, after reading every limb of both.
     fn eql(&self, other: &Self) -> bool {
         self.c0.eql(&other.c0) & self.c1.eql(&other.c1)
     }
 
+    // laws: unverified -- delegates to bittensor_timing data-independent timing barrier
     /// Returns whether the element is zero.
     fn is_zero(&self) -> bool {
         self.zero_flag() != 0
     }
 
+    // laws: unverified -- runs Fp norm inversion under timing barrier
     /// Returns the inverse of a public element.
     fn inverse(&self) -> Result<Self, InverseError> {
         let norm_inverse = self.c0.square().add(&self.c1.square()).inverse()?;
         Ok(Self { c0: self.c0.mul(&norm_inverse), c1: self.c1.neg().mul(&norm_inverse) })
     }
 
+    // laws: unverified -- selects coordinates using foreign bittensor_timing Choice
     /// Returns `selected` when `choice` is 1 and `other` when it is 0, with no branch.
     fn select(choice: Choice, selected: &Self, other: &Self) -> Self {
         Self {
@@ -320,16 +342,19 @@ impl PublicField for Fp2 {
 }
 
 impl TimingArithmetic for Fp2 {
+    // laws: unverified -- adds multi-limb Montgomery coordinates via slice iterators
     /// [`Fp2::add`] for a caller that holds the timing mode.
     fn add_in_timing(&self, other: &Self) -> Self {
         Self { c0: self.c0.add_in_timing(&other.c0), c1: self.c1.add_in_timing(&other.c1) }
     }
 
+    // laws: unverified -- subtracts multi-limb Montgomery coordinates via slice iterators
     /// [`Fp2::sub`] for a caller that holds the timing mode.
     fn sub_in_timing(&self, other: &Self) -> Self {
         Self { c0: self.c0.sub_in_timing(&other.c0), c1: self.c1.sub_in_timing(&other.c1) }
     }
 
+    // laws: unverified -- runs Karatsuba lazy-reduction Fp2 multiplication exceeding SMT bound
     /// [`Fp2::mul`] for a caller that holds the timing mode, via Karatsuba lazy reduction
     /// (3 `Fp` muls + 2 reductions).
     fn mul_in_timing(&self, other: &Self) -> Self {
@@ -338,6 +363,7 @@ impl TimingArithmetic for Fp2 {
         output
     }
 
+    // laws: unverified -- squares Fp2 coordinates via multi-limb Montgomery arithmetic
     /// [`Fp2::square`] for a caller that holds the timing mode (2 `Fp` muls).
     fn square_in_timing(&self) -> Self {
         let sum = self.c0.add_in_timing(&self.c1);
@@ -346,18 +372,21 @@ impl TimingArithmetic for Fp2 {
         Self { c0: sum.mul_in_timing(&diff), c1: cross.add_in_timing(&cross) }
     }
 
+    // laws: unverified -- adds multi-limb Montgomery coordinates via slice iterators
     /// Writes `left + right` into `output`, for a caller that holds the timing mode.
     fn add_into_in_timing(left: &Self, right: &Self, output: &mut Self) {
         output.c0 = left.c0.add_in_timing(&right.c0);
         output.c1 = left.c1.add_in_timing(&right.c1);
     }
 
+    // laws: unverified -- subtracts multi-limb Montgomery coordinates via slice iterators
     /// Writes `left - right` into `output`, for a caller that holds the timing mode.
     fn sub_into_in_timing(left: &Self, right: &Self, output: &mut Self) {
         output.c0 = left.c0.sub_in_timing(&right.c0);
         output.c1 = left.c1.sub_in_timing(&right.c1);
     }
 
+    // laws: unverified -- runs Karatsuba lazy-reduction Fp2 multiplication exceeding SMT bound
     /// Writes `left * right` into `output`, for a caller that holds the timing mode.
     fn mul_into_in_timing(left: &Self, right: &Self, output: &mut Self) {
         let mut wide = Fp2Double::ZERO;
@@ -365,11 +394,13 @@ impl TimingArithmetic for Fp2 {
         wide.reduce_into(output);
     }
 
+    // laws: unverified -- squares Fp2 coordinates via multi-limb Montgomery arithmetic
     /// Writes `value^2` into `output`, for a caller that holds the timing mode.
     fn square_into_in_timing(value: &Self, output: &mut Self) {
         *output = value.square_in_timing();
     }
 
+    // laws: unverified -- scales Fp2 coordinates via multi-limb Montgomery arithmetic
     /// Writes `12 * (u + 1) * value` (`3 * b` for G2 where `b = 4*(u + 1)`) into `output`,
     /// for a caller that holds the timing mode.
     fn mul_by_3b_into_in_timing(value: &Self, output: &mut Self) {
@@ -384,8 +415,9 @@ impl TimingArithmetic for Fp2 {
 impl SecretField for Fp2 {
     type SecretScratch = SecretScratch;
 
-    const SCRATCH_ZERO: Self::SecretScratch = SecretScratch::ZERO;
+    const SCRATCH_ZERO: SecretScratch = SecretScratch::ZERO;
 
+    // laws: unverified -- scans Fp2 limbs via slice iterators and Zeroizing
     /// [`Fp2::zero_flag`] for a caller that holds the timing mode.
     fn zero_flag_in_timing(&self) -> u64 {
         let flags = Zeroizing::new([self.c0.zero_flag_in_timing(), self.c1.zero_flag_in_timing()]);
@@ -393,6 +425,7 @@ impl SecretField for Fp2 {
         real & imaginary
     }
 
+    // laws: unverified -- selects coordinates using foreign bittensor_timing Choice
     /// Returns `selected` when the low bit of `on` is 1 and `other` when it is 0, for a caller
     /// that holds the timing mode.
     fn select_in_timing(on: u64, selected: &Self, other: &Self) -> Self {
@@ -402,17 +435,20 @@ impl SecretField for Fp2 {
         }
     }
 
+    // laws: unverified -- masks Fp2 limbs via mutable slice iterators
     /// [`SecretField::select_assign_mask_in_timing`] by coordinate.
     fn select_assign_mask_in_timing(&mut self, mask: u64, selected: &Self) {
         self.c0.select_assign_mask_in_timing(mask, &selected.c0);
         self.c1.select_assign_mask_in_timing(mask, &selected.c1);
     }
 
+    // laws: unverified -- builds mask behind foreign bittensor_timing opaque barrier
     /// [`SecretField::select_assign_in_timing`] with one timing barrier for both coordinates.
     fn select_assign_in_timing(&mut self, on: u64, selected: &Self) {
         self.select_assign_mask_in_timing(montgomery::select_mask(on), selected);
     }
 
+    // laws: unverified -- runs Fp2 norm safegcd inversion over multi-limb arrays
     /// Returns the inverse of a secret element, for a caller that holds the timing mode.
     fn inverse_direct_in_timing(&self, scratch: &mut SecretScratch) -> Result<Self, InverseError> {
         let mut output = Self::ZERO;
@@ -420,6 +456,7 @@ impl SecretField for Fp2 {
         Ok(output)
     }
 
+    // laws: unverified -- runs Fp2 norm safegcd inversion over multi-limb arrays
     /// Writes the inverse of a secret element into `output`, for a caller that holds the timing
     /// mode.
     fn inverse_direct_into_in_timing(
@@ -432,6 +469,7 @@ impl SecretField for Fp2 {
 }
 
 impl Zeroize for Fp2 {
+    // laws: unverified -- wipes Fp2 limbs through foreign zeroize crate
     fn zeroize(&mut self) {
         self.c0.zeroize();
         self.c1.zeroize();
@@ -445,6 +483,7 @@ impl SecretScratch {
 }
 
 impl Zeroize for SecretScratch {
+    // laws: unverified -- wipes Fp2 inversion scratch through foreign zeroize crate
     fn zeroize(&mut self) {
         for value in &mut self.values {
             value.zeroize();
@@ -453,7 +492,17 @@ impl Zeroize for SecretScratch {
     }
 }
 
+impl Drop for SecretScratch {
+    // laws: unverified -- wipes Fp2 inversion scratch on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for SecretScratch {}
+
 impl fmt::Debug for SecretScratch {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("SecretScratch(<redacted>)")
     }

@@ -1,11 +1,11 @@
 //! Every row of the secp256k1 tables of `vectors::evm` that an address or a signed transaction
 //! reads, and of the Subtensor address fixture.
 
-use crypto::secp256k1::PrivateKey;
-use crypto::secp256k1::group::UncompressedDecodeError;
-use crypto::secp256k1::scalar::Scalar;
-use evm::h160;
-use evm::transaction::{self, Legacy, SignedEncodeError, Transaction};
+use bittensor_crypto::secp256k1::PrivateKey;
+use bittensor_crypto::secp256k1::group::UncompressedDecodeError;
+use bittensor_crypto::secp256k1::scalar::Scalar;
+use bittensor_evm::h160;
+use bittensor_evm::transaction::{self, Legacy, SignedEncodeError, Transaction};
 use vectors::regression;
 
 use crate::support;

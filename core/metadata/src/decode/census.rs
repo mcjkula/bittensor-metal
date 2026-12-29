@@ -4,6 +4,9 @@
 //! The counts size the workspace before the second pass writes it, so a caller learns the size
 //! from the metadata alone.
 
+use core::error::Error;
+use core::fmt;
+
 use crate::cast;
 use crate::decode::api::{self, CustomValueMetadata, RuntimeApiMethod};
 use crate::decode::header::{self, HeaderError, Version};
@@ -97,6 +100,38 @@ pub enum SizeError {
     MalformedMetadata(DecodeError),
 }
 
+impl From<HeaderError> for SizeError {
+    fn from(source: HeaderError) -> Self {
+        Self::InvalidHeader(source)
+    }
+}
+
+impl From<DecodeError> for SizeError {
+    fn from(source: DecodeError) -> Self {
+        Self::MalformedMetadata(source)
+    }
+}
+
+impl fmt::Display for SizeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidHeader(_) => "metadata header is invalid",
+            Self::MalformedMetadata(_) => "metadata body is malformed",
+        })
+    }
+}
+
+impl Error for SizeError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidHeader(source) => Some(source),
+            Self::MalformedMetadata(source) => Some(source),
+        }
+    }
+}
+
 /// How many parents reach a type, for the zero-row count: none, one, two or more, or a type that
 /// never has a zero-size encoding of its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -133,6 +168,7 @@ impl ReferenceCount {
     }
 }
 
+// laws: unverified -- derived Debug formats borrowed slices through a trait object
 /// The zero-row states of one batch of types, two bits each.
 #[derive(Debug)]
 struct ZeroBatch<'work> {
@@ -300,6 +336,7 @@ fn state_shift(slot: usize) -> u32 {
     position.saturating_mul(STATE_BITS)
 }
 
+// laws: unverified -- splits byte slice via core::slice::split_at_checked
 /// Counts every workspace table of `bytes` with one decode, running the checks that need no
 /// workspace. `work` serves as zero-row counters when it holds at least 256 bytes.
 pub fn count_workspace(bytes: &[u8], work: &mut [u8]) -> Result<WorkspaceCounts, SizeError> {
@@ -548,6 +585,7 @@ fn count_zero_rows(
     Ok(joins)
 }
 
+// laws: unverified -- splits byte slice via core::slice::split_at_checked
 /// Returns the workspace bytes `bytes` need, including up to three bytes to align its start.
 pub fn workspace_len(bytes: &[u8]) -> Result<usize, SizeError> {
     let counts = count_workspace(bytes, &mut [])?;
@@ -614,7 +652,7 @@ mod tests {
 
     use alloc::vec::Vec;
 
-    use scale::compact;
+    use bittensor_scale::compact;
 
     use super::*;
 

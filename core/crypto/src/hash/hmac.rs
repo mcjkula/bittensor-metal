@@ -2,7 +2,7 @@
 
 use core::fmt;
 
-use timing::DataIndependentTiming;
+use bittensor_timing::DataIndependentTiming;
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::hash::sha2::{self, Sha256, Sha512};
@@ -62,10 +62,12 @@ impl BlockHash for Sha256 {
     const ZERO_BLOCK: Self::Block = [0; sha2::SHA256_BLOCK_BYTES];
     const ZERO_DIGEST: Self::Digest = [0; sha2::SHA256_DIGEST_BYTES];
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn absorb(&mut self, input: &[u8]) {
         self.update_in_timing(input);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn finish(&mut self, output: &mut Self::Digest) {
         self.finalize_in_timing(output);
     }
@@ -83,10 +85,12 @@ impl BlockHash for Sha512 {
     const ZERO_BLOCK: Self::Block = [0; sha2::SHA512_BLOCK_BYTES];
     const ZERO_DIGEST: Self::Digest = [0; sha2::SHA512_DIGEST_BYTES];
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn absorb(&mut self, input: &[u8]) {
         self.update_in_timing(input);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn finish(&mut self, output: &mut Self::Digest) {
         self.finalize_in_timing(output);
     }
@@ -97,6 +101,7 @@ impl BlockHash for Sha512 {
 }
 
 impl<H: BlockHash> Hmac<H> {
+    // laws: unverified -- generic callback or type parameter outside SMT subset
     /// Keys a state with `key`, which is not kept borrowed, and lends it to `use_state`; the
     /// state is wiped when `use_state` returns.
     ///
@@ -111,6 +116,7 @@ impl<H: BlockHash> Hmac<H> {
     /// Writes the tag of `input` under `key`.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- generic callback or type parameter outside SMT subset
     #[inline(never)]
     pub fn mac(input: &[u8], key: &[u8], output: &mut H::Digest) {
         let _timing_guard = DataIndependentTiming::enable();
@@ -174,6 +180,7 @@ impl<H: BlockHash> Hmac<H> {
     /// Absorbs `input`; nothing of it is kept borrowed.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- generic callback or type parameter outside SMT subset
     #[inline(never)]
     pub fn update(&mut self, input: &[u8]) {
         let _timing_guard = DataIndependentTiming::enable();
@@ -188,6 +195,7 @@ impl<H: BlockHash> Hmac<H> {
     /// Writes the tag and wipes the state.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- generic callback or type parameter outside SMT subset
     #[inline(never)]
     pub fn finalize(&mut self, output: &mut H::Digest) {
         let _timing_guard = DataIndependentTiming::enable();
@@ -237,6 +245,7 @@ impl<H: BlockHash> Hmac<H> {
 }
 
 impl<H: Zeroize> Zeroize for Hmac<H> {
+    // laws: unverified -- generic callback or type parameter outside SMT subset
     fn zeroize(&mut self) {
         self.inner.zeroize();
         self.outer.zeroize();
@@ -244,6 +253,7 @@ impl<H: Zeroize> Zeroize for Hmac<H> {
 }
 
 impl<H> fmt::Debug for Hmac<H> {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Hmac(<redacted>)")
     }

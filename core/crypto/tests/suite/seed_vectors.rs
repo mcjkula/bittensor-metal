@@ -1,6 +1,6 @@
 //! BIP-39 seed known-answer test vectors derived from mnemonic entropy.
 
-use crypto::hash::pbkdf2;
+use bittensor_crypto::hash::pbkdf2;
 
 use crate::hex;
 

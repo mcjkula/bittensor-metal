@@ -3,7 +3,10 @@
 //! The metadata arrives whole, so a short input is as malformed as a noncanonical one; the
 //! reads below replace each failure of `scale` by [`ViewError::Malformed`].
 
-use scale::{compact, primitive};
+use core::error::Error;
+use core::fmt;
+
+use bittensor_scale::{compact, primitive};
 
 use crate::cast;
 use crate::registry::TypeId;
@@ -23,6 +26,17 @@ pub enum ViewError {
     /// The bytes are not the encoding the metadata declares.
     Malformed,
 }
+
+impl fmt::Display for ViewError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::Malformed => "metadata bytes are malformed",
+        })
+    }
+}
+
+impl Error for ViewError {}
 
 /// Reads one byte.
 pub(crate) const fn byte(input: &[u8]) -> Result<(u8, &[u8]), ViewError> {

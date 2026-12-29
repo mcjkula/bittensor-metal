@@ -5,6 +5,8 @@ use testing as _;
 use zeroize as _;
 
 #[cfg(test)]
+mod conformance;
+#[cfg(test)]
 mod extensions;
 #[cfg(test)]
 mod fixture;

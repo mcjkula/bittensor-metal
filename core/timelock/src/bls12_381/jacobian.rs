@@ -3,8 +3,8 @@
 
 use core::fmt;
 
-use timing::{Choice, DataIndependentTiming};
-use zeroize::Zeroize;
+use bittensor_timing::{Choice, DataIndependentTiming};
+use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use crate::bls12_381::field::{self, Fr, InverseError, montgomery};
 use crate::wipe;
@@ -60,51 +60,67 @@ pub trait Arithmetic: Sized {
     /// The multiplicative identity.
     const ONE: Self;
     /// Returns `self + other`.
+    #[must_use]
     fn add(&self, other: &Self) -> Self;
     /// Returns `self - other`.
+    #[must_use]
     fn sub(&self, other: &Self) -> Self;
     /// Returns `-self`.
+    #[must_use]
     fn neg(&self) -> Self;
     /// Returns `self * other`.
+    #[must_use]
     fn mul(&self, other: &Self) -> Self;
     /// Returns `self^2`.
+    #[must_use]
     fn square(&self) -> Self;
 }
 
 /// The comparison, inversion and selection of a public element of a coordinate field.
 pub trait PublicField: Sized {
     /// Returns whether two elements are equal.
+    #[must_use]
     fn eql(&self, other: &Self) -> bool;
     /// Returns whether the element is zero.
+    #[must_use]
     fn is_zero(&self) -> bool;
     /// Returns the inverse of a public element.
     fn inverse(&self) -> Result<Self, InverseError>;
     /// Returns `selected` when `choice` is 1 and `other` when it is 0, with no branch.
+    #[must_use]
     fn select(choice: Choice, selected: &Self, other: &Self) -> Self;
 }
 
 /// The arithmetic of a coordinate field for a caller that holds the timing mode.
 pub trait TimingArithmetic: Sized {
     /// `add` for a caller that holds the timing mode.
+    #[must_use]
     fn add_in_timing(&self, other: &Self) -> Self;
     /// `sub` for a caller that holds the timing mode.
+    #[must_use]
     fn sub_in_timing(&self, other: &Self) -> Self;
     /// `mul` for a caller that holds the timing mode.
+    #[must_use]
     fn mul_in_timing(&self, other: &Self) -> Self;
     /// `square` for a caller that holds the timing mode.
+    #[must_use]
     fn square_in_timing(&self) -> Self;
+    // laws: unverified -- generic trait default method over uninstantiated Self
     /// Writes `left + right` into `output`, for a caller that holds the timing mode.
     fn add_into_in_timing(left: &Self, right: &Self, output: &mut Self) {
         *output = left.add_in_timing(right);
     }
+    // laws: unverified -- generic trait default method over uninstantiated Self
     /// Writes `left - right` into `output`, for a caller that holds the timing mode.
     fn sub_into_in_timing(left: &Self, right: &Self, output: &mut Self) {
         *output = left.sub_in_timing(right);
     }
+    // laws: unverified -- generic trait default method over uninstantiated Self
     /// Writes `left * right` into `output`, for a caller that holds the timing mode.
     fn mul_into_in_timing(left: &Self, right: &Self, output: &mut Self) {
         *output = left.mul_in_timing(right);
     }
+    // laws: unverified -- generic trait default method over uninstantiated Self
     /// Writes `value^2` into `output`, for a caller that holds the timing mode.
     fn square_into_in_timing(value: &Self, output: &mut Self) {
         *output = value.square_in_timing();
@@ -123,9 +139,12 @@ pub trait SecretField: Sized {
     const SCRATCH_ZERO: Self::SecretScratch;
     /// Returns 1 when the element is zero and 0 otherwise, for a caller that holds the timing
     /// mode.
+    #[must_use]
     fn zero_flag_in_timing(&self) -> u64;
     /// Returns `selected` when the low bit of `on` is 1, for a caller that holds the timing mode.
+    #[must_use]
     fn select_in_timing(on: u64, selected: &Self, other: &Self) -> Self;
+    // laws: unverified -- generic trait default method over uninstantiated Self
     /// Writes `selected` into `self` when `mask == u64::MAX` and keeps `self` when `mask == 0`,
     /// for a mask already produced behind a timing barrier.
     fn select_assign_mask_in_timing(&mut self, mask: u64, selected: &Self) {
@@ -140,6 +159,7 @@ pub trait SecretField: Sized {
         &self,
         scratch: &mut Self::SecretScratch,
     ) -> Result<Self, InverseError>;
+    // laws: unverified -- generic trait default method over uninstantiated Self
     /// Writes the inverse of a secret element into `output`, for a caller that holds the timing
     /// mode.
     fn inverse_direct_into_in_timing(
@@ -150,6 +170,7 @@ pub trait SecretField: Sized {
         *output = value.inverse_direct_in_timing(scratch)?;
         Ok(())
     }
+    // laws: unverified -- generic trait default method over uninstantiated Self
     /// Returns the inverse of a secret element, for a caller that holds the timing mode.
     fn inverse_in_timing(&self, scratch: &mut Self::SecretScratch) -> Result<Self, InverseError> {
         self.inverse_direct_in_timing(scratch)
@@ -221,6 +242,7 @@ pub(crate) struct HomogeneousMut<'point, F> {
 }
 
 /// The scratch of the secret scalar multiplications and affine conversions.
+#[clippy::has_significant_drop]
 pub struct ScalarScratch<F: Coordinate> {
     /// The fifteen nonzero subset sums of the basis (`table[k - 1]` holds entry `k`), normalized
     /// to affine `(x, y)`.
@@ -251,13 +273,17 @@ impl<F: Coordinate> Jacobian<F> {
     /// The point at infinity.
     pub const INFINITY: Self = Self { x: F::ZERO, y: F::ONE, z: F::ZERO };
 
+    // laws: unverified -- generic Coordinate parameter outside concrete SMT subset
     /// Returns the point of an affine point.
+    #[must_use]
     pub fn from_affine(point: &Affine<F>) -> Self {
         let finite = Self { x: point.x, y: point.y, z: F::ONE };
         Self::select(Choice::from_low_bit(u8::from(point.infinity)), &Self::INFINITY, &finite)
     }
 
+    // laws: unverified -- generic Coordinate parameter outside concrete SMT subset
     /// Returns `selected` when `choice` is 1 and `other` when it is 0, with no branch.
+    #[must_use]
     pub fn select(choice: Choice, selected: &Self, other: &Self) -> Self {
         Self {
             x: F::select(choice, &selected.x, &other.x),
@@ -266,6 +292,7 @@ impl<F: Coordinate> Jacobian<F> {
         }
     }
 
+    // laws: unverified -- generic Coordinate parameter under bittensor_timing timing barrier
     /// Writes `scalar * P` into `output`, for the basis P, -psi(P), psi^2(P), -psi^3(P) of a
     /// point P, by the four base-x digits of the scalar and a table of the subset sums of the
     /// basis.
@@ -282,6 +309,7 @@ impl<F: Coordinate> Jacobian<F> {
         Self::mul_endomorphism_from_table_in_timing(scalar, scratch, output)
     }
 
+    // laws: unverified -- generic Coordinate parameter under bittensor_timing timing barrier
     /// Writes `scalar * G` into `output`, for the point G whose comb table of the subset sums of
     /// G, 2^64 G, 2^128 G and 2^192 G is `table`.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
@@ -331,6 +359,7 @@ impl<F: Coordinate> Jacobian<F> {
         Self::homogeneous_to_jacobian_in_timing(accumulator, values, conditions, output);
     }
 
+    // laws: unverified -- generic Coordinate parameter under bittensor_timing timing barrier
     /// Writes the affine points of two finite secret points into `output_first` and
     /// `output_second`, with one inversion of the product of their Z.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
@@ -346,6 +375,7 @@ impl<F: Coordinate> Jacobian<F> {
         Self::to_affine_pair_in_timing(first, second, scratch, output_first, output_second)
     }
 
+    // laws: unverified -- generic Coordinate parameter under bittensor_timing timing barrier
     /// Writes the affine point of a secret point into `output`.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
@@ -500,12 +530,16 @@ impl<F: Coordinate> Jacobian<F> {
         output.select_assign_in_timing(addend_infinity, point);
     }
 
+    // laws: unverified -- generic Coordinate parameter outside concrete SMT subset
     /// Returns whether the point is the point at infinity.
+    #[must_use]
     pub fn is_infinity(&self) -> bool {
         self.z.is_zero()
     }
 
+    // laws: unverified -- generic Coordinate parameter outside concrete SMT subset
     /// Returns whether two public points are the same point.
+    #[must_use]
     pub fn eql(&self, other: &Self) -> bool {
         if self.is_infinity() {
             return other.is_infinity();
@@ -525,13 +559,17 @@ impl<F: Coordinate> Jacobian<F> {
             .eql(&other.y.mul_in_timing(&self.z).mul_in_timing(&self_z2))
     }
 
+    // laws: unverified -- generic Coordinate parameter outside concrete SMT subset
     /// Returns `-self`.
+    #[must_use]
     pub fn neg(&self) -> Self {
         Self { x: self.x, y: self.y.neg(), z: self.z }
     }
 
+    // laws: unverified -- generic Coordinate parameter outside concrete SMT subset
     /// Returns `2 self` of a public point, by the doubling dbl-2009-l of the Explicit-Formulas
     /// Database.
+    #[must_use]
     pub fn double(&self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         let mut output = Self::INFINITY;
@@ -539,8 +577,10 @@ impl<F: Coordinate> Jacobian<F> {
         output
     }
 
+    // laws: unverified -- generic Coordinate parameter outside concrete SMT subset
     /// Returns `self + other` of public points, for any two points, by the addition add-2007-bl of
     /// the Explicit-Formulas Database.
+    #[must_use]
     pub fn add(&self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         let mut output = Self::INFINITY;
@@ -548,8 +588,10 @@ impl<F: Coordinate> Jacobian<F> {
         output
     }
 
+    // laws: unverified -- generic Coordinate parameter outside concrete SMT subset
     /// Returns `scalar * self` of a public point and a public little-endian scalar, by doubling
     /// and adding from bit 255 down.
+    #[must_use]
     pub fn mul_scalar(&self, scalar_le: &[u8; field::FR_BYTES]) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         let mut output = Self::INFINITY;
@@ -567,14 +609,18 @@ impl<F: Coordinate> Jacobian<F> {
         output
     }
 
+    // laws: unverified -- generic Coordinate parameter outside concrete SMT subset
     /// Returns `-x * self` for the curve parameter x, so `x * self` for the BLS12-381 seed.
+    #[must_use]
     pub fn mul_by_curve_parameter(&self) -> Self {
         let mut output = Self::INFINITY;
         self.mul_by_curve_parameter_into(&mut output);
         output
     }
 
+    // laws: unverified -- generic Coordinate parameter outside concrete SMT subset
     /// Returns the affine point of a public point.
+    #[must_use]
     pub fn affine(&self) -> Affine<F> {
         match self.z.inverse() {
             Ok(z_inverse) => {
@@ -861,6 +907,7 @@ fn select_table_entry<F: Coordinate>(
 }
 
 impl<F: Coordinate> Zeroize for Jacobian<F> {
+    // laws: unverified -- generic Coordinate parameter wipes via foreign zeroize crate
     fn zeroize(&mut self) {
         self.x.zeroize();
         self.y.zeroize();
@@ -869,18 +916,25 @@ impl<F: Coordinate> Zeroize for Jacobian<F> {
 }
 
 impl<F: Coordinate> Affine<F> {
+    // laws: unverified -- generic Coordinate parameter outside concrete SMT subset
     /// Returns `selected` when `choice` is 1 and `other` when it is 0, with no branch.
+    #[must_use]
     pub fn select(choice: Choice, selected: &Self, other: &Self) -> Self {
         Self {
             x: F::select(choice, &selected.x, &other.x),
             y: F::select(choice, &selected.y, &other.y),
-            infinity: timing::select(u8::from(selected.infinity), u8::from(other.infinity), choice)
-                != 0,
+            infinity: bittensor_timing::select(
+                u8::from(selected.infinity),
+                u8::from(other.infinity),
+                choice,
+            ) != 0,
         }
     }
 
+    // laws: unverified -- generic Coordinate parameter outside concrete SMT subset
     /// Returns whether two points have the same coordinates and infinity flag, after comparing
     /// all three.
+    #[must_use]
     pub fn eql(&self, other: &Self) -> bool {
         let infinity_equal = self.infinity == other.infinity;
         let x_equal = self.x.eql(&other.x);
@@ -890,6 +944,7 @@ impl<F: Coordinate> Affine<F> {
 }
 
 impl<F: Coordinate> Zeroize for Affine<F> {
+    // laws: unverified -- generic Coordinate parameter wipes via foreign zeroize crate
     fn zeroize(&mut self) {
         self.x.zeroize();
         self.y.zeroize();
@@ -902,10 +957,12 @@ impl CanonicalScalar {
     pub const ZERO: Self = Self { bytes: [0; field::FR_BYTES] };
 
     /// Exposes the secret little-endian bytes.
+    #[must_use]
     pub const fn expose_secret(&self) -> &[u8; field::FR_BYTES] {
         &self.bytes
     }
 
+    // laws: unverified -- encodes Fr scalar under bittensor_timing data-independent timing barrier
     /// Writes the canonical encoding of `scalar` into the scalar.
     pub fn encode_from(&mut self, scalar: &Fr) {
         self.bytes = scalar.encode();
@@ -919,24 +976,39 @@ impl CanonicalScalar {
 }
 
 impl Zeroize for CanonicalScalar {
+    // laws: unverified -- wipes canonical scalar bytes through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::bytes(&mut self.bytes);
     }
 }
 
 impl Drop for CanonicalScalar {
+    // laws: unverified -- wipes canonical scalar bytes on drop via zeroize
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl ZeroizeOnDrop for CanonicalScalar {}
+
 impl fmt::Debug for CanonicalScalar {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("CanonicalScalar(<redacted>)")
     }
 }
 
+impl<F: Coordinate> Drop for ScalarScratch<F> {
+    // laws: unverified -- wipes generic scalar scratch state on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl<F: Coordinate> ZeroizeOnDrop for ScalarScratch<F> {}
+
 impl<F: Coordinate> fmt::Debug for ScalarScratch<F> {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("ScalarScratch(<redacted>)")
     }
@@ -946,7 +1018,7 @@ impl<F: Coordinate> fmt::Debug for ScalarScratch<F> {
 // reason: acts as a barrier so the flag is read as an unknown operand.
 #[inline(never)]
 fn secret_bool(bit: u64) -> bool {
-    timing::opaque_u64(bit) != 0
+    bittensor_timing::opaque_u64(bit) != 0
 }
 
 #[cfg(test)]

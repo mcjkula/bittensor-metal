@@ -4,17 +4,20 @@
 //! The cursor is integers only, so that a caller may keep it in its own memory; the encoded
 //! bytes and the metadata or proof transaction that types them are passed to every step.
 
-use metadata::decode::QueryError;
-use metadata::decode::open::{Metadata, MetadataView};
-use metadata::proof::transaction::Transaction;
-use metadata::proof::verified::Verified;
-use metadata::proof::{ProofError, parts};
-use metadata::registry::TypeId;
-use metadata::registry::wire::ViewError;
-use metadata::value::{Resolver, WalkError, walk};
-use scale::sequence;
+use core::error::Error;
+use core::fmt;
 
-use crate::extrinsic::message;
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::decode::open::{Metadata, MetadataView};
+use bittensor_metadata::proof::transaction::Transaction;
+use bittensor_metadata::proof::verified::Verified;
+use bittensor_metadata::proof::{ProofError, parts};
+use bittensor_metadata::registry::TypeId;
+use bittensor_metadata::registry::wire::ViewError;
+use bittensor_metadata::value::{Resolver, WalkError, walk};
+use bittensor_scale::sequence;
+
+use crate::message;
 
 pub mod static_decoder;
 
@@ -58,7 +61,7 @@ const STAGE_CALL: u32 = 3;
 const STAGE_DONE: u32 = 4;
 
 /// What a part of an extrinsic is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PartKind<'bytes> {
     /// The signer's address.
     Address,
@@ -71,7 +74,7 @@ pub enum PartKind<'bytes> {
 }
 
 /// One part of an extrinsic: its kind, type and bytes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Part<'bytes> {
     /// What the part is.
     pub kind: PartKind<'bytes>,
@@ -100,6 +103,68 @@ pub enum CursorError {
     UnsupportedExtrinsicVersion,
 }
 
+impl From<ViewError> for CursorError {
+    // laws: unverified -- wraps foreign bittensor_metadata error type
+    fn from(source: ViewError) -> Self {
+        Self::InvalidExtension(source)
+    }
+}
+
+impl From<QueryError> for CursorError {
+    // laws: unverified -- wraps foreign bittensor_metadata error type
+    fn from(source: QueryError) -> Self {
+        Self::InvalidHeader(source)
+    }
+}
+
+impl From<ProofError> for CursorError {
+    // laws: unverified -- wraps foreign bittensor_metadata error type
+    fn from(source: ProofError) -> Self {
+        Self::InvalidProofExtension(source)
+    }
+}
+
+impl From<WalkError> for CursorError {
+    // laws: unverified -- wraps foreign bittensor_metadata error type
+    fn from(source: WalkError) -> Self {
+        Self::InvalidValue(source)
+    }
+}
+
+impl fmt::Display for CursorError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidCursor => "extrinsic cursor is in an unreachable state",
+            Self::InvalidExtension(_) => "metadata transaction extension is unreadable",
+            Self::InvalidHeader(_) => "extrinsic metadata header is unreadable",
+            Self::InvalidProofExtension(_) => "proof transaction extension is unreadable",
+            Self::InvalidValue(_) => "extrinsic part does not match its type",
+            Self::MalformedExtrinsic => {
+                "extrinsic length prefix, version byte, or part boundaries are malformed"
+            }
+            Self::UnsupportedExtrinsicVersion => {
+                "extrinsic version is not supported by the metadata or proof"
+            }
+        })
+    }
+}
+
+impl Error for CursorError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidExtension(source) => Some(source),
+            Self::InvalidHeader(source) => Some(source),
+            Self::InvalidProofExtension(source) => Some(source),
+            Self::InvalidValue(source) => Some(source),
+            Self::InvalidCursor | Self::MalformedExtrinsic | Self::UnsupportedExtrinsicVersion => {
+                None
+            }
+        }
+    }
+}
+
 /// A part's type and bytes, as a decoder reads them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Decoded<'input> {
@@ -121,7 +186,7 @@ struct ExtensionDecoded<'bytes, 'input> {
 }
 
 /// Compact verified proof transaction buffers for stepping an extrinsic cursor without reopening
-/// [`Transaction`] or [`VerifiedView`](metadata::proof::verify::VerifiedView).
+/// [`Transaction`] or [`VerifiedView`](bittensor_metadata::proof::verify::VerifiedView).
 #[derive(Debug, Clone, Copy)]
 pub struct ProofParts<'bytes, 'verified> {
     /// The proof bytes.
@@ -143,6 +208,7 @@ pub struct ProofParts<'bytes, 'verified> {
 struct ViewDecode<'view, 'bytes, 'opened>(&'view MetadataView<'bytes, 'opened>);
 
 impl<'bytes> Decode<'bytes> for ViewDecode<'_, 'bytes, '_> {
+    // laws: unverified -- reads extrinsic parts through foreign MetadataView handle
     fn extension_count(self) -> Result<usize, CursorError> {
         let count = self.0.extension_count().ok_or(CursorError::UnsupportedExtrinsicVersion)?;
         let Ok(count) = usize::try_from(count) else {
@@ -151,16 +217,19 @@ impl<'bytes> Decode<'bytes> for ViewDecode<'_, 'bytes, '_> {
         Ok(count)
     }
 
+    // laws: unverified -- reads extrinsic parts through foreign MetadataView handle
     fn supports_version(self, version: u8) -> Result<bool, CursorError> {
-        let header = self.0.extrinsic_header().map_err(CursorError::InvalidHeader)?;
+        let header = self.0.extrinsic_header()?;
         Ok(message::supports_version(header.supported_versions, version))
     }
 
+    // laws: unverified -- reads extrinsic parts through foreign MetadataView handle
     fn signer_part(self, kind: SignerPart, encoded: &[u8]) -> Result<Decoded<'_>, CursorError> {
         let type_id = signer_type_id(self.0, kind)?;
         decode_value(self.0, type_id, encoded)
     }
 
+    // laws: unverified -- reads extrinsic parts through foreign MetadataView handle
     fn extension<'input>(
         self,
         index: u32,
@@ -171,6 +240,7 @@ impl<'bytes> Decode<'bytes> for ViewDecode<'_, 'bytes, '_> {
         Ok(ExtensionDecoded { identifier, type_id: ty, encoded: decoded.encoded })
     }
 
+    // laws: unverified -- reads extrinsic parts through foreign MetadataView handle
     fn call(self, encoded: &[u8]) -> Result<Decoded<'_>, CursorError> {
         decode_value(self.0, self.0.call_ty(), encoded)
     }
@@ -182,7 +252,7 @@ impl<'bytes> Decode<'bytes> for ViewDecode<'_, 'bytes, '_> {
 // Cortex-M33 (PR2).
 #[inline(never)]
 fn signer_type_id(view: &MetadataView<'_, '_>, kind: SignerPart) -> Result<TypeId, CursorError> {
-    let header = view.extrinsic_header().map_err(CursorError::InvalidHeader)?;
+    let header = view.extrinsic_header()?;
     Ok(match kind {
         SignerPart::Address => header.address_ty,
         SignerPart::Signature => header.signature_ty,
@@ -208,6 +278,7 @@ fn extension_info<'bytes>(
 }
 
 impl<'bytes> Decode<'bytes> for &ProofParts<'bytes, '_> {
+    // laws: unverified -- reads extrinsic parts through foreign Verified proof handle
     fn extension_count(self) -> Result<usize, CursorError> {
         let Ok(count) = usize::try_from(self.verified.extension_count()) else {
             return Err(CursorError::MalformedExtrinsic);
@@ -215,14 +286,17 @@ impl<'bytes> Decode<'bytes> for &ProofParts<'bytes, '_> {
         Ok(count)
     }
 
+    // laws: unverified -- reads extrinsic parts through foreign Verified proof handle
     fn supports_version(self, version: u8) -> Result<bool, CursorError> {
         Ok(version == self.verified.extrinsic_version())
     }
 
+    // laws: unverified -- reads extrinsic parts through foreign Verified proof handle
     fn signer_part(self, kind: SignerPart, encoded: &[u8]) -> Result<Decoded<'_>, CursorError> {
         proof_signer_part(self, kind, encoded)
     }
 
+    // laws: unverified -- reads extrinsic parts through foreign Verified proof handle
     fn extension<'input>(
         self,
         index: u32,
@@ -238,8 +312,7 @@ impl<'bytes> Decode<'bytes> for &ProofParts<'bytes, '_> {
             self.workspace,
             self.verified,
             position,
-        )
-        .map_err(CursorError::InvalidProofExtension)?;
+        )?;
         let value = encoded
             .get(..item.explicit.len())
             .filter(|value| *value == item.explicit)
@@ -251,6 +324,7 @@ impl<'bytes> Decode<'bytes> for &ProofParts<'bytes, '_> {
         })
     }
 
+    // laws: unverified -- reads extrinsic parts through foreign Verified proof handle
     fn call(self, encoded: &[u8]) -> Result<Decoded<'_>, CursorError> {
         if encoded != self.call {
             return Err(CursorError::MalformedExtrinsic);
@@ -269,8 +343,7 @@ fn proof_signer_part<'input>(
     kind: SignerPart,
     encoded: &'input [u8],
 ) -> Result<Decoded<'input>, CursorError> {
-    let leaf = parts::leaf_view(parts.proof, parts.workspace, parts.verified)
-        .map_err(CursorError::InvalidProofExtension)?;
+    let leaf = parts::leaf_view(parts.proof, parts.workspace, parts.verified)?;
     let type_id = match kind {
         SignerPart::Address => parts.verified.address_ty(),
         SignerPart::Signature => parts.verified.signature_ty(),
@@ -311,6 +384,7 @@ trait Decode<'bytes>: Copy {
 }
 
 impl<'bytes> Decode<'bytes> for Decoder<'_, 'bytes> {
+    // laws: unverified -- reads extrinsic parts through foreign Metadata or Transaction handle
     /// Returns the number of transaction extensions of a signed extrinsic.
     fn extension_count(self) -> Result<usize, CursorError> {
         match self {
@@ -326,11 +400,12 @@ impl<'bytes> Decode<'bytes> for Decoder<'_, 'bytes> {
         }
     }
 
+    // laws: unverified -- reads extrinsic parts through foreign Metadata or Transaction handle
     /// Returns whether extrinsics of `version` are accepted.
     fn supports_version(self, version: u8) -> Result<bool, CursorError> {
         match self {
             Self::Metadata(metadata) => {
-                let header = metadata.extrinsic_header().map_err(CursorError::InvalidHeader)?;
+                let header = metadata.extrinsic_header()?;
                 Ok(message::supports_version(header.supported_versions, version))
             }
             Self::ProofTransaction(transaction) => {
@@ -339,11 +414,12 @@ impl<'bytes> Decode<'bytes> for Decoder<'_, 'bytes> {
         }
     }
 
+    // laws: unverified -- reads extrinsic parts through foreign Metadata or Transaction handle
     /// Reads the address or the signature at the front of `encoded`.
     fn signer_part(self, kind: SignerPart, encoded: &[u8]) -> Result<Decoded<'_>, CursorError> {
         match self {
             Self::Metadata(metadata) => {
-                let header = metadata.extrinsic_header().map_err(CursorError::InvalidHeader)?;
+                let header = metadata.extrinsic_header()?;
                 let type_id = match kind {
                     SignerPart::Address => header.address_ty,
                     SignerPart::Signature => header.signature_ty,
@@ -356,12 +432,13 @@ impl<'bytes> Decode<'bytes> for Decoder<'_, 'bytes> {
                     SignerPart::Address => view.extrinsic().address_ty,
                     SignerPart::Signature => view.extrinsic().signature_ty,
                 };
-                let type_id = view.type_id(reference).map_err(CursorError::InvalidHeader)?;
+                let type_id = view.type_id(reference)?;
                 decode_value(view, type_id, encoded)
             }
         }
     }
 
+    // laws: unverified -- reads extrinsic parts through foreign Metadata or Transaction handle
     /// Reads the value of extension `index` at the front of `encoded`.
     fn extension<'input>(
         self,
@@ -373,11 +450,8 @@ impl<'bytes> Decode<'bytes> for Decoder<'_, 'bytes> {
                 let Ok(extensions) = metadata.transaction_extension_cursor() else {
                     return Err(CursorError::UnsupportedExtrinsicVersion);
                 };
-                let item = extensions
-                    .at(index)
-                    .next(metadata)
-                    .map_err(CursorError::InvalidExtension)?
-                    .ok_or(CursorError::MalformedExtrinsic)?;
+                let item =
+                    extensions.at(index).next(metadata)?.ok_or(CursorError::MalformedExtrinsic)?;
                 let decoded = decode_value(metadata, item.ty, encoded)?;
                 Ok(ExtensionDecoded {
                     identifier: item.identifier,
@@ -389,9 +463,7 @@ impl<'bytes> Decode<'bytes> for Decoder<'_, 'bytes> {
                 let Ok(position) = usize::try_from(index) else {
                     return Err(CursorError::MalformedExtrinsic);
                 };
-                let item = transaction
-                    .extension_at(position)
-                    .map_err(CursorError::InvalidProofExtension)?;
+                let item = transaction.extension_at(position)?;
                 let value = encoded
                     .get(..item.explicit.len())
                     .filter(|value| *value == item.explicit)
@@ -405,6 +477,7 @@ impl<'bytes> Decode<'bytes> for Decoder<'_, 'bytes> {
         }
     }
 
+    // laws: unverified -- reads extrinsic parts through foreign Metadata or Transaction handle
     /// Reads the call at the front of `encoded`.
     fn call(self, encoded: &[u8]) -> Result<Decoded<'_>, CursorError> {
         match self {
@@ -440,7 +513,7 @@ enum Format {
 }
 
 /// Where a walk of an extrinsic is: integers only, checked against the extrinsic at each step.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(C)]
 pub struct ExtrinsicCursor {
     /// Bytes not yet read, from the end of the extrinsic.
@@ -460,6 +533,7 @@ const _: () = assert!(
 );
 
 impl ExtrinsicCursor {
+    // laws: unverified -- decodes extrinsic wire bytes through foreign metadata or proof handle
     /// Returns a cursor at the first part of `encoded`, a length-prefixed extrinsic: version 4
     /// or 5 bare, version 5 general (`0x45`, extension version 0), or version 4 signed, that
     /// `decoder` accepts.
@@ -467,6 +541,7 @@ impl ExtrinsicCursor {
         Self::start(decoder, encoded)
     }
 
+    // laws: unverified -- decodes extrinsic wire bytes through foreign metadata or proof handle
     /// Returns a cursor at the first part of `encoded`, once every part of it is one the proof
     /// `transaction` types and the transaction's own extension values and call.
     pub fn new_proof_transaction(
@@ -481,6 +556,7 @@ impl ExtrinsicCursor {
         Ok(initialized)
     }
 
+    // laws: unverified -- decodes extrinsic wire bytes through foreign metadata or proof handle
     /// Returns a cursor at the first part of `encoded` against a compact [`MetadataView`].
     pub fn new_metadata_view(
         metadata: &MetadataView<'_, '_>,
@@ -489,6 +565,7 @@ impl ExtrinsicCursor {
         Self::start(ViewDecode(metadata), encoded)
     }
 
+    // laws: unverified -- decodes extrinsic wire bytes through foreign metadata or proof handle
     /// Returns a cursor at the first part of `encoded`, validated against compact [`ProofParts`].
     pub fn new_proof_parts(
         parts: &ProofParts<'_, '_>,
@@ -501,6 +578,7 @@ impl ExtrinsicCursor {
         Ok(initialized)
     }
 
+    // laws: unverified -- decodes extrinsic wire bytes through foreign metadata or proof handle
     /// Returns the next part of `encoded` against a compact [`MetadataView`].
     pub fn next_metadata_view<'bytes>(
         &mut self,
@@ -510,6 +588,7 @@ impl ExtrinsicCursor {
         self.advance(ViewDecode(metadata), encoded)
     }
 
+    // laws: unverified -- decodes extrinsic wire bytes through foreign metadata or proof handle
     /// Returns the next part of `encoded` against compact [`ProofParts`].
     pub fn next_proof_parts<'bytes>(
         &mut self,
@@ -519,6 +598,7 @@ impl ExtrinsicCursor {
         self.advance(parts, encoded)
     }
 
+    // laws: unverified -- decodes extrinsic wire bytes through foreign metadata or proof handle
     /// Returns the next part of `encoded`, the extrinsic the cursor was made for, or `None`
     /// after the call. The cursor moves only on success.
     pub fn next<'bytes>(
@@ -697,6 +777,6 @@ fn decode_value<'input>(
     type_id: TypeId,
     encoded: &'input [u8],
 ) -> Result<Decoded<'input>, CursorError> {
-    let (value, _) = walk::decode(resolver, type_id, encoded).map_err(CursorError::InvalidValue)?;
+    let (value, _) = walk::decode(resolver, type_id, encoded)?;
     Ok(Decoded { type_id, encoded: value })
 }

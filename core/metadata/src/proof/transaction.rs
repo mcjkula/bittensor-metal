@@ -33,11 +33,13 @@ pub struct Transaction<'bytes> {
 }
 
 impl<'bytes> Transaction<'bytes> {
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     /// Returns the workspace bytes [`Self::open`] needs for `proof`.
     pub fn workspace_len(proof: &[u8]) -> Result<usize, ProofError> {
         Parts::workspace_len(proof)
     }
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     /// Verifies `proof`, the extension and implicit values and the call it covers.
     pub fn open(
         proof: &'bytes [u8],
@@ -52,6 +54,7 @@ impl<'bytes> Transaction<'bytes> {
         Ok(Self { parts, call })
     }
 
+    // laws: unverified -- splits mutable byte slice via core::slice::split_at_mut_checked
     /// Verifies a previously measured proof and its transaction parts into `workspace`, writing
     /// its [`Verified`] record into `output` without staging a [`Transaction`] or [`VerifiedView`]
     /// return value.
@@ -76,6 +79,7 @@ impl<'bytes> Transaction<'bytes> {
         Ok(())
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Rebuilds the transaction [`Self::open`] returned from the proof that `verified` records,
     /// the same call, extension and implicit values, and the `workspace` it filled.
     pub fn reopen(
@@ -88,6 +92,7 @@ impl<'bytes> Transaction<'bytes> {
         Ok(Self { parts, call })
     }
 
+    // laws: unverified -- computes byte offset inside slice via slice::as_ptr
     /// Returns the transaction as integers: the proof's verification, for [`Self::reopen`].
     pub fn verified(&self) -> Result<Verified, ProofError> {
         self.parts.verified()
@@ -108,6 +113,7 @@ impl<'bytes> Transaction<'bytes> {
         self.parts.extension_count()
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Returns the extension at `index`.
     pub fn extension_at(&self, index: usize) -> Result<TransactionExtension<'bytes>, ProofError> {
         self.parts.extension_at(index)
@@ -119,6 +125,7 @@ impl<'bytes> Transaction<'bytes> {
         ValueCursor::new(view, view.call_ty(), self.call)
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Returns a cursor over the explicit value of the extension at `index`.
     pub fn extension_value_cursor(
         &self,
@@ -127,6 +134,7 @@ impl<'bytes> Transaction<'bytes> {
         self.parts.extension_value_cursor(index)
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Returns a cursor over the implicit value of the extension at `index`.
     pub fn implicit_value_cursor(
         &self,
@@ -135,6 +143,7 @@ impl<'bytes> Transaction<'bytes> {
         self.parts.implicit_value_cursor(index)
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     /// Returns the path of `type_id`.
     pub fn path(&self, type_id: TypeId) -> Result<Path<'bytes>, ProofError> {
         self.parts.path(type_id)

@@ -7,9 +7,12 @@
 //! Signing requires `generation >= 1` so the generation-0 key is never exposed before being
 //! retired on chain; signing always uses the generation-0 key rather than the active spending key.
 
-use crypto::{ed25519, sr25519, ss58, wipe};
-use runtime::extrinsic;
-use scale::compact;
+use core::error::Error;
+use core::fmt;
+
+use bittensor_crypto::{ed25519, sr25519, ss58, wipe};
+use bittensor_runtime::extrinsic;
+use bittensor_scale::compact;
 
 use crate::authorization::{MasterSeed, hashed, pq_descriptor};
 
@@ -52,6 +55,33 @@ pub enum EnvelopeParseError {
     MagicMismatch,
 }
 
+impl From<hashed::DescriptorError> for EnvelopeParseError {
+    fn from(source: hashed::DescriptorError) -> Self {
+        Self::Descriptor(source)
+    }
+}
+
+impl fmt::Display for EnvelopeParseError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::Descriptor(_) => "BTHMSG01 envelope descriptor is invalid",
+            Self::LengthMismatch => "BTHMSG01 envelope length is not 138 bytes",
+            Self::MagicMismatch => "BTHMSG01 envelope magic header does not match",
+        })
+    }
+}
+
+impl Error for EnvelopeParseError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Descriptor(source) => Some(source),
+            Self::LengthMismatch | Self::MagicMismatch => None,
+        }
+    }
+}
+
 /// Reasons the `BTHMSG01` signing transcript cannot be written into a caller buffer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PayloadWriteError {
@@ -63,6 +93,22 @@ pub enum PayloadWriteError {
         required: usize,
     },
 }
+
+impl fmt::Display for PayloadWriteError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::MessageTooLarge => {
+                f.write_str("BTHMSG01 message length exceeds u32 bound or overflows")
+            }
+            Self::OutputTooSmall { required } => {
+                write!(f, "BTHMSG01 payload buffer requires {required} bytes")
+            }
+        }
+    }
+}
+
+impl Error for PayloadWriteError {}
 
 /// Reasons `BTHMSG01` message signing fails.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +125,26 @@ pub enum MessageSignError {
         required: usize,
     },
 }
+
+impl fmt::Display for MessageSignError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::GenerationZeroNotRetired => {
+                f.write_str("BTHMSG01 signing requires generation zero to be retired")
+            }
+            Self::InvalidSignature => f.write_str("BTHMSG01 classical signing operation failed"),
+            Self::MessageTooLarge => {
+                f.write_str("BTHMSG01 message length exceeds u32 bound or overflows")
+            }
+            Self::ScratchTooSmall { required } => {
+                write!(f, "BTHMSG01 signing scratch buffer requires {required} bytes")
+            }
+        }
+    }
+}
+
+impl Error for MessageSignError {}
 
 /// Reasons `BTHMSG01` message verification fails.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -100,8 +166,32 @@ pub enum MessageVerifyError {
     },
 }
 
+impl fmt::Display for MessageVerifyError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::AccountMismatch => {
+                f.write_str("BTHMSG01 envelope descriptor disagrees with expected account")
+            }
+            Self::CommitmentMismatch => {
+                f.write_str("BTHMSG01 generation zero public key disagrees with commitment")
+            }
+            Self::InvalidSignature => f.write_str("BTHMSG01 signature failed verification"),
+            Self::MessageTooLarge => {
+                f.write_str("BTHMSG01 message length exceeds u32 bound or overflows")
+            }
+            Self::SchemeMismatch => f.write_str("BTHMSG01 envelope scheme disagrees with verifier"),
+            Self::ScratchTooSmall { required } => {
+                write!(f, "BTHMSG01 verification scratch buffer requires {required} bytes")
+            }
+        }
+    }
+}
+
+impl Error for MessageVerifyError {}
+
 /// Zero-copy borrowed view over a structurally valid 138-byte `BTHMSG01` message envelope.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EnvelopeRef<'bytes> {
     /// Complete 138-byte wire envelope.
     bytes: &'bytes [u8; ENVELOPE_BYTES],
@@ -110,6 +200,7 @@ pub struct EnvelopeRef<'bytes> {
 }
 
 impl<'bytes> EnvelopeRef<'bytes> {
+    // laws: unverified -- splits fixed 138-byte wire envelope via split_first_chunk
     /// Parses a 138-byte `BTHMSG01` envelope without allocating.
     pub fn parse(bytes: &'bytes [u8]) -> Result<Self, EnvelopeParseError> {
         let Some((array, trailing)) = bytes.split_first_chunk::<ENVELOPE_BYTES>() else {
@@ -145,6 +236,7 @@ impl<'bytes> EnvelopeRef<'bytes> {
         self.descriptor
     }
 
+    // laws: unverified -- borrows fixed public-key chunk via split_at_checked
     /// Borrows the 32-byte generation-0 public key carried by this envelope.
     #[must_use]
     pub fn public_key(&self) -> &'bytes [u8; hashed::PUBLIC_KEY_BYTES] {
@@ -157,6 +249,7 @@ impl<'bytes> EnvelopeRef<'bytes> {
         public_key
     }
 
+    // laws: unverified -- borrows fixed signature chunk via split_at_checked
     /// Borrows the 64-byte signature carried by this envelope.
     #[must_use]
     pub fn signature(&self) -> &'bytes [u8; hashed::SIGNATURE_BYTES] {
@@ -170,6 +263,7 @@ impl<'bytes> EnvelopeRef<'bytes> {
     }
 }
 
+// laws: unverified -- computes SCALE compact prefix length via foreign bittensor_scale
 /// Returns the exact byte length of the `BTHMSG01` signing transcript for a message of
 /// `message_len` bytes, or `None` when `message_len` exceeds `u32::MAX` or the sum overflows.
 #[must_use]
@@ -183,6 +277,7 @@ pub fn payload_len(message_len: usize) -> Option<usize> {
         .checked_add(message_len)
 }
 
+// laws: unverified -- encodes SCALE compact prefix and writes transcript slices via foreign scale
 /// Writes `b"bittensor/hashed/v1/message" || account || SCALE_compact(message.len()) || message`
 /// into `output` and returns the bytes written.
 pub fn write_payload(
@@ -216,6 +311,7 @@ pub fn write_payload(
     Ok(required)
 }
 
+// laws: unverified -- signs BTHMSG01 transcript with foreign bittensor_crypto sr25519
 /// Signs `message` into a 138-byte `BTHMSG01` envelope using Hashed v1 `sr25519` generation 0.
 ///
 /// Refuses with [`MessageSignError::GenerationZeroNotRetired`] when `generation == 0`.
@@ -259,6 +355,7 @@ pub fn sign_sr25519(
     Ok(())
 }
 
+// laws: unverified -- signs BTHMSG01 transcript with foreign bittensor_crypto Ed25519
 /// Signs `message` into a 138-byte `BTHMSG01` envelope using Hashed v1 `Ed25519` generation 0.
 ///
 /// Refuses with [`MessageSignError::GenerationZeroNotRetired`] when `generation == 0`.
@@ -299,6 +396,7 @@ pub fn sign_ed25519(
     Ok(())
 }
 
+// laws: unverified -- verifies BTHMSG01 transcript with foreign bittensor_crypto sr25519
 /// Verifies a `BTHMSG01` `sr25519` message envelope against `expected_account` and `message`.
 pub fn verify_sr25519(
     envelope: &EnvelopeRef<'_>,
@@ -326,6 +424,7 @@ pub fn verify_sr25519(
     if matches!(verified, Ok(true)) { Ok(()) } else { Err(MessageVerifyError::InvalidSignature) }
 }
 
+// laws: unverified -- verifies BTHMSG01 transcript with foreign bittensor_crypto Ed25519
 /// Verifies a `BTHMSG01` `Ed25519` message envelope against `expected_account` and `message`.
 pub fn verify_ed25519(
     envelope: &EnvelopeRef<'_>,

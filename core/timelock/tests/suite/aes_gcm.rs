@@ -3,8 +3,8 @@
 
 use core::{array, iter};
 
+use bittensor_timelock::aes_gcm::{self, OpenError, Scratch, SealError};
 use testing::SplitMix64;
-use timelock::aes_gcm::{self, OpenError, Scratch, SealError};
 use vectors::foreign;
 use vectors::table::Row;
 

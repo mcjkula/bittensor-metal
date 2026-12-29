@@ -1,8 +1,8 @@
 //! The `metadata-pin` test: the tracked Subtensor metadata against the runtime versions and the
 //! RFC-0078 digest pinned by `subtensor_metadata`.
 
-use metadata::proof::generate::{Generator, TransactionParts};
-use metadata::proof::merkle;
+use bittensor_metadata::proof::generate::{Generator, TransactionParts};
+use bittensor_metadata::proof::merkle;
 use vectors::metadata_proof;
 
 use crate::proof_support;

@@ -7,14 +7,14 @@ use alloc::string::String;
 use alloc::{format, vec};
 use core::{mem, str};
 
-use crypto::falcon::{
+use bittensor_crypto::falcon::{
     KeygenScratch512, KeygenScratch1024, SecretKey512, SecretKey1024, SignScratch512,
     SignScratch1024, VerifyScratch512, VerifyScratch1024,
 };
-use crypto::hash::blake2b::Blake2b;
-use crypto::mldsa::{KeygenScratch, SignScratch, SigningKey, VerifyScratch};
-use crypto::{curve25519, ed25519, sr25519, ss58};
-use runtime::extrinsic::message::Payload;
+use bittensor_crypto::hash::blake2b::Blake2b;
+use bittensor_crypto::mldsa::{KeygenScratch, SignScratch, SigningKey, VerifyScratch};
+use bittensor_crypto::{curve25519, ed25519, sr25519, ss58};
+use bittensor_runtime::message::Payload;
 
 use crate::authorization::falcon::{
     self, DetachedMessage, Falcon512Mode, Falcon1024Mode, FalconProfile, Header512Ref,
@@ -1041,16 +1041,25 @@ fn bthmsg01_envelopes_enforce_gen0_retirement_and_verify() {
     assert_eq!(EnvelopeRef::parse(&envelope[..137]), Err(EnvelopeParseError::LengthMismatch));
 }
 
+/// Asserts at compile time that `T` implements `Zeroize` and `ZeroizeOnDrop`.
+fn assert_zeroize_on_drop<T: zeroize::Zeroize + zeroize::ZeroizeOnDrop>() {}
+
 #[test]
 fn secret_seed_carriers_redact_debug_and_drop_zeroize() {
-    let master = master_seed(&[0xA5_u8; 32]);
-    let derived = derived_seed(&[0x5A_u8; 32]);
+    assert_zeroize_on_drop::<MasterSeed>();
+    assert_zeroize_on_drop::<DerivedSeed>();
+    let mut master = master_seed(&[0xA5_u8; 32]);
+    let mut derived = derived_seed(&[0x5A_u8; 32]);
     assert!(mem::needs_drop::<MasterSeed>());
     assert!(mem::needs_drop::<DerivedSeed>());
     assert_eq!(format!("{master:?}"), "MasterSeed(<redacted>)");
     assert_eq!(format!("{derived:?}"), "DerivedSeed(<redacted>)");
     assert!(!format!("{master:?}").contains("165"));
     assert!(!format!("{derived:?}").contains("90"));
+    zeroize::Zeroize::zeroize(&mut master);
+    zeroize::Zeroize::zeroize(&mut derived);
+    assert_eq!(master.expose_secret(), &[0_u8; 32]);
+    assert_eq!(derived.expose_secret(), &[0_u8; 32]);
 }
 
 #[test]

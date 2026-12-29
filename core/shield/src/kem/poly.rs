@@ -7,8 +7,8 @@ use core::error::Error;
 use core::mem;
 use core::{fmt, slice};
 
-use crypto::hash::keccak::{self, Shake128, Shake256};
-use crypto::wipe::SecretBytes;
+use bittensor_crypto::hash::keccak::{self, Shake128, Shake256};
+use bittensor_crypto::wipe::SecretBytes;
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::cast;
@@ -174,6 +174,7 @@ impl PolyCache {
 }
 
 impl Zeroize for PolyCache {
+    // laws: unverified -- wipes polynomial cache through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe_coefficients(&mut self.scaled_odd);
     }
@@ -577,12 +578,14 @@ pub(crate) fn is_canonical_encoded(bytes: &[u8]) -> bool {
 }
 
 impl Zeroize for Poly {
+    // laws: unverified -- wipes polynomial coefficients through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe_coefficients(&mut self.coefficients);
     }
 }
 
 impl fmt::Display for DecodeError {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NonCanonical => f.write_str("an encoded coefficient is not below q"),

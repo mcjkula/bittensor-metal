@@ -1,10 +1,13 @@
 //! The sender of a signed transaction: canonical EIP-155 legacy, or typed 0x01, 0x02 and 0x04,
 //! with low-S signatures.
 
-use crypto::hash::keccak::{self, Keccak256};
-use crypto::secp256k1::ecdsa::{self, RecoverError};
-use crypto::secp256k1::scalar::{self, Scalar};
-use crypto::wipe::SecretBytes;
+use core::error::Error;
+use core::fmt;
+
+use bittensor_crypto::hash::keccak::{self, Keccak256};
+use bittensor_crypto::secp256k1::ecdsa::{self, RecoverError};
+use bittensor_crypto::secp256k1::scalar::{self, Scalar};
+use bittensor_crypto::wipe::SecretBytes;
 use zeroize::Zeroizing;
 
 use crate::rlp::{self, DecodeError, Item};
@@ -53,6 +56,63 @@ pub enum RecoverSenderError {
     UnsupportedTransactionType,
 }
 
+impl From<AccessListError> for RecoverSenderError {
+    fn from(source: AccessListError) -> Self {
+        Self::InvalidAccessList(source)
+    }
+}
+
+impl From<AuthorizationListError> for RecoverSenderError {
+    fn from(source: AuthorizationListError) -> Self {
+        Self::InvalidAuthorizationList(source)
+    }
+}
+
+impl From<scalar::DecodeError> for RecoverSenderError {
+    // laws: unverified -- wraps foreign bittensor_crypto scalar decode error
+    fn from(source: scalar::DecodeError) -> Self {
+        Self::InvalidScalar(source)
+    }
+}
+
+impl From<DecodeError> for RecoverSenderError {
+    fn from(source: DecodeError) -> Self {
+        Self::MalformedRlp(source)
+    }
+}
+
+impl fmt::Display for RecoverSenderError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidAccessList(_) => "signed transaction access list is invalid",
+            Self::InvalidAuthorizationList(_) => "signed transaction authorization list is invalid",
+            Self::InvalidScalar(_) => "signed transaction signature scalar is invalid",
+            Self::InvalidSignature => {
+                "signed transaction signature is non-canonical or recovers no sender"
+            }
+            Self::MalformedRlp(_) => "signed transaction RLP framing is invalid",
+            Self::MalformedTransaction => "signed transaction fields or EIP-155 v are invalid",
+            Self::UnsupportedTransactionType => "signed transaction type byte is unsupported",
+        })
+    }
+}
+
+impl Error for RecoverSenderError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidAccessList(source) => Some(source),
+            Self::InvalidAuthorizationList(source) => Some(source),
+            Self::InvalidScalar(source) => Some(source),
+            Self::MalformedRlp(source) => Some(source),
+            Self::InvalidSignature
+            | Self::MalformedTransaction
+            | Self::UnsupportedTransactionType => None,
+        }
+    }
+}
+
 /// The signature of a decoded transaction.
 #[derive(Debug)]
 struct Parsed {
@@ -64,6 +124,7 @@ struct Parsed {
     recovery_id: u8,
 }
 
+// laws: unverified -- splits signed transaction slice and recovers sender via bittensor_crypto
 /// The address that signed `signed_transaction`.
 pub fn recover(signed_transaction: &[u8]) -> Result<[u8; h160::ADDRESS_BYTES], RecoverSenderError> {
     let Some((&first, rest)) = signed_transaction.split_first() else {
@@ -189,11 +250,9 @@ fn typed(
     if next_item(rest)?.is_some() {
         return Err(RecoverSenderError::MalformedTransaction);
     }
-    let _: item::AccessList<'_> = item::validate_access_list_entries(access_entries)
-        .map_err(RecoverSenderError::InvalidAccessList)?;
+    let _: item::AccessList<'_> = item::validate_access_list_entries(access_entries)?;
     if let Some(entries) = authorization_entries {
-        let _: item::AuthorizationList<'_> = item::validate_authorization_list_entries(entries)
-            .map_err(RecoverSenderError::InvalidAuthorizationList)?;
+        let _: item::AuthorizationList<'_> = item::validate_authorization_list_entries(entries)?;
     }
     if r_scalar.is_zero() || s_scalar.is_zero() {
         return Err(RecoverSenderError::InvalidSignature);
@@ -208,7 +267,7 @@ fn typed(
 
 /// The payload of the one list `encoded` holds.
 fn root_list(encoded: &[u8]) -> Result<&[u8], RecoverSenderError> {
-    match rlp::decode(encoded).map_err(RecoverSenderError::MalformedRlp)? {
+    match rlp::decode(encoded)? {
         Item::List(payload) => Ok(payload),
         Item::Bytes(_) => Err(RecoverSenderError::MalformedTransaction),
     }
@@ -219,7 +278,7 @@ fn next_item(rest: &[u8]) -> Result<Option<(Item<'_>, &[u8])>, RecoverSenderErro
     if rest.is_empty() {
         return Ok(None);
     }
-    rlp::decode_item(rest).map(Some).map_err(RecoverSenderError::MalformedRlp)
+    Ok(Some(rlp::decode_item(rest)?))
 }
 
 /// The item at the front of `rest` and the bytes after it.
@@ -257,7 +316,7 @@ fn consumed<'input>(whole: &'input [u8], rest: &[u8]) -> Result<&'input [u8], Re
 /// The scalar of a canonical integer item.
 fn scalar_of(item: &Item<'_>) -> Result<Scalar, RecoverSenderError> {
     let bytes = item::big_endian(item).map_err(malformed)?;
-    Scalar::decode(&bytes).map_err(RecoverSenderError::InvalidScalar)
+    Ok(Scalar::decode(&bytes)?)
 }
 
 /// The scalar of a canonical integer item that is at most half the group order.
@@ -290,7 +349,7 @@ const fn malformed(failure: FieldError) -> RecoverSenderError {
 
 #[cfg(test)]
 mod tests {
-    use crypto::secp256k1::PrivateKey;
+    use bittensor_crypto::secp256k1::PrivateKey;
 
     use super::*;
     use crate::transaction::{Eip7702, Transaction};

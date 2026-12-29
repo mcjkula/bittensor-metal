@@ -20,12 +20,14 @@ const _: () = assert!(
 const DIV_UPPER_STOP: u32 = 33;
 
 impl Zeroize for Fxr {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         self.0.zeroize();
     }
 }
 
 impl fmt::Debug for Fxr {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Fxr(<redacted>)")
     }

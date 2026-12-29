@@ -2,12 +2,12 @@
 
 use core::array;
 
-use crypto::hash;
-use crypto::hash::blake3::{self, Blake3};
-use crypto::hash::hmac::{BlockHash, Hmac, HmacSha256, HmacSha512};
-use crypto::hash::keccak::{self, Keccak256, Shake128, Shake256};
-use crypto::hash::sha2::{self, Sha512};
-use crypto::hash::xxhash::{self, XxHash64};
+use bittensor_crypto::hash;
+use bittensor_crypto::hash::blake3::{self, Blake3};
+use bittensor_crypto::hash::hmac::{BlockHash, Hmac, HmacSha256, HmacSha512};
+use bittensor_crypto::hash::keccak::{self, Keccak256, Shake128, Shake256};
+use bittensor_crypto::hash::sha2::{self, Sha512};
+use bittensor_crypto::hash::xxhash::{self, XxHash64};
 
 use crate::hex;
 

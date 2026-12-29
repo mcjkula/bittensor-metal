@@ -1,7 +1,7 @@
 //! The timelock crate against `vectors::foreign` and inline conformance tests.
 
-use crypto as _;
-use timing as _;
+use bittensor_crypto as _;
+use bittensor_timing as _;
 use zeroize as _;
 
 #[cfg(test)]

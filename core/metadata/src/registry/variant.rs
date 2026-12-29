@@ -25,6 +25,7 @@ pub(crate) const VARIANT_RECORD_BYTES: usize = 8;
 /// Bits of the hash a variant record shifts above the index.
 const RECORD_HASH_SHIFT: u32 = u8::BITS;
 
+// laws: unverified -- derived Debug formats borrowed slices through a trait object
 /// Scratch for the variant names and then each variant's field names, and the records to write
 /// in index order, which index the variants of one enum while it is decoded.
 #[derive(Debug)]
@@ -35,6 +36,7 @@ pub(crate) struct VariantIndexing<'scratch, 'names, 'bytes> {
     pub records: &'scratch mut [[u8; VARIANT_RECORD_BYTES]],
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// One variant: its index, its name and its fields.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Variant<'bytes> {
@@ -51,11 +53,13 @@ impl<'bytes> Element<'bytes> for Variant<'bytes> {
     type Error = ViewError;
     const MALFORMED: ViewError = ViewError::Malformed;
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     fn decode(input: &'bytes [u8], context: u32) -> Result<(Self, &'bytes [u8]), ViewError> {
         decode_one(input, context, None)
     }
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// The variants of an enum: the wire sequence alone, indexed by a decoded metadata, or the leaves
 /// of a verified proof.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,6 +74,7 @@ pub enum Variants<'bytes> {
 
 impl<'bytes> Variants<'bytes> {
     /// Returns the number of variants.
+    #[must_use]
     pub const fn len(&self) -> u32 {
         match self {
             Self::Wire(wire) => wire.len(),
@@ -79,11 +84,13 @@ impl<'bytes> Variants<'bytes> {
     }
 
     /// Returns whether the enum has no variant.
+    #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
     /// Returns an iterator over the variants: in wire order, or in index order for a proof.
+    #[must_use]
     pub const fn iter(&self) -> VariantIter<'bytes> {
         match self {
             Self::Wire(wire) => VariantIter::Counted(wire.iter()),
@@ -92,6 +99,7 @@ impl<'bytes> Variants<'bytes> {
         }
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Returns the variant named `name`, if the enum has one.
     pub fn by_name(&self, name: &[u8]) -> Result<Option<Variant<'bytes>>, ViewError> {
         match self {
@@ -100,6 +108,7 @@ impl<'bytes> Variants<'bytes> {
         }
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Returns the variant with `index`, if the enum has one.
     pub fn by_index(&self, index: u8) -> Result<Option<Variant<'bytes>>, ViewError> {
         match self {
@@ -109,6 +118,7 @@ impl<'bytes> Variants<'bytes> {
         }
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Returns the index of the variant named `name`, if the enum has one, without decoding its
     /// fields or documentation when indexed.
     pub fn index_by_name(&self, name: &[u8]) -> Result<Option<u8>, ViewError> {
@@ -120,6 +130,7 @@ impl<'bytes> Variants<'bytes> {
         }
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Returns the name of the variant with `index`, if the enum has one, without decoding its
     /// fields or documentation when indexed.
     pub fn name_by_index(&self, index: u8) -> Result<Option<&'bytes [u8]>, ViewError> {
@@ -158,6 +169,7 @@ impl<'bytes> IntoIterator for &Variants<'bytes> {
     }
 }
 
+// laws: unverified -- derived Debug formats borrowed slices through a trait object
 /// Iterator over [`Variants`], returned by [`Variants::iter`].
 #[derive(Debug)]
 pub enum VariantIter<'bytes> {
@@ -170,6 +182,7 @@ pub enum VariantIter<'bytes> {
 impl<'bytes> Iterator for VariantIter<'bytes> {
     type Item = Result<Variant<'bytes>, ViewError>;
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     fn next(&mut self) -> Option<Self::Item> {
         match self {
             Self::Counted(counted) => counted.next(),
@@ -178,6 +191,7 @@ impl<'bytes> Iterator for VariantIter<'bytes> {
     }
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// The variants of an enum in a decoded metadata: the wire sequence and the records that index it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IndexedVariants<'bytes> {
@@ -203,10 +217,12 @@ impl<'bytes> IndexedVariants<'bytes> {
     }
 
     /// Returns the wire sequence.
+    #[must_use]
     pub const fn wire(&self) -> Counted<'bytes, Variant<'bytes>> {
         self.wire
     }
 
+    // laws: unverified -- iterates slice elements via core::slice::Iter
     /// Returns the variant named `name`, if the enum has one.
     pub fn by_name(&self, name: &[u8]) -> Result<Option<Variant<'bytes>>, ViewError> {
         let hash = name::hash(name) & (u32::MAX >> RECORD_HASH_SHIFT);
@@ -228,6 +244,7 @@ impl<'bytes> IndexedVariants<'bytes> {
         Ok(None)
     }
 
+    // laws: unverified -- iterates slice elements via core::slice::Iter
     /// Returns the index of the variant named `name`, if the enum has one, reading only its
     /// indexed record and name.
     pub fn index_by_name(&self, name: &[u8]) -> Result<Option<u8>, ViewError> {
@@ -245,6 +262,7 @@ impl<'bytes> IndexedVariants<'bytes> {
         Ok(None)
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     /// Returns the name of the variant with `index`, if the enum has one, reading only its
     /// indexed record and name.
     pub fn name_by_index(&self, index: u8) -> Result<Option<&'bytes [u8]>, ViewError> {
@@ -273,6 +291,7 @@ impl<'bytes> IndexedVariants<'bytes> {
         Ok(Variant { index, name, fields })
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     /// Returns the variant with `index`, if the enum has one.
     pub fn by_index(&self, index: u8) -> Result<Option<Variant<'bytes>>, ViewError> {
         let Some(position) = self.position_of(index) else { return Ok(None) };
@@ -285,6 +304,7 @@ impl<'bytes> IndexedVariants<'bytes> {
         Ok(Some(variant))
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     /// Returns the field types of the variant with `index`, if the enum has one.
     pub fn child_types(&self, index: u8) -> Result<Option<StoredTypeIds<'bytes>>, ViewError> {
         let Some(position) = self.position_of(index) else { return Ok(None) };
@@ -302,6 +322,7 @@ impl<'bytes> IndexedVariants<'bytes> {
         Ok(Some(self.children.range(start, end)?))
     }
 
+    // laws: unverified -- iterates slice elements via core::slice::Iter
     /// Returns the field types of every variant, in index order.
     pub fn all_child_types(&self) -> Result<StoredTypeIds<'bytes>, ViewError> {
         let mut end: usize = 0;
@@ -400,6 +421,7 @@ impl VariantRecord {
     }
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// The variants of an enum and their decode summary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct DecodedVariants<'bytes> {

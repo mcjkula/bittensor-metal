@@ -6,6 +6,7 @@ use crate::decode::{self, DecodeError, Scope};
 use crate::registry::sequence::{Counted, Element};
 use crate::registry::{TypeId, wire};
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// One runtime API: its name and its methods.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RuntimeApi<'bytes> {
@@ -57,6 +58,7 @@ impl<'bytes> RuntimeApi<'bytes> {
         Ok(None)
     }
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     /// Returns the method named `name`, if the API has one.
     pub fn method_by_name(
         &self,
@@ -173,6 +175,7 @@ impl<'bytes> Element<'bytes> for RuntimeApi<'bytes> {
     type Error = DecodeError;
     const MALFORMED: DecodeError = DecodeError::Malformed;
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     fn decode(input: &'bytes [u8], context: Scope) -> Result<(Self, &'bytes [u8]), DecodeError> {
         let (name, rest) = wire::text(input).map_err(decode::malformed)?;
         let (methods, rest) = Counted::decode(rest, context)?;
@@ -188,6 +191,7 @@ impl<'bytes> Element<'bytes> for RuntimeApi<'bytes> {
     }
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// One method of a runtime API.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RuntimeApiMethod<'bytes> {
@@ -204,6 +208,7 @@ impl<'bytes> Element<'bytes> for RuntimeApiMethod<'bytes> {
     type Error = DecodeError;
     const MALFORMED: DecodeError = DecodeError::Malformed;
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     fn decode(input: &'bytes [u8], context: Scope) -> Result<(Self, &'bytes [u8]), DecodeError> {
         let (name, rest) = wire::text(input).map_err(decode::malformed)?;
         let (params, rest) = Counted::decode(rest, context.type_count)?;
@@ -242,6 +247,7 @@ impl<'bytes> Element<'bytes> for CustomValueMetadata<'bytes> {
     type Error = DecodeError;
     const MALFORMED: DecodeError = DecodeError::Malformed;
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     fn decode(input: &'bytes [u8], context: u32) -> Result<(Self, &'bytes [u8]), DecodeError> {
         let (key, rest) = wire::text(input).map_err(decode::malformed)?;
         let (ty, rest) = wire::type_id(rest, context).map_err(decode::malformed)?;
@@ -250,6 +256,7 @@ impl<'bytes> Element<'bytes> for CustomValueMetadata<'bytes> {
     }
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// What follows the extrinsic metadata: the runtime APIs, the outer enum types and the custom
 /// values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

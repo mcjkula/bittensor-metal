@@ -2,6 +2,9 @@
 //!
 //! Spec: `sp_runtime::generic::Era`, its `mortal` constructor, `birth` and SCALE codec.
 
+use core::error::Error;
+use core::fmt;
+
 /// The shortest period of a mortal era.
 const MIN_PERIOD: u64 = 4;
 
@@ -18,7 +21,7 @@ const PERIOD_MASK: u16 = 0x0F;
 const PHASE_SHIFT: u32 = 4;
 
 /// The era of an extrinsic: immortal, or mortal for a period from a phase.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Era {
     /// Valid in every block.
     Immortal,
@@ -29,6 +32,7 @@ pub enum Era {
 impl Era {
     /// Returns the SCALE bytes of the era and the number in use, one for an immortal era,
     /// two for a mortal word.
+    #[must_use]
     pub const fn to_wire(self) -> ([u8; 2], usize) {
         match self {
             Self::Immortal => ([0, 0], 1),
@@ -46,7 +50,7 @@ impl Era {
 }
 
 /// A mortal era: Substrate's two-byte word of a period exponent and a quantized phase.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct MortalEra {
     /// The word, little-endian on the wire.
     encoded: u16,
@@ -118,7 +122,7 @@ impl MortalEra {
 }
 
 /// The first block of a mortal era and its period.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Birth {
     /// The first block in which the era is valid.
     pub birth: u64,
@@ -135,6 +139,18 @@ pub enum BirthError {
     MissingPeriod,
 }
 
+impl fmt::Display for BirthError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidEra => "mortal era word encodes no valid era",
+            Self::MissingPeriod => "immortal era has no mortality period",
+        })
+    }
+}
+
+impl Error for BirthError {}
+
 /// Reasons [`decode`] rejects its input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DecodeError {
@@ -143,6 +159,18 @@ pub enum DecodeError {
     /// The input ends inside the era.
     UnexpectedEnd,
 }
+
+impl fmt::Display for DecodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidEra => "mortal era word encodes no valid era",
+            Self::UnexpectedEnd => "era input ended before the encoding completed",
+        })
+    }
+}
+
+impl Error for DecodeError {}
 
 /// Returns the little-endian word of [`MortalEra::new`].
 #[must_use]

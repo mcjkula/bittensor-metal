@@ -1,6 +1,6 @@
 //! The JSON tables of `rpc_vectors.zon`: rejected texts, numbers, token kinds and escapes.
 
-use rpc::json::reader::{self, DecodedString, ParseError, Reader, Token};
+use bittensor_rpc::json::reader::{self, DecodedString, ParseError, Reader, Token};
 use vectors::table::Row;
 
 use crate::hex;

@@ -3,7 +3,7 @@
 //! A hash whose input may be secret runs in data-independent timing and wipes its state when it
 //! finishes; xxHash64, whose input is public, does neither.
 
-use timing::DataIndependentTiming;
+use bittensor_timing::DataIndependentTiming;
 
 use crate::hash::blake2b::Blake2b;
 use crate::hash::keccak::{Keccak256, Sha3_256};
@@ -44,6 +44,7 @@ const TWOX_LANE_BYTES: usize = size_of::<u64>();
 /// Writes the 16-byte `BLAKE2b` digest of `input`: Substrate's `blake2_128`.
 // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
 // of the timing mode.
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 #[inline(never)]
 pub fn blake2_128(input: &[u8], output: &mut [u8; BLAKE2_128_BYTES]) {
     let _timing_guard = DataIndependentTiming::enable();
@@ -52,6 +53,7 @@ pub fn blake2_128(input: &[u8], output: &mut [u8; BLAKE2_128_BYTES]) {
     state.finalize_in_timing(output);
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Writes the 16-byte `BLAKE2b` digest of public `input` without enabling DIT or wiping state.
 pub fn blake2_128_public(input: &[u8], output: &mut [u8; BLAKE2_128_BYTES]) {
     blake2b::hash_public(input, output);
@@ -60,6 +62,7 @@ pub fn blake2_128_public(input: &[u8], output: &mut [u8; BLAKE2_128_BYTES]) {
 /// Writes the 32-byte `BLAKE2b` digest of `input`: Substrate's `blake2_256`.
 // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
 // of the timing mode.
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 #[inline(never)]
 pub fn blake2_256(input: &[u8], output: &mut [u8; BLAKE2_256_BYTES]) {
     let _timing_guard = DataIndependentTiming::enable();
@@ -68,6 +71,7 @@ pub fn blake2_256(input: &[u8], output: &mut [u8; BLAKE2_256_BYTES]) {
     state.finalize_in_timing(output);
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Writes the 32-byte `BLAKE2b` digest of public `input` without enabling DIT or wiping state.
 pub fn blake2_256_public(input: &[u8], output: &mut [u8; BLAKE2_256_BYTES]) {
     blake2b::hash_public(input, output);
@@ -76,12 +80,14 @@ pub fn blake2_256_public(input: &[u8], output: &mut [u8; BLAKE2_256_BYTES]) {
 /// Writes the 32-byte BLAKE3 digest of `input`.
 // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
 // of the timing mode.
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 #[inline(never)]
 pub fn blake3(input: &[u8], output: &mut [u8; blake3::DIGEST_BYTES]) {
     let _timing_guard = DataIndependentTiming::enable();
     blake3::hash_in_timing(input, output);
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Writes the 32-byte BLAKE3 digest of public `input` without enabling DIT or wiping state.
 pub fn blake3_public(input: &[u8], output: &mut [u8; blake3::DIGEST_BYTES]) {
     blake3::hash_public(input, output);
@@ -90,12 +96,14 @@ pub fn blake3_public(input: &[u8], output: &mut [u8; blake3::DIGEST_BYTES]) {
 /// Writes the Keccak-256 digest of `input`, Ethereum's hash.
 // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
 // of the timing mode.
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 #[inline(never)]
 pub fn keccak_256(input: &[u8], output: &mut [u8; keccak::DIGEST_256_BYTES]) {
     let _timing_guard = DataIndependentTiming::enable();
     Keccak256::hash_in_timing(input, output);
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Writes the Keccak-256 digest of public `input` without enabling DIT or wiping state.
 pub fn keccak_256_public(input: &[u8], output: &mut [u8; keccak::DIGEST_256_BYTES]) {
     keccak::keccak256_public(input, output);
@@ -104,12 +112,14 @@ pub fn keccak_256_public(input: &[u8], output: &mut [u8; keccak::DIGEST_256_BYTE
 /// Writes the FIPS 202 SHA3-256 digest of `input`.
 // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
 // of the timing mode.
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 #[inline(never)]
 pub fn sha3_256(input: &[u8], output: &mut [u8; keccak::DIGEST_256_BYTES]) {
     let _timing_guard = DataIndependentTiming::enable();
     Sha3_256::hash_in_timing(input, output);
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Writes the FIPS 202 SHA3-256 digest of public `input` without enabling DIT or wiping state.
 pub fn sha3_256_public(input: &[u8], output: &mut [u8; keccak::DIGEST_256_BYTES]) {
     keccak::sha3_256_public(input, output);
@@ -118,6 +128,7 @@ pub fn sha3_256_public(input: &[u8], output: &mut [u8; keccak::DIGEST_256_BYTES]
 /// Writes the FIPS 180-4 SHA-256 digest of `input`.
 // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
 // of the timing mode.
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 #[inline(never)]
 pub fn sha2_256(input: &[u8], output: &mut [u8; sha2::SHA256_DIGEST_BYTES]) {
     let _timing_guard = DataIndependentTiming::enable();
@@ -126,21 +137,25 @@ pub fn sha2_256(input: &[u8], output: &mut [u8; sha2::SHA256_DIGEST_BYTES]) {
     state.finalize_in_timing(output);
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Writes the FIPS 180-4 SHA-256 digest of public `input` without enabling DIT or wiping state.
 pub fn sha2_256_public(input: &[u8], output: &mut [u8; sha2::SHA256_DIGEST_BYTES]) {
     sha2::sha256_public(input, output);
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Writes Substrate's `twox_64` of `input`: xxHash64 under seed 0, least significant byte first.
 pub const fn twox_64(input: &[u8], output: &mut [u8; TWOX_64_BYTES]) {
     twox(input, output);
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Writes Substrate's `twox_128` of `input`: xxHash64 under seeds 0 and 1, concatenated.
 pub const fn twox_128(input: &[u8], output: &mut [u8; TWOX_128_BYTES]) {
     twox(input, output);
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Writes Substrate's `twox_256` of `input`: xxHash64 under seeds 0 to 3, concatenated.
 pub const fn twox_256(input: &[u8], output: &mut [u8; TWOX_256_BYTES]) {
     twox(input, output);

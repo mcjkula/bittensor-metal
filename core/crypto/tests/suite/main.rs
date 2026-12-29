@@ -1,9 +1,10 @@
 //! The hashes, Curve25519, ed25519 and secp256k1 against the vector tables, inline KATs, and
 //! arithmetic on wide integers that shares no code with the crate.
 
-use timing as _;
-use zeroize as _;
+use bittensor_timing as _;
 
+#[cfg(test)]
+mod conformance;
 #[cfg(test)]
 mod curve25519_vectors;
 #[cfg(test)]

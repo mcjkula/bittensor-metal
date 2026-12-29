@@ -2,7 +2,7 @@
 //! value reaches, the sibling hashes that rebuild the root, the extrinsic metadata and the chain
 //! facts.
 
-use scale::compact;
+use bittensor_scale::compact;
 
 use crate::cast;
 use crate::decode::encoding::CallEncoding;
@@ -153,6 +153,7 @@ struct Sections {
     node_count: usize,
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// One included leaf and its ordinal among all leaves.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ProofLeaf<'bytes> {
@@ -192,6 +193,7 @@ struct SectionSinks<'leaf, 'index, 'node, 'tail> {
 }
 
 impl<'metadata, 'bytes> Generator<'metadata, 'bytes> {
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Checks a transaction's call and extension values against `metadata`, and measures their
     /// proof. With `additional`, the proof also covers a second call and its extension values.
     pub fn transaction(
@@ -210,6 +212,7 @@ impl<'metadata, 'bytes> Generator<'metadata, 'bytes> {
         Self::measured(metadata, input, additional, info)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Checks that `encoded` is one value of `root`, and measures the envelope of its proof.
     pub fn value(
         metadata: &'metadata Metadata<'bytes>,
@@ -234,6 +237,7 @@ impl<'metadata, 'bytes> Generator<'metadata, 'bytes> {
         self.prefix_len.checked_add(self.measurement.output_len).ok_or(GenerateError::Overflow)
     }
 
+    // laws: unverified -- indexes mutable slice subrange via core::slice::get_mut
     /// Writes the proof into `output` with `scratch` for the tree, and returns its length and
     /// the metadata digest.
     pub fn write(&self, scratch: &mut [u8], output: &mut [u8]) -> Result<Written, GenerateError> {

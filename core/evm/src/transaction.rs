@@ -3,12 +3,15 @@
 //! Their signing hashes, their signing with low-S RFC 6979 signatures, their signed encodings,
 //! and the recovery of the sender of a signed transaction.
 
-use crypto::hash::keccak;
-use crypto::secp256k1::PrivateKey;
-use crypto::secp256k1::ecdsa::{self, Signature};
-use crypto::secp256k1::scalar::{self, Scalar};
-use crypto::wipe::SecretBytes;
-use timing::DataIndependentTiming;
+use core::error::Error;
+use core::fmt;
+
+use bittensor_crypto::hash::keccak;
+use bittensor_crypto::secp256k1::PrivateKey;
+use bittensor_crypto::secp256k1::ecdsa::{self, Signature};
+use bittensor_crypto::secp256k1::scalar::{self, Scalar};
+use bittensor_crypto::wipe::SecretBytes;
+use bittensor_timing::DataIndependentTiming;
 use zeroize::Zeroizing;
 
 use crate::rlp::{self, MeasureError};
@@ -27,6 +30,28 @@ pub mod sender;
 /// Bytes of a 256-bit little-endian quantity.
 pub const QUANTITY_BYTES: usize = field::MAX_FIELD_BYTES;
 
+/// Converts a 64-bit integer into its 32-byte little-endian quantity form.
+#[must_use]
+pub const fn u256_from_u64(value: u64) -> [u8; QUANTITY_BYTES] {
+    let [b0, b1, b2, b3, b4, b5, b6, b7] = value.to_le_bytes();
+    [
+        b0, b1, b2, b3, b4, b5, b6, b7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0,
+    ]
+}
+
+/// Converts a 128-bit integer into its 32-byte little-endian quantity form.
+#[must_use]
+pub const fn u256_from_u128(value: u128) -> [u8; QUANTITY_BYTES] {
+    let [b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15] =
+        value.to_le_bytes();
+    [
+        b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0,
+    ]
+}
+
+// laws: unverified -- iterates arbitrary big-endian byte slice via core::slice
 /// Converts a big-endian quantity of at most 32 bytes into its 32-byte little-endian form,
 /// returning `None` when the input exceeds [`QUANTITY_BYTES`].
 #[must_use]
@@ -67,7 +92,7 @@ const MAX_LEGACY_SIGNATURE_RS_BYTES: usize = 66;
 const MAX_TYPED_SIGNATURE_BYTES: usize = 67;
 
 /// A legacy transaction, signed under EIP-155.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Legacy<'input> {
     /// The chain id; zero is rejected.
     pub chain_id: u64,
@@ -86,7 +111,7 @@ pub struct Legacy<'input> {
 }
 
 /// An EIP-2930 transaction.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Eip2930<'input> {
     /// The chain id; zero is rejected.
     pub chain_id: u64,
@@ -107,7 +132,7 @@ pub struct Eip2930<'input> {
 }
 
 /// An EIP-1559 transaction.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Eip1559<'input> {
     /// The chain id; zero is rejected.
     pub chain_id: u64,
@@ -130,7 +155,7 @@ pub struct Eip1559<'input> {
 }
 
 /// An EIP-7702 transaction.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Eip7702<'input> {
     /// The chain id; zero is rejected.
     pub chain_id: u64,
@@ -155,7 +180,7 @@ pub struct Eip7702<'input> {
 }
 
 /// One transaction of any of the four types.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Transaction<'input> {
     /// A legacy transaction.
     Legacy(Legacy<'input>),
@@ -180,6 +205,41 @@ pub enum HashError {
     LengthOverflow,
 }
 
+impl From<AccessListError> for HashError {
+    fn from(source: AccessListError) -> Self {
+        Self::InvalidAccessList(source)
+    }
+}
+
+impl From<AuthorizationListError> for HashError {
+    fn from(source: AuthorizationListError) -> Self {
+        Self::InvalidAuthorizationList(source)
+    }
+}
+
+impl fmt::Display for HashError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidAccessList(_) => "transaction access list is invalid",
+            Self::InvalidAuthorizationList(_) => "transaction authorization list is invalid",
+            Self::InvalidChainId => "transaction chain id is zero",
+            Self::LengthOverflow => "unsigned transaction RLP encoding length exceeds usize",
+        })
+    }
+}
+
+impl Error for HashError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidAccessList(source) => Some(source),
+            Self::InvalidAuthorizationList(source) => Some(source),
+            Self::InvalidChainId | Self::LengthOverflow => None,
+        }
+    }
+}
+
 /// Reasons a transaction is not signed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SignError {
@@ -197,6 +257,45 @@ pub enum SignError {
         /// The length of the signed encoding, or for an empty output a bound on it.
         required: usize,
     },
+}
+
+impl From<HashError> for SignError {
+    fn from(source: HashError) -> Self {
+        Self::InvalidTransaction(source)
+    }
+}
+
+impl fmt::Display for SignError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::InvalidChainId => f.write_str("transaction chain id is zero"),
+            Self::InvalidPrivateKey => {
+                f.write_str("private key is zero or not below the group order")
+            }
+            Self::InvalidTransaction(_) => f.write_str("transaction cannot be hashed for signing"),
+            Self::LengthOverflow => {
+                f.write_str("signed transaction RLP encoding length exceeds usize")
+            }
+            Self::OutputTooSmall { required } => write!(
+                f,
+                "output buffer is smaller than the {required}-byte signed transaction encoding"
+            ),
+        }
+    }
+}
+
+impl Error for SignError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidTransaction(source) => Some(source),
+            Self::InvalidChainId
+            | Self::InvalidPrivateKey
+            | Self::LengthOverflow
+            | Self::OutputTooSmall { required: _ } => None,
+        }
+    }
 }
 
 /// Reasons a signature is not attached to a transaction.
@@ -217,6 +316,54 @@ pub enum SignedEncodeError {
         /// The length of the signed encoding.
         required: usize,
     },
+}
+
+impl From<scalar::DecodeError> for SignedEncodeError {
+    // laws: unverified -- wraps foreign bittensor_crypto scalar decode error
+    fn from(source: scalar::DecodeError) -> Self {
+        Self::InvalidScalar(source)
+    }
+}
+
+impl From<HashError> for SignedEncodeError {
+    fn from(source: HashError) -> Self {
+        Self::InvalidTransaction(source)
+    }
+}
+
+impl fmt::Display for SignedEncodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::InvalidChainId => f.write_str("transaction chain id is zero"),
+            Self::InvalidScalar(_) => f.write_str("transaction signature scalar is invalid"),
+            Self::InvalidSignature => {
+                f.write_str("transaction signature recovery id or low-S check failed")
+            }
+            Self::InvalidTransaction(_) => f.write_str("transaction cannot be hashed for signing"),
+            Self::LengthOverflow => {
+                f.write_str("signed transaction RLP encoding length exceeds usize")
+            }
+            Self::OutputTooSmall { required } => write!(
+                f,
+                "output buffer is smaller than the {required}-byte signed transaction encoding"
+            ),
+        }
+    }
+}
+
+impl Error for SignedEncodeError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidScalar(source) => Some(source),
+            Self::InvalidTransaction(source) => Some(source),
+            Self::InvalidChainId
+            | Self::InvalidSignature
+            | Self::LengthOverflow
+            | Self::OutputTooSmall { required: _ } => None,
+        }
+    }
 }
 
 /// The wire bytes of a signature: the EIP-155 v or the y parity, r and s, all big-endian.
@@ -287,20 +434,16 @@ impl Transaction<'_> {
         match self {
             Self::Legacy(legacy) => Ok(legacy_body(legacy)),
             Self::Eip2930(eip2930) => {
-                let access = item::access_list_or_empty(eip2930.access_list_rlp)
-                    .map_err(HashError::InvalidAccessList)?;
+                let access = item::access_list_or_empty(eip2930.access_list_rlp)?;
                 Ok(eip2930_body(eip2930, access))
             }
             Self::Eip1559(eip1559) => {
-                let access = item::access_list_or_empty(eip1559.access_list_rlp)
-                    .map_err(HashError::InvalidAccessList)?;
+                let access = item::access_list_or_empty(eip1559.access_list_rlp)?;
                 Ok(eip1559_body(eip1559, access))
             }
             Self::Eip7702(eip7702) => {
-                let access = item::access_list_or_empty(eip7702.access_list_rlp)
-                    .map_err(HashError::InvalidAccessList)?;
-                let authorizations = item::authorization_list(eip7702.authorization_list_rlp)
-                    .map_err(HashError::InvalidAuthorizationList)?;
+                let access = item::access_list_or_empty(eip7702.access_list_rlp)?;
+                let authorizations = item::authorization_list(eip7702.authorization_list_rlp)?;
                 Ok(eip7702_body(eip7702, access, authorizations))
             }
         }
@@ -311,7 +454,7 @@ impl Transaction<'_> {
     // while `sign_into_with` runs on Cortex-M33.
     #[inline(never)]
     fn signed_len_bound(&self) -> Result<usize, SignError> {
-        let body = self.body().map_err(SignError::InvalidTransaction)?;
+        let body = self.body()?;
         let common_len = body.common_len().map_err(|MeasureError::LengthOverflow| {
             SignError::InvalidTransaction(HashError::LengthOverflow)
         })?;
@@ -331,6 +474,7 @@ impl Transaction<'_> {
     }
 }
 
+// laws: unverified -- hashes transaction fields via bittensor_crypto Keccak256 and zeroize
 /// The signing hash of `transaction`.
 pub fn signing_hash(
     transaction: &Transaction<'_>,
@@ -345,6 +489,7 @@ pub fn signing_hash(
     Ok(*digest.expose_secret())
 }
 
+// laws: unverified -- signs transaction with bittensor_crypto key into mutable output slice
 /// Signs `transaction` with `private_key` and writes the signed encoding at the front of
 /// `output`; returns its length. An empty output reads nothing of the key and reports a bound.
 pub fn sign(
@@ -355,6 +500,7 @@ pub fn sign(
     sign_with(transaction, private_key, output.len(), |required| output.get_mut(..required))
 }
 
+// laws: unverified -- takes caller buffer closure and signs via bittensor_crypto
 /// Signs `transaction` with `private_key` into a buffer of `output_len` bytes acquired through
 /// `acquire` only after signing succeeds and the exact encoded length is known.
 ///
@@ -394,7 +540,7 @@ fn sign_into_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
     if transaction.chain_id() == 0 {
         return Err(SignError::InvalidChainId);
     }
-    let body = transaction.body().map_err(SignError::InvalidTransaction)?;
+    let body = transaction.body()?;
     let common_len = body
         .common_len()
         .map_err(|failure| SignError::InvalidTransaction(hash_overflow(failure)))?;
@@ -407,6 +553,7 @@ fn sign_into_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
         .map_err(sign_write_error)
 }
 
+// laws: unverified -- splits signature slice, validates scalars, and writes mutable output
 /// Attaches the recoverable signature `encoded_signature` (r, s, then a recovery id of 0 or 1)
 /// to `transaction` and writes the signed encoding at the front of `output`; returns its length.
 pub fn signed_encode(
@@ -418,7 +565,7 @@ pub fn signed_encode(
         return Err(SignedEncodeError::InvalidChainId);
     }
     let signature = recoverable_signature(encoded_signature)?;
-    let body = transaction.body().map_err(SignedEncodeError::InvalidTransaction)?;
+    let body = transaction.body()?;
     let common_len = body
         .common_len()
         .map_err(|failure| SignedEncodeError::InvalidTransaction(hash_overflow(failure)))?;
@@ -466,8 +613,8 @@ fn recoverable_signature(
     if recovery_id > MAX_RECOVERY_ID {
         return Err(SignedEncodeError::InvalidSignature);
     }
-    let r_scalar = Scalar::decode(r_bytes).map_err(SignedEncodeError::InvalidScalar)?;
-    let s_scalar = Scalar::decode(s_bytes).map_err(SignedEncodeError::InvalidScalar)?;
+    let r_scalar = Scalar::decode(r_bytes)?;
+    let s_scalar = Scalar::decode(s_bytes)?;
     if r_scalar.is_zero() || s_scalar.is_zero() || !s_scalar.is_low_s() {
         return Err(SignedEncodeError::InvalidSignature);
     }

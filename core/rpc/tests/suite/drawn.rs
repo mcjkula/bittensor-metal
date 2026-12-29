@@ -3,9 +3,9 @@
 use core::fmt::Write as _;
 use core::iter;
 
-use rpc::json::hex;
-use rpc::request;
-use rpc::response::{self, Response, results};
+use bittensor_rpc::json::hex;
+use bittensor_rpc::request;
+use bittensor_rpc::response::{self, Response, results};
 use testing::SplitMix64;
 
 const DRAWS: usize = 2_000;
@@ -28,10 +28,7 @@ fn hex_round_trips_drawn_bytes() {
         assert_eq!(decoded, bytes);
         let json = format!("\"0x{}\"", String::from_utf8(text).expect("ASCII"));
         let mut result = vec![0_u8; length];
-        assert_eq!(
-            results::decode_state_call_result(json.as_bytes(), Some(&mut result)),
-            Ok(length)
-        );
+        assert_eq!(results::decode_state_call_result(json.as_bytes(), &mut result), Ok(length));
         assert_eq!(result, bytes);
     }
 }

@@ -31,6 +31,7 @@ pub struct ExtrinsicHeader<'bytes> {
     pub signature_ty: TypeId,
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// Extrinsic metadata with its transaction extensions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ExtrinsicMetadata<'bytes> {
@@ -45,6 +46,7 @@ pub struct ExtrinsicMetadata<'bytes> {
 impl ExtrinsicMetadata<'_> {
     /// Returns the number of extensions a signed extrinsic of version 4 carries, or `None` when
     /// the metadata names none for it.
+    #[must_use]
     pub const fn extension_count(&self) -> Option<u32> {
         match self.extension_order {
             ExtensionOrder::Declaration => Some(self.extensions.len()),
@@ -87,6 +89,7 @@ pub struct CompactIndexes<'bytes> {
 
 impl<'bytes> CompactIndexes<'bytes> {
     /// Returns an iterator over the indexes.
+    #[must_use]
     pub const fn iter(self) -> CompactIndexIter<'bytes> {
         CompactIndexIter { remaining: self.count, bytes: self.bytes }
     }
@@ -104,6 +107,7 @@ pub struct CompactIndexIter<'bytes> {
 impl Iterator for CompactIndexIter<'_> {
     type Item = Result<u32, ViewError>;
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     fn next(&mut self) -> Option<Self::Item> {
         let after = self.remaining.checked_sub(1)?;
         let (index, rest) = match wire::compact_u32(self.bytes) {
@@ -132,6 +136,7 @@ impl<'bytes> Element<'bytes> for TransactionExtension<'bytes> {
     type Error = DecodeError;
     const MALFORMED: DecodeError = DecodeError::Malformed;
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     fn decode(input: &'bytes [u8], context: u32) -> Result<(Self, &'bytes [u8]), DecodeError> {
         let (identifier, rest) = wire::text(input).map_err(decode::malformed)?;
         let (ty, rest) = wire::type_id(rest, context).map_err(decode::malformed)?;
@@ -155,6 +160,7 @@ impl TransactionExtensionCursor {
         Self { active_offset: 0, active_remaining: count }
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the next extension of `metadata`.
     pub fn next<'metadata>(
         &mut self,
@@ -163,6 +169,7 @@ impl TransactionExtensionCursor {
         self.next_in_view(&metadata.view())
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the next extension of `metadata` without rebuilding an owned [`Metadata`].
     pub fn next_in_view<'metadata>(
         &mut self,
@@ -304,7 +311,7 @@ mod tests {
 
     use alloc::vec::Vec;
 
-    use scale::compact;
+    use bittensor_scale::compact;
 
     use super::*;
     use crate::decode::{ExtensionsError, census};

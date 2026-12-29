@@ -1,5 +1,8 @@
 //! The five bytes that open encoded metadata: the magic `meta` and the metadata version.
 
+use core::error::Error;
+use core::fmt;
+
 /// The magic that opens encoded metadata.
 const MAGIC: [u8; 4] = *b"meta";
 
@@ -13,7 +16,7 @@ const V16_BYTE: u8 = 16;
 pub(crate) const HEADER_BYTES: usize = 5;
 
 /// A metadata version this library decodes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Version {
     /// Metadata V15.
     V15 = 15,
@@ -35,6 +38,22 @@ pub enum HeaderError {
     },
 }
 
+impl fmt::Display for HeaderError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::InvalidMagic => f.write_str("metadata header magic is invalid"),
+            Self::UnexpectedEnd => f.write_str("metadata header is truncated"),
+            Self::UnsupportedVersion { version } => {
+                write!(f, "unsupported metadata version {version}")
+            }
+        }
+    }
+}
+
+impl Error for HeaderError {}
+
+// laws: unverified -- splits byte slice via core::slice::split_at_checked
 /// Reads the version of encoded metadata, and returns it with the bytes after it.
 pub const fn decode(bytes: &[u8]) -> Result<(Version, &[u8]), HeaderError> {
     let Some((&[m0, m1, m2, m3, version], rest)) = bytes.split_first_chunk::<HEADER_BYTES>() else {

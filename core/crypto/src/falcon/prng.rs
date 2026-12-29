@@ -2,7 +2,7 @@
 
 use core::fmt;
 
-use zeroize::Zeroize;
+use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use crate::hash::keccak::{KeccakReader, RATE_256, Shake256};
 use crate::wipe;
@@ -79,6 +79,7 @@ impl ShakePrng {
 }
 
 impl Zeroize for ShakePrng {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         self.reader.zeroize();
         wipe::bytes(&mut self.block);
@@ -87,12 +88,16 @@ impl Zeroize for ShakePrng {
 }
 
 impl Drop for ShakePrng {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl ZeroizeOnDrop for ShakePrng {}
+
 impl fmt::Debug for ShakePrng {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("ShakePrng(<redacted>)")
     }

@@ -1,11 +1,14 @@
 //! The EVM key association of Subtensor: an EIP-191 message over a hotkey and a block number,
 //! its recoverable signature with v of 27 to 30, and the address that signed it.
 
-use crypto::hash::keccak::{self, Keccak256};
-use crypto::secp256k1::PrivateKey;
-use crypto::secp256k1::ecdsa::{self, RecoverError, SignError};
-use crypto::secp256k1::scalar::{self, DecodeError, Scalar};
-use timing::DataIndependentTiming;
+use core::error::Error;
+use core::fmt;
+
+use bittensor_crypto::hash::keccak::{self, Keccak256};
+use bittensor_crypto::secp256k1::PrivateKey;
+use bittensor_crypto::secp256k1::ecdsa::{self, RecoverError, SignError};
+use bittensor_crypto::secp256k1::scalar::{self, DecodeError, Scalar};
+use bittensor_timing::DataIndependentTiming;
 use zeroize::Zeroizing;
 
 use crate::{h160, signature};
@@ -33,6 +36,41 @@ pub enum RecoverAddressError {
     InvalidSignature(RecoverError),
 }
 
+impl From<DecodeError> for RecoverAddressError {
+    // laws: unverified -- wraps foreign bittensor_crypto scalar decode error
+    fn from(source: DecodeError) -> Self {
+        Self::InvalidScalar(source)
+    }
+}
+
+impl From<RecoverError> for RecoverAddressError {
+    // laws: unverified -- wraps foreign bittensor_crypto recovery error
+    fn from(source: RecoverError) -> Self {
+        Self::InvalidSignature(source)
+    }
+}
+
+impl fmt::Display for RecoverAddressError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidScalar(_) => "association signature scalar is invalid",
+            Self::InvalidSignature(_) => "association signature recovers no address",
+        })
+    }
+}
+
+impl Error for RecoverAddressError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidScalar(source) => Some(source),
+            Self::InvalidSignature(source) => Some(source),
+        }
+    }
+}
+
+// laws: unverified -- hashes EIP-191 association message via bittensor_crypto Keccak256
 /// The Keccak-256 of the EIP-191 message that associates `hotkey` at `block_number`.
 // reason: kept out of line so that the sponge is not in the frame of a signer while it signs:
 // on Cortex-M33 the association sign peaked at 3,832 bytes of stack with it inline.
@@ -53,6 +91,7 @@ pub fn message_hash(
     digest
 }
 
+// laws: unverified -- runs secp256k1 signing under bittensor_timing data-independent barrier
 /// Signs the association of `hotkey` at `block_number` with `private_key` into `signature`: r,
 /// s, then v of 27 to 30. Nothing is written on failure.
 ///
@@ -86,6 +125,7 @@ pub fn sign(
     Ok(())
 }
 
+// laws: unverified -- recovers secp256k1 public key via bittensor_crypto and zeroize
 /// The address whose association of `hotkey` at `block_number` is `signature`; v may be the
 /// recovery id or the recovery id plus 27.
 pub fn recover(
@@ -94,20 +134,17 @@ pub fn recover(
     signature: &[u8; ecdsa::SIGNATURE_BYTES],
 ) -> Result<[u8; h160::ADDRESS_BYTES], RecoverAddressError> {
     let (r_bytes, s_bytes, v_byte) = signature::split(signature);
-    let r_scalar = Scalar::decode(r_bytes).map_err(RecoverAddressError::InvalidScalar)?;
-    let s_scalar = Scalar::decode(s_bytes).map_err(RecoverAddressError::InvalidScalar)?;
+    let r_scalar = Scalar::decode(r_bytes)?;
+    let s_scalar = Scalar::decode(s_bytes)?;
     let recovery_id = v_byte.checked_sub(V_OFFSET).unwrap_or(v_byte);
     let hash = message_hash(hotkey, block_number);
-    let public_key = Zeroizing::new(
-        ecdsa::recover(&hash, &r_scalar, &s_scalar, recovery_id)
-            .map_err(RecoverAddressError::InvalidSignature)?,
-    );
+    let public_key = Zeroizing::new(ecdsa::recover(&hash, &r_scalar, &s_scalar, recovery_id)?);
     Ok(h160::from_affine(&public_key))
 }
 
 #[cfg(test)]
 mod tests {
-    use crypto::hash;
+    use bittensor_crypto::hash;
 
     use super::*;
     use crate::tests;

@@ -21,12 +21,14 @@ struct WideInverter;
 struct NarrowInverter;
 
 impl Inverter for WideInverter {
+    // laws: unverified -- runs 64-bit Bernstein-Yang divsteps62 multi-limb inversion loop
     fn invert_fp(value: &[u64; field::FP_LIMBS]) -> [u64; field::FP_LIMBS] {
         wide::invert_fp(value)
     }
 }
 
 impl Inverter for NarrowInverter {
+    // laws: unverified -- runs 32-bit Bernstein-Yang divsteps30 multi-limb inversion loop
     fn invert_fp(value: &[u64; field::FP_LIMBS]) -> [u64; field::FP_LIMBS] {
         narrow::invert_fp(value)
     }

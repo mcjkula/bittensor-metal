@@ -4,9 +4,9 @@
 //! `n` leaves is a complete binary tree of `2n - 1` nodes in an array, the leaves last; the parent
 //! of node `i` is node `(i - 1) / 2`.
 
-use crypto::hash;
-use scale::compact;
-use scale::output::EncodeError;
+use bittensor_crypto::hash;
+use bittensor_scale::compact;
+use bittensor_scale::output::EncodeError;
 
 use crate::cast;
 use crate::decode::open::Metadata;
@@ -69,6 +69,7 @@ pub struct BuiltTree<'scratch> {
     pub roots: DigestInput,
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// One leaf of the tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MerkleLeaf<'bytes> {
@@ -84,6 +85,7 @@ pub struct MerkleLeaf<'bytes> {
     pub variant_index: Option<u8>,
 }
 
+// laws: unverified -- derived Debug formats borrowed slices through a trait object
 /// How a pending enum visits its variants in ascending index order.
 #[derive(Debug, Clone)]
 enum PendingOrder<'bytes> {
@@ -109,6 +111,7 @@ enum PendingOrder<'bytes> {
     },
 }
 
+// laws: unverified -- derived Debug formats borrowed slices through a trait object
 /// The enum whose variants a cursor is visiting.
 #[derive(Debug, Clone)]
 struct PendingEnum<'bytes> {
@@ -154,6 +157,7 @@ impl<'bytes> PendingEnum<'bytes> {
     }
 }
 
+// laws: unverified -- derived Debug formats borrowed slices through a trait object
 /// Cursor over the leaves of a metadata, in tree order: by type, then by variant index.
 #[derive(Debug, Clone)]
 pub struct LeafCursor<'metadata, 'bytes> {
@@ -173,6 +177,7 @@ impl<'metadata, 'bytes> LeafCursor<'metadata, 'bytes> {
         Self { metadata, type_index: 0, dense_id: 0, pending: None }
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Returns the next leaf.
     pub fn next_leaf(&mut self) -> Result<Option<MerkleLeaf<'bytes>>, GenerateError> {
         Ok(self.next_step(None)?.map(|(_, leaf)| leaf))
@@ -344,6 +349,7 @@ pub fn tree_children(index: u32) -> Option<[u32; PAIR]> {
     Some([doubled.checked_add(1)?, doubled.checked_add(BRANCHING)?])
 }
 
+// laws: unverified -- flattens fixed-size hash array via slice::as_flattened
 /// Returns the parent node of `left` and `right`.
 pub fn blake3_pair(
     left: &[u8; wire::NODE_BYTES],
@@ -355,6 +361,7 @@ pub fn blake3_pair(
     output
 }
 
+// laws: unverified -- indexes mutable slice subrange via core::slice::get_mut
 /// Returns the metadata digest of the chain facts `info` and the roots.
 ///
 /// # Errors
@@ -436,6 +443,7 @@ fn digest_from_info_streaming(
     Ok(output)
 }
 
+// laws: unverified -- splits byte slice via core::slice::split_at_checked
 /// Returns the chain facts of `metadata` with the token's `decimals` and `token_symbol`.
 pub const fn digest_info<'bytes>(
     metadata: &Metadata<'bytes>,
@@ -451,6 +459,7 @@ pub const fn digest_info<'bytes>(
     }
 }
 
+// laws: unverified -- validates UTF-8 via core::str::from_utf8 without MIR body
 /// Returns the RFC-0078 digest of `metadata` with the token's `decimals` and `token_symbol`.
 pub fn metadata_hash(
     metadata: &Metadata<'_>,
@@ -470,6 +479,7 @@ pub fn metadata_hash(
     Ok(digest)
 }
 
+// laws: unverified -- indexes slice subrange via core::slice::get
 /// Measures the tree of `metadata`.
 pub fn measure_tree(metadata: &Metadata<'_>) -> Result<TreeMeasurement, GenerateError> {
     let mut leaf_count: usize = 0;
@@ -492,6 +502,7 @@ pub fn measure_tree(metadata: &Metadata<'_>) -> Result<TreeMeasurement, Generate
     Ok(TreeMeasurement { leaf_count, temporary, scratch })
 }
 
+// laws: unverified -- indexes mutable slice subrange via core::slice::get_mut
 /// Writes the tree of `metadata` into `scratch` and returns it with its roots.
 pub fn write_tree<'scratch>(
     metadata: &Metadata<'_>,

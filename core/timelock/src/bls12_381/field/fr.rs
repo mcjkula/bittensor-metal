@@ -2,7 +2,7 @@
 
 use core::cmp::Ordering;
 
-use timing::{Choice, DataIndependentTiming};
+use bittensor_timing::{Choice, DataIndependentTiming};
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::bls12_381::field::montgomery::{self, Limbs};
@@ -17,6 +17,7 @@ impl Fr {
     /// The additive identity.
     pub const ZERO: Self = Self { limbs: [0; field::FR_LIMBS] };
 
+    // laws: unverified -- compares and multiplies multi-limb Fr via slice iterators
     /// Returns the element of the integer whose little-endian limbs are `limbs`.
     pub fn try_from_limbs(limbs: &[u64; field::FR_LIMBS]) -> Result<Self, FromLimbsError> {
         if montgomery::compare(limbs, montgomery::FR_MODULUS.limbs()) != Ordering::Less {
@@ -27,6 +28,7 @@ impl Fr {
         })
     }
 
+    // laws: unverified -- decodes little-endian Fr bytes via slice array conversion
     /// Returns the element whose canonical little-endian encoding is `bytes`.
     pub fn decode(bytes: &[u8]) -> Result<Self, DecodeError> {
         let encoded: &[u8; field::FR_BYTES] = bytes.as_array().ok_or(DecodeError::InvalidLength)?;
@@ -40,6 +42,7 @@ impl Fr {
             .map_err(|FromLimbsError::NonCanonical| DecodeError::NonCanonical)
     }
 
+    // laws: unverified -- reduces wide bytes using foreign zeroize and timing crates
     /// Returns the element of the big-endian integer `bytes`, reduced modulo r.
     pub fn reduce_be(bytes: &[u8]) -> Result<Self, ReduceError> {
         let mut scratch = Zeroizing::new(FrReductionScratch::ZERO);
@@ -48,6 +51,7 @@ impl Fr {
         Ok(output)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Writes the element of the secret big-endian integer `bytes`, reduced modulo r, into
     /// `output`. Nothing is written on failure.
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
@@ -66,6 +70,7 @@ impl Fr {
         Ok(())
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Writes the canonical encoding of the secret 32-byte big-endian integer `bytes`, reduced
     /// modulo r, into `output`.
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
@@ -98,7 +103,7 @@ impl Fr {
         for (slot, chunk) in limbs.words_mut().iter_mut().zip(chunks.iter().rev()) {
             let mut word: u64 = 0;
             for &byte in chunk {
-                word = (word << u8::BITS) | u64::from(timing::opaque(byte));
+                word = (word << u8::BITS) | u64::from(bittensor_timing::opaque(byte));
             }
             *slot = word;
         }
@@ -109,15 +114,19 @@ impl Fr {
         *output = field::le_bytes(limbs.words());
     }
 
+    // laws: unverified -- selects limbs using foreign bittensor_timing Choice
     /// Returns `selected` when `choice` is 1 and `other` when it is 0, with no branch.
+    #[must_use]
     pub fn select(choice: Choice, selected: &Self, other: &Self) -> Self {
-        Self { limbs: timing::select(selected.limbs, other.limbs, choice) }
+        Self { limbs: bittensor_timing::select(selected.limbs, other.limbs, choice) }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the canonical little-endian encoding of the element.
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
     #[inline(never)]
+    #[must_use]
     pub fn encode(&self) -> [u8; field::FR_BYTES] {
         let _timing_guard = DataIndependentTiming::enable();
         let canonical = Zeroizing::new(Limbs::new(montgomery::mul(
@@ -128,56 +137,69 @@ impl Fr {
         field::le_bytes(canonical.words())
     }
 
+    // laws: unverified -- compares multi-limb Montgomery arrays via slice iterators
     /// Returns whether two elements are equal, after reading every limb of both.
+    #[must_use]
     pub fn eql(&self, other: &Self) -> bool {
         montgomery::equal_flag(&self.limbs, &other.limbs) == 1
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns whether the element is zero.
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
     #[inline(never)]
+    #[must_use]
     pub fn is_zero(&self) -> bool {
         let _timing_guard = DataIndependentTiming::enable();
         montgomery::zero_flag(&self.limbs) != 0
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self + other`.
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
     #[inline(never)]
+    #[must_use]
     pub fn add(&self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         Self { limbs: montgomery::add(&self.limbs, &other.limbs, &montgomery::FR_MODULUS) }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self - other`.
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
     #[inline(never)]
+    #[must_use]
     pub fn sub(&self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         Self { limbs: montgomery::sub(&self.limbs, &other.limbs, &montgomery::FR_MODULUS) }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `-self`.
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
     #[inline(never)]
+    #[must_use]
     pub fn neg(&self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         Self { limbs: montgomery::sub(&[0; field::FR_LIMBS], &self.limbs, &montgomery::FR_MODULUS) }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self * other`.
     // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
     #[inline(never)]
+    #[must_use]
     pub fn mul(&self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         self.mul_in_timing(other)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the inverse of a public element.
     pub fn inverse(&self) -> Result<Self, InverseError> {
         if self.is_zero() {
@@ -222,6 +244,7 @@ impl Fr {
 }
 
 impl Zeroize for Fr {
+    // laws: unverified -- wipes Fr limbs through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::words(&mut self.limbs);
     }

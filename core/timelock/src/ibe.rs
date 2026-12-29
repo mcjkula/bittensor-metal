@@ -3,12 +3,13 @@
 //! The `FullIdent` identity-based encryption of Boneh and Franklin over BLS12-381 carries a
 //! 32-byte AES-256 key, and AES-256-GCM carries the message.
 
+use core::error::Error;
 use core::fmt;
 
-use crypto::hash::sha2::{self, Sha256};
-use crypto::wipe::SecretBytes;
-use timing::DataIndependentTiming;
-use zeroize::{Zeroize, Zeroizing};
+use bittensor_crypto::hash::sha2::{self, Sha256};
+use bittensor_crypto::wipe::SecretBytes;
+use bittensor_timing::DataIndependentTiming;
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::bls12_381::field::{self, Fr, FrReductionScratch, InverseError};
 use crate::bls12_381::fp2::Fp2;
@@ -44,7 +45,7 @@ const SUFFIX_BYTES: usize =
 const BODY_FIXED_BYTES: usize =
     LENGTH_PREFIX + aes_gcm::TAG_BYTES + LENGTH_PREFIX + aes_gcm::NONCE_BYTES;
 
-/// Words of stack below [`encrypt`]'s frame that [`timing::wipe_stack`] clears once the header
+/// Words of stack below [`encrypt`]'s frame that [`bittensor_timing::wipe_stack`] clears once the header
 /// and the ciphertext are written or refused: on the Cortex-M33 they cover the deepest words the
 /// pairing and GHASH leave, 2,472 bytes below the frame.
 ///
@@ -52,7 +53,7 @@ const BODY_FIXED_BYTES: usize =
 /// r5 in the frame of this instance, which would copy two of the caller's registers to the stack.
 const ENCRYPT_STACK_WORDS: usize = 700;
 
-/// Words of stack below [`decrypt`]'s frame that [`timing::wipe_stack`] clears once recovery and
+/// Words of stack below [`decrypt`]'s frame that [`bittensor_timing::wipe_stack`] clears once recovery and
 /// decryption finish or fail, covering `open_verified`'s full pairing, scalar multiplication, and
 /// GHASH call tree on Cortex-M33.
 const DECRYPT_STACK_WORDS: usize = 800;
@@ -75,6 +76,7 @@ pub struct Entropy<'secret> {
 }
 
 /// The scratch of [`encrypt`].
+#[clippy::has_significant_drop]
 pub struct Scratch {
     /// The scratch of the current phase.
     phase: PhaseScratch,
@@ -85,6 +87,7 @@ pub struct Scratch {
 }
 
 /// The scratch of [`decrypt`].
+#[clippy::has_significant_drop]
 pub struct DecryptScratch {
     /// The scratch of the current phase.
     phase: PhaseScratch,
@@ -98,6 +101,18 @@ pub enum CiphertextLenError {
     /// The message is longer than AES-GCM seals.
     MessageTooLong,
 }
+
+impl fmt::Display for CiphertextLenError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::LengthOverflow => "timelock ciphertext length overflows usize",
+            Self::MessageTooLong => "timelock plaintext exceeds AES-GCM message length limit",
+        })
+    }
+}
+
+impl Error for CiphertextLenError {}
 
 /// Why a message is not encrypted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -125,6 +140,58 @@ pub enum EncryptError {
     PublicKey(group::DecodeError),
 }
 
+impl From<InverseError> for EncryptError {
+    fn from(source: InverseError) -> Self {
+        Self::Pairing(source)
+    }
+}
+
+impl From<group::DecodeError> for EncryptError {
+    fn from(source: group::DecodeError) -> Self {
+        Self::PublicKey(source)
+    }
+}
+
+impl fmt::Display for EncryptError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::InfinityPublicKey => f.write_str("timelock public key is the point at infinity"),
+            Self::InvalidAesKey => f.write_str("timelock AES key is all zero"),
+            Self::InvalidRound => f.write_str("drand quicknet round zero does not exist"),
+            Self::InvalidScalar => {
+                f.write_str("timelock encryption scalar reduces to zero modulo r")
+            }
+            Self::LengthOverflow => f.write_str("timelock ciphertext length overflows usize"),
+            Self::MessageTooLong => {
+                f.write_str("timelock plaintext exceeds AES-GCM message length limit")
+            }
+            Self::OutputTooSmall { required } => {
+                write!(f, "timelock ciphertext output buffer requires {required} bytes")
+            }
+            Self::Pairing(_) => f.write_str("timelock pairing inversion failed"),
+            Self::PublicKey(_) => f.write_str("timelock public key encoding is invalid"),
+        }
+    }
+}
+
+impl Error for EncryptError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Pairing(source) => Some(source),
+            Self::PublicKey(source) => Some(source),
+            Self::InfinityPublicKey
+            | Self::InvalidAesKey
+            | Self::InvalidRound
+            | Self::InvalidScalar
+            | Self::LengthOverflow
+            | Self::MessageTooLong
+            | Self::OutputTooSmall { required: _ } => None,
+        }
+    }
+}
+
 /// Why a ciphertext does not decode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CiphertextError {
@@ -148,6 +215,46 @@ pub enum CiphertextError {
     UnsupportedCipherSuite,
 }
 
+impl From<group::DecodeError> for CiphertextError {
+    fn from(source: group::DecodeError) -> Self {
+        Self::Point(source)
+    }
+}
+
+impl fmt::Display for CiphertextError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidNonceLength => "timelock ciphertext nonce length is not 12 bytes",
+            Self::InvalidVLength => "timelock ciphertext V field length is not 32 bytes",
+            Self::InvalidWLength => "timelock ciphertext W field length is not 32 bytes",
+            Self::LengthOverflow => "timelock ciphertext length prefix overflows usize",
+            Self::MessageTooLong => "timelock ciphertext body exceeds AES-GCM message length limit",
+            Self::Point(_) => "timelock ciphertext U point encoding is invalid",
+            Self::TagMissing => "timelock ciphertext body is shorter than an authentication tag",
+            Self::UnexpectedEnd => "timelock ciphertext ended before a field completed",
+            Self::UnsupportedCipherSuite => "timelock ciphertext cipher suite is not AES-GCM",
+        })
+    }
+}
+
+impl Error for CiphertextError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Point(source) => Some(source),
+            Self::InvalidNonceLength
+            | Self::InvalidVLength
+            | Self::InvalidWLength
+            | Self::LengthOverflow
+            | Self::MessageTooLong
+            | Self::TagMissing
+            | Self::UnexpectedEnd
+            | Self::UnsupportedCipherSuite => None,
+        }
+    }
+}
+
 /// Why a ciphertext is not decrypted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DecryptError {
@@ -168,6 +275,57 @@ pub enum DecryptError {
     TagMismatch,
 }
 
+impl From<CiphertextError> for DecryptError {
+    fn from(source: CiphertextError) -> Self {
+        Self::Ciphertext(source)
+    }
+}
+
+impl From<InverseError> for DecryptError {
+    fn from(source: InverseError) -> Self {
+        Self::Pairing(source)
+    }
+}
+
+impl From<quicknet::VerifyError> for DecryptError {
+    fn from(source: quicknet::VerifyError) -> Self {
+        Self::Pulse(source)
+    }
+}
+
+impl fmt::Display for DecryptError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::Ciphertext(_) => f.write_str("timelock ciphertext is malformed"),
+            Self::FullIdentMismatch => f.write_str("timelock FullIdent U point check failed"),
+            Self::OutputTooSmall { required } => {
+                write!(f, "timelock plaintext output buffer requires {required} bytes")
+            }
+            Self::Pairing(_) => f.write_str("timelock pairing inversion failed"),
+            Self::Pulse(_) => f.write_str("drand quicknet pulse verification failed"),
+            Self::TagMismatch => {
+                f.write_str("timelock AES-GCM authentication tag does not match ciphertext")
+            }
+        }
+    }
+}
+
+impl Error for DecryptError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Ciphertext(source) => Some(source),
+            Self::Pairing(source) => Some(source),
+            Self::Pulse(source) => Some(source),
+            Self::FullIdentMismatch | Self::OutputTooSmall { required: _ } | Self::TagMismatch => {
+                None
+            }
+        }
+    }
+}
+
+// laws: unverified -- derived Debug formats inner foreign SecretBytes field
 /// The secrets of a header while it is built.
 #[derive(Debug)]
 struct HeaderScratch {
@@ -198,7 +356,7 @@ struct CiphertextView<'input> {
 }
 
 /// The pulse that unlocks a ciphertext.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Pulse<'input> {
     /// The drand public key.
     pub public_key: &'input [u8; g2::COMPRESSED_BYTES],
@@ -211,6 +369,7 @@ pub struct Pulse<'input> {
 }
 
 impl fmt::Debug for Entropy<'_> {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Entropy(<redacted>)")
     }
@@ -226,6 +385,7 @@ impl Scratch {
 }
 
 impl Zeroize for Scratch {
+    // laws: unverified -- wipes timelock scratch state through foreign zeroize crate
     fn zeroize(&mut self) {
         self.phase.zeroize();
         self.projective.zeroize();
@@ -233,35 +393,51 @@ impl Zeroize for Scratch {
     }
 }
 
+impl Drop for Scratch {
+    // laws: unverified -- wipes timelock scratch state on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for Scratch {}
+
 impl fmt::Debug for Scratch {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Scratch(<redacted>)")
     }
 }
 
 impl DecryptMemory for Scratch {
+    // laws: unverified -- switches phase scratch holding foreign SecretBytes and zeroize
     fn scalar(&mut self) -> &mut ScalarScratch<Fp2> {
         self.phase.scalar()
     }
 
+    // laws: unverified -- switches phase scratch holding foreign SecretBytes and zeroize
     fn pairing(&mut self) -> &mut pairing::SecretScratch {
         self.phase.pairing()
     }
 
+    // laws: unverified -- switches phase scratch holding foreign SecretBytes and zeroize
     fn aes_gcm(&mut self) -> &mut aes_gcm::Scratch {
         self.phase.aes_gcm()
     }
 }
 
 impl EncryptMemory for Scratch {
+    // laws: unverified -- switches phase scratch holding foreign SecretBytes and zeroize
     fn reduction(&mut self) -> &mut FrReductionScratch {
         self.phase.reduction()
     }
 
+    // laws: unverified -- switches phase scratch holding foreign SecretBytes and zeroize
     fn scalar_and_projective(&mut self) -> (&mut ScalarScratch<Fp2>, &mut g2::Projective) {
         (self.phase.scalar(), &mut self.projective)
     }
 
+    // laws: unverified -- borrows encoded header holding foreign SecretBytes carrier
     fn encoded(&mut self) -> &mut EncodedHeader {
         &mut self.encoded
     }
@@ -273,26 +449,40 @@ impl DecryptScratch {
 }
 
 impl Zeroize for DecryptScratch {
+    // laws: unverified -- wipes decryption phase scratch through foreign zeroize crate
     fn zeroize(&mut self) {
         self.phase.zeroize();
     }
 }
 
+impl Drop for DecryptScratch {
+    // laws: unverified -- wipes decryption phase scratch on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for DecryptScratch {}
+
 impl fmt::Debug for DecryptScratch {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("DecryptScratch(<redacted>)")
     }
 }
 
 impl DecryptMemory for DecryptScratch {
+    // laws: unverified -- switches phase scratch via zeroize and slice flattening
     fn scalar(&mut self) -> &mut ScalarScratch<Fp2> {
         self.phase.scalar()
     }
 
+    // laws: unverified -- switches phase scratch via zeroize and slice flattening
     fn pairing(&mut self) -> &mut pairing::SecretScratch {
         self.phase.pairing()
     }
 
+    // laws: unverified -- switches phase scratch via zeroize and slice flattening
     fn aes_gcm(&mut self) -> &mut aes_gcm::Scratch {
         self.phase.aes_gcm()
     }
@@ -308,6 +498,7 @@ impl HeaderScratch {
 }
 
 impl Zeroize for HeaderScratch {
+    // laws: unverified -- wipes header secrets through foreign zeroize crate
     fn zeroize(&mut self) {
         self.scalar.zeroize();
         self.sigma.zeroize();
@@ -326,6 +517,7 @@ pub const fn ciphertext_len(plaintext_len: usize) -> Result<usize, CiphertextLen
     }
 }
 
+// laws: unverified -- generic EncryptMemory parameter and FullIdent cryptographic pipeline
 /// Encrypts `plaintext` to `round` under the drand public key into the start of `output`, and
 /// returns the length of the ciphertext. The scratch is wiped whether or not it succeeds.
 pub fn encrypt<M: EncryptMemory>(
@@ -347,6 +539,7 @@ pub fn encrypt<M: EncryptMemory>(
     )
 }
 
+// laws: unverified -- generic EncryptMemory and callback parameters under timing barrier
 /// Encrypts `plaintext` to `round` into a lazily acquired output buffer.
 ///
 /// Calls `output` only after all validation, capacity checks against `output_len`, and header
@@ -384,7 +577,7 @@ fn encrypt_in_timing<'output, M: EncryptMemory, F: FnOnce(usize) -> Option<&'out
         CiphertextLenError::LengthOverflow => EncryptError::LengthOverflow,
         CiphertextLenError::MessageTooLong => EncryptError::MessageTooLong,
     })?;
-    if timing::eql(entropy.aes_key, &[0; MASK_BYTES]) {
+    if bittensor_timing::eql(entropy.aes_key, &[0; MASK_BYTES]) {
         return Err(EncryptError::InvalidAesKey);
     }
     let required = EncryptError::OutputTooSmall { required: len };
@@ -415,7 +608,7 @@ fn encrypt_in_timing<'output, M: EncryptMemory, F: FnOnce(usize) -> Option<&'out
     // The field products of the pairing and the GHASH multiplications leave words of the
     // pairing and of H in the dead frames of the calls, on a late refusal as on success. The
     // refusals above compute nothing secret, and are not wiped.
-    timing::wipe_stack::<ENCRYPT_STACK_WORDS>();
+    bittensor_timing::wipe_stack::<ENCRYPT_STACK_WORDS>();
     sealed
 }
 
@@ -430,11 +623,10 @@ fn finish_header<M: EncryptMemory>(
 ) -> Result<(), EncryptError> {
     let mut state = Zeroizing::new(HeaderScratch::ZERO);
     derive_header_scalar(entropy, scratch, &mut state)?;
-    multiply_header_points(public_key, scratch, &mut state).map_err(EncryptError::Pairing)?;
+    multiply_header_points(public_key, scratch, &mut state)?;
     let message_on_curve = hash_to_g1::hash(identity_digest, quicknet::DST);
     let pairing_scratch = scratch.pairing();
-    pairing::pair_secret(message_on_curve.point(), &state.public_key_times_r, pairing_scratch)
-        .map_err(EncryptError::Pairing)?;
+    pairing::pair_secret(message_on_curve.point(), &state.public_key_times_r, pairing_scratch)?;
     let mut v_mask = Zeroizing::new(SecretBytes::<MASK_BYTES>::ZERO);
     h2(pairing_scratch, v_mask.expose_secret_mut());
     let mut w_mask = Zeroizing::new(SecretBytes::<MASK_BYTES>::ZERO);
@@ -469,7 +661,7 @@ fn derive_header_scalar<M: EncryptMemory>(
         scratch.reduction(),
         reduced_scalar_le.expose_secret_mut(),
     );
-    if timing::eql(reduced_scalar_le.expose_secret(), &[0; field::FR_BYTES]) {
+    if bittensor_timing::eql(reduced_scalar_le.expose_secret(), &[0; field::FR_BYTES]) {
         return Err(EncryptError::InvalidScalar);
     }
     sha256(reduced_scalar_le.expose_secret(), output.sigma.expose_secret_mut());
@@ -551,6 +743,7 @@ fn write_suffix(
     }
 }
 
+// laws: unverified -- generic DecryptMemory parameter and FullIdent decryption pipeline
 /// Decrypts a ciphertext with the pulse of `round` into the start of `output`, and returns the
 /// length of the message.
 ///
@@ -569,6 +762,7 @@ pub fn decrypt<M: DecryptMemory>(
     decrypt_with(&pulse, ciphertext_bytes, output.len(), |len| output.get_mut(..len), scratch)
 }
 
+// laws: unverified -- generic DecryptMemory and callback parameters under timing barrier
 /// Decrypts a ciphertext with `pulse` into a lazily acquired output buffer.
 ///
 /// Calls `output` only after capacity, pulse verification, `FullIdent` verification, and AES-GCM
@@ -597,7 +791,7 @@ fn decrypt_in_timing<'output, M: DecryptMemory, F: FnOnce(usize) -> Option<&'out
     output: F,
     scratch: &mut M,
 ) -> Result<usize, DecryptError> {
-    let ciphertext = decode_ciphertext(ciphertext_bytes).map_err(DecryptError::Ciphertext)?;
+    let ciphertext = decode_ciphertext(ciphertext_bytes)?;
     let required = ciphertext.ciphertext.len();
     if output_len < required {
         return Err(DecryptError::OutputTooSmall { required });
@@ -607,7 +801,7 @@ fn decrypt_in_timing<'output, M: DecryptMemory, F: FnOnce(usize) -> Option<&'out
     // The field products of the pairing, the scalar multiplication and GHASH leave words of the
     // recovered secrets in the dead frames of the calls, on a late refusal as on success. The
     // refusals above compute nothing secret, and are not wiped.
-    timing::wipe_stack::<DECRYPT_STACK_WORDS>();
+    bittensor_timing::wipe_stack::<DECRYPT_STACK_WORDS>();
     opened
 }
 
@@ -640,8 +834,7 @@ fn open_verified<'output, M: DecryptMemory, F: FnOnce(usize) -> Option<&'output 
     scratch: &mut M,
 ) -> Result<usize, DecryptError> {
     let pairing_scratch = scratch.pairing();
-    pairing::pair_secret(signature.point(), ciphertext.u.point(), pairing_scratch)
-        .map_err(DecryptError::Pairing)?;
+    pairing::pair_secret(signature.point(), ciphertext.u.point(), pairing_scratch)?;
     let mut v_mask = Zeroizing::new(SecretBytes::<MASK_BYTES>::ZERO);
     h2(pairing_scratch, v_mask.expose_secret_mut());
     let mut sigma = Zeroizing::new(SecretBytes::<MASK_BYTES>::ZERO);
@@ -695,8 +888,7 @@ fn check_u<M: DecryptMemory>(
         &mut projective,
     );
     let mut u_check = Zeroizing::new(g2::Point { x: Fp2::ZERO, y: Fp2::ZERO, infinity: true });
-    g2::Projective::to_affine_secret(&projective, scalar_scratch, &mut u_check)
-        .map_err(DecryptError::Pairing)?;
+    g2::Projective::to_affine_secret(&projective, scalar_scratch, &mut u_check)?;
     let MatchedU = validate_g2_equal(g2_equal_secret(&u_check, u.point()))?;
     Ok(())
 }
@@ -734,7 +926,7 @@ fn decode_ciphertext(input: &[u8]) -> Result<CiphertextView<'_>, CiphertextError
     let (u_bytes, mut rest) = input
         .split_first_chunk::<{ g2::COMPRESSED_BYTES }>()
         .ok_or(CiphertextError::UnexpectedEnd)?;
-    let u = g2::decode_compressed(u_bytes).map_err(CiphertextError::Point)?;
+    let u = g2::decode_compressed(u_bytes)?;
     let v_bytes = decode_vec(&mut rest)?;
     let v = <&[u8; MASK_BYTES]>::try_from(v_bytes)
         .map_err(|_length| CiphertextError::InvalidVLength)?;
@@ -776,7 +968,7 @@ fn decode_vec<'input>(input: &mut &'input [u8]) -> Result<&'input [u8], Cipherte
 fn xor32(a: &[u8; MASK_BYTES], b: &[u8; MASK_BYTES], output: &mut [u8; MASK_BYTES]) {
     // reason: the three arrays hold `MASK_BYTES` bytes by their types.
     for ((byte, left), right) in output.iter_mut().zip(a).zip(b) {
-        *byte = timing::opaque(*left) ^ timing::opaque(*right);
+        *byte = bittensor_timing::opaque(*left) ^ bittensor_timing::opaque(*right);
     }
 }
 
@@ -794,11 +986,12 @@ fn g2_equal_secret(a: &g2::Point, b: &g2::Point) -> u64 {
         // reason: every coordinate holds `FP_LIMBS` limbs by its type.
         for (left_limb, right_limb) in left.montgomery_limbs().iter().zip(right.montgomery_limbs())
         {
-            difference |= timing::opaque_u64(*left_limb) ^ timing::opaque_u64(*right_limb);
+            difference |= bittensor_timing::opaque_u64(*left_limb)
+                ^ bittensor_timing::opaque_u64(*right_limb);
         }
     }
     difference |= u64::from(u8::from(a.infinity) ^ u8::from(b.infinity));
-    let observed = timing::opaque_u64(difference);
+    let observed = bittensor_timing::opaque_u64(difference);
     // reason: bit 63 of `x | -x` is 1 iff `x != 0`, without a branch.
     ((observed | observed.wrapping_neg()) >> 63_u32) ^ 1
 }
@@ -810,7 +1003,7 @@ struct MatchedU;
 // reason: acts as a barrier so the flag is read as an unknown operand.
 #[inline(never)]
 fn validate_g2_equal(equal: u64) -> Result<MatchedU, DecryptError> {
-    if timing::opaque_u64(equal) != 1 {
+    if bittensor_timing::opaque_u64(equal) != 1 {
         return Err(DecryptError::FullIdentMismatch);
     }
     Ok(MatchedU)

@@ -4,11 +4,14 @@
 //! Spec: `subtensor-hashed` (`VERSION = 1`, `Descriptor = 34 B`, `SignerAddress = 106 B`,
 //! `Proof = 136 B`, `HKDF-SHA256` per-generation derivation).
 
-use crypto::hash::blake2b::Blake2b;
-use crypto::hash::hkdf::HkdfSha256;
-use crypto::{ed25519, sr25519, ss58, wipe};
-use runtime::extrinsic;
-use runtime::extrinsic::message::{FeedError, Payload};
+use core::error::Error;
+use core::fmt;
+
+use bittensor_crypto::hash::blake2b::Blake2b;
+use bittensor_crypto::hash::hkdf::HkdfSha256;
+use bittensor_crypto::{ed25519, sr25519, ss58, wipe};
+use bittensor_runtime::extrinsic;
+use bittensor_runtime::message::{FeedError, Payload};
 
 use crate::authorization::{DerivedSeed, MasterSeed, pq_descriptor};
 
@@ -73,7 +76,7 @@ const _: () = assert!(
 );
 
 /// Underlying classical signature scheme carried by Hashed v1 authorization.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(u8)]
 pub enum HashedScheme {
     /// Schnorr signatures over ristretto255 (`sr25519`, wire tag `1`).
@@ -118,8 +121,22 @@ pub enum DescriptorError {
     ZeroCommitment,
 }
 
+impl fmt::Display for DescriptorError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidLength => "Hashed v1 descriptor length is not 34 bytes",
+            Self::UnsupportedScheme => "Hashed v1 descriptor scheme tag is unsupported",
+            Self::UnsupportedVersion => "Hashed v1 descriptor version is not 1",
+            Self::ZeroCommitment => "Hashed v1 descriptor initial commitment is all zeros",
+        })
+    }
+}
+
+impl Error for DescriptorError {}
+
 /// A validated 34-byte Hashed v1 account descriptor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Descriptor {
     /// Underlying classical signature scheme.
     scheme: HashedScheme,
@@ -139,6 +156,7 @@ impl Descriptor {
         Ok(Self { scheme, initial_commitment: *initial_commitment })
     }
 
+    // laws: unverified -- splits fixed wire header and commitment via split_first_chunk
     /// Parses and validates a 34-byte encoded Hashed v1 descriptor.
     pub fn decode(bytes: &[u8]) -> Result<Self, DescriptorError> {
         let Some((&[version, scheme_tag], rest)) = bytes.split_first_chunk::<2>() else {
@@ -181,6 +199,7 @@ impl Descriptor {
         &self.initial_commitment
     }
 
+    // laws: unverified -- writes fixed wire bytes via split_first_chunk_mut and loop copy
     /// Encodes this descriptor into its canonical 34-byte wire representation.
     #[must_use]
     pub fn encode(&self) -> [u8; DESCRIPTOR_BYTES] {
@@ -192,6 +211,7 @@ impl Descriptor {
         encoded
     }
 
+    // laws: unverified -- hashes encoded descriptor via foreign bittensor_crypto BLAKE2b
     /// Derives the permanent 32-byte account identifier bound to this descriptor.
     #[must_use]
     pub fn account_id(&self) -> [u8; ss58::ACCOUNT_ID_BYTES] {
@@ -216,8 +236,21 @@ pub enum ParseError {
     UnsupportedVersion,
 }
 
+impl fmt::Display for ParseError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidLength => "Hashed v1 signer address or proof length is invalid",
+            Self::UnsupportedScheme => "Hashed v1 scheme tag is unsupported",
+            Self::UnsupportedVersion => "Hashed v1 version byte is not 1",
+        })
+    }
+}
+
+impl Error for ParseError {}
+
 /// Zero-copy borrowed view over an encoded 106-byte Hashed v1 `SignerAddress`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SignerAddressRef<'bytes> {
     /// Raw 106-byte wire encoding.
     bytes: &'bytes [u8; SIGNER_ADDRESS_BYTES],
@@ -226,6 +259,7 @@ pub struct SignerAddressRef<'bytes> {
 }
 
 impl<'bytes> SignerAddressRef<'bytes> {
+    // laws: unverified -- splits fixed 106-byte wire array via split_first_chunk
     /// Parses a 106-byte `MultiAddress::Raw` payload as a Hashed v1 `SignerAddress`.
     pub fn parse(bytes: &'bytes [u8]) -> Result<Self, ParseError> {
         let Some((array, trailing)) = bytes.split_first_chunk::<SIGNER_ADDRESS_BYTES>() else {
@@ -255,6 +289,7 @@ impl<'bytes> SignerAddressRef<'bytes> {
         self.bytes
     }
 
+    // laws: unverified -- borrows fixed leading account chunk via split_first_chunk
     /// Borrows the 32-byte permanent account identifier.
     #[must_use]
     pub fn account(self) -> &'bytes [u8; ss58::ACCOUNT_ID_BYTES] {
@@ -271,6 +306,7 @@ impl<'bytes> SignerAddressRef<'bytes> {
         self.scheme
     }
 
+    // laws: unverified -- reads little-endian generation field via split_at_checked
     /// Returns the little-endian signing generation.
     #[must_use]
     pub fn generation(self) -> u64 {
@@ -283,6 +319,7 @@ impl<'bytes> SignerAddressRef<'bytes> {
         u64::from_le_bytes(*raw)
     }
 
+    // laws: unverified -- borrows fixed public-key chunk via split_at_checked
     /// Borrows the disclosed 32-byte public key for the active generation.
     #[must_use]
     pub fn public_key(self) -> &'bytes [u8; PUBLIC_KEY_BYTES] {
@@ -295,6 +332,7 @@ impl<'bytes> SignerAddressRef<'bytes> {
         public_key
     }
 
+    // laws: unverified -- borrows fixed next-commitment chunk via split_at_checked
     /// Borrows the 32-byte commitment for the successor generation.
     #[must_use]
     pub fn next_commitment(self) -> &'bytes [u8; COMMITMENT_BYTES] {
@@ -309,7 +347,7 @@ impl<'bytes> SignerAddressRef<'bytes> {
 }
 
 /// Owned fields of a Hashed v1 `SignerAddress` (`106` bytes on the wire).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SignerAddress {
     /// Permanent 32-byte account identifier.
     pub account: [u8; ss58::ACCOUNT_ID_BYTES],
@@ -324,6 +362,7 @@ pub struct SignerAddress {
 }
 
 impl SignerAddress {
+    // laws: unverified -- delegates parsing through SignerAddressRef slice chunk splits
     /// Parses a 106-byte wire `SignerAddress` into owned fields.
     pub fn decode(bytes: &[u8]) -> Result<Self, ParseError> {
         let view = SignerAddressRef::parse(bytes)?;
@@ -336,6 +375,7 @@ impl SignerAddress {
         })
     }
 
+    // laws: unverified -- encodes fixed wire fields via split_first_chunk_mut
     /// Encodes this `SignerAddress` into its canonical 106-byte wire representation.
     #[must_use]
     pub fn encode(&self) -> [u8; SIGNER_ADDRESS_BYTES] {
@@ -353,13 +393,14 @@ impl SignerAddress {
 }
 
 /// Zero-copy borrowed view over an encoded 136-byte Hashed v1 SDK `Proof`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ProofRef<'bytes> {
     /// Raw 136-byte wire encoding.
     bytes: &'bytes [u8; PROOF_BYTES],
 }
 
 impl<'bytes> ProofRef<'bytes> {
+    // laws: unverified -- splits fixed 136-byte wire array via split_first_chunk
     /// Parses a 136-byte encoded Hashed v1 SDK `Proof`.
     pub fn parse(bytes: &'bytes [u8]) -> Result<Self, ParseError> {
         let Some((array, trailing)) = bytes.split_first_chunk::<PROOF_BYTES>() else {
@@ -377,6 +418,7 @@ impl<'bytes> ProofRef<'bytes> {
         self.bytes
     }
 
+    // laws: unverified -- reads little-endian generation field via split_first_chunk
     /// Returns the little-endian signing generation.
     #[must_use]
     pub fn generation(self) -> u64 {
@@ -386,6 +428,7 @@ impl<'bytes> ProofRef<'bytes> {
         u64::from_le_bytes(*raw)
     }
 
+    // laws: unverified -- borrows fixed public-key chunk via split_at_checked
     /// Borrows the 32-byte public key at `generation`.
     #[must_use]
     pub fn public_key(self) -> &'bytes [u8; PUBLIC_KEY_BYTES] {
@@ -398,6 +441,7 @@ impl<'bytes> ProofRef<'bytes> {
         public_key
     }
 
+    // laws: unverified -- borrows fixed next-commitment chunk via split_at_checked
     /// Borrows the 32-byte commitment for `generation + 1`.
     #[must_use]
     pub fn next_commitment(self) -> &'bytes [u8; COMMITMENT_BYTES] {
@@ -410,6 +454,7 @@ impl<'bytes> ProofRef<'bytes> {
         next
     }
 
+    // laws: unverified -- borrows fixed signature chunk via split_at_checked
     /// Borrows the 64-byte classical signature.
     #[must_use]
     pub fn signature(self) -> &'bytes [u8; SIGNATURE_BYTES] {
@@ -424,7 +469,7 @@ impl<'bytes> ProofRef<'bytes> {
 }
 
 /// Independently trusted Hashed v1 authority state used for authorization verification.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Authority {
     /// Permanent Hashed v1 descriptor.
     pub descriptor: Descriptor,
@@ -435,7 +480,7 @@ pub struct Authority {
 }
 
 /// Caller-supplied authority fields for signing with a pre-derived generation key.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SigningAuthority<'bytes> {
     /// Permanent 32-byte account identifier.
     pub account: &'bytes [u8; ss58::ACCOUNT_ID_BYTES],
@@ -458,6 +503,20 @@ pub enum SignError {
     PayloadTooLarge,
 }
 
+impl fmt::Display for SignError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::GenerationExhausted => "Hashed v1 signing generation reached u64::MAX",
+            Self::InvalidNextCommitment => "Hashed v1 next commitment is zero or unchanged",
+            Self::InvalidSignature => "Hashed v1 classical signing operation failed",
+            Self::PayloadTooLarge => "Hashed v1 signing payload exceeds 16 MiB",
+        })
+    }
+}
+
+impl Error for SignError {}
+
 /// Reasons Hashed v1 authorization verification fails.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VerifyError {
@@ -479,6 +538,25 @@ pub enum VerifyError {
     SchemeMismatch,
 }
 
+impl fmt::Display for VerifyError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::AccountMismatch => "Hashed v1 signer address account disagrees with authority",
+            Self::CommitmentMismatch => "Hashed v1 public key commitment disagrees with authority",
+            Self::GenerationExhausted => "Hashed v1 authority generation reached u64::MAX",
+            Self::GenerationMismatch => "Hashed v1 proof generation disagrees with authority",
+            Self::InvalidNextCommitment => "Hashed v1 next commitment violates rotation policy",
+            Self::InvalidSignature => "Hashed v1 signature failed verification",
+            Self::PayloadTooLarge => "Hashed v1 signing payload exceeds 16 MiB",
+            Self::SchemeMismatch => "Hashed v1 signature scheme disagrees with verifier",
+        })
+    }
+}
+
+impl Error for VerifyError {}
+
+// laws: unverified -- hashes key commitment through foreign bittensor_crypto BLAKE2b
 /// Computes the 32-byte Hashed v1 key commitment:
 /// `blake2_256(b"bittensor/hashed/v1/key" || [1, scheme] || public_key)`.
 #[must_use]
@@ -494,6 +572,7 @@ pub fn key_commitment(
     commitment
 }
 
+// laws: unverified -- hashes descriptor account id through foreign bittensor_crypto BLAKE2b
 /// Computes the 32-byte permanent account identifier of `descriptor`:
 /// `blake2_256(b"bittensor/hashed/v1/account" || descriptor_34)`.
 #[must_use]
@@ -501,6 +580,7 @@ pub fn account_id(descriptor: &Descriptor) -> [u8; ss58::ACCOUNT_ID_BYTES] {
     descriptor.account_id()
 }
 
+// laws: unverified -- streams foreign bittensor_runtime Payload through foreign BLAKE2b
 /// Computes the 32-byte Hashed v1 transaction signing hash over the complete unshortened
 /// `payload` (at most `16 MiB`, never applying Substrate's 256-byte shortening rule).
 pub fn signing_hash(
@@ -519,6 +599,7 @@ pub fn signing_hash(
     Ok(digest)
 }
 
+// laws: unverified -- hashes payload bytes via foreign bittensor_runtime and BLAKE2b
 /// Computes the 32-byte Hashed v1 transaction signing hash for a contiguous encoded `payload`
 /// slice (at most `16 MiB`).
 pub fn signing_hash_bytes(
@@ -529,6 +610,7 @@ pub fn signing_hash_bytes(
     signing_hash(signer_address, &wrapped)
 }
 
+// laws: unverified -- derives per-generation seed via foreign bittensor_crypto HKDF-SHA-256
 /// Derives the 32-byte Hashed v1 per-generation seed via RFC 5869 `HKDF-SHA-256` into `output`.
 pub fn derive_seed(
     master: &MasterSeed,
@@ -551,6 +633,7 @@ pub fn derive_seed(
     };
 }
 
+// laws: unverified -- expands foreign bittensor_crypto sr25519 Keypair from derived seed
 /// Derives the Hashed v1 `sr25519` keypair for `generation` in place into `output`.
 pub fn derive_sr25519_keypair(master: &MasterSeed, generation: u64, output: &mut sr25519::Keypair) {
     let mut seed = DerivedSeed::ZERO;
@@ -558,6 +641,7 @@ pub fn derive_sr25519_keypair(master: &MasterSeed, generation: u64, output: &mut
     output.expand(seed.expose_secret());
 }
 
+// laws: unverified -- derives sr25519 keypair and hashes commitment via foreign crypto
 /// Computes the Hashed v1 `sr25519` key commitment for `generation`.
 #[must_use]
 pub fn derive_sr25519_commitment(master: &MasterSeed, generation: u64) -> [u8; COMMITMENT_BYTES] {
@@ -574,6 +658,7 @@ pub(crate) fn descriptor_of(
     Descriptor { scheme, initial_commitment: key_commitment(scheme, public_key) }
 }
 
+// laws: unverified -- derives generation-zero sr25519 commitment via foreign bittensor_crypto
 /// Derives the permanent Hashed v1 `sr25519` descriptor (generation 0 commitment).
 #[must_use]
 pub fn derive_sr25519_descriptor(master: &MasterSeed) -> Descriptor {
@@ -581,6 +666,7 @@ pub fn derive_sr25519_descriptor(master: &MasterSeed) -> Descriptor {
     Descriptor { scheme: HashedScheme::Sr25519, initial_commitment: initial }
 }
 
+// laws: unverified -- writes foreign bittensor_crypto Ed25519 Seed from derived seed
 /// Derives the Hashed v1 `Ed25519` seed for `generation` in place into `output`.
 pub fn derive_ed25519_seed(master: &MasterSeed, generation: u64, output: &mut ed25519::Seed) {
     let mut seed = DerivedSeed::ZERO;
@@ -588,6 +674,7 @@ pub fn derive_ed25519_seed(master: &MasterSeed, generation: u64, output: &mut ed
     output.fill(seed.expose_secret());
 }
 
+// laws: unverified -- derives Ed25519 seed and hashes commitment via foreign crypto
 /// Computes the Hashed v1 `Ed25519` key commitment for `generation`.
 #[must_use]
 pub fn derive_ed25519_commitment(master: &MasterSeed, generation: u64) -> [u8; COMMITMENT_BYTES] {
@@ -596,6 +683,7 @@ pub fn derive_ed25519_commitment(master: &MasterSeed, generation: u64) -> [u8; C
     key_commitment(HashedScheme::Ed25519, &seed.public_key().bytes)
 }
 
+// laws: unverified -- derives generation-zero Ed25519 commitment via foreign bittensor_crypto
 /// Derives the permanent Hashed v1 `Ed25519` descriptor (generation 0 commitment).
 #[must_use]
 pub fn derive_ed25519_descriptor(master: &MasterSeed) -> Descriptor {
@@ -603,6 +691,7 @@ pub fn derive_ed25519_descriptor(master: &MasterSeed) -> Descriptor {
     Descriptor { scheme: HashedScheme::Ed25519, initial_commitment: initial }
 }
 
+// laws: unverified -- packs 136-byte proof array via split_first_chunk_mut
 /// Encodes a 136-byte Hashed v1 SDK `Proof` from its fields.
 #[must_use]
 pub fn encode_proof(
@@ -624,6 +713,7 @@ pub fn encode_proof(
     encoded
 }
 
+// laws: unverified -- signs payload with foreign bittensor_crypto sr25519 Keypair
 /// Signs `payload` with a pre-derived Hashed v1 `sr25519` `keypair`, writing the 106-byte
 /// `SignerAddress` to `output_address` and the 64-byte signature to `output_signature`.
 pub fn sign_sr25519_with_keypair(
@@ -651,6 +741,7 @@ pub fn sign_sr25519_with_keypair(
     Ok(())
 }
 
+// laws: unverified -- derives sr25519 keypair and signs foreign Payload via foreign crypto
 /// Derives the `sr25519` keypair for `generation` and successor commitment from `master` and
 /// signs `payload`, writing `output_address` and `output_signature`.
 pub fn sign_sr25519_from_master(
@@ -686,6 +777,7 @@ pub fn sign_sr25519_from_master(
     )
 }
 
+// laws: unverified -- signs payload with foreign bittensor_crypto Ed25519 Seed
 /// Signs `payload` with a pre-derived Hashed v1 `Ed25519` `seed`, writing the 106-byte
 /// `SignerAddress` to `output_address` and the 64-byte signature to `output_signature`.
 pub fn sign_ed25519_with_seed(
@@ -706,6 +798,7 @@ pub fn sign_ed25519_with_seed(
     )
 }
 
+// laws: unverified -- derives Ed25519 seed and signs foreign Payload via foreign crypto
 /// Derives the `Ed25519` seed for `generation` and successor commitment from `master` and signs
 /// `payload`, writing `output_address` and `output_signature`.
 pub fn sign_ed25519_from_master(
@@ -744,6 +837,7 @@ pub fn sign_ed25519_from_master(
     )
 }
 
+// laws: unverified -- verifies sr25519 signature over foreign Payload via foreign crypto
 /// Verifies a Hashed v1 `sr25519` `SignerAddressRef` and 64-byte `signature` over `payload`
 /// against independently trusted `authority`, returning the verified successor commitment.
 pub fn verify_sr25519_signer_address(
@@ -756,6 +850,7 @@ pub fn verify_sr25519_signer_address(
     verify_sr25519_for_account(signer_address, signature, payload, authority, &account)
 }
 
+// laws: unverified -- verifies Ed25519 signature over foreign Payload via foreign crypto
 /// Verifies a Hashed v1 `Ed25519` `SignerAddressRef` and 64-byte `signature` over `payload`
 /// against independently trusted `authority`, returning the verified successor commitment.
 pub fn verify_ed25519_signer_address(
@@ -768,6 +863,7 @@ pub fn verify_ed25519_signer_address(
     verify_ed25519_for_account(signer_address, signature, payload, authority, &account)
 }
 
+// laws: unverified -- verifies sr25519 proof over foreign Payload via foreign crypto
 /// Verifies a 136-byte Hashed v1 `sr25519` SDK [`ProofRef`] over `payload` against `authority`,
 /// returning the verified successor commitment.
 pub fn verify_sr25519_proof(
@@ -791,6 +887,7 @@ pub fn verify_sr25519_proof(
     verify_sr25519_for_account(signer_address, proof.signature(), payload, authority, &account)
 }
 
+// laws: unverified -- verifies Ed25519 proof over foreign Payload via foreign crypto
 /// Verifies a 136-byte Hashed v1 `Ed25519` SDK [`ProofRef`] over `payload` against `authority`,
 /// returning the verified successor commitment.
 pub fn verify_ed25519_proof(

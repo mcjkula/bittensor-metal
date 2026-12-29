@@ -1,5 +1,5 @@
-use metadata::decode::DecodeError;
-use metadata::decode::census::{self, SizeError, WorkspaceCounts};
+use bittensor_metadata::decode::DecodeError;
+use bittensor_metadata::decode::census::{self, SizeError, WorkspaceCounts};
 
 /// The error of malformed bytes after a valid header.
 const MALFORMED: SizeError = SizeError::MalformedMetadata(DecodeError::Malformed);

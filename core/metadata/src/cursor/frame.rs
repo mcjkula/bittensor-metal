@@ -122,6 +122,7 @@ impl Frame {
     }
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// The children an aggregate opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Children<'bytes> {

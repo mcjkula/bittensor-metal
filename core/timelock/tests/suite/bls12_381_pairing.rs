@@ -2,11 +2,11 @@
 //! pairings of multiples of the generators and of the points at infinity, and the comparison of
 //! two pairings.
 
-use timelock::bls12_381::field::Fp;
-use timelock::bls12_381::fp2::Fp2;
-use timelock::bls12_381::fp12::{self, Fp12};
-use timelock::bls12_381::group::{g1, g2};
-use timelock::bls12_381::pairing::{self, SecretScratch};
+use bittensor_timelock::bls12_381::field::Fp;
+use bittensor_timelock::bls12_381::fp2::Fp2;
+use bittensor_timelock::bls12_381::fp12::{self, Fp12};
+use bittensor_timelock::bls12_381::group::{g1, g2};
+use bittensor_timelock::bls12_381::pairing::{self, SecretScratch};
 use vectors::foreign;
 use vectors::table::{Row, Table};
 

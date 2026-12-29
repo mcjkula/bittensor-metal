@@ -12,6 +12,7 @@ use crate::decode::{DecodeError, OpenError, table};
 use crate::registry::wire::ViewError;
 use crate::registry::{self, name, variant};
 
+// laws: unverified -- derived Debug formats borrowed slices through a trait object
 /// The workspace, split into its tables.
 #[derive(Debug)]
 pub(crate) struct Layout<'work> {
@@ -145,6 +146,7 @@ impl<'parts> Settled<'parts> {
     }
 }
 
+// laws: unverified -- derived Debug formats borrowed slices through a trait object
 /// The tables apart, returned by [`Layout::parts`].
 #[derive(Debug)]
 pub(crate) struct Parts<'parts> {
@@ -158,6 +160,7 @@ pub(crate) struct Parts<'parts> {
     pub zero_reachability: &'parts mut [u8],
 }
 
+// laws: unverified -- derived Debug formats borrowed slices through a trait object
 /// The part of the workspace no table has taken yet.
 #[derive(Debug)]
 struct Unallocated<'work>(&'work mut [u8]);

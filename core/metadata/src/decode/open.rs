@@ -1,6 +1,6 @@
 //! A decoded metadata: its bytes, the workspace tables over them and the runtime configuration.
 
-use crypto::hash;
+use bittensor_crypto::hash;
 
 use crate::cast;
 use crate::decode::api::{self, RuntimeApi, RuntimeApiMethod, RuntimeItems};
@@ -66,6 +66,7 @@ pub struct Metadata<'metadata> {
 }
 
 impl<'metadata> Metadata<'metadata> {
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Decodes `bytes` into `workspace`, which must hold the size [`census::workspace_len`]
     /// returns.
     pub fn init(bytes: &'metadata [u8], workspace: &'metadata mut [u8]) -> Result<Self, OpenError> {
@@ -73,6 +74,7 @@ impl<'metadata> Metadata<'metadata> {
         Self::open(bytes, workspace, &mut required)?.ok_or(OpenError::InsufficientWorkspace)
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Decodes `bytes` into `workspace`, or returns `None` when the workspace is too short.
     ///
     /// `required` receives the workspace size once the metadata is counted: when the workspace
@@ -136,6 +138,7 @@ impl<'metadata> Metadata<'metadata> {
         Ok(Some(Self { bytes, tables: aligned, opened }))
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Rebuilds the metadata `opened` records over the `bytes` it was opened from and the
     /// `tables` its workspace holds from their word-aligned start.
     pub fn reopen(
@@ -158,26 +161,31 @@ impl<'metadata> Metadata<'metadata> {
     }
 
     /// Returns a compact borrowed view of this metadata.
+    #[must_use]
     pub const fn view(&self) -> MetadataView<'metadata, '_> {
         MetadataView { bytes: self.bytes, tables: self.tables, opened: &self.opened }
     }
 
     /// Returns the metadata as integers, for [`Self::reopen`].
+    #[must_use]
     pub const fn opened(&self) -> Opened {
         self.opened
     }
 
     /// Returns the metadata bytes.
+    #[must_use]
     pub const fn bytes(&self) -> &'metadata [u8] {
         self.bytes
     }
 
     /// Returns the metadata version.
+    #[must_use]
     pub const fn version(&self) -> Version {
         self.view().version()
     }
 
     /// Returns the number of types in the registry.
+    #[must_use]
     pub fn type_count(&self) -> u32 {
         self.view().type_count()
     }
@@ -187,7 +195,9 @@ impl<'metadata> Metadata<'metadata> {
         id.index() < self.opened.counts.type_count
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Returns the runtime's name, from the `System` pallet's `Version` constant.
+    #[must_use]
     pub const fn spec_name(&self) -> &'metadata [u8] {
         match self.opened.spec_name.slice_of(self.bytes) {
             Ok(name) => name,
@@ -196,67 +206,80 @@ impl<'metadata> Metadata<'metadata> {
     }
 
     /// Returns the runtime's version.
+    #[must_use]
     pub const fn spec_version(&self) -> u32 {
         self.opened.spec_version
     }
 
     /// Returns the transaction format version.
+    #[must_use]
     pub const fn transaction_version(&self) -> u32 {
         self.opened.transaction_version
     }
 
     /// Returns the SS58 address prefix, from the `System` pallet's `SS58Prefix` constant.
+    #[must_use]
     pub const fn ss58_prefix(&self) -> u16 {
         self.opened.ss58_prefix
     }
 
     /// Returns the outer call type.
+    #[must_use]
     pub const fn call_ty(&self) -> TypeId {
         self.opened.call_ty
     }
 
     /// Returns the number of transaction extensions a signed v4 extrinsic encodes, or `None`
     /// when the metadata has no extensions for extrinsic version 4.
+    #[must_use]
     pub const fn extension_count(&self) -> Option<u32> {
         self.view().extension_count()
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the type `id`: its path and definition, with its variants as the wire sequence.
     pub fn resolve(&self, id: TypeId) -> Result<PortableType<'metadata>, QueryError> {
         self.view().resolve(id)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the definition of `id`, with its variants indexed.
     pub fn resolve_definition(&self, id: TypeId) -> Result<TypeDef<'metadata>, QueryError> {
         self.view().resolve_definition(id)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the path of `id`.
     pub fn path(&self, id: TypeId) -> Result<Path<'metadata>, QueryError> {
         self.view().path(id)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the composite field or tuple item record at `index`.
     pub fn cursor_child_at(&self, index: usize) -> Result<Field<'metadata>, ViewError> {
         self.view().cursor_child_at(index)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the fixed encoded size of `id`, or `None` when it depends on the value.
     pub fn fixed_encoded_len(&self, id: TypeId) -> Result<Option<usize>, FixedSizeError> {
         self.view().fixed_encoded_len(id)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the fixed encoded size of `id` as a 32-bit count, or `None` when it depends on
     /// the value.
     pub fn canonical_fixed_size(&self, id: TypeId) -> Result<Option<u32>, FixedSizeError> {
         self.view().canonical_fixed_size(id)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns whether `id` encodes in zero bytes within the budget `depth`.
     pub fn zero_sized_at_depth(&self, id: TypeId, depth: Depth) -> Result<bool, FixedSizeError> {
         self.view().zero_sized_at_depth(id, depth)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns whether the value of the zero-sized `source` holds a value of `target`, or `None`
     /// when `source` owns no zero-reachability row.
     pub fn zero_contains(
@@ -267,6 +290,7 @@ impl<'metadata> Metadata<'metadata> {
         self.view().zero_contains(source, target)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns whether the zero-sized `source` reaches the type `target`, or `None` when
     /// `source` owns no zero-reachability row or nests deeper than `depth`.
     pub fn static_contains(
@@ -278,22 +302,26 @@ impl<'metadata> Metadata<'metadata> {
         self.view().static_contains(source, target, depth)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns whether an extrinsic reaches the type at `index`.
     pub fn extrinsic_type_accessible(&self, index: usize) -> bool {
         self.view().extrinsic_type_accessible(index)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the rank of `id` among the types an extrinsic reaches, or `None` when it reaches
     /// no value of `id`.
     pub fn extrinsic_type_dense(&self, id: TypeId) -> Result<Option<u32>, QueryError> {
         self.view().extrinsic_type_dense(id)
     }
 
+    // laws: unverified -- hashes bytes via foreign bittensor_crypto BLAKE2b-256 function
     /// Returns the BLAKE2b-256 digest of the metadata bytes.
     pub fn content_hash(&self) -> [u8; hash::BLAKE2_256_BYTES] {
         self.view().content_hash()
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the storage entry `entry_name` of the pallet `pallet_name`, if both exist.
     pub fn storage_entry_by_name(
         &self,
@@ -303,11 +331,13 @@ impl<'metadata> Metadata<'metadata> {
         self.view().storage_entry_by_name(pallet_name, entry_name)
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Returns the extrinsic metadata.
     pub fn extrinsic(&self) -> Result<ExtrinsicMetadata<'metadata>, QueryError> {
         self.view().extrinsic()
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Returns the extrinsic metadata's versions and types, without its extensions.
     pub fn extrinsic_header(&self) -> Result<ExtrinsicHeader<'metadata>, QueryError> {
         self.view().extrinsic_header()
@@ -320,6 +350,7 @@ impl<'metadata> Metadata<'metadata> {
         self.view().transaction_extension_cursor()
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the call `call_name` of the pallet `pallet_name`, if both exist.
     pub fn call_by_name(
         &self,
@@ -329,6 +360,7 @@ impl<'metadata> Metadata<'metadata> {
         self.view().call_by_name(pallet_name, call_name)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the outer call type when the pallet `pallet_name` has the call `call_name`.
     pub fn call_type(
         &self,
@@ -338,6 +370,7 @@ impl<'metadata> Metadata<'metadata> {
         self.view().call_type(pallet_name, call_name)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns what encoding the call `call_name` of the pallet `pallet_name` needs.
     pub fn call_encoding(
         &self,
@@ -347,26 +380,31 @@ impl<'metadata> Metadata<'metadata> {
         self.view().call_encoding(pallet_name, call_name)
     }
 
+    // laws: unverified -- computes byte offset inside slice via slice::as_ptr
     /// Returns what encoding the call `found` needs.
     pub fn call_encoding_at(&self, found: &PalletCallRef<'_>) -> Result<CallEncoding, QueryError> {
         self.view().call_encoding_at(found)
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Reads the field at `offset` and returns its type, advancing `offset` past it.
     pub fn next_field_type(&self, offset: &mut usize) -> Result<TypeId, QueryError> {
         self.view().next_field_type(offset)
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Reads the parameter at `offset` and returns its type, advancing `offset` past it.
     pub fn next_parameter_type(&self, offset: &mut usize) -> Result<TypeId, QueryError> {
         self.view().next_parameter_type(offset)
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Reads the type id at `offset`, advancing `offset` past it.
     pub fn next_type_id(&self, offset: &mut usize) -> Result<TypeId, QueryError> {
         self.view().next_type_id(offset)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the value type of the storage entry `entry_name` of the pallet `pallet_name`.
     pub fn storage_value_type(
         &self,
@@ -376,6 +414,7 @@ impl<'metadata> Metadata<'metadata> {
         self.view().storage_value_type(pallet_name, entry_name)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns what encoding a key of the storage entry `entry_name` needs.
     pub fn storage_key_encoding(
         &self,
@@ -393,6 +432,7 @@ impl<'metadata> Metadata<'metadata> {
         self.view().zero_contains_bits(source)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the `index`-th transaction extension of a signed v4 extrinsic directly, or `None`
     /// when `index` is out of range.
     pub fn extension_at(
@@ -402,6 +442,7 @@ impl<'metadata> Metadata<'metadata> {
         self.view().extension_at(index)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns what encoding a key and decoding a value of the storage entry `entry_name` need.
     pub fn storage_entry_encoding(
         &self,
@@ -411,6 +452,7 @@ impl<'metadata> Metadata<'metadata> {
         self.view().storage_entry_encoding(pallet_name, entry_name)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the type of the constant `constant_name` of the pallet `pallet_name`.
     pub fn constant_type(
         &self,
@@ -420,6 +462,7 @@ impl<'metadata> Metadata<'metadata> {
         self.view().constant_type(pallet_name, constant_name)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the constant `constant_name` of the pallet `pallet_name`, if both exist.
     pub fn constant_by_names(
         &self,
@@ -429,6 +472,7 @@ impl<'metadata> Metadata<'metadata> {
         self.view().constant_by_names(pallet_name, constant_name)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the value and type of the constant `constant_name` of the pallet `pallet_name`.
     pub fn constant_value(
         &self,
@@ -438,16 +482,19 @@ impl<'metadata> Metadata<'metadata> {
         self.view().constant_value(pallet_name, constant_name)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the error type of the pallet `pallet_name`, if it has one.
     pub fn pallet_error_type(&self, pallet_name: &[u8]) -> Result<Option<TypeId>, QueryError> {
         self.view().pallet_error_type(pallet_name)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the event type of the pallet `pallet_name`, if it has one.
     pub fn pallet_event_type(&self, pallet_name: &[u8]) -> Result<Option<TypeId>, QueryError> {
         self.view().pallet_event_type(pallet_name)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the name of the variant at `variant_index` of the enum `type_id`.
     pub fn variant_name(
         &self,
@@ -457,6 +504,7 @@ impl<'metadata> Metadata<'metadata> {
         self.view().variant_name(type_id, variant_index)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the index of the variant `variant_name` of the enum `type_id`, if it has one.
     pub fn variant_index(
         &self,
@@ -466,6 +514,7 @@ impl<'metadata> Metadata<'metadata> {
         self.view().variant_index(type_id, variant_name)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the variant `variant_name` of the enum `type_id`, if it has one.
     pub fn variant_by_name(
         &self,
@@ -475,21 +524,25 @@ impl<'metadata> Metadata<'metadata> {
         self.view().variant_by_name(type_id, variant_name)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the name of the pallet at `pallet_index`, if there is one.
     pub fn pallet_name(&self, pallet_index: u8) -> Result<Option<&'metadata [u8]>, QueryError> {
         self.view().pallet_name(pallet_index)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the pallet at `position` of the declaration order, or `None` past the last.
     pub fn pallet_at(&self, position: usize) -> Result<Option<Pallet<'metadata>>, QueryError> {
         self.view().pallet_at(position)
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Returns the runtime APIs, the outer enum types and the custom values.
     pub fn runtime_items(&self) -> Result<RuntimeItems<'metadata>, QueryError> {
         self.view().runtime_items()
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Returns the method `method_name` of the runtime API `api_name`, if both exist.
     pub fn runtime_api_method_by_name(
         &self,
@@ -499,6 +552,7 @@ impl<'metadata> Metadata<'metadata> {
         self.view().runtime_api_method_by_name(api_name, method_name)
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Returns the result type of the method `method_name` of the runtime API `api_name`.
     pub fn api_result_type(
         &self,
@@ -508,6 +562,7 @@ impl<'metadata> Metadata<'metadata> {
         self.view().api_result_type(api_name, method_name)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the result type of the view function `function_name` of the pallet
     /// `pallet_name`.
     pub fn view_function_result_type(
@@ -518,6 +573,7 @@ impl<'metadata> Metadata<'metadata> {
         self.view().view_function_result_type(pallet_name, function_name)
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Returns where the parameters of the method `method_name` of the runtime API `api_name`
     /// are, if both exist.
     pub fn runtime_api_params(
@@ -528,6 +584,7 @@ impl<'metadata> Metadata<'metadata> {
         self.view().runtime_api_params(api_name, method_name)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns what encoding a query of the view function `function_name` of the pallet
     /// `pallet_name` needs, if both exist.
     pub fn view_function_encoding(
@@ -538,11 +595,13 @@ impl<'metadata> Metadata<'metadata> {
         self.view().view_function_encoding(pallet_name, function_name)
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Returns the bytes `reference` locates.
     pub fn byte_slice(&self, reference: ByteSliceRef) -> Result<&'metadata [u8], QueryError> {
         self.view().byte_slice(reference)
     }
 
+    // laws: unverified -- computes byte offset inside slice via slice::as_ptr
     /// Returns where `source` is in the metadata.
     pub fn byte_slice_ref(&self, source: &[u8]) -> Result<ByteSliceRef, QueryError> {
         self.view().byte_slice_ref(source)
@@ -550,6 +609,7 @@ impl<'metadata> Metadata<'metadata> {
 }
 
 impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Builds a compact borrowed view from already-aligned `tables` and `opened` without
     /// re-parsing the metadata header or slicing all ten tables up front.
     pub fn try_from_opened(
@@ -567,11 +627,13 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
     }
 
     /// Returns the metadata bytes.
+    #[must_use]
     pub const fn bytes(self) -> &'metadata [u8] {
         self.bytes
     }
 
     /// Returns the metadata version.
+    #[must_use]
     pub const fn version(self) -> Version {
         match self.opened.version {
             15 => Version::V15,
@@ -580,37 +642,45 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
     }
 
     /// Returns the number of types in the registry.
+    #[must_use]
     pub fn type_count(self) -> u32 {
         u32::try_from(self.opened.counts.type_count).unwrap_or(0)
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Returns the runtime's name.
+    #[must_use]
     pub fn spec_name(self) -> &'metadata [u8] {
         self.opened.spec_name.slice_of(self.bytes).unwrap_or(&[])
     }
 
     /// Returns the runtime's version.
+    #[must_use]
     pub const fn spec_version(self) -> u32 {
         self.opened.spec_version
     }
 
     /// Returns the transaction format version.
+    #[must_use]
     pub const fn transaction_version(self) -> u32 {
         self.opened.transaction_version
     }
 
     /// Returns the SS58 address prefix.
+    #[must_use]
     pub const fn ss58_prefix(self) -> u16 {
         self.opened.ss58_prefix
     }
 
     /// Returns the outer call type.
+    #[must_use]
     pub const fn call_ty(self) -> TypeId {
         self.opened.call_ty
     }
 
     /// Returns the number of transaction extensions a signed v4 extrinsic encodes, or `None`
     /// when the metadata has no extensions for extrinsic version 4.
+    #[must_use]
     pub const fn extension_count(self) -> Option<u32> {
         match self.opened.extensions_declared {
             0 => None,
@@ -618,6 +688,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         }
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the path of `id`, reading only the `type_offsets` table at offset 0.
     // reason: decodes the type id and path segments in 1 frame instead of stacking 2 frames on Cortex-M33.
     #[inline(never)]
@@ -645,16 +716,19 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         Ok(Path::from_parts(len, bytes, ()))
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the type `id`: its path and definition, with its variants as the wire sequence.
     pub fn resolve(self, id: TypeId) -> Result<PortableType<'metadata>, QueryError> {
         self.type_tables()?.resolve(id)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the definition of `id`, with its variants indexed.
     pub fn resolve_definition(self, id: TypeId) -> Result<TypeDef<'metadata>, QueryError> {
         self.type_tables()?.resolve_definition(id)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the composite field or tuple item record at `index`, slicing only the `children`
     /// table.
     pub fn cursor_child_at(self, index: usize) -> Result<Field<'metadata>, ViewError> {
@@ -684,12 +758,14 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         TypeSummary::decode(&wire).map_err(decode::unreadable)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the fixed encoded size of `id`, or `None` when it depends on the value.
     pub fn fixed_encoded_len(self, id: TypeId) -> Result<Option<usize>, FixedSizeError> {
         let summary = self.summary_of(id).map_err(size_looked_up)?;
         decode::resolve::fixed_encoded_len_of(&summary)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the fixed encoded size of `id` as a 32-bit count, or `None` when it depends on
     /// the value.
     pub fn canonical_fixed_size(self, id: TypeId) -> Result<Option<u32>, FixedSizeError> {
@@ -698,12 +774,14 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         Ok(Some(size))
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns whether `id` encodes in zero bytes within the budget `depth`.
     pub fn zero_sized_at_depth(self, id: TypeId, depth: Depth) -> Result<bool, FixedSizeError> {
         let summary = self.summary_of(id).map_err(size_looked_up)?;
         decode::resolve::zero_sized_of(&summary, depth)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns whether the value of the zero-sized `source` holds a value of `target`, or `None`
     /// when `source` owns no zero-reachability row.
     pub fn zero_contains(self, source: TypeId, target: TypeId) -> Result<Option<bool>, QueryError> {
@@ -711,6 +789,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         self.reachability()?.zero_contains(&types, source, target)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns whether the zero-sized `source` reaches the type `target`, or `None` when
     /// `source` owns no zero-reachability row or nests deeper than `depth`.
     pub fn static_contains(
@@ -723,12 +802,14 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         self.reachability()?.static_contains(&types, source, target, depth)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns whether an extrinsic reaches the type at `index`.
     pub fn extrinsic_type_accessible(self, index: usize) -> bool {
         let Ok(raw) = u32::try_from(index) else { return false };
         self.summary_of(TypeId::new(raw)).is_ok_and(|summary| summary.accessible != 0)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the rank of `id` among the types an extrinsic reaches, or `None` when it reaches
     /// no value of `id`.
     pub fn extrinsic_type_dense(self, id: TypeId) -> Result<Option<u32>, QueryError> {
@@ -736,6 +817,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         self.reachability()?.extrinsic_type_dense(&types, id)
     }
 
+    // laws: unverified -- hashes bytes via foreign bittensor_crypto BLAKE2b-256 function
     /// Returns the BLAKE2b-256 digest of the metadata bytes.
     pub fn content_hash(self) -> [u8; hash::BLAKE2_256_BYTES] {
         let mut output = [0; hash::BLAKE2_256_BYTES];
@@ -743,6 +825,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         output
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the storage entry `entry_name` of the pallet `pallet_name`, if both exist.
     pub fn storage_entry_by_name(
         self,
@@ -752,6 +835,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         self.directory()?.storage_entry_by_name(pallet_name, entry_name)
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Returns the extrinsic metadata.
     pub fn extrinsic(self) -> Result<ExtrinsicMetadata<'metadata>, QueryError> {
         let input = self.starting_at(self.opened.extrinsic_offset)?;
@@ -760,6 +844,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
             .0)
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Returns the extrinsic metadata's versions and types, without its extensions.
     // reason: out of line, the extrinsic header decoder is one body for its eight callers in the
     // runtime crate; Cortex-M33 module/runtime 145,015 -> 144,719 bytes.
@@ -781,6 +866,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         Ok(TransactionExtensionCursor::new(count))
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the call `call_name` of the pallet `pallet_name`, if both exist.
     pub fn call_by_name(
         self,
@@ -791,6 +877,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         self.directory()?.call_by_name(&types, pallet_name, call_name)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the outer call type when the pallet `pallet_name` has the call `call_name`.
     pub fn call_type(
         self,
@@ -802,6 +889,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         if found { Ok(Some(self.opened.call_ty)) } else { Ok(None) }
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns what encoding the call `call_name` of the pallet `pallet_name` needs.
     pub fn call_encoding(
         self,
@@ -812,11 +900,13 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         self.directory()?.call_encoding(&types, pallet_name, call_name)
     }
 
+    // laws: unverified -- computes byte offset inside slice via slice::as_ptr
     /// Returns what encoding the call `found` needs.
     pub fn call_encoding_at(self, found: &PalletCallRef<'_>) -> Result<CallEncoding, QueryError> {
         CallEncoding::locate(self.bytes, found)
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Reads the field at `offset` and returns its type, advancing `offset` past it.
     pub fn next_field_type(self, offset: &mut usize) -> Result<TypeId, QueryError> {
         let input = self.starting_at(*offset)?;
@@ -826,6 +916,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         Ok(found.ty)
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Reads the parameter at `offset` and returns its type, advancing `offset` past it.
     pub fn next_parameter_type(self, offset: &mut usize) -> Result<TypeId, QueryError> {
         let input = self.starting_at(*offset)?;
@@ -835,6 +926,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         Ok(param.ty)
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Reads the type id at `offset`, advancing `offset` past it.
     pub fn next_type_id(self, offset: &mut usize) -> Result<TypeId, QueryError> {
         let input = self.starting_at(*offset)?;
@@ -843,6 +935,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         Ok(ty)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the value type of the storage entry `entry_name` of the pallet `pallet_name`.
     pub fn storage_value_type(
         self,
@@ -854,6 +947,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         Ok(found.entry.ty.value_ty())
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns what encoding a key of the storage entry `entry_name` needs.
     pub fn storage_key_encoding(
         self,
@@ -873,6 +967,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         self.reachability()?.zero_contains_bits(&types, source)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the `index`-th transaction extension of a signed v4 extrinsic directly, or `None`
     /// when `index` is out of range.
     pub fn extension_at(
@@ -889,6 +984,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         Ok(Some(extension))
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns what encoding a key and decoding a value of the storage entry `entry_name` need.
     pub fn storage_entry_encoding(
         self,
@@ -901,6 +997,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         Ok(Some(StorageEntryEncoding::locate(self.bytes, &found)?))
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the type of the constant `constant_name` of the pallet `pallet_name`.
     pub fn constant_type(
         self,
@@ -911,6 +1008,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         Ok(found.map(|constant| constant.ty))
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the constant `constant_name` of the pallet `pallet_name`, if both exist.
     pub fn constant_by_names(
         self,
@@ -920,6 +1018,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         self.directory()?.constant_by_names(pallet_name, constant_name)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the value and type of the constant `constant_name` of the pallet `pallet_name`.
     pub fn constant_value(
         self,
@@ -931,16 +1030,19 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         Ok(PalletConstantMetadata { type_id: constant.ty, encoded: constant.value })
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the error type of the pallet `pallet_name`, if it has one.
     pub fn pallet_error_type(self, pallet_name: &[u8]) -> Result<Option<TypeId>, QueryError> {
         self.directory()?.pallet_enum_type_by_name(pallet_name, PalletEnum::Error)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the event type of the pallet `pallet_name`, if it has one.
     pub fn pallet_event_type(self, pallet_name: &[u8]) -> Result<Option<TypeId>, QueryError> {
         self.directory()?.pallet_enum_type_by_name(pallet_name, PalletEnum::Event)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the name of the variant at `variant_index` of the enum `type_id`.
     pub fn variant_name(
         self,
@@ -953,6 +1055,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         found.ok_or(VariantError::VariantNotFound)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the index of the variant `variant_name` of the enum `type_id`, if it has one.
     pub fn variant_index(
         self,
@@ -964,6 +1067,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         variants.index_by_name(variant_name).map_err(variant_unreadable)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the variant `variant_name` of the enum `type_id`, if it has one.
     pub fn variant_by_name(
         self,
@@ -975,6 +1079,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         variants.by_name(variant_name).map_err(variant_unreadable)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the name of the pallet at `pallet_index`, if there is one, reading only the pallet
     /// directory table.
     pub fn pallet_name(self, pallet_index: u8) -> Result<Option<&'metadata [u8]>, QueryError> {
@@ -996,11 +1101,13 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         Ok(None)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the pallet at `position` of the declaration order, or `None` past the last.
     pub fn pallet_at(self, position: usize) -> Result<Option<Pallet<'metadata>>, QueryError> {
         self.directory()?.pallet_at(position)
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Returns the runtime APIs, the outer enum types and the custom values.
     pub fn runtime_items(self) -> Result<RuntimeItems<'metadata>, QueryError> {
         let input = self.starting_at(self.opened.runtime_apis_offset)?;
@@ -1008,6 +1115,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         api::decode_runtime_items(input, scope).map_err(decode::undecodable)
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Returns the method `method_name` of the runtime API `api_name`, if both exist.
     pub fn runtime_api_method_by_name(
         self,
@@ -1021,6 +1129,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         runtime_api.method_by_name(method_name).map_err(decode::undecodable)
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Returns the result type of the method `method_name` of the runtime API `api_name`.
     pub fn api_result_type(self, api_name: &[u8], method_name: &[u8]) -> Result<TypeId, ItemError> {
         let input = self.starting_at(self.opened.runtime_apis_offset).map_err(decode::item)?;
@@ -1031,6 +1140,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         found.ok_or(ItemError::UnknownApiMethod)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the result type of the view function `function_name` of the pallet
     /// `pallet_name`.
     pub fn view_function_result_type(
@@ -1047,6 +1157,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         Ok(function.output_ty)
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Returns where the parameters of the method `method_name` of the runtime API `api_name`
     /// are, if both exist.
     pub fn runtime_api_params(
@@ -1060,6 +1171,7 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         Ok(Some(ParameterTypeSequenceRef::locate(self.bytes, &method.params)?))
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns what encoding a query of the view function `function_name` of the pallet
     /// `pallet_name` needs, if both exist.
     pub fn view_function_encoding(
@@ -1072,11 +1184,13 @@ impl<'metadata, 'opened> MetadataView<'metadata, 'opened> {
         Ok(Some(ViewFunctionEncoding::locate(self.bytes, &function)?))
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Returns the bytes `reference` locates.
     pub fn byte_slice(self, reference: ByteSliceRef) -> Result<&'metadata [u8], QueryError> {
         reference.slice_of(self.bytes)
     }
 
+    // laws: unverified -- computes byte offset inside slice via slice::as_ptr
     /// Returns where `source` is in the metadata.
     pub fn byte_slice_ref(self, source: &[u8]) -> Result<ByteSliceRef, QueryError> {
         ByteSliceRef::locate(self.bytes, source)

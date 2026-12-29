@@ -2,11 +2,11 @@
 //! transactions, failures that leave the output alone, malformed signed encodings, and the
 //! legacy EIP-155 chain domain at the edges of a `u64`.
 
-use crypto::secp256k1::PrivateKey;
-use evm::rlp::DecodeError;
-use evm::transaction::item::{AccessListError, AuthorizationListError};
-use evm::transaction::sender::{self, RecoverSenderError};
-use evm::transaction::{
+use bittensor_crypto::secp256k1::PrivateKey;
+use bittensor_evm::rlp::DecodeError;
+use bittensor_evm::transaction::item::{AccessListError, AuthorizationListError};
+use bittensor_evm::transaction::sender::{self, RecoverSenderError};
+use bittensor_evm::transaction::{
     self, Eip1559, Eip2930, Eip7702, HashError, Legacy, SignError, SignedEncodeError, Transaction,
 };
 

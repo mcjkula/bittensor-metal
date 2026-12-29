@@ -1,5 +1,5 @@
 [package]
-name = "shield"
+name = "bittensor-shield"
 version.workspace = true
 description = "MEV Shield encryption: ML-KEM-768 and XChaCha20-Poly1305 transactions."
 edition.workspace = true
@@ -8,12 +8,12 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-crypto.workspace = true
-metadata.workspace = true
-runtime.workspace = true
-scale.workspace = true
-subtensor.workspace = true
-timing.workspace = true
+bittensor-crypto.workspace = true
+bittensor-metadata.workspace = true
+bittensor-runtime.workspace = true
+bittensor-scale.workspace = true
+bittensor-subtensor.workspace = true
+bittensor-timing.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]

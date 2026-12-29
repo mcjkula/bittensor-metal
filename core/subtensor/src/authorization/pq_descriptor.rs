@@ -3,8 +3,11 @@
 //! Spec: `subtensor-hashed::mldsa::Descriptor` (`version = 2`, 66 bytes) and profile-specific
 //! account-identifier domains (`bittensor/ms/v2/account` and `bittensor/falcon/v1/account`).
 
-use crypto::hash::blake2b::Blake2b;
-use crypto::{curve25519, ss58};
+use core::error::Error;
+use core::fmt;
+
+use bittensor_crypto::hash::blake2b::Blake2b;
+use bittensor_crypto::{curve25519, ss58};
 
 /// Wire version of every post-quantum authorization descriptor, header, and proof.
 pub const VERSION: u8 = 2;
@@ -70,7 +73,7 @@ const _: () = assert!(
 );
 
 /// Post-quantum authorization profile carried in a version-2 descriptor or proof.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(u8)]
 pub enum PqProfile {
     /// Rotating ML-DSA-65 account (wire tag `4`, registered).
@@ -195,11 +198,28 @@ pub enum PqDescriptorError {
     ZeroCommitment,
 }
 
+impl fmt::Display for PqDescriptorError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidLength => "post-quantum descriptor length is not 66 bytes",
+            Self::LegacyPublicKeyAccount => {
+                "fixed post-quantum account collides with a Curve25519 key"
+            }
+            Self::UnsupportedProfile => "post-quantum descriptor algorithm tag is unsupported",
+            Self::UnsupportedVersion => "post-quantum descriptor version is not 2",
+            Self::ZeroCommitment => "post-quantum descriptor initial commitment is all zeros",
+        })
+    }
+}
+
+impl Error for PqDescriptorError {}
+
 /// A validated 66-byte post-quantum account descriptor.
 ///
 /// Every instance carries version `2`, a supported [`PqProfile`], a non-zero initial commitment,
 /// and for fixed profiles a permanent account identifier that rejects legacy Curve25519 keys.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PqDescriptor {
     /// Selected post-quantum profile (`4..=9`).
     profile: PqProfile,
@@ -208,6 +228,7 @@ pub struct PqDescriptor {
 }
 
 impl PqDescriptor {
+    // laws: unverified -- checks fixed-profile off-curve account via foreign bittensor_crypto
     /// Validates `profile` and `initial_commitment` and constructs a [`PqDescriptor`].
     pub fn try_new(
         profile: PqProfile,
@@ -223,6 +244,7 @@ impl PqDescriptor {
         Ok(descriptor)
     }
 
+    // laws: unverified -- splits fixed slices via split_first_chunk and checks curve25519
     /// Parses and validates a 66-byte encoded post-quantum descriptor.
     pub fn decode(bytes: &[u8]) -> Result<Self, PqDescriptorError> {
         let Some((&[version, algorithm], rest)) = bytes.split_first_chunk::<2>() else {
@@ -255,6 +277,7 @@ impl PqDescriptor {
         &self.initial_commitment
     }
 
+    // laws: unverified -- writes fixed wire layout via split_first_chunk_mut and loop copy
     /// Encodes this descriptor into its canonical 66-byte wire representation.
     #[must_use]
     pub fn encode(&self) -> [u8; DESCRIPTOR_BYTES] {
@@ -266,6 +289,7 @@ impl PqDescriptor {
         encoded
     }
 
+    // laws: unverified -- hashes encoded descriptor via foreign bittensor_crypto BLAKE2b
     /// Derives the permanent 32-byte account identifier bound to this descriptor.
     #[must_use]
     pub fn account_id(&self) -> [u8; ss58::ACCOUNT_ID_BYTES] {
@@ -299,7 +323,7 @@ impl PqDescriptor {
 
 /// Independently trusted post-quantum authority state against which an authorization proof is
 /// verified.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PqAuthority {
     /// Permanent account descriptor.
     pub descriptor: PqDescriptor,
@@ -310,7 +334,7 @@ pub struct PqAuthority {
 }
 
 /// Result of deterministic off-curve derivation for a fixed post-quantum profile.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FixedAccount {
     /// Validated fixed-profile descriptor whose account rejects legacy Curve25519 keys.
     pub descriptor: PqDescriptor,

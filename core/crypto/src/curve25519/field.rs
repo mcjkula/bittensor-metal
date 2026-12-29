@@ -12,7 +12,7 @@
 
 use core::slice;
 
-use timing::DataIndependentTiming;
+use bittensor_timing::DataIndependentTiming;
 use zeroize::Zeroize;
 
 pub(crate) mod arithmetic;
@@ -43,13 +43,13 @@ pub(crate) trait FieldSelect: Copy {
     type Mask: Copy;
 
     /// Builds an all-ones or all-zeros opaque mask from `choice`.
-    fn mask_of(&self, choice: timing::Choice) -> Self::Mask;
+    fn mask_of(&self, choice: bittensor_timing::Choice) -> Self::Mask;
 
     /// Replaces `target` by `self` under a precomputed opaque `mask`.
     fn conditional_assign_masked(&self, mask: Self::Mask, target: &mut Self);
 
     /// Conditionally swaps `self` and `right` when `choice` is 1.
-    fn conditional_swap(&mut self, right: &mut Self, choice: timing::Choice);
+    fn conditional_swap(&mut self, right: &mut Self, choice: bittensor_timing::Choice);
 }
 
 /// Target-specific linear operations for Curve25519 field limbs.
@@ -169,17 +169,21 @@ impl FieldElement {
         Self { limbs: limbs64::from_radix51(limbs) }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the value of the low 255 bits of `bytes`, little-endian.
     ///
     /// The top bit is ignored, and a value of p or more is accepted;
     /// [`FieldElement::decode`] rejects both.
+    #[must_use]
     pub fn from_bytes(bytes: &[u8; ENCODED_BYTES]) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         arithmetic::from_bytes(bytes)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the element whose canonical encoding is `bytes`, or `None`
     /// when the top bit is set or the value is p or more.
+    #[must_use]
     pub fn decode(bytes: &[u8; ENCODED_BYTES]) -> Option<Self> {
         let _timing_guard = DataIndependentTiming::enable();
         if arithmetic::is_canonical(bytes) { Some(arithmetic::from_bytes(bytes)) } else { None }
@@ -207,13 +211,17 @@ impl FieldElement {
         }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the canonical encoding: the value below p, little-endian.
+    #[must_use]
     pub fn encode(&self) -> [u8; ENCODED_BYTES] {
         let _timing_guard = DataIndependentTiming::enable();
         arithmetic::encode(self)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the weakly reduced sum of `self` and `other`.
+    #[must_use]
     pub fn add(&self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         let mut output = arithmetic::add(self, other);
@@ -221,38 +229,50 @@ impl FieldElement {
         output
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the difference, through a bias multiple of p and a weak reduction.
+    #[must_use]
     pub fn sub(&self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         arithmetic::sub(self, other)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the additive inverse, against the bias that
     /// [`FieldElement::sub`] uses.
+    #[must_use]
     pub fn neg(&self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         arithmetic::neg(self)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the product of operands within the backend's limb bound.
+    #[must_use]
     pub fn mul(&self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         arithmetic::mul(self, other)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the square of an operand within the backend's limb bound.
+    #[must_use]
     pub fn square(&self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         arithmetic::square(self)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the multiplicative inverse, or zero for zero.
+    #[must_use]
     pub fn invert(&self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         arithmetic::invert(self)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the element raised to (p - 5) / 8 = 2^252 - 3.
+    #[must_use]
     pub fn pow_p58(&self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         arithmetic::pow_p58(self)
@@ -260,6 +280,7 @@ impl FieldElement {
 }
 
 impl Zeroize for FieldElement {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn zeroize(&mut self) {
         Self::wipe_slice(slice::from_mut(self));
     }
@@ -282,6 +303,7 @@ impl<const N: usize> FieldScratch<N> {
 }
 
 impl<const N: usize> Zeroize for FieldScratch<N> {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn zeroize(&mut self) {
         FieldElement::wipe_slice(&mut self.elements);
     }

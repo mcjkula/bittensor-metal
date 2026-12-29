@@ -1,6 +1,9 @@
 //! Type queries that follow the registry: the primitive a newtype wraps, the format of a bit
 //! sequence and the types of a storage key's parts.
 
+use core::error::Error;
+use core::fmt;
+
 use crate::decode::QueryError;
 use crate::depth::Depth;
 use crate::registry::bits::{BitOrder, BitSequenceDef, BitSequenceFormat, BitStore};
@@ -29,6 +32,20 @@ pub enum PrimitiveError {
     UnknownType,
 }
 
+impl fmt::Display for PrimitiveError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidPrimitive => "type wraps no single primitive",
+            Self::Malformed => "metadata or workspace is malformed",
+            Self::NestingTooDeep => "type nesting exceeds the limit",
+            Self::UnknownType => "type id names no registered type",
+        })
+    }
+}
+
+impl Error for PrimitiveError {}
+
 /// The primitive a type wraps, or `None` for a unit, and the budget left below it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ResolvedPrimitive {
@@ -38,6 +55,7 @@ pub(crate) struct ResolvedPrimitive {
     pub depth: Depth,
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// The types of a storage key's parts: the key type itself when there is one part, otherwise
 /// the items of its tuple or the fields of its composite.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,6 +70,7 @@ pub enum KeyTypes<'bytes> {
 
 impl<'bytes> KeyTypes<'bytes> {
     /// Returns the part types in order.
+    #[must_use]
     pub const fn iter(&self) -> KeyTypeIter<'bytes> {
         match *self {
             Self::Single(ty) => KeyTypeIter::Single(Some(ty)),
@@ -61,6 +80,7 @@ impl<'bytes> KeyTypes<'bytes> {
     }
 }
 
+// laws: unverified -- derived Debug formats borrowed slices through a trait object
 /// The part types of a storage key, in order.
 #[derive(Debug, Clone)]
 pub enum KeyTypeIter<'bytes> {
@@ -84,6 +104,7 @@ impl<'bytes> IntoIterator for &KeyTypes<'bytes> {
 impl Iterator for KeyTypeIter<'_> {
     type Item = Result<TypeId, ViewError>;
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     fn next(&mut self) -> Option<Result<TypeId, ViewError>> {
         match self {
             Self::Single(ty) => ty.take().map(Ok),
@@ -162,6 +183,7 @@ pub(crate) fn resolve_primitive_inner<'bytes, R: Resolver<'bytes> + ?Sized>(
     }
 }
 
+// laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
 /// Returns the store and order of the bit sequence `definition`.
 pub fn bit_sequence_format<'bytes, R: Resolver<'bytes> + ?Sized>(
     resolver: &R,
@@ -216,6 +238,7 @@ pub(crate) fn bit_sequence_format_inner<'bytes, R: Resolver<'bytes> + ?Sized>(
     Ok(BitSequenceFormat { store, order })
 }
 
+// laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
 /// Returns the types of the `count` parts of a storage key of type `key_ty`.
 pub fn key_fields<'bytes, R: Resolver<'bytes> + ?Sized>(
     resolver: &R,

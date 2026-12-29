@@ -27,6 +27,7 @@ impl<'bytes> Element<'bytes> for Field<'bytes> {
     type Error = ViewError;
     const MALFORMED: ViewError = ViewError::Malformed;
 
+    // laws: unverified -- decodes SCALE boolean via foreign bittensor_scale function
     fn decode(input: &'bytes [u8], context: TypeForm) -> Result<(Self, &'bytes [u8]), ViewError> {
         match context {
             TypeForm::Registry(type_count) => {
@@ -49,6 +50,7 @@ pub struct ProofField<'bytes> {
     pub type_name: Option<&'bytes [u8]>,
 }
 
+// laws: unverified -- decodes SCALE boolean via foreign bittensor_scale function
 /// Decodes a field of an RFC-0078 proof, without documentation.
 pub fn decode_proof_reference(input: &[u8]) -> Result<(ProofField<'_>, &[u8]), ViewError> {
     let (name, rest) = optional_text(input)?;
@@ -57,6 +59,7 @@ pub fn decode_proof_reference(input: &[u8]) -> Result<(ProofField<'_>, &[u8]), V
     Ok((ProofField { name, ty, type_name }, rest))
 }
 
+// laws: unverified -- decodes SCALE boolean via foreign bittensor_scale function
 /// Decodes a field of an RFC-0078 proof whose synthetic types start at `synthetic_start`.
 pub fn decode_proof(input: &[u8], synthetic_start: u32) -> Result<(Field<'_>, &[u8]), ViewError> {
     let (field, rest) = decode_proof_reference(input)?;
@@ -194,6 +197,7 @@ pub(crate) fn decode_fields_for_fill<'input>(
     Ok((Fields::from_parts(count, bytes, TypeForm::Registry(type_count)), rest))
 }
 
+// laws: unverified -- decodes SCALE boolean via foreign bittensor_scale function
 /// Decodes a field whose documentation is discarded by its declared lengths alone, without
 /// checking that it is UTF-8.
 pub fn decode_cursor(input: &[u8], type_count: u32) -> Result<(Field<'_>, &[u8]), ViewError> {

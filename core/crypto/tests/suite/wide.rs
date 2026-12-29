@@ -60,6 +60,24 @@ impl Wide {
         value
     }
 
+    /// Returns `(left * right) mod modulus` for operands below the modulus.
+    pub(crate) fn mul_mod(left: Self, right: Self, modulus: Self) -> Self {
+        left.checked_mul(right).expect("operands below 2^256 multiply within 512 bits").rem(modulus)
+    }
+
+    /// Returns `base^exponent mod modulus`.
+    pub(crate) fn pow_mod(base: Self, exponent: Self, modulus: Self) -> Self {
+        let mut result = Self::from_words(&[1]).rem(modulus);
+        let mut square = base.rem(modulus);
+        for position in 0..BITS {
+            if exponent.bit(position) == 1 {
+                result = Self::mul_mod(result, square, modulus);
+            }
+            square = Self::mul_mod(square, square, modulus);
+        }
+        result
+    }
+
     /// Returns the low 32 bytes, little-endian; the value must be below
     /// 2^256.
     pub(crate) fn to_le_bytes_32(self) -> [u8; 32] {
@@ -144,24 +162,6 @@ impl Wide {
             }
         }
         remainder
-    }
-
-    /// Returns `(left * right) mod modulus` for operands below the modulus.
-    pub(crate) fn mul_mod(left: Self, right: Self, modulus: Self) -> Self {
-        left.checked_mul(right).expect("operands below 2^256 multiply within 512 bits").rem(modulus)
-    }
-
-    /// Returns `base^exponent mod modulus`.
-    pub(crate) fn pow_mod(base: Self, exponent: Self, modulus: Self) -> Self {
-        let mut result = Self::from_words(&[1]).rem(modulus);
-        let mut square = base.rem(modulus);
-        for position in 0..BITS {
-            if exponent.bit(position) == 1 {
-                result = Self::mul_mod(result, square, modulus);
-            }
-            square = Self::mul_mod(square, square, modulus);
-        }
-        result
     }
 
     /// Returns bit `position` of the value, below 512.

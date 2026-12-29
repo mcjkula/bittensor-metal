@@ -1,8 +1,8 @@
 //! Every row of the ed25519 tables of `vectors::crypto`, `vectors::regression` and
 //! `vectors::foreign`, and the vectors of RFC 8032 section 7.1.
 
-use crypto::ed25519::{self, PublicKey, Seed, Signature, VerifyError};
-use crypto::suri::{self, HardPathError, SeedUriError};
+use bittensor_crypto::ed25519::{self, PublicKey, Seed, Signature, VerifyError};
+use bittensor_crypto::suri::{self, HardPathError, SeedUriError};
 use vectors::table::Row;
 use vectors::{foreign, regression};
 

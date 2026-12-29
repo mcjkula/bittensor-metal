@@ -57,6 +57,7 @@ pub type Leaves<'bytes> = Counted<'bytes, LookupEntry<'bytes>>;
 /// The transaction extensions of a proof's extrinsic metadata, read in place.
 pub type SignedExtensions<'bytes> = Counted<'bytes, SignedExtension<'bytes>>;
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// One variant of an enumeration leaf.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Enumeration<'bytes> {
@@ -68,6 +69,7 @@ pub struct Enumeration<'bytes> {
     pub index: u32,
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// The definition a proof leaf carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProofTypeDef<'bytes> {
@@ -95,6 +97,7 @@ pub enum ProofTypeDef<'bytes> {
     },
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// One leaf of a proof: a type, or one variant of an enum.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LookupEntry<'bytes> {
@@ -113,6 +116,7 @@ impl<'bytes> Element<'bytes> for LookupEntry<'bytes> {
     type Error = ViewError;
     const MALFORMED: ViewError = ViewError::Malformed;
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     fn decode(input: &'bytes [u8], context: ()) -> Result<(Self, &'bytes [u8]), ViewError> {
         let () = context;
         let (path, rest) = Path::decode(input, ())?;
@@ -128,6 +132,7 @@ impl<'bytes> Element<'bytes> for ProofField<'bytes> {
     type Error = ViewError;
     const MALFORMED: ViewError = ViewError::Malformed;
 
+    // laws: unverified -- decodes SCALE boolean via foreign bittensor_scale function
     fn decode(input: &'bytes [u8], context: ()) -> Result<(Self, &'bytes [u8]), ViewError> {
         let () = context;
         field::decode_proof_reference(input)
@@ -139,6 +144,7 @@ impl Element<'_> for TypeRef {
     type Error = ViewError;
     const MALFORMED: ViewError = ViewError::Malformed;
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     fn decode(input: &[u8], context: ()) -> Result<(Self, &[u8]), ViewError> {
         let () = context;
         reference::decode(input)
@@ -161,6 +167,7 @@ impl<'bytes> Element<'bytes> for SignedExtension<'bytes> {
     type Error = ViewError;
     const MALFORMED: ViewError = ViewError::Malformed;
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     fn decode(input: &'bytes [u8], context: ()) -> Result<(Self, &'bytes [u8]), ViewError> {
         let () = context;
         let (identifier, rest) = wire::text(input)?;
@@ -209,6 +216,7 @@ pub struct DigestFields<'bytes> {
     pub token_symbol: &'bytes [u8],
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// A decoded proof.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Proof<'bytes> {
@@ -256,6 +264,7 @@ impl Proof<'_> {
     }
 }
 
+// laws: unverified -- splits input byte slice prefix via core::slice::split_first
 /// Decodes a proof directly into `output`, returning its leaf count.
 pub fn decode_into<'bytes>(
     bytes: &'bytes [u8],
@@ -355,6 +364,7 @@ fn skip_optional_text(input: &[u8]) -> Result<&[u8], ViewError> {
     Ok(rest)
 }
 
+// laws: unverified -- splits input byte slice prefix via core::slice::split_first
 /// Decodes a proof; every byte belongs to it.
 pub fn decode(bytes: &[u8]) -> Result<Proof<'_>, ViewError> {
     let mut proof = Proof::EMPTY;

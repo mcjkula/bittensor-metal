@@ -4,8 +4,11 @@
 //! Spec: `bittensor-core::keys::receiving` (`tao_` 60-char Hashed v1, `tao_` 103-char and legacy
 //! `bth2_` 104-char rotating post-quantum, RFC 4648 URL-safe Base64 without padding).
 
-use crypto::hash::blake2b::Blake2b;
-use crypto::ss58;
+use core::error::Error;
+use core::fmt;
+
+use bittensor_crypto::hash::blake2b::Blake2b;
+use bittensor_crypto::ss58;
 
 use crate::authorization::hashed::{self, DescriptorError};
 use crate::authorization::pq_descriptor::{self, PqDescriptor, PqDescriptorError};
@@ -65,7 +68,7 @@ const _: () = assert!(
 );
 
 /// A rotating account descriptor carried inside a `tao_` or `bth2_` receiving address.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ReceivingDescriptor {
     /// A 34-byte Hashed v1 descriptor (`sr25519` or `Ed25519`).
     Hashed(hashed::Descriptor),
@@ -84,6 +87,22 @@ pub enum EncodeError {
         required: usize,
     },
 }
+
+impl fmt::Display for EncodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::FixedProfileUnsupported => {
+                f.write_str("fixed post-quantum profiles do not use receiving addresses")
+            }
+            Self::OutputTooSmall { required } => {
+                write!(f, "receiving address output buffer requires {required} bytes")
+            }
+        }
+    }
+}
+
+impl Error for EncodeError {}
 
 /// Reasons a receiving address cannot be decoded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,6 +125,53 @@ pub enum DecodeError {
     UnsupportedPrefix,
 }
 
+impl From<DescriptorError> for DecodeError {
+    fn from(source: DescriptorError) -> Self {
+        Self::InvalidHashedDescriptor(source)
+    }
+}
+
+impl From<PqDescriptorError> for DecodeError {
+    fn from(source: PqDescriptorError) -> Self {
+        Self::InvalidPqDescriptor(source)
+    }
+}
+
+impl fmt::Display for DecodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::ChecksumMismatch => "receiving address checksum does not match descriptor",
+            Self::FixedProfileUnsupported => {
+                "receiving address cannot carry a fixed post-quantum profile"
+            }
+            Self::InvalidEncoding => "receiving address contains an invalid Base64url character",
+            Self::InvalidHashedDescriptor(_) => "receiving address Hashed v1 descriptor is invalid",
+            Self::InvalidLength => "receiving address length does not match its prefix",
+            Self::InvalidPqDescriptor(_) => "receiving address post-quantum descriptor is invalid",
+            Self::NonCanonical => "receiving address Base64url encoding has nonzero trailing bits",
+            Self::UnsupportedPrefix => "receiving address prefix is neither tao_ nor bth2_",
+        })
+    }
+}
+
+impl Error for DecodeError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidHashedDescriptor(source) => Some(source),
+            Self::InvalidPqDescriptor(source) => Some(source),
+            Self::ChecksumMismatch
+            | Self::FixedProfileUnsupported
+            | Self::InvalidEncoding
+            | Self::InvalidLength
+            | Self::NonCanonical
+            | Self::UnsupportedPrefix => None,
+        }
+    }
+}
+
+// laws: unverified -- hashes checksum via foreign BLAKE2b and Base64url encodes chunks
 /// Encodes a validated Hashed v1 `descriptor` into a canonical 60-byte `tao_` ASCII address.
 pub fn encode_hashed(descriptor: &hashed::Descriptor, output: &mut [u8; HASHED_ADDRESS_BYTES]) {
     let descriptor_bytes = descriptor.encode();
@@ -123,6 +189,7 @@ pub fn encode_hashed(descriptor: &hashed::Descriptor, output: &mut [u8; HASHED_A
     }
 }
 
+// laws: unverified -- hashes checksum via foreign BLAKE2b and Base64url encodes chunks
 /// Encodes a rotating post-quantum `descriptor` into a canonical 103-byte `tao_` ASCII address.
 ///
 /// Rejects fixed post-quantum profiles (`5`, `7`, `9`) with
@@ -150,6 +217,7 @@ pub fn encode_pq(
     Ok(())
 }
 
+// laws: unverified -- splits mutable output via split_first_chunk_mut and encodes address
 /// Encodes either a Hashed v1 or rotating post-quantum `descriptor` into `output` and returns
 /// the number of ASCII bytes written (`60` or `103`).
 pub fn encode(descriptor: &ReceivingDescriptor, output: &mut [u8]) -> Result<usize, EncodeError> {
@@ -174,6 +242,7 @@ pub fn encode(descriptor: &ReceivingDescriptor, output: &mut [u8]) -> Result<usi
     }
 }
 
+// laws: unverified -- Base64url decodes chunks and verifies checksum via foreign BLAKE2b
 /// Decodes a 60-byte `tao_` Hashed v1 receiving address into its validated [`hashed::Descriptor`].
 pub fn decode_hashed(address: &[u8]) -> Result<hashed::Descriptor, DecodeError> {
     let Some(encoded) = address.strip_prefix(PREFIX) else {
@@ -196,6 +265,7 @@ pub fn decode_hashed(address: &[u8]) -> Result<hashed::Descriptor, DecodeError> 
     hashed::Descriptor::decode(descriptor_bytes).map_err(DecodeError::InvalidHashedDescriptor)
 }
 
+// laws: unverified -- Base64url decodes chunks and verifies checksum via foreign BLAKE2b
 /// Decodes a 103-byte `tao_` or legacy 104-byte `bth2_` rotating post-quantum receiving address
 /// into its validated [`PqDescriptor`].
 pub fn decode_pq(address: &[u8]) -> Result<PqDescriptor, DecodeError> {
@@ -228,6 +298,7 @@ pub fn decode_pq(address: &[u8]) -> Result<PqDescriptor, DecodeError> {
     Ok(descriptor)
 }
 
+// laws: unverified -- checks slice prefixes via starts_with and delegates Base64url decoding
 /// Decodes any supported `tao_` (Hashed v1 or rotating post-quantum) or legacy `bth2_` (rotating
 /// post-quantum) receiving address.
 pub fn decode(address: &[u8]) -> Result<ReceivingDescriptor, DecodeError> {

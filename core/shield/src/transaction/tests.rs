@@ -3,16 +3,16 @@ extern crate alloc;
 use alloc::vec::Vec;
 use core::ptr;
 
-use crypto::hash;
-use metadata::decode::census;
-use metadata::decode::open::Metadata;
-use metadata::proof::generate::{Generator, TransactionParts};
-use metadata::proof::transaction::Transaction;
-use metadata::proof::wire::DigestFields;
-use metadata::trie::TrieError;
-use runtime::extrinsic::era::{Era, MortalEra};
-use runtime::extrinsic::signed::{Address, AddressSigner, MultiSignature};
-use subtensor::authorization;
+use bittensor_crypto::hash;
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::proof::generate::{Generator, TransactionParts};
+use bittensor_metadata::proof::transaction::Transaction;
+use bittensor_metadata::proof::wire::DigestFields;
+use bittensor_metadata::trie::TrieError;
+use bittensor_runtime::era::{Era, MortalEra};
+use bittensor_runtime::signed::{Address, AddressSigner, MultiSignature};
+use bittensor_subtensor::authorization;
 use vectors::table::Row;
 use vectors::{call_preimage, foreign, shield, signing};
 
@@ -60,24 +60,23 @@ fn encoded_bytes(len: usize, fill: u8) -> ([u8; kem::ENCAPSULATION_KEY_BYTES + 8
 fn next_key_requires_canonical_complete_bytes_and_a_valid_ml_kem_768_key() {
     let (mut encoded, len) = encoded_bytes(kem::ENCAPSULATION_KEY_BYTES, 0);
     assert_eq!(encoded[..2], KEY_PREFIX);
-    let mut scratch = kem::Scratch::EMPTY;
-    let key = decode_next_key(&encoded[..len], &mut scratch).unwrap();
+    let key = decode_next_key(&encoded[..len]).unwrap();
     assert!(ptr::eq(key.as_ptr(), encoded[2..].as_ptr()));
     for short in 0..len {
-        assert_eq!(decode_next_key(&encoded[..short], &mut scratch), Err(BindError::Malformed));
+        assert_eq!(decode_next_key(&encoded[..short]), Err(BindError::Malformed));
     }
     encoded[len] = 0;
-    assert_eq!(decode_next_key(&encoded[..=len], &mut scratch), Err(BindError::Malformed));
+    assert_eq!(decode_next_key(&encoded[..=len]), Err(BindError::Malformed));
     let mut noncanonical = [0_u8; kem::ENCAPSULATION_KEY_BYTES + 4];
     let four_byte_length = u32::try_from((kem::ENCAPSULATION_KEY_BYTES << 2_u32) | 2).unwrap();
     *noncanonical.first_chunk_mut().unwrap() = four_byte_length.to_le_bytes();
-    assert_eq!(decode_next_key(&noncanonical, &mut scratch), Err(BindError::Malformed));
+    assert_eq!(decode_next_key(&noncanonical), Err(BindError::Malformed));
     for wrong in [0, kem::ENCAPSULATION_KEY_BYTES - 1, kem::ENCAPSULATION_KEY_BYTES + 1] {
         let (short, short_len) = encoded_bytes(wrong, 0);
-        assert_eq!(decode_next_key(&short[..short_len], &mut scratch), Err(BindError::InvalidKey));
+        assert_eq!(decode_next_key(&short[..short_len]), Err(BindError::InvalidKey));
     }
     let (high, high_len) = encoded_bytes(kem::ENCAPSULATION_KEY_BYTES, 0xFF);
-    assert_eq!(decode_next_key(&high[..high_len], &mut scratch), Err(BindError::InvalidKey));
+    assert_eq!(decode_next_key(&high[..high_len]), Err(BindError::InvalidKey));
 }
 
 #[test]
@@ -178,8 +177,7 @@ fn bind_rejects_mismatched_inner_and_outer_metadata_digests() {
     let account = [0_u8; ss58::ACCOUNT_ID_BYTES];
     let inner = Inner { parts: inner_tx.parts(), mortal: None, account: &account };
     let outer = Outer { parts: outer_tx.parts(), encoded_header: &[], account: &account };
-    let mut scratch = kem::Scratch::EMPTY;
-    assert_eq!(bind(&inner, &outer, &EmptyLookup, &mut scratch), Err(BindError::MetadataMismatch));
+    assert_eq!(bind(&inner, &outer, &EmptyLookup), Err(BindError::MetadataMismatch));
 }
 
 /// Finds a zero-sized non-void type in `metadata` that stays a distinct proof leaf.
@@ -1092,13 +1090,11 @@ fn bind_enforces_same_account_nonce_and_inner_expiry_rules() {
 
     let account = [0x33_u8; ss58::ACCOUNT_ID_BYTES];
     let other_account = [0x44_u8; ss58::ACCOUNT_ID_BYTES];
-    let mut scratch = kem::Scratch::EMPTY;
 
     let binding = bind(
         &Inner { parts: inner_tx.parts(), mortal: None, account: &account },
         &Outer { parts: outer_tx.parts(), encoded_header: &header, account: &account },
         &lookup,
-        &mut scratch,
     )
     .unwrap();
     assert_eq!(binding.header.period, MAX_ERA_PERIOD);
@@ -1115,7 +1111,6 @@ fn bind_enforces_same_account_nonce_and_inner_expiry_rules() {
             &Inner { parts: inner_tx.parts(), mortal: Some(bad_inner_mortal), account: &account },
             &Outer { parts: outer_tx.parts(), encoded_header: &header, account: &account },
             &lookup,
-            &mut scratch,
         ),
         Err(BindError::ValidityMismatch)
     );
@@ -1124,7 +1119,6 @@ fn bind_enforces_same_account_nonce_and_inner_expiry_rules() {
             &Inner { parts: inner_tx.parts(), mortal: None, account: &account },
             &Outer { parts: max_tx.parts(), encoded_header: &header, account: &account },
             &lookup,
-            &mut scratch,
         ),
         Err(BindError::NonceMismatch)
     );
@@ -1132,7 +1126,6 @@ fn bind_enforces_same_account_nonce_and_inner_expiry_rules() {
         &Inner { parts: inner_tx.parts(), mortal: None, account: &other_account },
         &Outer { parts: max_tx.parts(), encoded_header: &header, account: &account },
         &lookup,
-        &mut scratch,
     )
     .unwrap();
     assert_eq!(different.next_key_expires_at, 8_973_659);
@@ -1150,7 +1143,6 @@ fn bind_rejects_outer_immortal_and_period_above_max_era_period() {
     let nodes = proof_nodes(&shield_row, "state_proof_nodes");
     let lookup = NodeLookup { nodes: &nodes };
     let account = [0x33_u8; ss58::ACCOUNT_ID_BYTES];
-    let mut scratch = kem::Scratch::EMPTY;
 
     let mut meta_work =
         alloc::vec![0_u8; census::workspace_len(vectors::metadata::SUBTENSOR_SPEC452_V16).unwrap()];
@@ -1172,7 +1164,6 @@ fn bind_rejects_outer_immortal_and_period_above_max_era_period() {
                 &Inner { parts: tx.parts(), mortal: None, account: &account },
                 &Outer { parts: tx.parts(), encoded_header: &header, account: &account },
                 &lookup,
-                &mut scratch,
             ),
             Err(expected)
         );

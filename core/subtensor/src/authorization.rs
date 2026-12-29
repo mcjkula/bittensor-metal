@@ -5,10 +5,12 @@
 //! `message`, `pq_descriptor`) so linking classical Hashed v1 retains zero post-quantum code and
 //! linking ML-DSA-65 retains zero Falcon code (and vice versa).
 
+use core::error::Error;
 use core::fmt;
 
-use crypto::{bip39, ss58, wipe};
-use runtime::extrinsic;
+use bittensor_crypto::{bip39, ss58, wipe};
+use bittensor_runtime::extrinsic;
+use zeroize::{Zeroize, ZeroizeOnDrop};
 
 pub mod falcon;
 pub mod hashed;
@@ -87,7 +89,7 @@ pub const PQ_REGISTRATION_BYTES: usize = 1 + pq_descriptor::DESCRIPTOR_BYTES;
 const BIP39_24_WORD_ENTROPY_BYTES: usize = bip39::MAX_ENTROPY_BYTES;
 
 /// Rotation policy of an authorization profile.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum RotationMode {
     /// Stateless registration-free fixed-key profile (`generation == 0`, `next == current`).
     Fixed,
@@ -96,7 +98,7 @@ pub enum RotationMode {
 }
 
 /// All eight Subtensor Release 499 rotating and fixed authorization profiles.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Profile {
     /// Hashed v1 `sr25519` (version `1`, scheme `1`, SDK `4`, `106 B` proof).
     HashedSr25519,
@@ -305,6 +307,33 @@ pub enum PqMnemonicError {
     Requires24Words,
 }
 
+impl From<bip39::MnemonicError> for PqMnemonicError {
+    // laws: unverified -- wraps foreign bittensor_crypto BIP-39 mnemonic error type
+    fn from(source: bip39::MnemonicError) -> Self {
+        Self::InvalidMnemonic(source)
+    }
+}
+
+impl fmt::Display for PqMnemonicError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidMnemonic(_) => "post-quantum BIP-39 mnemonic failed validation",
+            Self::Requires24Words => "post-quantum recovery requires a 24-word BIP-39 mnemonic",
+        })
+    }
+}
+
+impl Error for PqMnemonicError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidMnemonic(source) => Some(source),
+            Self::Requires24Words => None,
+        }
+    }
+}
+
 /// A 32-byte master recovery seed wiped on drop with a redacted `Debug` representation.
 ///
 /// The type is neither `Clone` nor `PartialEq`.
@@ -324,6 +353,7 @@ impl MasterSeed {
     /// The all-zero master seed, to be overwritten in place.
     pub const ZERO: Self = Self { bytes: [0_u8; MASTER_SEED_BYTES] };
 
+    // laws: unverified -- derives master seed through foreign bittensor_crypto BIP-39
     /// Derives a Hashed v1 master seed from a Substrate BIP-39 mnemonic and passphrase
     /// (`substrate-bip39` entropy-keyed PBKDF2-HMAC-SHA-512, first 32 bytes).
     pub fn derive_from_substrate_mnemonic(
@@ -334,6 +364,7 @@ impl MasterSeed {
         bip39::mnemonic_to_mini_secret(mnemonic, passphrase, &mut output.bytes)
     }
 
+    // laws: unverified -- derives master seed through foreign bittensor_crypto BIP-39
     /// Derives a post-quantum master seed from a standard 24-word BIP-39 mnemonic and
     /// passphrase (`PBKDF2-HMAC-SHA-512(phrase, b"mnemonic" || passphrase, 2048)[..32]`).
     ///
@@ -367,19 +398,31 @@ impl MasterSeed {
         self.bytes = *bytes;
     }
 
+    // laws: unverified -- lends mutable reference into internal secret storage
     /// Exposes the 32-byte master seed mutably for in-place initialization.
     pub const fn expose_secret_mut(&mut self) -> &mut [u8; MASTER_SEED_BYTES] {
         &mut self.bytes
     }
 }
 
-impl Drop for MasterSeed {
-    fn drop(&mut self) {
+impl Zeroize for MasterSeed {
+    // laws: unverified -- wipes master seed bytes through foreign zeroize crate
+    fn zeroize(&mut self) {
         wipe::bytes(&mut self.bytes);
     }
 }
 
+impl Drop for MasterSeed {
+    // laws: unverified -- wipes master seed bytes on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for MasterSeed {}
+
 impl fmt::Debug for MasterSeed {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("MasterSeed(<redacted>)")
     }
@@ -415,19 +458,31 @@ impl DerivedSeed {
         self.bytes = *bytes;
     }
 
+    // laws: unverified -- lends mutable reference into internal secret storage
     /// Exposes the 32-byte derived seed mutably for in-place derivation.
     pub const fn expose_secret_mut(&mut self) -> &mut [u8; MASTER_SEED_BYTES] {
         &mut self.bytes
     }
 }
 
-impl Drop for DerivedSeed {
-    fn drop(&mut self) {
+impl Zeroize for DerivedSeed {
+    // laws: unverified -- wipes derived seed bytes through foreign zeroize crate
+    fn zeroize(&mut self) {
         wipe::bytes(&mut self.bytes);
     }
 }
 
+impl Drop for DerivedSeed {
+    // laws: unverified -- wipes derived seed bytes on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for DerivedSeed {}
+
 impl fmt::Debug for DerivedSeed {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("DerivedSeed(<redacted>)")
     }
@@ -445,16 +500,26 @@ impl<const N: usize> SecretArray<N> {
     const ZERO: Self = Self { bytes: [0_u8; N] };
 }
 
-impl<const N: usize> Drop for SecretArray<N> {
-    fn drop(&mut self) {
+impl<const N: usize> Zeroize for SecretArray<N> {
+    // laws: unverified -- wipes transient secret array through foreign zeroize crate
+    fn zeroize(&mut self) {
         wipe::bytes(&mut self.bytes);
     }
 }
 
+impl<const N: usize> Drop for SecretArray<N> {
+    // laws: unverified -- wipes transient secret array on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl<const N: usize> ZeroizeOnDrop for SecretArray<N> {}
+
 /// SCALE-tagged registration descriptor passed to `HashedAccounts::register`.
 ///
 /// Variant tags: `0 => Classical`, `1 => MlDsa65`, `2 => Falcon`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum RegistrationDescriptor {
     /// Tag `0`: 34-byte Hashed v1 classical descriptor.
     Classical(hashed::Descriptor),
@@ -484,6 +549,56 @@ pub enum RegistrationError {
     UnknownTag,
 }
 
+impl From<DescriptorError> for RegistrationError {
+    fn from(source: DescriptorError) -> Self {
+        Self::InvalidHashedDescriptor(source)
+    }
+}
+
+impl From<PqDescriptorError> for RegistrationError {
+    fn from(source: PqDescriptorError) -> Self {
+        Self::InvalidPqDescriptor(source)
+    }
+}
+
+impl fmt::Display for RegistrationError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::InvalidHashedDescriptor(_) => {
+                f.write_str("embedded Hashed v1 registration descriptor is invalid")
+            }
+            Self::InvalidLength => {
+                f.write_str("registration descriptor length does not match variant tag")
+            }
+            Self::InvalidPqDescriptor(_) => {
+                f.write_str("embedded post-quantum registration descriptor is invalid")
+            }
+            Self::OutputTooSmall { required } => {
+                write!(f, "registration descriptor output buffer requires {required} bytes")
+            }
+            Self::ProfileMismatch => {
+                f.write_str("registration descriptor profile disagrees with outer variant tag")
+            }
+            Self::UnknownTag => f.write_str("registration descriptor variant tag is unsupported"),
+        }
+    }
+}
+
+impl Error for RegistrationError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidHashedDescriptor(source) => Some(source),
+            Self::InvalidPqDescriptor(source) => Some(source),
+            Self::InvalidLength
+            | Self::OutputTooSmall { required: _ }
+            | Self::ProfileMismatch
+            | Self::UnknownTag => None,
+        }
+    }
+}
+
 impl RegistrationDescriptor {
     /// Constructs a [`RegistrationDescriptor`] from a validated [`PqDescriptor`], routing
     /// ML-DSA-65 profiles to `MlDsa65` (`1`) and Falcon profiles to `Falcon` (`2`).
@@ -496,6 +611,7 @@ impl RegistrationDescriptor {
         }
     }
 
+    // laws: unverified -- splits tag byte via slice::split_first and decodes inner descriptor
     /// Decodes a SCALE-encoded [`RegistrationDescriptor`] from `bytes`.
     pub fn decode(bytes: &[u8]) -> Result<Self, RegistrationError> {
         let Some((&tag, body)) = bytes.split_first() else {
@@ -545,6 +661,7 @@ impl RegistrationDescriptor {
         }
     }
 
+    // laws: unverified -- splits mutable output via split_at_mut_checked and copies bytes
     /// Encodes this registration descriptor into `output` and returns the bytes written.
     pub fn encode_into(&self, output: &mut [u8]) -> Result<usize, RegistrationError> {
         let required = self.encoded_len();

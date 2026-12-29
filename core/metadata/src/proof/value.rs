@@ -41,11 +41,13 @@ pub struct ProofValueCursor<'bytes> {
 }
 
 impl<'bytes> ProofValueCursor<'bytes> {
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     /// Returns the scratch bytes [`Self::open`] needs for `envelope`.
     pub fn scratch_len(envelope: &[u8]) -> Result<usize, ProofError> {
         Ok(verify::measure(decode_envelope(envelope)?.proof)?.scratch_size)
     }
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     /// Verifies the envelope's proof and that `encoded` is one value of its root type.
     pub fn open(
         envelope: &'bytes [u8],
@@ -57,6 +59,7 @@ impl<'bytes> ProofValueCursor<'bytes> {
         Self::open_measured(envelope, decoded.root_per_id, &measurement, encoded, scratch)
     }
 
+    // laws: unverified -- indexes mutable slice subrange via core::slice::get_mut
     /// Verifies a previously measured envelope and `encoded` into `scratch`, returning the
     /// opened cursor without re-measuring the proof.
     pub fn open_measured(
@@ -76,6 +79,7 @@ impl<'bytes> ProofValueCursor<'bytes> {
         Ok(Self { envelope, encoded, root_type_id: root, view })
     }
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     /// Rebuilds the value [`Self::open`] returned from the same `envelope` and `encoded` value,
     /// its root type, and the `scratch` it filled, with the proof's verification `verified`.
     pub fn reopen(
@@ -90,6 +94,7 @@ impl<'bytes> ProofValueCursor<'bytes> {
         Ok(Self { envelope, encoded, root_type_id, view })
     }
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     /// Returns the chain facts of the proof of `envelope`, which `verified` records, without
     /// rebuilding the value.
     pub fn info_of(
@@ -99,6 +104,7 @@ impl<'bytes> ProofValueCursor<'bytes> {
         VerifiedView::info_of(decode_envelope(envelope)?.proof, verified)
     }
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     /// Returns the value's proof as integers: its verification, for [`Self::reopen`].
     pub fn verified(&self) -> Result<Verified, ProofError> {
         self.view.verified(decode_envelope(self.envelope)?.proof)
@@ -129,12 +135,14 @@ impl<'bytes> ProofValueCursor<'bytes> {
         ValueCursor::new(&self.view, self.root_type_id, self.encoded)
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     /// Returns the path of `type_id`.
     pub fn path(&self, type_id: TypeId) -> Result<Path<'bytes>, ProofError> {
         self.view.path(type_id).map_err(failure)
     }
 }
 
+// laws: unverified -- indexes mutable slice subrange via core::slice::get_mut
 /// Verifies a previously measured proof value into `scratch`, writes its [`Verified`] record into
 /// `output` without staging a [`VerifiedView`] or [`Verified`] return value, and returns its root
 /// type.
@@ -172,6 +180,7 @@ fn validate_value_root(
     Ok(root)
 }
 
+// laws: unverified -- splits input byte slice prefix via core::slice::split_first
 /// Rebuilds the compact [`LeafView`] of a verified proof value from `envelope`, `scratch` and
 /// `verified`, without reconstructing [`ProofValueCursor`] or [`VerifiedView`].
 pub fn leaf_view<'bytes>(
@@ -182,6 +191,7 @@ pub fn leaf_view<'bytes>(
     LeafView::reopen(decode_envelope(envelope)?.proof, scratch, verified)
 }
 
+// laws: unverified -- splits input byte slice prefix via core::slice::split_first
 /// Decodes an envelope: the version byte, a reference to a type of the proof and the proof.
 pub fn decode_envelope(envelope: &[u8]) -> Result<Envelope<'_>, ProofError> {
     let Some((&ENVELOPE_VERSION, rest)) = envelope.split_first() else {

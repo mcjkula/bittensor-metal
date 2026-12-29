@@ -1,6 +1,9 @@
 //! The groups G1 over Fp and G2 over Fp2 of BLS12-381, with the compressed
 //! point encodings of zkcrypto and arkworks.
 
+use core::error::Error;
+use core::fmt;
+
 use crate::bls12_381::field::{self, SqrtError};
 
 pub mod g1;
@@ -37,6 +40,26 @@ pub enum DecodeError {
     /// The point is not in the prime-order subgroup.
     NotInSubgroup,
 }
+
+impl fmt::Display for DecodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidInfinity => {
+                "compressed BLS12-381 point sets infinity flag with sort flag or nonzero payload"
+            }
+            Self::InvalidLength => "compressed BLS12-381 point encoding has invalid length",
+            Self::MissingCompression => "BLS12-381 point encoding does not set compression flag",
+            Self::NoSquareRoot => "compressed BLS12-381 point x coordinate is not on the curve",
+            Self::NonCanonical => {
+                "compressed BLS12-381 point coordinate is not below the field modulus"
+            }
+            Self::NotInSubgroup => "decoded BLS12-381 point is not in the prime-order subgroup",
+        })
+    }
+}
+
+impl Error for DecodeError {}
 
 /// Maps the error of a coordinate that has the right length.
 const fn coordinate_error(error: field::DecodeError) -> DecodeError {

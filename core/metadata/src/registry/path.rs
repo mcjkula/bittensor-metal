@@ -12,6 +12,7 @@ impl<'bytes> Element<'bytes> for &'bytes [u8] {
     type Error = ViewError;
     const MALFORMED: ViewError = ViewError::Malformed;
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     fn decode(input: &'bytes [u8], context: ()) -> Result<(Self, &'bytes [u8]), ViewError> {
         let () = context;
         wire::text(input)

@@ -1,6 +1,6 @@
 //! The group G2 of points over Fp2 of y^2 = x^3 + 4 (u + 1).
 
-use timing::{Choice, DataIndependentTiming};
+use bittensor_timing::{Choice, DataIndependentTiming};
 
 use crate::bls12_381::field::{self, Fp, InverseError};
 use crate::bls12_381::fp2::Fp2;
@@ -657,11 +657,13 @@ impl SubgroupPoint {
     pub const GENERATOR: Self = Self { point: GENERATOR };
 
     /// The point.
+    #[must_use]
     pub const fn point(&self) -> &Point {
         &self.point
     }
 }
 
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 /// Writes `scalar * base` into `output`, by the endomorphism psi and the four base-x digits of the
 /// scalar.
 // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
@@ -679,7 +681,7 @@ pub fn mul_scalar_projective_secret(
 
 /// Fills the four G2 endomorphism basis slots (`P, -psi(P), psi^2(P), -psi^3(P)`) and infinity
 /// mask in `scratch`, for a caller that holds the timing mode.
-// reason: saves 608 bytes of peak stack on `bittensor_metal_timelock_encrypt` by keeping basis
+// reason: saves 608 bytes of peak stack on `bt_timelock_encrypt` by keeping basis
 // setup off `mul_scalar_projective_secret` during `safegcd::invert_fp` on Cortex-M33.
 #[inline(never)]
 fn fill_endomorphism_basis(base: &SubgroupPoint, scratch: &mut ScalarScratch<Fp2>) {
@@ -719,11 +721,13 @@ fn psi_affine(point: &Point) -> Point {
     }
 }
 
+// laws: unverified -- uses bittensor_timing selection and BLS12-381 curve arithmetic
 /// Returns whether a point of the curve lies in the prime-order subgroup, by the test of Scott:
 /// psi(P) equals x P.
 // reason: kept out of line so decode_compressed does not combine G2 square-root temporaries with
 // mul_by_curve_parameter's G2 Jacobian frame (-2.4 KB M33 stack).
 #[inline(never)]
+#[must_use]
 pub fn is_in_subgroup(point: &Point) -> bool {
     if point.infinity {
         return true;
@@ -769,6 +773,7 @@ fn decode_on_curve(bytes: &[u8], output: &mut Point) -> Result<(), DecodeError> 
     Ok(())
 }
 
+// laws: unverified -- decodes compressed G2 bytes via slice conversion and curve arithmetic
 /// Decodes a compressed point of 96 bytes, c1 of x before c0, and checks that it lies in the
 /// subgroup.
 pub fn decode_compressed(bytes: &[u8]) -> Result<SubgroupPoint, DecodeError> {
@@ -780,8 +785,10 @@ pub fn decode_compressed(bytes: &[u8]) -> Result<SubgroupPoint, DecodeError> {
     Ok(SubgroupPoint { point })
 }
 
+// laws: unverified -- encodes G2 point via slice chunks and bittensor_timing selection
 /// Returns the compressed encoding of a point: c1 of x before c0, with the compression, infinity
 /// and sort flags in the top three bits.
+#[must_use]
 pub fn encode_compressed(point: &Point) -> [u8; COMPRESSED_BYTES] {
     let mut finite = [0_u8; COMPRESSED_BYTES];
     let (halves, _) = finite.as_chunks_mut::<{ field::FP_BYTES }>();
@@ -792,7 +799,7 @@ pub fn encode_compressed(point: &Point) -> [u8; COMPRESSED_BYTES] {
     }
     let mut infinity = [0_u8; COMPRESSED_BYTES];
     infinity[0] = group::COMPRESSION_FLAG | group::INFINITY_FLAG;
-    timing::select(infinity, finite, Choice::from_low_bit(u8::from(point.infinity)))
+    bittensor_timing::select(infinity, finite, Choice::from_low_bit(u8::from(point.infinity)))
 }
 
 /// Returns an entry of a comb table from the Montgomery limbs of x.c0, x.c1, y.c0 and y.c1.

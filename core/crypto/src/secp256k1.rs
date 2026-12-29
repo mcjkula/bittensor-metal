@@ -3,8 +3,8 @@
 
 use core::fmt;
 
-use timing::DataIndependentTiming;
-use zeroize::{Zeroize, Zeroizing};
+use bittensor_timing::DataIndependentTiming;
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::secp256k1::ecdsa::{SignError, Signature};
 use crate::secp256k1::group::Point;
@@ -43,6 +43,7 @@ impl PrivateKey {
     pub const ZERO: Self = Self { bytes: [0; PRIVATE_KEY_BYTES] };
 
     /// Exposes the key to the one operation that needs its bytes.
+    #[must_use]
     pub const fn expose_secret(&self) -> &[u8; PRIVATE_KEY_BYTES] {
         &self.bytes
     }
@@ -54,23 +55,29 @@ impl PrivateKey {
 }
 
 impl Zeroize for PrivateKey {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::bytes(&mut self.bytes);
     }
 }
 
 impl Drop for PrivateKey {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl ZeroizeOnDrop for PrivateKey {}
+
 impl fmt::Debug for PrivateKey {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("PrivateKey(<redacted>)")
     }
 }
 
+// laws: unverified -- derived Debug formats inner unverified Signature field
 /// A signature and the compressed public key of its signer, derived once.
 #[derive(Debug)]
 pub struct SigningOutput {
@@ -83,6 +90,7 @@ pub struct SigningOutput {
 /// Signs `message_hash` with `private_key`, with any recovery id up to 3.
 // reason: barrier so that no secret arithmetic of the caller moves past the
 // restoring of the timing mode.
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 #[inline(never)]
 pub fn sign(
     private_key: &PrivateKey,
@@ -98,6 +106,7 @@ pub fn sign(
 /// compressed public key the signing derived.
 // reason: barrier so that no secret arithmetic of the caller moves past the
 // restoring of the timing mode.
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 #[inline(never)]
 pub fn sign_with_public_key(
     private_key: &PrivateKey,
@@ -114,6 +123,7 @@ pub fn sign_with_public_key(
 /// Returns the compressed SEC1 public key of `private_key`.
 // reason: barrier so that no secret arithmetic of the caller moves past the
 // restoring of the timing mode.
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 #[inline(never)]
 pub fn public_key(
     private_key: &PrivateKey,

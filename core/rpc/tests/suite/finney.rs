@@ -1,8 +1,12 @@
 //! FINNEY RPC frames and btauth payload known-answer tests through the crate.
 
-use rpc::btauth::{Headers, Payload, SignatureScheme};
-use rpc::request::{self, KeysPaged, RequestError};
-use rpc::response::{self, Response, results};
+use core::error::Error;
+
+use bittensor_crypto::{ed25519, sr25519, ss58};
+use bittensor_rpc::btauth::{self, Headers, Payload, SignatureScheme};
+use bittensor_rpc::json;
+use bittensor_rpc::request::{self, KeysPaged, RequestError};
+use bittensor_rpc::response::{self, Response, results, sequences};
 
 use crate::hex;
 
@@ -126,10 +130,7 @@ fn system_account_next_index_request_and_result() {
 fn result_decoders_preserve_canonical_response_bytes() {
     let storage_json = result_json(br#"{"jsonrpc":"2.0","id":33,"result":"0x986d8300"}"#, 33);
     let mut storage = [0_u8; 4];
-    assert_eq!(
-        results::decode_state_get_storage_result(storage_json, Some(&mut storage)),
-        Ok(Some(4))
-    );
+    assert_eq!(results::decode_state_get_storage_result(storage_json, &mut storage), Ok(Some(4)));
     assert_eq!(storage, [0x98, 0x6D, 0x83, 0x00]);
 }
 
@@ -197,4 +198,66 @@ fn btauth_short_output_reports_its_extent_atomically() {
     assert!(headers_plan.len() > short.len());
     assert_eq!(headers_plan.write(&mut short), None);
     assert_eq!(short, [0xA5; 10]);
+}
+
+/// Checks `Display` formatting rules for `error` and verifies it carries no inner source.
+fn assert_leaf_error(error: &dyn Error) {
+    let text = format!("{error}");
+    assert_ne!(text, "");
+    assert!(!text.ends_with('.'), "trailing period in `{text}`");
+    assert!(error.source().is_none(), "unexpected source for `{text}`");
+}
+
+/// Checks `Display` formatting rules for `error` and verifies it exposes an inner source.
+fn assert_wrapping_error(error: &dyn Error) {
+    let text = format!("{error}");
+    assert_ne!(text, "");
+    assert!(!text.ends_with('.'), "trailing period in `{text}`");
+    assert!(error.source().is_some(), "missing source for `{text}`");
+}
+
+#[test]
+fn public_error_enums_implement_display_source_and_from() {
+    let ss58_err = ss58::DecodeError::InvalidAddress;
+    let ed_err = ed25519::VerifyError::NonCanonical;
+    let sr_err = sr25519::VerifyError::MissingMarker;
+    let parse_err = json::reader::ParseError::Malformed;
+    let scheme_err = btauth::SchemeError::UnsupportedPostQuantum;
+    let encode_err = btauth::EncodeError::from(ss58_err);
+    let extent = sequences::ByteSequenceExtent { count: 1, byte_count: 2 };
+    let storage_extent =
+        sequences::StorageChangeExtent { block_count: 1, change_count: 1, byte_count: 2 };
+
+    assert_leaf_error(&json::hex::EncodeError::OutputTooSmall);
+    assert_leaf_error(&json::hex::DecodeError::Malformed);
+    assert_leaf_error(&parse_err);
+    assert_leaf_error(&json::reader::UnescapeError::Malformed);
+    assert_wrapping_error(&RequestError::from(ss58_err));
+    assert_leaf_error(&RequestError::OutputTooSmall { required: 4 });
+    assert_wrapping_error(&encode_err);
+    assert_leaf_error(&btauth::EncodeError::OutputTooSmall { required: 8 });
+    assert_leaf_error(&scheme_err);
+    assert_wrapping_error(&btauth::DecodeError::from(ss58_err));
+    assert_wrapping_error(&btauth::DecodeError::from(scheme_err));
+    assert_leaf_error(&btauth::DecodeError::OutputTooSmall);
+    assert_leaf_error(&btauth::EnvelopeError::InvalidGeneration);
+    assert_wrapping_error(&btauth::VerifyError::from(ed_err));
+    assert_wrapping_error(&btauth::VerifyError::from(encode_err));
+    assert_wrapping_error(&btauth::VerifyError::from(sr_err));
+    assert_leaf_error(&btauth::VerifyError::SignatureMismatch);
+    assert_wrapping_error(&response::ResponseError::from(parse_err));
+    assert_leaf_error(&response::ResponseError::IdMismatch);
+    assert_wrapping_error(&results::BytesDecodeError::from(parse_err));
+    assert_leaf_error(&results::BytesDecodeError::OutputTooSmall { required: 4 });
+    assert_wrapping_error(&sequences::SequenceDecodeError::from(parse_err));
+    assert_leaf_error(&sequences::SequenceDecodeError::OutputTooSmall { required: extent });
+    assert_wrapping_error(&sequences::BlockDecodeError::from(parse_err));
+    assert_leaf_error(&sequences::BlockDecodeError::OutputTooSmall {
+        digest: extent,
+        extrinsics: extent,
+    });
+    assert_wrapping_error(&sequences::StorageChangeDecodeError::from(parse_err));
+    assert_leaf_error(&sequences::StorageChangeDecodeError::OutputTooSmall {
+        required: storage_extent,
+    });
 }

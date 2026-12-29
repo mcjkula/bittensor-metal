@@ -1,8 +1,8 @@
 //! Every row of the sr25519 tables of `vectors::crypto` and `vectors::foreign`, and the transcript
 //! frame bound on the lengths of the signed context and message.
 
-use crypto::merlin::LengthError;
-use crypto::sr25519::{self, Keypair, SignError, SignInput, Signature, VerifyError};
+use bittensor_crypto::merlin::LengthError;
+use bittensor_crypto::sr25519::{self, Keypair, SignError, SignInput, Signature, VerifyError};
 use vectors::foreign;
 use vectors::table::Row;
 

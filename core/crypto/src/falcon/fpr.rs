@@ -117,12 +117,14 @@ const _: () = assert!(
 );
 
 impl Zeroize for Fpr {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         self.0.zeroize();
     }
 }
 
 impl fmt::Debug for Fpr {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Fpr(<redacted>)")
     }

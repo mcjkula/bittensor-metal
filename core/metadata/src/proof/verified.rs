@@ -12,7 +12,7 @@ const FIXED_BYTES: usize = 88;
 /// Where a byte string lies in a verified proof, as 32-bit offsets.
 ///
 /// Every bit pattern is valid, so memory the caller owns may hold it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(C)]
 pub struct ProofSpan {
     /// Offset of the first byte in the proof.
@@ -38,6 +38,7 @@ impl ProofSpan {
         Ok(Self { offset, len })
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the bytes this span locates in `proof`.
     pub fn slice_of(self, proof: &[u8]) -> Result<&[u8], ProofError> {
         let start = cast::widen_u32_to_usize(self.offset);
@@ -118,66 +119,79 @@ impl Verified {
         digest: [0; proof::wire::NODE_BYTES],
     };
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the runtime name in `proof`.
     pub fn spec_name<'bytes>(&self, proof: &'bytes [u8]) -> Result<&'bytes [u8], ProofError> {
         self.spec_name.slice_of(proof)
     }
 
     /// Returns the runtime version.
+    #[must_use]
     pub const fn spec_version(&self) -> u32 {
         self.spec_version
     }
 
     /// Returns the SS58 address prefix.
+    #[must_use]
     pub const fn base58_prefix(&self) -> u16 {
         self.base58_prefix
     }
 
     /// Returns the decimals of the native token.
+    #[must_use]
     pub const fn decimals(&self) -> u8 {
         self.decimals
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the token symbol in `proof`.
     pub fn token_symbol<'bytes>(&self, proof: &'bytes [u8]) -> Result<&'bytes [u8], ProofError> {
         self.token_symbol.slice_of(proof)
     }
 
     /// Returns the extrinsic version.
+    #[must_use]
     pub const fn extrinsic_version(&self) -> u8 {
         self.extrinsic_version
     }
 
     /// Returns the number of transaction extensions.
+    #[must_use]
     pub const fn extension_count(&self) -> u32 {
         self.extension_count
     }
 
     /// Returns the resolved address type.
+    #[must_use]
     pub const fn address_ty(&self) -> TypeId {
         self.address_ty
     }
 
     /// Returns the resolved call type.
+    #[must_use]
     pub const fn call_ty(&self) -> TypeId {
         self.call_ty
     }
 
     /// Returns the resolved signature type.
+    #[must_use]
     pub const fn signature_ty(&self) -> TypeId {
         self.signature_ty
     }
 
     /// Returns the first synthetic type id.
+    #[must_use]
     pub const fn synthetic_start(&self) -> u32 {
         self.synthetic_start
     }
 
     /// Returns the number of leaves.
+    #[must_use]
     pub const fn leaf_count(&self) -> u32 {
         self.leaf_count
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the encoded transaction extensions in `proof`.
     pub fn signed_extensions<'bytes>(
         &self,
@@ -186,6 +200,7 @@ impl Verified {
         self.signed_extensions.slice_of(proof)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the chain facts the metadata digest commits to in `proof`.
     pub fn digest_fields<'bytes>(
         &self,
@@ -201,6 +216,7 @@ impl Verified {
     }
 
     /// Returns the metadata digest.
+    #[must_use]
     pub const fn digest(&self) -> &[u8; proof::wire::NODE_BYTES] {
         &self.digest
     }

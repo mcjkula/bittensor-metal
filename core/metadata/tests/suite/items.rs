@@ -1,8 +1,8 @@
 //! The declaration-order walk over pallets and the runtime items, against the lookups by name
 //! and index that read the same metadata through the directory.
 
-use metadata::decode::ItemError;
-use metadata::decode::open::Metadata;
+use bittensor_metadata::decode::ItemError;
+use bittensor_metadata::decode::open::Metadata;
 
 use crate::builder;
 

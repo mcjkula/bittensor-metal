@@ -3,6 +3,9 @@
 //! A walk starts at [`Depth::ROOT`] and spends one level for each type it enters below the root,
 //! so a value nests at most [`MAX_TYPE_NESTING`] types below its root type.
 
+use core::error::Error;
+use core::fmt;
+
 /// Deepest nesting of types below a root type that a walk enters.
 pub const MAX_TYPE_NESTING: u8 = 64;
 
@@ -27,11 +30,22 @@ pub enum DepthError {
     NestingTooDeep,
 }
 
+impl fmt::Display for DepthError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::NestingTooDeep => "type nesting exceeds the limit",
+        })
+    }
+}
+
+impl Error for DepthError {}
+
 /// The remaining nesting budget of a walk, packed in one byte.
 ///
 /// The low six bits hold the levels that remain below the current type and bit six marks the
 /// root. The packing is the stored layout of the depth in cursor state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Depth(u8);
 
 impl Depth {
@@ -52,16 +66,19 @@ impl Depth {
     }
 
     /// Returns the levels that remain below the current type.
+    #[must_use]
     pub const fn remaining(self) -> u8 {
         self.0 & REMAINING_MASK
     }
 
     /// Returns whether the budget is that of the root type.
+    #[must_use]
     pub const fn is_root(self) -> bool {
         self.0 & ROOT_FLAG != 0
     }
 
     /// Returns the number of levels between the root and the current type.
+    #[must_use]
     pub const fn level(self) -> u8 {
         if self.is_root() {
             return 0;

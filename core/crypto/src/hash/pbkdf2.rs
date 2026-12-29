@@ -1,7 +1,7 @@
 //! The PBKDF2-HMAC-SHA-512 seed of BIP-39 as Substrate derives it: from the mnemonic's entropy
 //! rather than its words.
 
-use timing::DataIndependentTiming;
+use bittensor_timing::DataIndependentTiming;
 use zeroize::Zeroizing;
 
 use crate::hash::sha2::{self, Sha512};
@@ -38,6 +38,7 @@ const SHA512_HMAC_DIGEST_BITS: u64 = 1536;
 /// without Unicode normalization.
 // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
 // of the timing mode.
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 #[inline(never)]
 pub fn seed_from_entropy(
     entropy: &[u8],

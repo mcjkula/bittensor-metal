@@ -5,18 +5,18 @@
 use core::iter;
 use core::ops::Range;
 
-use metadata::cursor::Node;
-use metadata::decode::census;
-use metadata::decode::open::Metadata;
-use metadata::proof::generate::Generator;
-use metadata::proof::value::ProofValueCursor;
-use metadata::proof::wire::DigestFields;
-use metadata::registry::field::Field;
-use metadata::registry::variant::Variant;
-use metadata::registry::{TypeDef, TypeId};
-use metadata::schema::SchemaError;
-use scale::compact;
-use subtensor::versioned_order::{Order, OrderError, SigningForm};
+use bittensor_metadata::cursor::Node;
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::proof::generate::Generator;
+use bittensor_metadata::proof::value::ProofValueCursor;
+use bittensor_metadata::proof::wire::DigestFields;
+use bittensor_metadata::registry::field::Field;
+use bittensor_metadata::registry::variant::Variant;
+use bittensor_metadata::registry::{TypeDef, TypeId};
+use bittensor_metadata::schema::SchemaError;
+use bittensor_scale::compact;
+use bittensor_subtensor::versioned_order::{Order, OrderError, SigningForm};
 use vectors::call_preimage;
 use vectors::table::Row;
 
@@ -46,12 +46,12 @@ fn workspace(bytes: &[u8]) -> Vec<u8> {
 
 /// Runs `check` on the proven value of `encoded` as a `root` of `metadata_bytes`, under the
 /// metadata's SS58 prefix or `prefix`.
-fn proven_in(
+fn proven_in<F: FnOnce(&ProofValueCursor<'_>)>(
     metadata_bytes: &[u8],
     root: TypeId,
     encoded: &[u8],
     prefix: Option<u16>,
-    check: impl FnOnce(&ProofValueCursor<'_>),
+    check: F,
 ) {
     let mut work = workspace(metadata_bytes);
     let metadata = Metadata::init(metadata_bytes, &mut work).expect("the metadata opens");
@@ -125,7 +125,7 @@ fn order_fields<'bytes>(metadata: &Metadata<'bytes>, index: u8) -> Vec<Field<'by
 }
 
 /// The pinned metadata with `edit` applied.
-fn edited(edit: impl FnOnce(&mut Vec<u8>)) -> Vec<u8> {
+fn edited<F: FnOnce(&mut Vec<u8>)>(edit: F) -> Vec<u8> {
     let mut bytes = Vec::from(subtensor_metadata::METADATA);
     edit(&mut bytes);
     bytes

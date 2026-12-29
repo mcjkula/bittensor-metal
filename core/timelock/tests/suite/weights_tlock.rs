@@ -4,12 +4,12 @@
 
 use core::iter;
 
-use scale::sequence;
+use bittensor_scale::sequence;
+use bittensor_timelock::weights_tlock::{self, DecodeError, EncodeError, LengthError, Payload};
+use bittensor_weights::{Uid, Weight};
 use testing::SplitMix64;
-use timelock::weights_tlock::{self, DecodeError, EncodeError, LengthError, Payload};
 use vectors::foreign;
 use vectors::table::{Row, Table};
-use weight_types::{Uid, Weight};
 
 /// The legacy form of the `current` row of `WEIGHTS_TLOCK_PAYLOAD`: its uids, weights and version
 /// key without the hotkey.

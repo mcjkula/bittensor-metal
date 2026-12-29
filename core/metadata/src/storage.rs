@@ -1,7 +1,10 @@
 //! Storage keys: the hashed prefix of an entry, the hashed parts after it, and the parts read
 //! back from a key whose hashers keep them.
 
-use crypto::hash;
+use core::error::Error;
+use core::fmt;
+
+use bittensor_crypto::hash;
 
 use crate::decode::QueryError;
 use crate::decode::encoding::StorageKeyEncoding;
@@ -27,6 +30,17 @@ pub enum KeySizeError {
     LengthOverflow,
 }
 
+impl fmt::Display for KeySizeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::LengthOverflow => "hashed storage key length overflows",
+        })
+    }
+}
+
+impl Error for KeySizeError {}
+
 /// Reasons a storage key cannot be read back into its parts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeyDecodeError {
@@ -36,14 +50,39 @@ pub enum KeyDecodeError {
     MalformedStorageKey,
     /// A hasher of the entry does not keep its part, so the part cannot be read back.
     OpaqueStorageKey,
+    /// The output bytes or lengths slice is smaller than the decoded key parts.
+    OutputTooSmall {
+        /// The parts and bytes required.
+        required: Extent,
+    },
     /// The pallet has no such storage entry.
     UnknownStorageEntry,
     /// A type id names no type of the registry.
     UnknownType,
 }
 
+impl fmt::Display for KeyDecodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::Malformed => f.write_str("metadata is malformed"),
+            Self::MalformedStorageKey => f.write_str("storage key does not match the entry"),
+            Self::OpaqueStorageKey => f.write_str("storage key hasher does not keep the key"),
+            Self::OutputTooSmall { required } => write!(
+                f,
+                "output buffer is smaller than the required {} parts and {} bytes",
+                required.count, required.bytes,
+            ),
+            Self::UnknownStorageEntry => f.write_str("pallet has no such storage entry"),
+            Self::UnknownType => f.write_str("type id names no registered type"),
+        }
+    }
+}
+
+impl Error for KeyDecodeError {}
+
 /// The parts of a key read back: how many, and their bytes together.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Extent {
     /// Number of parts.
     pub count: usize,
@@ -51,6 +90,7 @@ pub struct Extent {
     pub bytes: usize,
 }
 
+// laws: unverified -- derived Debug formats borrowed slices through a trait object
 /// Where the parts of a key are copied.
 #[derive(Debug)]
 pub struct KeyParts<'output> {
@@ -71,6 +111,7 @@ pub const fn hashed_key_len(hasher: StorageHasher, key_len: usize) -> Result<usi
     Ok(size)
 }
 
+// laws: unverified -- splits mutable byte slice via core::slice::split_at_mut_checked
 /// The prefix of every key of the entry `entry` of the pallet `pallet`: the `twox_128` of each
 /// name. Constant names give a constant prefix.
 pub const fn hashed_key_prefix(pallet: &[u8], entry: &[u8]) -> [u8; PREFIX_BYTES] {
@@ -89,6 +130,7 @@ pub const fn hashed_key_prefix(pallet: &[u8], entry: &[u8]) -> [u8; PREFIX_BYTES
     prefix
 }
 
+// laws: unverified -- splits mutable byte slice via core::slice::split_at_mut_checked
 /// Writes the prefix of every key of the entry `entry` of the pallet `pallet` at the front of
 /// `output`, or returns `None` when `output` is shorter than [`PREFIX_BYTES`].
 pub fn write_hashed_key_prefix(pallet: &[u8], entry: &[u8], output: &mut [u8]) -> Option<usize> {
@@ -97,6 +139,7 @@ pub fn write_hashed_key_prefix(pallet: &[u8], entry: &[u8], output: &mut [u8]) -
     Some(PREFIX_BYTES)
 }
 
+// laws: unverified -- indexes mutable slice subrange via core::slice::get_mut
 /// Writes the hashed part of `key` at the front of `output` and returns its length, or `None`
 /// when `output` is shorter.
 pub fn write_hashed_key(key: &[u8], hasher: StorageHasher, output: &mut [u8]) -> Option<usize> {
@@ -113,6 +156,7 @@ pub fn write_hashed_key(key: &[u8], hasher: StorageHasher, output: &mut [u8]) ->
     Some(end)
 }
 
+// laws: unverified -- indexes mutable slice subrange via core::slice::get_mut
 /// Writes the digest of `key` at the front of `output` and returns its length, or `None` when
 /// `output` is shorter.
 pub fn write_digest(key: &[u8], hasher: StorageHasher, output: &mut [u8]) -> Option<usize> {
@@ -130,10 +174,37 @@ pub fn write_digest(key: &[u8], hasher: StorageHasher, output: &mut [u8]) -> Opt
     Some(hasher.digest_len())
 }
 
+// laws: unverified -- indexes slice subrange via core::slice::get
+/// Measures the parts of `key`, a key of the entry `entry_name` of the pallet `pallet_name`,
+/// without writing to an output buffer.
+pub fn measure_key(
+    metadata: &Metadata<'_>,
+    pallet_name: &[u8],
+    entry_name: &[u8],
+    key: &[u8],
+) -> Result<Extent, KeyDecodeError> {
+    measure_key_in_view(&metadata.view(), pallet_name, entry_name, key)
+}
+
+// laws: unverified -- indexes slice subrange via core::slice::get
+/// Measures the parts of `key` against a compact [`MetadataView`] without writing to an output
+/// buffer.
+pub fn measure_key_in_view(
+    metadata: &MetadataView<'_, '_>,
+    pallet_name: &[u8],
+    entry_name: &[u8],
+    key: &[u8],
+) -> Result<Extent, KeyDecodeError> {
+    let selected = metadata.storage_key_encoding(pallet_name, entry_name).map_err(looked_up)?;
+    let Some(selected) = selected else { return Err(KeyDecodeError::UnknownStorageEntry) };
+    decode_parts(metadata, &selected, key, None, None)
+}
+
+// laws: unverified -- indexes slice subrange via core::slice::get
 /// Reads the parts of `key`, a key of the entry `entry_name` of the pallet `pallet_name`.
 ///
 /// When `output` holds every part, the parts and the length of each are copied there; otherwise
-/// nothing is written. Either way the extent is returned.
+/// nothing is written and [`KeyDecodeError::OutputTooSmall`] reports the required extent.
 pub fn decode_key(
     metadata: &Metadata<'_>,
     pallet_name: &[u8],
@@ -144,6 +215,7 @@ pub fn decode_key(
     decode_key_in_view(&metadata.view(), pallet_name, entry_name, key, output)
 }
 
+// laws: unverified -- indexes slice subrange via core::slice::get
 /// Reads the parts of `key` against a compact [`MetadataView`].
 pub fn decode_key_in_view(
     metadata: &MetadataView<'_, '_>,
@@ -156,16 +228,17 @@ pub fn decode_key_in_view(
     let Some(selected) = selected else { return Err(KeyDecodeError::UnknownStorageEntry) };
     let mut cached = [(0_usize, 0_usize); CACHED_KEY_PARTS];
     let required = decode_parts(metadata, &selected, key, None, Some(&mut cached))?;
-    if let Some(bytes) = output.bytes.get_mut(..required.bytes)
-        && let Some(lengths) = output.lengths.get_mut(..required.count)
-    {
-        if required.count <= CACHED_KEY_PARTS {
-            copy_cached_parts(key, &cached, required.count, bytes, lengths)?;
-            return Ok(required);
-        }
-        return decode_parts(metadata, &selected, key, Some(KeyParts { bytes, lengths }), None);
+    let Some(bytes) = output.bytes.get_mut(..required.bytes) else {
+        return Err(KeyDecodeError::OutputTooSmall { required });
+    };
+    let Some(lengths) = output.lengths.get_mut(..required.count) else {
+        return Err(KeyDecodeError::OutputTooSmall { required });
+    };
+    if required.count <= CACHED_KEY_PARTS {
+        copy_cached_parts(key, &cached, required.count, bytes, lengths)?;
+        return Ok(required);
     }
-    Ok(required)
+    decode_parts(metadata, &selected, key, Some(KeyParts { bytes, lengths }), None)
 }
 
 /// Copies up to [`CACHED_KEY_PARTS`] verified parts directly from `key` without a second walk.

@@ -1,14 +1,14 @@
 //! Opening altered metadata: the pinned metadata with types, names or bodies changed, and what
 //! initialization admits or rejects.
 
-use metadata::decode::census::{self, SizeError};
-use metadata::decode::open::Metadata;
-use metadata::decode::pallet::StorageEntryType;
-use metadata::decode::{DecodeError, OpenError};
-use metadata::depth::{self, Depth};
-use metadata::encoder::cursor::EncoderCursor;
-use metadata::registry::{Primitive, TypeDef, field, portable};
-use scale::compact;
+use bittensor_metadata::decode::census::{self, SizeError};
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::decode::pallet::StorageEntryType;
+use bittensor_metadata::decode::{DecodeError, OpenError};
+use bittensor_metadata::depth::{self, Depth};
+use bittensor_metadata::encoder::cursor::EncoderCursor;
+use bittensor_metadata::registry::{Primitive, TypeDef, field, portable};
+use bittensor_scale::compact;
 
 use crate::builder::{self, FirstTypes, RegistryExtent};
 

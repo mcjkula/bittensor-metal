@@ -1,17 +1,17 @@
 //! The shared upstream bit-sequence vectors through full metadata and through value and
 //! transaction proofs of the bit-sequence metadata patch sets.
 
-use crypto::hash::{self, sha2};
-use metadata::cursor::{CursorError, Node, Shape, ValueCursor};
-use metadata::decode::open::Metadata;
-use metadata::encoder::EncodeError;
-use metadata::encoder::cursor::EncoderCursor;
-use metadata::proof::generate::TransactionParts;
-use metadata::proof::transaction::Transaction;
-use metadata::proof::value::ProofValueCursor;
-use metadata::registry::bits::BitOrder;
-use metadata::registry::{TypeDef, TypeId};
-use metadata::value::{BitSequenceInput, Resolver};
+use bittensor_crypto::hash::{self, sha2};
+use bittensor_metadata::cursor::{CursorError, Node, Shape, ValueCursor};
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::encoder::EncodeError;
+use bittensor_metadata::encoder::cursor::EncoderCursor;
+use bittensor_metadata::proof::generate::TransactionParts;
+use bittensor_metadata::proof::transaction::Transaction;
+use bittensor_metadata::proof::value::ProofValueCursor;
+use bittensor_metadata::registry::bits::BitOrder;
+use bittensor_metadata::registry::{TypeDef, TypeId};
+use bittensor_metadata::value::{BitSequenceInput, Resolver};
 use vectors::table::Row;
 use vectors::{bit_sequence, metadata_proof};
 

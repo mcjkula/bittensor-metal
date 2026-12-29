@@ -1,16 +1,16 @@
 //! The pinned metadata opened and queried across its registry, pallets, and extensions.
 
-use metadata::decode::header::Version;
-use metadata::decode::open::Metadata;
-use metadata::decode::pallet::Pallet;
-use metadata::decode::{
+use bittensor_metadata::decode::header::Version;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::decode::pallet::Pallet;
+use bittensor_metadata::decode::{
     DecodeError, FixedSizeError, ItemError, OpenError, QueryError, Scope, VariantError, census,
 };
-use metadata::depth::Depth;
-use metadata::registry::field::Field;
-use metadata::registry::sequence::Element as _;
-use metadata::registry::{Primitive, TypeDef, TypeId, portable};
-use scale::{compact, sequence};
+use bittensor_metadata::depth::Depth;
+use bittensor_metadata::registry::field::Field;
+use bittensor_metadata::registry::sequence::Element as _;
+use bittensor_metadata::registry::{Primitive, TypeDef, TypeId, portable};
+use bittensor_scale::{compact, sequence};
 
 /// The malformed-metadata error of a rejected open.
 const MALFORMED: OpenError = OpenError::MalformedMetadata(DecodeError::Malformed);

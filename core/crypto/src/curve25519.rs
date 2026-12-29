@@ -17,11 +17,13 @@ mod fixed_base;
 pub mod ristretto;
 pub mod scalar;
 
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 /// Returns whether `account_id` is rejected by both legacy Curve25519 public-key decoders:
 /// permissive ZIP-215 Edwards25519 decompression and canonical ristretto255 decompression.
 ///
 /// Unreduced ZIP-215 Edwards encodings (`y >= p`) and negative-zero encodings decompress as
 /// Edwards points and therefore return `false`.
+#[must_use]
 pub fn rejects_legacy_public_keys(account_id: &[u8; edwards::ENCODED_BYTES]) -> bool {
     edwards::Edwards25519::decode(account_id).is_none()
         && ristretto::Ristretto255::decode(account_id).is_err()

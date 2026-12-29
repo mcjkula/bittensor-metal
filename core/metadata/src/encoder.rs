@@ -4,10 +4,11 @@
 //! An [`EncoderCursor`](cursor::EncoderCursor) takes one value at a time in pre-order, through one of eight typed
 //! operations or as an encoded subtree that is validated against the expected type.
 
-use core::str;
+use core::error::Error;
+use core::{fmt, str};
 
-use scale::sequence::{self, SequenceEncodeError};
-use scale::{compact, output, primitive};
+use bittensor_scale::sequence::{self, SequenceEncodeError};
+use bittensor_scale::{compact, output, primitive};
 
 use crate::cursor::Shape;
 use crate::decode::QueryError;
@@ -43,6 +44,11 @@ pub enum EncodeError {
     Malformed,
     /// The value nests deeper than the nesting limit.
     NestingTooDeep,
+    /// The output buffer is shorter than the required length.
+    OutputTooSmall {
+        /// Bytes required by this step.
+        required: usize,
+    },
     /// The runtime API has no such method.
     UnknownApiMethod,
     /// The pallet has no such call.
@@ -55,6 +61,35 @@ pub enum EncodeError {
     UnknownViewFunction,
 }
 
+impl fmt::Display for EncodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::ExpectedFieldBoundary => {
+                f.write_str("encoded subtree was pushed inside an aggregate")
+            }
+            Self::Incomplete => f.write_str("encoding was finalized before its last value"),
+            Self::InvalidCursor => f.write_str("encoder cursor state or output length is invalid"),
+            Self::InvalidField => f.write_str("compact wraps no compact-encodable integer"),
+            Self::InvalidValue => f.write_str("value does not match the expected type"),
+            Self::LengthOverflow => f.write_str("encoded length overflows the address space"),
+            Self::Malformed => f.write_str("metadata is malformed"),
+            Self::NestingTooDeep => f.write_str("value nesting exceeds the limit"),
+            Self::OutputTooSmall { required } => {
+                write!(f, "output buffer is smaller than the required {required} bytes")
+            }
+            Self::UnknownApiMethod => f.write_str("runtime API has no such method"),
+            Self::UnknownCall => f.write_str("pallet has no such call"),
+            Self::UnknownStorageEntry => f.write_str("pallet has no such storage entry"),
+            Self::UnknownType => f.write_str("type id names no registered type"),
+            Self::UnknownViewFunction => f.write_str("pallet has no such view function"),
+        }
+    }
+}
+
+impl Error for EncodeError {}
+
+// laws: unverified -- validates UTF-8 via core::str::from_utf8 without MIR body
 /// Returns the length of `value` encoded as the primitive `expected`.
 pub fn primitive_len(expected: Primitive, value: &Scalar<'_>) -> Result<usize, EncodeError> {
     let matches = matches!(
@@ -90,6 +125,7 @@ pub fn primitive_len(expected: Primitive, value: &Scalar<'_>) -> Result<usize, E
     expected.encoded_len().ok_or(EncodeError::InvalidValue)
 }
 
+// laws: unverified -- measures compact integer width via foreign bittensor_scale function
 /// Returns the length of `value` encoded as a compact of `primitive`, where `None` is a unit.
 pub fn compact_len(primitive: Option<Primitive>, value: &Compact) -> Result<usize, EncodeError> {
     let Ok(kind) = value::compact_kind(primitive) else { return Err(EncodeError::InvalidField) };
@@ -112,6 +148,7 @@ pub fn compact_len(primitive: Option<Primitive>, value: &Compact) -> Result<usiz
     Ok(compact::byte_len(value.value))
 }
 
+// laws: unverified -- indexes slice tail via core::slice::get
 /// Returns the length of `value` encoded as a bit sequence of `format`.
 pub fn bit_sequence_len(
     format: BitSequenceFormat,
@@ -124,8 +161,9 @@ pub fn bit_sequence_len(
     prefix.checked_add(value.bytes.len()).ok_or(EncodeError::LengthOverflow)
 }
 
-/// Encodes `value` as the primitive `expected` and returns its length; `output` receives the
-/// encoding only when it holds all of it.
+// laws: unverified -- validates UTF-8 via core::str::from_utf8 without MIR body
+/// Encodes `value` as the primitive `expected` and returns its length, or fails with
+/// [`EncodeError::OutputTooSmall`] without writing when `output` is shorter.
 pub fn encode_primitive(
     expected: Primitive,
     value: &Scalar<'_>,
@@ -135,8 +173,9 @@ pub fn encode_primitive(
     publish(&Shape::Primitive(*value), size, output)
 }
 
-/// Encodes `value` as a compact of `primitive` and returns its length; `output` receives the
-/// encoding only when it holds all of it.
+// laws: unverified -- measures compact integer width via foreign bittensor_scale function
+/// Encodes `value` as a compact of `primitive` and returns its length, or fails with
+/// [`EncodeError::OutputTooSmall`] without writing when `output` is shorter.
 pub fn encode_compact(
     primitive: Option<Primitive>,
     value: &Compact,
@@ -146,8 +185,9 @@ pub fn encode_compact(
     publish(&Shape::Compact(*value), size, output)
 }
 
-/// Encodes `value` as a bit sequence of `format` and returns its length; `output` receives the
-/// encoding only when it holds all of it.
+// laws: unverified -- indexes slice tail via core::slice::get
+/// Encodes `value` as a bit sequence of `format` and returns its length, or fails with
+/// [`EncodeError::OutputTooSmall`] without writing when `output` is shorter.
 pub fn encode_bit_sequence(
     format: BitSequenceFormat,
     value: &BitSequenceInput<'_>,
@@ -157,11 +197,13 @@ pub fn encode_bit_sequence(
     publish(&Shape::BitSequence(*value), size, output)
 }
 
-/// Writes the leaf `value` of `size` bytes when `output` holds it, and returns the size.
+/// Writes the leaf `value` of `size` bytes into `output`, or fails without writing when `output`
+/// is shorter than `size`.
 fn publish(value: &Input<'_>, size: usize, output: &mut [u8]) -> Result<usize, EncodeError> {
-    if let Some(slot) = output.get_mut(..size) {
-        let _: usize = write(value, 0, slot)?;
-    }
+    let Some(slot) = output.get_mut(..size) else {
+        return Err(EncodeError::OutputTooSmall { required: size });
+    };
+    let _: usize = write(value, 0, slot)?;
     Ok(size)
 }
 

@@ -6,10 +6,11 @@
 //! it. Soft derivation derives the child nonce through its own transcript; `docs/SAFETY.md`
 //! records that divergence from schnorrkel.
 
+use core::error::Error;
 use core::fmt;
 
-use timing::DataIndependentTiming;
-use zeroize::{Zeroize, Zeroizing};
+use bittensor_timing::DataIndependentTiming;
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::curve25519::edwards::Edwards25519;
 use crate::curve25519::ristretto::{Ristretto255, RistrettoDecodeError};
@@ -61,18 +62,18 @@ const SIGNING_CONTEXT: &[u8; 14] = b"SigningContext";
 const DERIVATION_CONTEXT: &[u8; 20] = b"SchnorrRistrettoHDKD";
 
 /// Words of stack below [`Keypair::sign`]'s frame that its calls reach on the Cortex-M33,
-/// cleared by [`timing::wipe_stack`] on both success and early failure.
+/// cleared by [`bittensor_timing::wipe_stack`] on both success and early failure.
 const SIGN_STACK_WORDS: usize = 304;
 
 /// A compressed ristretto255 public key.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PublicKey {
     /// The encoding.
     pub bytes: [u8; KEY_BYTES],
 }
 
 /// A schnorrkel signature: the encoded commitment R, then the scalar s with the marker bit set.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Signature {
     /// The encoding.
     pub bytes: [u8; SIGNATURE_BYTES],
@@ -80,7 +81,7 @@ pub struct Signature {
 
 /// The signing context and the message of one signing or verification; both are borrowed for the
 /// call only.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SignInput<'call> {
     /// The domain separation of the signature, `b"substrate"` on Substrate chains.
     pub context: &'call [u8],
@@ -119,6 +120,7 @@ impl Keypair {
     /// The encoding is written in place so that no copy of the secret is left behind.
     // reason: barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn expand_into(mini_secret: &[u8; MINI_SECRET_BYTES], encoding: &mut [u8; KEYPAIR_BYTES]) {
         let _timing_guard = DataIndependentTiming::enable();
@@ -143,6 +145,7 @@ impl Keypair {
     /// its public key. Returns the public key it validated.
     // reason: barrier so that no secret arithmetic of the caller moves past
     // the restoring of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn validate<'key>(
         secret: &[u8; KEY_BYTES],
@@ -155,13 +158,14 @@ impl Keypair {
         }
         let mut expected = Zeroizing::new(SecretBytes::<KEY_BYTES>::ZERO);
         encode_public_key(&scalar, expected.expose_secret_mut());
-        if timing::eql(expected.expose_secret(), public) {
+        if bittensor_timing::eql(expected.expose_secret(), public) {
             Ok(public)
         } else {
             Err(KeypairError::PublicKeyMismatch)
         }
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Validates an encoded 96-byte keypair in place and returns its 32-byte public key.
     pub fn public_key_from_bytes(
         bytes: &[u8; KEYPAIR_BYTES],
@@ -174,11 +178,13 @@ impl Keypair {
     }
 
     /// Exposes the encoded keypair, part by part, to the one operation that needs its bytes.
+    #[must_use]
     pub const fn expose_secret(&self) -> &[[u8; KEY_BYTES]; KEYPAIR_PARTS] {
         &self.parts
     }
 
     /// The public key, a copy of the public part.
+    #[must_use]
     pub const fn public_key(&self) -> PublicKey {
         let [_, _, public] = &self.parts;
         PublicKey { bytes: *public }
@@ -188,6 +194,7 @@ impl Keypair {
     /// nonce and the caller randomness `entropy`. Nothing is written on failure.
     // reason: barrier so that no secret arithmetic of the caller moves past the
     // restoring of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn sign(
         &self,
@@ -197,7 +204,7 @@ impl Keypair {
     ) -> Result<(), SignError> {
         let _timing_guard = DataIndependentTiming::enable();
         let signed = self.sign_steps(signing, entropy, signature);
-        timing::wipe_stack::<SIGN_STACK_WORDS>();
+        bittensor_timing::wipe_stack::<SIGN_STACK_WORDS>();
         signed
     }
 
@@ -205,6 +212,7 @@ impl Keypair {
     /// secret scalar, expanded.
     // reason: barrier so that no secret arithmetic of the caller moves past the
     // restoring of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn derive_hard(&self, chain_code: &[u8; CHAIN_CODE_BYTES], child: &mut Self) {
         let _timing_guard = DataIndependentTiming::enable();
@@ -219,6 +227,7 @@ impl Keypair {
     /// Nothing is written on failure.
     // reason: barrier so that no secret arithmetic of the caller moves past the
     // restoring of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn derive_soft(
         &self,
@@ -254,6 +263,7 @@ impl Keypair {
         Ok(())
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Expands `mini_secret` into this keypair in Ed25519 mode, as [`Keypair::expand_into`].
     pub fn expand(&mut self, mini_secret: &[u8; MINI_SECRET_BYTES]) {
         if let Some(encoding) = self.parts.as_flattened_mut().first_chunk_mut::<KEYPAIR_BYTES>() {
@@ -261,6 +271,7 @@ impl Keypair {
         }
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Admits the encoded keypair `bytes` into this keypair: a canonical secret scalar, a nonce,
     /// and the public key of the scalar. The keypair is wiped on failure.
     ///
@@ -344,25 +355,30 @@ impl Keypair {
         if cfg!(target_arch = "aarch64") {
             // reason: hides the marked byte from the optimizer on AArch64 so that the store of
             // the response stays one sequence of plain stores.
-            *last = timing::opaque(*last);
+            *last = bittensor_timing::opaque(*last);
         }
         Ok(())
     }
 }
 
 impl Zeroize for Keypair {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn zeroize(&mut self) {
         wipe::bytes(self.parts.as_flattened_mut());
     }
 }
 
 impl Drop for Keypair {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl ZeroizeOnDrop for Keypair {}
+
 impl fmt::Debug for Keypair {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Keypair(<redacted>)")
     }
@@ -377,6 +393,18 @@ pub enum KeypairError {
     PublicKeyMismatch,
 }
 
+impl fmt::Display for KeypairError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::NonCanonical => "sr25519 secret scalar is not below the group order",
+            Self::PublicKeyMismatch => "sr25519 public key does not match the secret scalar",
+        })
+    }
+}
+
+impl Error for KeypairError {}
+
 /// Reasons [`Keypair::sign`] makes no signature.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SignError {
@@ -384,6 +412,32 @@ pub enum SignError {
     TooLong(LengthError),
     /// The witness scalar is zero, so the commitment is the identity.
     UnexpectedIdentity,
+}
+
+impl From<LengthError> for SignError {
+    fn from(source: LengthError) -> Self {
+        Self::TooLong(source)
+    }
+}
+
+impl fmt::Display for SignError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::TooLong(_) => "sr25519 signing input exceeds transcript frame length",
+            Self::UnexpectedIdentity => "sr25519 witness scalar produced the identity commitment",
+        })
+    }
+}
+
+impl Error for SignError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::TooLong(source) => Some(source),
+            Self::UnexpectedIdentity => None,
+        }
+    }
 }
 
 /// Reasons [`verify`] cannot judge a signature.
@@ -399,6 +453,41 @@ pub enum VerifyError {
     TooLong(LengthError),
 }
 
+impl From<RistrettoDecodeError> for VerifyError {
+    fn from(source: RistrettoDecodeError) -> Self {
+        Self::InvalidPublicKey(source)
+    }
+}
+
+impl From<LengthError> for VerifyError {
+    fn from(source: LengthError) -> Self {
+        Self::TooLong(source)
+    }
+}
+
+impl fmt::Display for VerifyError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidPublicKey(_) => "sr25519 public key is not a valid ristretto255 encoding",
+            Self::MissingMarker => "sr25519 signature lacks the schnorrkel marker bit",
+            Self::NonCanonical => "sr25519 signature scalar is not below the group order",
+            Self::TooLong(_) => "sr25519 verification input exceeds transcript frame length",
+        })
+    }
+}
+
+impl Error for VerifyError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidPublicKey(source) => Some(source),
+            Self::TooLong(source) => Some(source),
+            Self::MissingMarker | Self::NonCanonical => None,
+        }
+    }
+}
+
 /// Reasons [`Keypair::derive_soft`] derives no child.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SoftDeriveError {
@@ -406,6 +495,20 @@ pub enum SoftDeriveError {
     UnexpectedIdentity,
 }
 
+impl fmt::Display for SoftDeriveError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::UnexpectedIdentity => {
+                f.write_str("sr25519 soft-derived child public key is the identity")
+            }
+        }
+    }
+}
+
+impl Error for SoftDeriveError {}
+
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Verifies `signature` on `signing` under `public_key`, accepting points as schnorrkel does.
 ///
 /// A well-formed signature that does not verify gives `Ok(false)`. The signature and the public key are public;

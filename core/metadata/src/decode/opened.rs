@@ -59,6 +59,7 @@ const _: () = assert!(
 );
 
 impl Opened {
+    // laws: unverified -- iterates workspace table sizing array via array::IntoIter
     /// Returns the bytes of the workspace tables from their word-aligned start.
     pub fn table_bytes(&self) -> Result<usize, QueryError> {
         census::aligned_workspace_bytes(&self.counts).map_err(decode::undecodable)

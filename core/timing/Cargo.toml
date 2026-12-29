@@ -1,5 +1,5 @@
 [package]
-name = "timing"
+name = "bittensor-timing"
 version.workspace = true
 description = "Constant-time selection, comparison and the optimizer barriers they rely on."
 edition.workspace = true

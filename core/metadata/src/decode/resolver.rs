@@ -14,10 +14,12 @@ use crate::registry::{PortableType, Primitive, TypeDef, TypeId, TypeKind};
 use crate::value::{ChildrenError, CursorDefinition, IndexedChildren, Resolver};
 
 impl<'tables> Resolver<'tables> for TypeTables<'tables> {
+    // laws: unverified -- indexes slice tail via core::slice::get
     fn portable_type(&self, id: TypeId) -> Result<PortableType<'tables>, QueryError> {
         Self::resolve(self, id)
     }
 
+    // laws: unverified -- decodes workspace type summary record via slice prefix split
     fn type_def(&self, id: TypeId) -> Result<TypeDef<'tables>, QueryError> {
         Self::resolve_definition(self, id)
     }
@@ -30,10 +32,12 @@ impl<'tables> Resolver<'tables> for TypeTables<'tables> {
         Some(self.type_count)
     }
 
+    // laws: unverified -- decodes workspace type summary record via slice prefix split
     fn zero_sized(&self, id: TypeId, depth: Depth) -> Result<bool, FixedSizeError> {
         Self::zero_sized_at_depth(self, id, depth)
     }
 
+    // laws: unverified -- decodes workspace type summary record via slice prefix split
     fn cursor_definition(&self, id: TypeId) -> Result<CursorDefinition<'tables>, QueryError> {
         let index = self.index(id)?;
         let summary = self.summary(index).map_err(decode::unreadable)?;
@@ -61,6 +65,7 @@ impl<'tables> Resolver<'tables> for TypeTables<'tables> {
         Ok(definition)
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     fn cursor_child(&self, index: usize) -> Result<Field<'tables>, ChildrenError> {
         self.child_at(index).map_err(unindexed)
     }
@@ -77,10 +82,12 @@ impl<'tables> Resolver<'tables> for TypeTables<'tables> {
         Ok(children)
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     fn type_path(&self, id: TypeId) -> Result<Path<'tables>, QueryError> {
         Self::path(self, id)
     }
 
+    // laws: unverified -- returns dynamic Resolver trait object outside SMT subset
     #[inline]
     fn as_dyn(&self) -> Option<&dyn Resolver<'tables>> {
         Some(self)
@@ -88,10 +95,12 @@ impl<'tables> Resolver<'tables> for TypeTables<'tables> {
 }
 
 impl<'metadata> Resolver<'metadata> for MetadataView<'metadata, '_> {
+    // laws: unverified -- indexes slice subrange via core::slice::get
     fn portable_type(&self, id: TypeId) -> Result<PortableType<'metadata>, QueryError> {
         Self::resolve(*self, id)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     fn type_def(&self, id: TypeId) -> Result<TypeDef<'metadata>, QueryError> {
         Self::resolve_definition(*self, id)
     }
@@ -104,14 +113,17 @@ impl<'metadata> Resolver<'metadata> for MetadataView<'metadata, '_> {
         Some(Self::type_count(*self))
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     fn zero_sized(&self, id: TypeId, depth: Depth) -> Result<bool, FixedSizeError> {
         Self::zero_sized_at_depth(*self, id, depth)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     fn zero_reach(&self, source: TypeId, target: TypeId) -> Result<Option<bool>, QueryError> {
         Self::zero_contains(*self, source, target)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     fn cursor_definition(&self, id: TypeId) -> Result<CursorDefinition<'metadata>, QueryError> {
         let summary = self.summary_of(id)?;
         let children = IndexedChildren {
@@ -165,10 +177,12 @@ impl<'metadata> Resolver<'metadata> for MetadataView<'metadata, '_> {
         Ok(definition)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     fn cursor_child(&self, index: usize) -> Result<Field<'metadata>, ChildrenError> {
         self.cursor_child_at(index).map_err(unindexed)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     fn cursor_child_type(&self, index: usize) -> Result<TypeId, QueryError> {
         self.cursor_child_type_at(index).map_err(decode::unreadable)
     }
@@ -181,10 +195,12 @@ impl<'metadata> Resolver<'metadata> for MetadataView<'metadata, '_> {
         Ok(children)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     fn type_path(&self, id: TypeId) -> Result<Path<'metadata>, QueryError> {
         Self::path(*self, id)
     }
 
+    // laws: unverified -- returns dynamic Resolver trait object outside SMT subset
     #[inline]
     fn as_dyn(&self) -> Option<&dyn Resolver<'metadata>> {
         Some(self)
@@ -192,10 +208,12 @@ impl<'metadata> Resolver<'metadata> for MetadataView<'metadata, '_> {
 }
 
 impl<'metadata> Resolver<'metadata> for Metadata<'metadata> {
+    // laws: unverified -- indexes slice subrange via core::slice::get
     fn portable_type(&self, id: TypeId) -> Result<PortableType<'metadata>, QueryError> {
         self.view().portable_type(id)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     fn type_def(&self, id: TypeId) -> Result<TypeDef<'metadata>, QueryError> {
         self.view().type_def(id)
     }
@@ -208,22 +226,27 @@ impl<'metadata> Resolver<'metadata> for Metadata<'metadata> {
         Some(Self::type_count(self))
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     fn zero_sized(&self, id: TypeId, depth: Depth) -> Result<bool, FixedSizeError> {
         self.view().zero_sized(id, depth)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     fn zero_reach(&self, source: TypeId, target: TypeId) -> Result<Option<bool>, QueryError> {
         self.view().zero_reach(source, target)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     fn cursor_definition(&self, id: TypeId) -> Result<CursorDefinition<'metadata>, QueryError> {
         self.view().cursor_definition(id)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     fn cursor_child(&self, index: usize) -> Result<Field<'metadata>, ChildrenError> {
         self.view().cursor_child(index)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     fn cursor_child_type(&self, index: usize) -> Result<TypeId, QueryError> {
         self.view().cursor_child_type(index)
     }
@@ -232,10 +255,12 @@ impl<'metadata> Resolver<'metadata> for Metadata<'metadata> {
         self.view().cursor_children(children)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     fn type_path(&self, id: TypeId) -> Result<Path<'metadata>, QueryError> {
         self.view().type_path(id)
     }
 
+    // laws: unverified -- returns dynamic Resolver trait object outside SMT subset
     #[inline]
     fn as_dyn(&self) -> Option<&dyn Resolver<'metadata>> {
         Some(self)

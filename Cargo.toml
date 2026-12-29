@@ -17,9 +17,6 @@ members = [
     "metadata",
     "tests/allocators",
     "tests/bench/metal",
-    "tests/runtime/golden/subtensor/c",
-    "tests/runtime/golden/subtensor/interface",
-    "tests/runtime/golden/subtensor/link_root",
     "tests/runtime/kat",
     "tests/testing",
     "tests/vectors",
@@ -35,7 +32,15 @@ members = [
     "tools/runtime/compile",
     "tools/runtime/compiler",
 ]
-exclude = ["tests/bench/compare", "tests/bench/compare/runner", "tests/fuzz", "tests/oracle"]
+exclude = [
+    "tests/bench/compare",
+    "tests/bench/compare/runner",
+    "tests/fuzz",
+    "tests/oracle",
+    "tests/runtime/golden/subtensor/c",
+    "tests/runtime/golden/subtensor/interface",
+    "tests/runtime/golden/subtensor/link_root",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -46,26 +51,26 @@ publish = false
 
 [workspace.dependencies]
 allocators = { path = "tests/allocators" }
-c = { path = "core/c" }
+bittensor-c = { path = "core/c" }
 constant_time = { path = "tools/release/constant_time" }
 constant_time_c = { path = "tools/release/constant_time_c" }
-crypto = { path = "core/crypto" }
-evm = { path = "core/evm" }
-metadata = { path = "core/metadata" }
-rpc = { path = "core/rpc" }
-runtime = { path = "core/runtime" }
-runtime_compiler = { path = "tools/runtime/compiler" }
-runtime_interface = { path = "tests/runtime/golden/subtensor/interface" }
-runtime_interface_c = { path = "tests/runtime/golden/subtensor/c" }
-scale = { path = "core/scale" }
-shield = { path = "core/shield" }
-subtensor = { path = "core/subtensor" }
+bittensor-crypto = { path = "core/crypto" }
+bittensor-evm = { path = "core/evm" }
+bittensor-metadata = { path = "core/metadata" }
+bittensor-rpc = { path = "core/rpc" }
+bittensor-runtime = { path = "core/runtime" }
+bittensor-runtime-compiler = { path = "tools/runtime/compiler" }
+bittensor-node-subtensor = { path = "tests/runtime/golden/subtensor/interface" }
+bittensor-node-subtensor-c = { path = "tests/runtime/golden/subtensor/c" }
+bittensor-scale = { path = "core/scale" }
+bittensor-shield = { path = "core/shield" }
+bittensor-subtensor = { path = "core/subtensor" }
 subtensor_metadata = { path = "metadata" }
 testing = { path = "tests/testing" }
-timelock = { path = "core/timelock" }
-timing = { path = "core/timing" }
+bittensor-timelock = { path = "core/timelock" }
+bittensor-timing = { path = "core/timing" }
 vectors = { path = "tests/vectors" }
-weight_types = { path = "core/weight_types" }
+bittensor-weights = { path = "core/weight_types" }
 zeroize = { version = "1.9.1", default-features = false }
 
 # plainstyle:begin  The lint tables and profiles of PlainStyle, replaced by `plainstyle update`.
@@ -83,6 +88,7 @@ zeroize = { version = "1.9.1", default-features = false }
 # The default lints: every lint that rustc reports by default. Negative priority lets
 # the single entries below override it.
 warnings = { level = "deny", priority = -1 } # CI-5
+unexpected_cfgs = { level = "deny", check-cfg = ['cfg(laws)'] } # LAW-3
 
 # Allow-by-default lints PlainStyle turns on.
 ambiguous_negative_literals = "deny" # ARITH-11

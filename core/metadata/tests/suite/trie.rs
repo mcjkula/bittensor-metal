@@ -6,8 +6,8 @@
 )]
 use core::cell::Cell;
 
-use metadata::trie::node::{self, Node, ValuePlan};
-use metadata::trie::{self, Lookup, ProofIndex, TrieError, verify};
+use bittensor_metadata::trie::node::{self, Node, ValuePlan};
+use bittensor_metadata::trie::{self, Lookup, ProofIndex, TrieError, verify};
 use vectors::state_proof;
 use vectors::table::{self, Row};
 

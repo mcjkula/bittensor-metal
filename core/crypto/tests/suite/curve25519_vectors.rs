@@ -1,9 +1,9 @@
 //! Every row of the field, scalar and ristretto255 tables of
 //! `vectors::crypto`.
 
-use crypto::curve25519::field::FieldElement;
-use crypto::curve25519::ristretto::{Ristretto255, RistrettoDecodeError};
-use crypto::curve25519::scalar::CanonicalScalar;
+use bittensor_crypto::curve25519::field::FieldElement;
+use bittensor_crypto::curve25519::ristretto::{Ristretto255, RistrettoDecodeError};
+use bittensor_crypto::curve25519::scalar::CanonicalScalar;
 use vectors::table::Row;
 
 /// The 32 bytes of the hex cell `field` of `row`.

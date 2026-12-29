@@ -21,9 +21,14 @@ use core::{mem, ptr};
 mod barrier;
 #[cfg(miri)]
 mod barrier_portable;
-#[cfg(all(target_arch = "aarch64", not(miri)))]
+#[cfg(all(target_arch = "aarch64", target_feature = "dit", target_feature = "sb", not(miri)))]
 mod dit;
-#[cfg(not(all(target_arch = "aarch64", not(miri))))]
+#[cfg(not(all(
+    target_arch = "aarch64",
+    target_feature = "dit",
+    target_feature = "sb",
+    not(miri)
+)))]
 mod dit_portable;
 
 /// A choice between two values, made without a branch: 1 selects the first
@@ -48,12 +53,11 @@ impl Choice {
 /// The data-independent timing mode of an `AArch64` processor, held for the
 /// life of the value.
 ///
-/// Creating the value sets DIT, so that data-processing instructions take
-/// a time that does not depend on their operands, and then issues SB, so
-/// that no later instruction runs speculatively before the mode holds.
-/// Dropping the value clears DIT again, unless it was already set when the
-/// value was created; values therefore nest. On other processors, and under
-/// Miri, the value changes nothing.
+/// Creating the value sets DIT when built for an `AArch64` target with `+dit,+sb`, so that
+/// data-processing instructions take a time that does not depend on their operands, and then
+/// issues SB, so that no later instruction runs speculatively before the mode holds. Dropping the
+/// value clears DIT again, unless it was already set when the value was created; values therefore
+/// nest. On other targets, and under Miri, the value falls back to a portable compiler barrier.
 #[derive(Debug)]
 #[must_use]
 #[clippy::has_significant_drop]
@@ -140,7 +144,7 @@ impl_select!(u8, u32, u64);
 /// Clears DIT.
 fn disable_dit() {
     cfg_select! {
-        all(target_arch = "aarch64", not(miri)) => {
+        all(target_arch = "aarch64", target_feature = "dit", target_feature = "sb", not(miri)) => {
             dit::disable();
         }
         _ => {
@@ -153,7 +157,9 @@ fn disable_dit() {
 /// DIT was set before.
 fn enable_dit() -> bool {
     cfg_select! {
-        all(target_arch = "aarch64", not(miri)) => dit::enable(),
+        all(target_arch = "aarch64", target_feature = "dit", target_feature = "sb", not(miri)) => {
+            dit::enable()
+        }
         _ => dit_portable::enable(),
     }
 }

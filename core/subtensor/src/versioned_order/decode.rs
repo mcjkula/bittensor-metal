@@ -1,15 +1,15 @@
 //! The fields of a `VersionedOrder`, each read from its encoding and checked against the type
 //! Subtensor declares for it.
 
-use crypto::hash;
-use metadata::cursor::{Node, Shape, ValueCursor};
-use metadata::decode::QueryError;
-use metadata::proof::verify::LeafView;
-use metadata::registry::field::Field;
-use metadata::registry::wire::ViewError;
-use metadata::registry::{Primitive, TypeDef, TypeId};
-use metadata::schema::{self, SchemaError};
-use scale::compact;
+use bittensor_crypto::hash;
+use bittensor_metadata::cursor::{Node, Shape, ValueCursor};
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::proof::verify::LeafView;
+use bittensor_metadata::registry::field::Field;
+use bittensor_metadata::registry::wire::ViewError;
+use bittensor_metadata::registry::{Primitive, TypeDef, TypeId};
+use bittensor_metadata::schema::{self, SchemaError};
+use bittensor_scale::compact;
 
 use crate::versioned_order::{self, Amount, Fields, OrderError, OrderType};
 

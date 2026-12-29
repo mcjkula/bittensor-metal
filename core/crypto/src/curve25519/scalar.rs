@@ -8,8 +8,8 @@
 
 use core::fmt;
 
-use timing::{Choice, DataIndependentTiming};
-use zeroize::{Zeroize, Zeroizing};
+use bittensor_timing::{Choice, DataIndependentTiming};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::cast;
 use crate::wipe::SecretBytes;
@@ -114,7 +114,7 @@ const CLAMP_HIGH_MASK: u8 = 0x7F;
 const CLAMP_HIGH_BIT: u8 = 0x40;
 
 /// Words of stack below the caller's frame that [`CanonicalScalar::mul_add`]'s reduction
-/// reaches on the Cortex-M33, which [`timing::wipe_stack`] clears after it.
+/// reaches on the Cortex-M33, which [`bittensor_timing::wipe_stack`] clears after it.
 const MUL_ADD_STACK_WORDS: usize = 304;
 
 /// A scalar below L in its 32-byte little-endian encoding.
@@ -131,15 +131,19 @@ impl CanonicalScalar {
     /// The scalar zero, to be overwritten in its place.
     pub const ZERO: Self = Self { bytes: SecretBytes::ZERO };
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the scalar encoded by `bytes`, or `None` when the value is L
     /// or more.
+    #[must_use]
     pub fn decode(bytes: &[u8; ENCODED_BYTES]) -> Option<Self> {
         let mut scalar = Self::ZERO;
         if Self::decode_into(bytes, &mut scalar) { Some(scalar) } else { None }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Writes the scalar encoded by `bytes` into `output`, returning `true`
     /// when the value is below L and `false` otherwise without modifying `output`.
+    #[must_use]
     pub fn decode_into(bytes: &[u8; ENCODED_BYTES], output: &mut Self) -> bool {
         let _timing_guard = DataIndependentTiming::enable();
         if !is_canonical(bytes) {
@@ -149,14 +153,17 @@ impl CanonicalScalar {
         true
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the scalar of the low 252 bits of the little-endian `bytes`, which lie below
     /// 2^252 < L and need no reduction.
+    #[must_use]
     pub fn from_low_252_bits(bytes: &[u8; ENCODED_BYTES]) -> Self {
         let mut scalar = Self::ZERO;
         Self::from_low_252_bits_into(bytes, &mut scalar);
         scalar
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Writes the scalar of the low 252 bits of the little-endian `bytes` into `output`.
     pub fn from_low_252_bits_into(bytes: &[u8; ENCODED_BYTES], output: &mut Self) {
         let _timing_guard = DataIndependentTiming::enable();
@@ -166,13 +173,16 @@ impl CanonicalScalar {
         *top &= LOW_252_TOP_MASK;
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the 512-bit little-endian integer `bytes` modulo L.
+    #[must_use]
     pub fn from_wide_bytes(bytes: &[u8; WIDE_BYTES]) -> Self {
         let mut scalar = Self::ZERO;
         Self::from_wide_bytes_into(bytes, &mut scalar);
         scalar
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Writes the 512-bit little-endian integer `bytes` modulo L into `output`.
     pub fn from_wide_bytes_into(bytes: &[u8; WIDE_BYTES], output: &mut Self) {
         let _timing_guard = DataIndependentTiming::enable();
@@ -181,11 +191,13 @@ impl CanonicalScalar {
         reduced.write_to_scalar(output);
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Clamps `bytes` in place as X25519 does, then returns its value
     /// modulo L.
     ///
     /// Clamping clears the three low bits and the top bit and sets bit 254,
     /// so the clamped value is a multiple of the cofactor.
+    #[must_use]
     pub fn from_clamped(bytes: &mut [u8; ENCODED_BYTES]) -> Self {
         let mut scalar = Self::ZERO;
         Self::from_clamped_into(bytes, &mut scalar);
@@ -197,6 +209,7 @@ impl CanonicalScalar {
     // reason: barrier so that the reduction's temporaries lie in a dead frame that the
     // caller's stack wipe reaches; inlined in `Seed::public_key` on the Cortex-M33, a word of the
     // scalar stayed in that function's own frame.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn from_clamped_into(bytes: &mut [u8; ENCODED_BYTES], output: &mut Self) {
         let _timing_guard = DataIndependentTiming::enable();
@@ -205,8 +218,10 @@ impl CanonicalScalar {
         reduced.write_to_scalar(output);
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `left + right` modulo L, for any two 256-bit little-endian
     /// integers.
+    #[must_use]
     pub fn add(left: &[u8; ENCODED_BYTES], right: &[u8; ENCODED_BYTES]) -> Self {
         let mut scalar = Self::ZERO;
         Self::add_into(left, right, &mut scalar);
@@ -218,6 +233,7 @@ impl CanonicalScalar {
     // reason: barrier so that spills stay out of `Keypair::derive_soft`; inlined on Cortex-M33,
     // spills left 7 words of the child scalar in that function's frame, and the soft derivation
     // export took 2,232 bytes of stack against 2,160 out of line.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn add_into(left: &[u8; ENCODED_BYTES], right: &[u8; ENCODED_BYTES], output: &mut Self) {
         let _timing_guard = DataIndependentTiming::enable();
@@ -227,8 +243,10 @@ impl CanonicalScalar {
         sum.write_to_scalar(output);
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `left * right + addend` modulo L, for any three 256-bit
     /// little-endian integers.
+    #[must_use]
     pub fn mul_add(
         left: &[u8; ENCODED_BYTES],
         right: &[u8; ENCODED_BYTES],
@@ -239,6 +257,7 @@ impl CanonicalScalar {
         scalar
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Writes `left * right + addend` modulo L into `output`, for any three
     /// 256-bit little-endian integers.
     pub fn mul_add_into(
@@ -249,7 +268,7 @@ impl CanonicalScalar {
     ) {
         Self::mul_add_reduced_into(left, right, addend, output);
         // The reduction leaves words of its operands in the dead frame of the call.
-        timing::wipe_stack::<MUL_ADD_STACK_WORDS>();
+        bittensor_timing::wipe_stack::<MUL_ADD_STACK_WORDS>();
     }
 
     /// Writes `left * right + addend` modulo L to `output` without running the stack wipe; for
@@ -270,7 +289,9 @@ impl CanonicalScalar {
         sum.write_to_scalar(output);
     }
 
+    // laws: unverified -- uses bittensor_timing constant-time mask and barrier primitives
     /// Returns `L - self`, or zero for zero.
+    #[must_use]
     pub fn negate(&self) -> Self {
         let mut negated = Self::ZERO;
         self.select_negated(Choice::from_low_bit(1), negated.bytes.expose_secret_mut());
@@ -289,10 +310,10 @@ impl CanonicalScalar {
         for byte in self.expose_secret() {
             nonzero |= byte;
         }
-        let observed = timing::opaque(nonzero);
+        let observed = bittensor_timing::opaque(nonzero);
         let is_nonzero = (observed | observed.wrapping_neg()).wrapping_shr(u8::BITS - 1);
         let zero: u8 = 0;
-        let mask = zero.wrapping_sub(timing::opaque(is_nonzero));
+        let mask = zero.wrapping_sub(bittensor_timing::opaque(is_nonzero));
         let mut borrow: u16 = 0;
         // reason: the three arrays hold 32 bytes each. A byte difference lies in [-256, 255],
         // so bit 15 of the 16-bit difference is the borrow.
@@ -300,29 +321,35 @@ impl CanonicalScalar {
         {
             let difference = u16::from(*order).wrapping_sub(u16::from(*byte)).wrapping_sub(borrow);
             borrow = difference >> BYTE_BORROW_SHIFT;
-            *result = timing::select(low_byte(difference) & mask, *byte, choice);
+            *result = bittensor_timing::select(low_byte(difference) & mask, *byte, choice);
         }
     }
 
     /// Exposes the encoding to the one operation that needs its bytes.
+    #[must_use]
     pub const fn expose_secret(&self) -> &[u8; ENCODED_BYTES] {
         self.bytes.expose_secret()
     }
 }
 
 impl Zeroize for CanonicalScalar {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         self.bytes.zeroize();
     }
 }
 
 impl Drop for CanonicalScalar {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl ZeroizeOnDrop for CanonicalScalar {}
+
 impl fmt::Debug for CanonicalScalar {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("CanonicalScalar(<redacted>)")
     }
@@ -354,7 +381,7 @@ impl ScalarLimbs {
         borrow = sub_limb(limb2, prod2, borrow);
         borrow = sub_limb(limb3, 0, borrow);
         borrow = sub_limb(limb4, 0, borrow);
-        let mask = timing::opaque_u64(0_u64.wrapping_sub(borrow));
+        let mask = bittensor_timing::opaque_u64(0_u64.wrapping_sub(borrow));
         let mut carry: u64 = 0;
         // reason: both arrays hold five 56-bit limbs.
         for (limb, &order) in value.limbs.iter_mut().zip(&ORDER_LIMBS) {
@@ -405,7 +432,7 @@ impl ScalarLimbs {
             *total &= LIMB_MASK;
         }
         let borrow = subtract_order(&sum, &mut subtracted);
-        Self { limbs: timing::select(*subtracted, *sum, choice_from_bit(borrow ^ 1)) }
+        Self { limbs: bittensor_timing::select(*subtracted, *sum, choice_from_bit(borrow ^ 1)) }
     }
 
     /// Returns `left * right + addend` modulo L for three unreduced 256-bit
@@ -437,6 +464,7 @@ impl ScalarLimbs {
 }
 
 impl Zeroize for ScalarLimbs {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         crate::wipe::u64s(&mut self.limbs);
     }
@@ -491,7 +519,9 @@ impl WideScalarLimbs {
         self.subtract_product(&normalized, &mut remainder);
         let mut subtracted = Zeroizing::new([0_u64; LIMB_COUNT]);
         let borrow = subtract_order(&remainder, &mut subtracted);
-        ScalarLimbs { limbs: timing::select(*subtracted, *remainder, choice_from_bit(borrow ^ 1)) }
+        ScalarLimbs {
+            limbs: bittensor_timing::select(*subtracted, *remainder, choice_from_bit(borrow ^ 1)),
+        }
     }
 
     /// Writes the five low limbs of the value minus `product`, modulo
@@ -521,11 +551,13 @@ impl WideScalarLimbs {
 }
 
 impl Zeroize for WideScalarLimbs {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         crate::wipe::u64s(&mut self.limbs);
     }
 }
 
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 /// Clamps `bytes` in place as X25519 does: the three low bits and the top
 /// bit cleared, bit 254 set.
 pub fn clamp(bytes: &mut [u8; ENCODED_BYTES]) {
@@ -562,7 +594,7 @@ fn is_canonical(bytes: &[u8; ENCODED_BYTES]) -> bool {
         below |= low_byte(value.wrapping_sub(bound) >> u8::BITS) & equal;
         equal &= low_byte((value ^ bound).wrapping_sub(1) >> u8::BITS);
     }
-    timing::opaque_predicate(below)
+    bittensor_timing::opaque_predicate(below)
 }
 
 /// Writes the limbs of the whole chunks of seven bytes of `bytes` to the

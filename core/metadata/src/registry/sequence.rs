@@ -66,27 +66,37 @@ impl<'bytes, T: Element<'bytes>> Counted<'bytes, T> {
         Ok((Self::from_parts(count, bytes, context), rest))
     }
 
+    // laws: unverified -- generic Element or output type parameter outside SMT subset
     /// Returns the number of records.
+    #[must_use]
     pub const fn len(&self) -> u32 {
         self.count
     }
 
+    // laws: unverified -- generic Element or output type parameter outside SMT subset
     /// Returns whether the sequence has no record.
+    #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.count == 0
     }
 
+    // laws: unverified -- generic Element or output type parameter outside SMT subset
     /// Returns the bytes of the records.
+    #[must_use]
     pub const fn bytes(&self) -> &'bytes [u8] {
         self.bytes
     }
 
+    // laws: unverified -- generic Element or output type parameter outside SMT subset
     /// Returns what decoding a record needs.
+    #[must_use]
     pub const fn context(&self) -> T::Context {
         self.context
     }
 
+    // laws: unverified -- generic Element or output type parameter outside SMT subset
     /// Returns an iterator over the records.
+    #[must_use]
     pub const fn iter(&self) -> CountedIter<'bytes, T> {
         CountedIter {
             remaining: self.count,
@@ -98,6 +108,7 @@ impl<'bytes, T: Element<'bytes>> Counted<'bytes, T> {
 }
 
 impl<'bytes, T: Element<'bytes>> Clone for Counted<'bytes, T> {
+    // laws: unverified -- generic Element or output type parameter outside SMT subset
     fn clone(&self) -> Self {
         *self
     }
@@ -106,6 +117,7 @@ impl<'bytes, T: Element<'bytes>> Clone for Counted<'bytes, T> {
 impl<'bytes, T: Element<'bytes>> Copy for Counted<'bytes, T> {}
 
 impl<'bytes, T: Element<'bytes>> fmt::Debug for Counted<'bytes, T> {
+    // laws: unverified -- generic Element or output type parameter outside SMT subset
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Counted")
             .field("count", &self.count)
@@ -116,6 +128,7 @@ impl<'bytes, T: Element<'bytes>> fmt::Debug for Counted<'bytes, T> {
 }
 
 impl<'bytes, T: Element<'bytes>> PartialEq for Counted<'bytes, T> {
+    // laws: unverified -- generic Element or output type parameter outside SMT subset
     fn eq(&self, other: &Self) -> bool {
         self.count == other.count && self.bytes == other.bytes && self.context == other.context
     }
@@ -127,6 +140,7 @@ impl<'bytes, T: Element<'bytes>> IntoIterator for &Counted<'bytes, T> {
     type Item = Result<T, ViewError>;
     type IntoIter = CountedIter<'bytes, T>;
 
+    // laws: unverified -- generic Element or output type parameter outside SMT subset
     fn into_iter(self) -> CountedIter<'bytes, T> {
         self.iter()
     }
@@ -147,12 +161,16 @@ pub struct CountedIter<'bytes, T: Element<'bytes>> {
 }
 
 impl<'bytes, T: Element<'bytes>> CountedIter<'bytes, T> {
+    // laws: unverified -- generic Element or output type parameter outside SMT subset
     /// Returns the number of records not yet read.
+    #[must_use]
     pub const fn remaining(&self) -> u32 {
         self.remaining
     }
 
+    // laws: unverified -- generic Element or output type parameter outside SMT subset
     /// Returns the bytes of the records not yet read.
+    #[must_use]
     pub const fn bytes(&self) -> &'bytes [u8] {
         self.bytes
     }
@@ -161,6 +179,7 @@ impl<'bytes, T: Element<'bytes>> CountedIter<'bytes, T> {
 impl<'bytes, T: Element<'bytes>> Iterator for CountedIter<'bytes, T> {
     type Item = Result<T, ViewError>;
 
+    // laws: unverified -- generic Element or output type parameter outside SMT subset
     fn next(&mut self) -> Option<Self::Item> {
         let after = match check_next(self.remaining, self.bytes.len()) {
             Ok(Some(after)) => after,
@@ -219,6 +238,7 @@ fn finish_next(after: u32, rest: &[u8]) -> Result<&[u8], ViewError> {
 }
 
 impl<'bytes, T: Element<'bytes>> Clone for CountedIter<'bytes, T> {
+    // laws: unverified -- generic Element or output type parameter outside SMT subset
     fn clone(&self) -> Self {
         Self {
             remaining: self.remaining,
@@ -230,6 +250,7 @@ impl<'bytes, T: Element<'bytes>> Clone for CountedIter<'bytes, T> {
 }
 
 impl<'bytes, T: Element<'bytes>> fmt::Debug for CountedIter<'bytes, T> {
+    // laws: unverified -- generic Element or output type parameter outside SMT subset
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("CountedIter")
             .field("remaining", &self.remaining)

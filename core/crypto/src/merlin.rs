@@ -5,6 +5,11 @@
 //! `u32::MAX` bytes cannot be framed; the slice operations reject it, and the operations on arrays
 //! take lengths a compile-time assertion bounds.
 
+use core::error::Error;
+use core::fmt;
+
+use zeroize::{Zeroize, ZeroizeOnDrop};
+
 use crate::cast;
 use crate::strobe::{Segment, Strobe};
 
@@ -27,9 +32,20 @@ pub enum LengthError {
     TooLong,
 }
 
+impl fmt::Display for LengthError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::TooLong => f.write_str("Merlin transcript item exceeds u32::MAX bytes"),
+        }
+    }
+}
+
+impl Error for LengthError {}
+
 /// A Merlin transcript. Messages may be secret, so the state is wiped on drop; a transcript is
 /// started and copied in its place, never moved out of it.
-#[derive(Debug)]
+#[clippy::has_significant_drop]
 pub struct Transcript {
     /// The STROBE state.
     strobe: Strobe,
@@ -39,6 +55,7 @@ impl Transcript {
     /// A transcript that holds nothing yet, to be started in its place.
     pub const EMPTY: Self = Self { strobe: Strobe::EMPTY };
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Starts, in place, the transcript of the protocol named `label`.
     pub fn start<const N: usize>(&mut self, label: &[u8; N]) {
         self.strobe.start(PROTOCOL);
@@ -51,6 +68,7 @@ impl Transcript {
         self.strobe.assign(&source.strobe);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Commits `message` under `label`.
     pub fn append_message(&mut self, label: &[u8], message: &[u8]) -> Result<(), LengthError> {
         let frame = frame(message.len())?;
@@ -58,11 +76,13 @@ impl Transcript {
         Ok(())
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Commits the array `message` under `label`.
     pub fn append_array<const N: usize>(&mut self, label: &[u8], message: &[u8; N]) {
         self.append_framed(label, array_frame::<N>(), message);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Fills `output` with the challenge labeled `label`.
     pub fn challenge_bytes(&mut self, label: &[u8], output: &mut [u8]) -> Result<(), LengthError> {
         let frame = frame(output.len())?;
@@ -70,11 +90,13 @@ impl Transcript {
         Ok(())
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Fills the array `output` with the challenge labeled `label`.
     pub fn challenge_array<const N: usize>(&mut self, label: &[u8], output: &mut [u8; N]) {
         self.challenge_framed(label, array_frame::<N>(), output);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Rekeys a transcript copied by [`Transcript::assign`] with the secret `witness` under
     /// `label`.
     pub fn rekey_with_witness_array<const N: usize>(&mut self, label: &[u8], witness: &[u8; N]) {
@@ -83,6 +105,7 @@ impl Transcript {
         self.strobe.key(witness);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Ends the rekeying of a transcript copied by [`Transcript::assign`] with the caller's
     /// `entropy` under `label`.
     pub fn finalize_rng(&mut self, label: &[u8], entropy: &[u8]) {
@@ -90,6 +113,7 @@ impl Transcript {
         self.strobe.key(entropy);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Fills the array `output` from a finalized witness-keyed transcript.
     pub fn fill_array<const N: usize>(&mut self, output: &mut [u8; N]) {
         self.strobe.meta_ad(&array_frame::<N>(), Segment::Start);
@@ -117,6 +141,29 @@ impl Transcript {
     }
 }
 
+impl Zeroize for Transcript {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
+    fn zeroize(&mut self) {
+        self.strobe.zeroize();
+    }
+}
+
+impl Drop for Transcript {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for Transcript {}
+
+impl fmt::Debug for Transcript {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Transcript(<redacted>)")
+    }
+}
+
 /// The frame of a length: its 32-bit little-endian bytes.
 fn frame(len: usize) -> Result<[u8; FRAME_BYTES], LengthError> {
     let Ok(framed) = u32::try_from(len) else { return Err(LengthError::TooLong) };
@@ -131,10 +178,6 @@ const fn array_frame<const N: usize>() -> [u8; FRAME_BYTES] {
 
 #[cfg(test)]
 mod tests {
-    use core::mem::needs_drop;
-
-    use zeroize::Zeroize as _;
-
     use super::*;
 
     #[test]
@@ -198,13 +241,13 @@ mod tests {
 
     #[test]
     fn dropping_a_transcript_erases_its_strobe_context() {
-        assert!(needs_drop::<Transcript>());
+        assert!(core::mem::needs_drop::<Transcript>());
         let mut transcript = Transcript::EMPTY;
         transcript.start(b"erase");
         transcript.append_array(b"secret", &[0xA5; 64]);
         let mut live = Transcript::EMPTY;
         live.assign(&transcript);
-        transcript.strobe.zeroize();
+        transcript.zeroize();
         let mut erased_output = [0_u8; 32];
         let mut empty_output = [0_u8; 32];
         let mut live_output = [0_u8; 32];

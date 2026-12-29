@@ -1,14 +1,14 @@
 //! Value cursors and the typed encoder over added types: depth budgets, failure atomicity,
 //! short output and the choices an aggregate keeps.
 
-use metadata::cursor::{CursorError, Node, Shape, ValueCursor};
-use metadata::decode::open::Metadata;
-use metadata::decode::pallet::StorageEntryType;
-use metadata::encoder::EncodeError;
-use metadata::encoder::cursor::EncoderCursor;
-use metadata::registry::{Primitive, TypeDef, TypeId};
-use metadata::value::Scalar;
-use scale::compact;
+use bittensor_metadata::cursor::{CursorError, Node, Shape, ValueCursor};
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::decode::pallet::StorageEntryType;
+use bittensor_metadata::encoder::EncodeError;
+use bittensor_metadata::encoder::cursor::EncoderCursor;
+use bittensor_metadata::registry::{Primitive, TypeDef, TypeId};
+use bittensor_metadata::value::Scalar;
+use bittensor_scale::compact;
 
 use crate::builder::{self, FirstTypes, WireField, WireVariant};
 
@@ -191,7 +191,10 @@ fn typed_encoder_reports_short_output_before_publication() {
         let before = encoder;
         let output_before = output;
         let required = encoder.push_primitive(&Scalar::U16(0xABCD), &mut output[..capacity]);
-        assert_eq!(required, Ok(if capacity == 3 { 4 } else { 2 }));
+        assert_eq!(
+            required,
+            Err(EncodeError::OutputTooSmall { required: if capacity == 3 { 4 } else { 2 } })
+        );
         assert_eq!(encoder, before);
         assert_eq!(output, output_before);
     }

@@ -5,11 +5,12 @@
 //! `HashedAccounts::MlDsaAccounts` 138-byte `MlDsaAccountRecord`, both keyed by
 //! `Blake2_128Concat(AccountId32)`).
 
+use core::error::Error;
 use core::fmt;
 
-use crypto::{hash, ss58};
-use metadata::storage;
-use metadata::trie::{Lookup, TrieError, node, verify};
+use bittensor_crypto::{hash, ss58};
+use bittensor_metadata::storage;
+use bittensor_metadata::trie::{Lookup, TrieError, node, verify};
 
 use crate::authorization::RotationMode;
 use crate::authorization::hashed::{self, DescriptorError};
@@ -81,6 +82,68 @@ pub enum AuthorityError {
     UnsupportedProfile,
 }
 
+impl From<DescriptorError> for AuthorityError {
+    fn from(source: DescriptorError) -> Self {
+        Self::InvalidHashedDescriptor(source)
+    }
+}
+
+impl From<PqDescriptorError> for AuthorityError {
+    fn from(source: PqDescriptorError) -> Self {
+        Self::InvalidPqDescriptor(source)
+    }
+}
+
+impl From<TrieError> for AuthorityError {
+    // laws: unverified -- wraps foreign bittensor_metadata trie error type
+    fn from(source: TrieError) -> Self {
+        Self::InvalidProof(source)
+    }
+}
+
+impl fmt::Display for AuthorityError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::AccountMismatch => {
+                "descriptor account identifier does not match transaction signer"
+            }
+            Self::CommitmentMismatch => {
+                "generation zero active commitment disagrees with initial commitment"
+            }
+            Self::GenerationOverflow => "authority generation reached u64::MAX and cannot rotate",
+            Self::InvalidHashedDescriptor(_) => "stored Hashed v1 descriptor is invalid",
+            Self::InvalidPqDescriptor(_) => "stored post-quantum descriptor is invalid",
+            Self::InvalidProof(_) => "HashedAccounts storage proof verification failed",
+            Self::InvalidValue => "encoded HashedAccounts record is malformed",
+            Self::MissingAccount => "required HashedAccounts entry is absent from state proof",
+            Self::MissingMortalHeader => {
+                "storage-proof authority requires an authenticated mortal header"
+            }
+            Self::UnsupportedProfile => "authority profile disagrees with requested rotation mode",
+        })
+    }
+}
+
+impl Error for AuthorityError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidHashedDescriptor(source) => Some(source),
+            Self::InvalidPqDescriptor(source) => Some(source),
+            Self::InvalidProof(source) => Some(source),
+            Self::AccountMismatch
+            | Self::CommitmentMismatch
+            | Self::GenerationOverflow
+            | Self::InvalidValue
+            | Self::MissingAccount
+            | Self::MissingMortalHeader
+            | Self::UnsupportedProfile => None,
+        }
+    }
+}
+
+// laws: unverified -- derived Clone holds foreign bittensor_metadata Lookup trait object
 /// Authority source for a Hashed v1 (`sr25519` or `Ed25519`) terminal encoder.
 #[derive(Clone, Copy)]
 pub enum HashedAuthority<'source, 'bytes> {
@@ -89,12 +152,13 @@ pub enum HashedAuthority<'source, 'bytes> {
     /// `HashedAccounts::Accounts` trie proof node slices verified against the mortal header state
     /// root.
     StorageProof(&'source [&'bytes [u8]]),
-    /// Pre-indexed `HashedAccounts::Accounts` trie proof lookup (such as a [`metadata::trie::ProofIndex`])
+    /// Pre-indexed `HashedAccounts::Accounts` trie proof lookup (such as a [`bittensor_metadata::trie::ProofIndex`])
     /// verified against the mortal header state root.
     IndexedProof(&'source dyn Lookup<'bytes>),
 }
 
 impl fmt::Debug for HashedAuthority<'_, '_> {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Trusted(authority) => f.debug_tuple("Trusted").field(authority).finish(),
@@ -104,6 +168,7 @@ impl fmt::Debug for HashedAuthority<'_, '_> {
     }
 }
 
+// laws: unverified -- derived Clone holds foreign bittensor_metadata Lookup trait object
 /// Authority source for a post-quantum (ML-DSA-65, Falcon-512, or Falcon-1024) terminal encoder.
 #[derive(Clone, Copy)]
 pub enum PqAuthorityInput<'source, 'bytes> {
@@ -115,12 +180,13 @@ pub enum PqAuthorityInput<'source, 'bytes> {
     /// `HashedAccounts::MlDsaAccounts` trie proof node slices verified against the mortal header
     /// state root (`Some` for rotating profiles, `None` for fixed profiles).
     StorageProof(&'source [&'bytes [u8]]),
-    /// Pre-indexed `HashedAccounts::MlDsaAccounts` trie proof lookup (such as a [`metadata::trie::ProofIndex`])
+    /// Pre-indexed `HashedAccounts::MlDsaAccounts` trie proof lookup (such as a [`bittensor_metadata::trie::ProofIndex`])
     /// verified against the mortal header state root.
     IndexedProof(&'source dyn Lookup<'bytes>),
 }
 
 impl fmt::Debug for PqAuthorityInput<'_, '_> {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::StatelessFixed => f.write_str("StatelessFixed"),
@@ -131,6 +197,7 @@ impl fmt::Debug for PqAuthorityInput<'_, '_> {
     }
 }
 
+// laws: unverified -- hashes storage key through foreign bittensor_crypto BLAKE2b
 /// Returns the 80-byte `Blake2_128Concat` storage key for `HashedAccounts::Accounts(account)`.
 #[must_use]
 pub fn hashed_account_storage_key(
@@ -139,6 +206,7 @@ pub fn hashed_account_storage_key(
     account_storage_key(&ACCOUNTS_PREFIX, account)
 }
 
+// laws: unverified -- hashes storage key through foreign bittensor_crypto BLAKE2b
 /// Returns the 80-byte `Blake2_128Concat` storage key for
 /// `HashedAccounts::MlDsaAccounts(account)`.
 #[must_use]
@@ -148,6 +216,7 @@ pub fn pq_account_storage_key(
     account_storage_key(&MLDSA_ACCOUNTS_PREFIX, account)
 }
 
+// laws: unverified -- splits fixed slices via split_first_chunk and hashes account id
 /// Decodes and validates a 74-byte `HashedAccounts::Accounts` `AccountRecord` for `account`.
 pub fn decode_hashed_account_record(
     account: &[u8; ss58::ACCOUNT_ID_BYTES],
@@ -186,6 +255,7 @@ pub fn decode_hashed_account_record(
     Ok(hashed::Authority { descriptor, generation, expected_commitment: *commitment })
 }
 
+// laws: unverified -- splits fixed slices via split_first_chunk and hashes account id
 /// Decodes and validates a 138-byte `HashedAccounts::MlDsaAccounts` `MlDsaAccountRecord` for
 /// `account`.
 pub fn decode_pq_account_record(
@@ -229,6 +299,7 @@ pub fn decode_pq_account_record(
     Ok(PqAuthority { descriptor, generation, expected_commitment: *commitment })
 }
 
+// laws: unverified -- verifies trie proof via generic unsized Lookup parameter
 /// Verifies a `HashedAccounts::Accounts(account)` storage proof against `state_root` and returns
 /// the authenticated Hashed v1 authority state.
 pub fn verify_hashed_account_proof<'bytes, L: Lookup<'bytes> + ?Sized>(
@@ -243,6 +314,7 @@ pub fn verify_hashed_account_proof<'bytes, L: Lookup<'bytes> + ?Sized>(
     decode_hashed_account_record(account, encoded)
 }
 
+// laws: unverified -- verifies trie proof via generic unsized Lookup parameter
 /// Verifies a `HashedAccounts::MlDsaAccounts(account)` storage proof against `state_root`.
 ///
 /// Returns `Ok(Some(authority))` when a rotating post-quantum registration record is proven

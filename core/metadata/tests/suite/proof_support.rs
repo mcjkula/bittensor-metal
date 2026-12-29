@@ -1,12 +1,12 @@
 //! Fixtures the proof rows share: synthetic metadata with named types, generated proofs and the
 //! vectors' hex cells.
 
-use metadata::decode::census;
-use metadata::decode::open::Metadata;
-use metadata::proof::generate::{Generator, TransactionParts};
-use metadata::proof::merkle;
-use metadata::proof::value::ProofValueCursor;
-use metadata::registry::TypeId;
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::proof::generate::{Generator, TransactionParts};
+use bittensor_metadata::proof::merkle;
+use bittensor_metadata::proof::value::ProofValueCursor;
+use bittensor_metadata::registry::TypeId;
 use vectors::table::{Cell, Row};
 
 use crate::builder;

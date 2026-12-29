@@ -5,7 +5,10 @@
 //! explicit stack of child cursors, one per level, so its depth is bounded by the nesting limit
 //! and not by the call stack.
 
-use scale::{compact, primitive};
+use core::error::Error;
+use core::fmt;
+
+use bittensor_scale::{compact, primitive};
 
 use crate::decode::{FixedSizeError, QueryError};
 use crate::depth::Depth;
@@ -42,6 +45,21 @@ pub enum WalkError {
     UnknownType,
 }
 
+impl fmt::Display for WalkError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidField => "compact wraps no compact-encodable integer",
+            Self::Malformed => "value or metadata is malformed",
+            Self::NestingTooDeep => "value nesting exceeds the limit",
+            Self::UnknownType => "type id names no registered type",
+        })
+    }
+}
+
+impl Error for WalkError {}
+
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// How a type's children are named to a value cursor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CursorDefinition<'bytes> {
@@ -56,7 +74,7 @@ pub enum CursorDefinition<'bytes> {
 }
 
 /// A run of indexed children in the workspace.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct IndexedChildren {
     /// Index of the first child.
     pub start: usize,
@@ -73,6 +91,18 @@ pub enum ChildrenError {
     Unsupported,
 }
 
+impl fmt::Display for ChildrenError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::Malformed => "indexed children are malformed",
+            Self::Unsupported => "registry has no indexed children",
+        })
+    }
+}
+
+impl Error for ChildrenError {}
+
 /// A type registry that values are read against.
 ///
 /// The methods with a default describe a registry without precomputed facts: no type is known to
@@ -87,23 +117,27 @@ pub trait Resolver<'bytes> {
     /// Returns the bytes in which the frames of a value cursor locate children.
     fn cursor_base(&self) -> &'bytes [u8];
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Returns the number of registered types, which bounds the type ids of wire fields.
     fn type_bound(&self) -> Option<u32> {
         None
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Returns the first synthetic type id of an RFC-0078 proof, which its fields and tuples
     /// name types from.
     fn synthetic_start(&self) -> Option<u32> {
         None
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Returns whether `id` encodes in zero bytes within the budget `depth`.
     fn zero_sized(&self, id: TypeId, depth: Depth) -> Result<bool, FixedSizeError> {
         let _: (TypeId, Depth) = (id, depth);
         Ok(false)
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Returns whether the zero-sized `source` contains `target`, or `None` when the registry
     /// does not know.
     fn zero_reach(&self, source: TypeId, target: TypeId) -> Result<Option<bool>, QueryError> {
@@ -111,17 +145,20 @@ pub trait Resolver<'bytes> {
         Ok(None)
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Returns the definition of `id` as a value cursor reads it.
     fn cursor_definition(&self, id: TypeId) -> Result<CursorDefinition<'bytes>, QueryError> {
         Ok(CursorDefinition::Standard(self.type_def(id)?))
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Returns the indexed child `index`.
     fn cursor_child(&self, index: usize) -> Result<Field<'bytes>, ChildrenError> {
         let _: usize = index;
         Err(ChildrenError::Unsupported)
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Returns the type id of the indexed child `index`.
     fn cursor_child_type(&self, index: usize) -> Result<TypeId, QueryError> {
         match self.cursor_child(index) {
@@ -130,16 +167,19 @@ pub trait Resolver<'bytes> {
         }
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Returns the path of `id`.
     fn type_path(&self, id: TypeId) -> Result<Path<'bytes>, QueryError> {
         Ok(self.portable_type(id)?.path)
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Returns this resolver as a trait object for shared non-generic dispatch.
     fn as_dyn(&self) -> Option<&dyn Resolver<'bytes>> {
         None
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Checks that the indexed `children` exist, and returns them.
     fn cursor_children(&self, children: IndexedChildren) -> Result<IndexedChildren, ChildrenError> {
         let _: IndexedChildren = children;
@@ -183,7 +223,7 @@ pub enum Scalar<'bytes> {
 }
 
 /// The integer a compact holds, by width; `Unit` is a compact of an empty composite or tuple.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CompactKind {
     /// A compact of a unit, which encodes in zero bytes.
     Unit,
@@ -200,7 +240,7 @@ pub enum CompactKind {
 }
 
 /// A compact integer and its width.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Compact {
     /// The width of the integer.
     pub kind: CompactKind,
@@ -232,6 +272,7 @@ pub struct BitSequenceInput<'bytes> {
     pub bytes: &'bytes [u8],
 }
 
+// laws: unverified -- decodes SCALE primitive via foreign bittensor_scale function
 /// Decodes one primitive from the front of `input` and returns it with the rest.
 pub fn decode_primitive(
     primitive: Primitive,
@@ -267,6 +308,7 @@ pub fn decode_primitive(
     Ok(decoded)
 }
 
+// laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
 /// Decodes one compact of the type `inner` wraps, one level below `depth`.
 pub fn decode_compact<'bytes, 'input, R: Resolver<'bytes> + ?Sized>(
     resolver: &R,
@@ -294,6 +336,7 @@ pub(crate) fn decode_compact_inner<'bytes, 'input, R: Resolver<'bytes> + ?Sized>
     decode_compact_primitive(compact_primitive_inner(resolver, inner, depth)?, input)
 }
 
+// laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
 /// Returns the primitive a compact of `inner` holds, or `None` for a unit, one level below
 /// `depth`.
 pub fn compact_primitive<'bytes, R: Resolver<'bytes> + ?Sized>(
@@ -319,6 +362,7 @@ fn compact_primitive_inner<'bytes, R: Resolver<'bytes> + ?Sized>(
     Ok(query::resolve_primitive_inner(resolver, inner, below).map_err(unwrapped)?.primitive)
 }
 
+// laws: unverified -- decodes compact integer via foreign bittensor_scale function
 /// Decodes one compact of `primitive`, where `None` is a unit that encodes in zero bytes.
 pub fn decode_compact_primitive(
     primitive: Option<Primitive>,
@@ -368,6 +412,7 @@ pub const fn compact_kind(primitive: Option<Primitive>) -> Result<CompactKind, W
     Ok(kind)
 }
 
+// laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
 /// Decodes one bit sequence of `definition`, whose store and order the resolver names.
 pub fn decode_bit_sequence<'bytes, 'input, R: Resolver<'bytes> + ?Sized>(
     resolver: &R,
@@ -394,6 +439,7 @@ pub(crate) fn decode_bit_sequence_inner<'bytes, 'input, R: Resolver<'bytes> + ?S
     decode_bit_sequence_format(format, definition, input)
 }
 
+// laws: unverified -- splits input byte slice prefix via core::slice::split_first
 /// Decodes one bit sequence of `format`.
 pub fn decode_bit_sequence_format(
     format: BitSequenceFormat,

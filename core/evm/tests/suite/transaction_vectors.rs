@@ -1,13 +1,13 @@
 //! Every row of `vectors::evm::TRANSACTION`: signing hashes, signatures, signed encodings and
 //! sender recovery, with per-row boundary variations.
 
-use crypto::hash;
-use crypto::secp256k1::PrivateKey;
-use crypto::secp256k1::scalar::Scalar;
-use evm::rlp::{self, Item};
-use evm::transaction::item::AuthorizationListError;
-use evm::transaction::sender::{self, RecoverSenderError};
-use evm::transaction::{self, HashError, SignError, SignedEncodeError, Transaction};
+use bittensor_crypto::hash;
+use bittensor_crypto::secp256k1::PrivateKey;
+use bittensor_crypto::secp256k1::scalar::Scalar;
+use bittensor_evm::rlp::{self, Item};
+use bittensor_evm::transaction::item::AuthorizationListError;
+use bittensor_evm::transaction::sender::{self, RecoverSenderError};
+use bittensor_evm::transaction::{self, HashError, SignError, SignedEncodeError, Transaction};
 use vectors::table::Row;
 
 use crate::support;

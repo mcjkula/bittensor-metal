@@ -1,6 +1,6 @@
 //! The extent of a value and whether it holds a type, found by one walk over its encoding.
 
-use scale::primitive;
+use bittensor_scale::primitive;
 
 use crate::cast;
 use crate::decode::open::Metadata;
@@ -704,6 +704,7 @@ enum Leaf {
     BitSequence(BitSequenceDef),
 }
 
+// laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
 /// Walks one value of `ty` from the front of `input` within the budget `depth`, and returns
 /// whether it holds `target` and the bytes after it.
 pub fn contains_at_depth<'bytes, 'input, R: Resolver<'bytes> + ?Sized>(
@@ -852,6 +853,7 @@ fn pop_next_child<'bytes, R: Resolver<'bytes> + ?Sized>(
     Ok(None)
 }
 
+// laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
 /// Returns whether the whole of `bytes`, one value of `ty`, holds `target`.
 pub fn contains<'bytes, R: Resolver<'bytes> + ?Sized>(
     resolver: &R,
@@ -866,6 +868,7 @@ pub fn contains<'bytes, R: Resolver<'bytes> + ?Sized>(
     Ok(found)
 }
 
+// laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
 /// Returns the length of the value of `ty` at the front of `bytes`, within the budget `depth`.
 pub fn encoded_len<'bytes, R: Resolver<'bytes> + ?Sized>(
     resolver: &R,
@@ -893,6 +896,7 @@ pub(crate) fn encoded_len_inner<'bytes, R: Resolver<'bytes> + ?Sized>(
     Ok(wire::consumed(bytes, rest))
 }
 
+// laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
 /// Splits the value of `ty` at the front of `input` from the bytes after it, within the budget
 /// `depth`.
 pub fn decode_at_depth<'bytes, 'input, R: Resolver<'bytes> + ?Sized>(
@@ -905,6 +909,7 @@ pub fn decode_at_depth<'bytes, 'input, R: Resolver<'bytes> + ?Sized>(
     input.split_at_checked(size).ok_or(WalkError::Malformed)
 }
 
+// laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
 /// Splits the value of `ty` at the front of `input` from the bytes after it.
 pub fn decode<'bytes, 'input, R: Resolver<'bytes> + ?Sized>(
     resolver: &R,
@@ -914,6 +919,7 @@ pub fn decode<'bytes, 'input, R: Resolver<'bytes> + ?Sized>(
     decode_at_depth(resolver, ty, input, Depth::ROOT)
 }
 
+// laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
 /// Checks that the whole of `bytes` is one value of `ty`.
 pub fn validate<'bytes, R: Resolver<'bytes> + ?Sized>(
     resolver: &R,

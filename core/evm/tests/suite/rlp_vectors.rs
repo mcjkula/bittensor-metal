@@ -1,6 +1,6 @@
 //! Every row of `vectors::evm::RLP`.
 
-use evm::rlp::{self, Item};
+use bittensor_evm::rlp::{self, Item};
 
 use crate::support;
 

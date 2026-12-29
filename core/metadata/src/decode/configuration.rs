@@ -2,7 +2,7 @@
 //!
 //! These are the only names the core reads before an exact-runtime interface exists.
 
-use scale::primitive;
+use bittensor_scale::primitive;
 
 use crate::decode::DecodeError;
 use crate::decode::pallet::Constant;

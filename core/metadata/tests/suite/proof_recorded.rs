@@ -1,11 +1,11 @@
 //! The recorded proofs of `metadata_proof_vectors.recorded.tsv`, which the C tests read instead
 //! of generating, against what the generator writes for their inputs.
 
-use metadata::decode::encoding::CallEncoding;
-use metadata::decode::open::Metadata;
-use metadata::proof::generate::{CallInput, Generator, TransactionParts};
-use metadata::proof::merkle;
-use metadata::registry::TypeId;
+use bittensor_metadata::decode::encoding::CallEncoding;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::proof::generate::{CallInput, Generator, TransactionParts};
+use bittensor_metadata::proof::merkle;
+use bittensor_metadata::registry::TypeId;
 use vectors::metadata_proof;
 use vectors::table::{Cell, Row};
 

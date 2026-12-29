@@ -1,5 +1,5 @@
 [package]
-name = "subtensor"
+name = "bittensor-subtensor"
 version.workspace = true
 description = "Subtensor weights, signing transactions, call preimages and versioned orders."
 edition.workspace = true
@@ -8,11 +8,11 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-crypto.workspace = true
-metadata.workspace = true
-runtime.workspace = true
-scale.workspace = true
-weight_types.workspace = true
+bittensor-crypto.workspace = true
+bittensor-metadata.workspace = true
+bittensor-runtime.workspace = true
+bittensor-scale.workspace = true
+bittensor-weights.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]

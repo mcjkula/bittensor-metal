@@ -2,7 +2,7 @@
 //! multiplication, squaring, double-width unreduced accumulators (`FpDouble`), and
 //! slice-based sum of products.
 
-use timing::Choice;
+use bittensor_timing::Choice;
 
 use crate::bls12_381::field::{self, Fp, montgomery};
 
@@ -47,6 +47,7 @@ struct WideBackend;
 struct NarrowBackend;
 
 impl ProductBackend for WideBackend {
+    // laws: unverified -- multiplies multi-limb Montgomery arrays via CIOS loops
     fn mul(
         left: &[u64; field::FP_LIMBS],
         right: &[u64; field::FP_LIMBS],
@@ -54,10 +55,12 @@ impl ProductBackend for WideBackend {
         mul_wide(left, right)
     }
 
+    // laws: unverified -- squares multi-limb Montgomery arrays via CIOS loops
     fn square(value: &[u64; field::FP_LIMBS]) -> [u64; field::FP_LIMBS] {
         square_wide(value)
     }
 
+    // laws: unverified -- unrolled 6x6 multi-limb product exceeds SMT step bound
     fn mul_unreduced(
         left: &[u64; field::FP_LIMBS],
         right: &[u64; field::FP_LIMBS],
@@ -65,12 +68,14 @@ impl ProductBackend for WideBackend {
         mul_unreduced_wide(left, right)
     }
 
+    // laws: unverified -- unrolled 12-limb Montgomery reduction exceeds SMT step bound
     fn reduce_wide(wide: &[u64; WIDE_LIMBS]) -> [u64; field::FP_LIMBS] {
         reduce_wide_64(wide)
     }
 }
 
 impl ProductBackend for NarrowBackend {
+    // laws: unverified -- multiplies 32-bit limb slices via UMAAL CIOS loops
     fn mul(
         left: &[u64; field::FP_LIMBS],
         right: &[u64; field::FP_LIMBS],
@@ -78,10 +83,12 @@ impl ProductBackend for NarrowBackend {
         narrow::mul(left, right)
     }
 
+    // laws: unverified -- squares 32-bit limb slices via UMAAL CIOS loops
     fn square(value: &[u64; field::FP_LIMBS]) -> [u64; field::FP_LIMBS] {
         narrow::mul(value, value)
     }
 
+    // laws: unverified -- computes 32-bit unreduced product via array iteration
     fn mul_unreduced(
         left: &[u64; field::FP_LIMBS],
         right: &[u64; field::FP_LIMBS],
@@ -89,6 +96,7 @@ impl ProductBackend for NarrowBackend {
         narrow::mul_unreduced(left, right)
     }
 
+    // laws: unverified -- reduces 32-bit wide limbs via mutable slice splitting
     fn reduce_wide(wide: &[u64; WIDE_LIMBS]) -> [u64; field::FP_LIMBS] {
         narrow::reduce_wide(wide)
     }
@@ -144,7 +152,7 @@ impl FpDouble {
     /// Subtracts `other` from `self` modulo `p * 2^384`, keeping `self` in `[0, p * 2^384)`.
     pub(crate) fn sub_mod_assign(&mut self, other: &Self) {
         let borrow = sub_wide_assign(&mut self.limbs, &other.limbs);
-        let addend = timing::select(
+        let addend = bittensor_timing::select(
             *montgomery::FP_MODULUS.limbs(),
             [0; field::FP_LIMBS],
             Choice::from_low_bit(u8::from(borrow)),

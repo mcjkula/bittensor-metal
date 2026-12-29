@@ -162,6 +162,7 @@ pub struct ProofVariantIter<'bytes> {
 impl<'bytes> Iterator for ProofVariantIter<'bytes> {
     type Item = Result<Variant<'bytes>, ViewError>;
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     fn next(&mut self) -> Option<Self::Item> {
         let variant = self.variants.at(self.position)?;
         self.position = self.position.saturating_add(1);

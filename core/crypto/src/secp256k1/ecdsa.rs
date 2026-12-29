@@ -1,15 +1,16 @@
 //! ECDSA over secp256k1 with RFC 6979 nonces, low-S signatures, and public-key recovery.
 
+use core::error::Error;
 use core::fmt;
 
-use timing::DataIndependentTiming;
+use bittensor_timing::DataIndependentTiming;
 use zeroize::Zeroizing;
 
 use crate::cast;
-use crate::secp256k1::field;
 use crate::secp256k1::group::{self, Affine, CompressedDecodeError, Point};
 use crate::secp256k1::rfc6979::{Generator, NonceError};
-use crate::secp256k1::scalar::{self, Scalar};
+use crate::secp256k1::scalar::{self, DecodeError, PrivateKeyError, Scalar};
+use crate::secp256k1::{self, PrivateKey, field};
 use crate::wipe::SecretBytes;
 
 /// The largest recovery id: bit 1 says x exceeded n, bit 0 is the parity of y.
@@ -28,9 +29,10 @@ const LIMB_BITS: u32 = u64::BITS;
 const LIMB_BYTES: usize = size_of::<u64>();
 
 /// Words of stack below [`sign`]'s frame that its nonce search reaches on the Cortex-M33, which
-/// [`timing::wipe_stack`] clears after a signature.
+/// [`bittensor_timing::wipe_stack`] clears after a signature.
 const SIGNING_STACK_WORDS: usize = 414;
 
+// laws: unverified -- derived Debug formats inner unverified Scalar fields
 /// A recoverable signature: r, the low-S s, and the recovery id.
 #[derive(Debug)]
 pub struct Signature {
@@ -43,6 +45,7 @@ pub struct Signature {
 }
 
 impl Signature {
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// The 65 bytes of the signature: big-endian r, big-endian s, then the recovery id.
     #[must_use]
     pub fn encode(&self) -> [u8; SIGNATURE_BYTES] {
@@ -67,6 +70,7 @@ pub enum SignError {
 }
 
 impl fmt::Display for SignError {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {
             Self::InvalidPrivateKey => {
@@ -76,7 +80,7 @@ impl fmt::Display for SignError {
     }
 }
 
-impl core::error::Error for SignError {}
+impl Error for SignError {}
 
 /// Reasons a signature recovers no public key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,6 +90,7 @@ pub enum RecoverError {
 }
 
 impl fmt::Display for RecoverError {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {
             Self::InvalidSignature => f.write_str("signature recovers no public key"),
@@ -93,13 +98,62 @@ impl fmt::Display for RecoverError {
     }
 }
 
-impl core::error::Error for RecoverError {}
+impl Error for RecoverError {}
+
+/// Reasons [`verify`] cannot judge a signature.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VerifyError {
+    /// The public key is not a valid compressed secp256k1 point.
+    InvalidPublicKey(CompressedDecodeError),
+    /// r or s is zero, or the recovery id exceeds [`MAX_RECOVERY_ID`].
+    InvalidSignature,
+    /// r or s is not below the group order, or s exceeds half the group order.
+    NonCanonical,
+}
+
+impl From<CompressedDecodeError> for VerifyError {
+    fn from(source: CompressedDecodeError) -> Self {
+        Self::InvalidPublicKey(source)
+    }
+}
+
+impl fmt::Display for VerifyError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidPublicKey(_) => "ECDSA public key is not a valid compressed curve point",
+            Self::InvalidSignature => {
+                "ECDSA signature scalar is zero or recovery id is out of range"
+            }
+            Self::NonCanonical => "ECDSA signature scalar is non-canonical or high-S",
+        })
+    }
+}
+
+impl Error for VerifyError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidPublicKey(source) => Some(source),
+            Self::InvalidSignature | Self::NonCanonical => None,
+        }
+    }
+}
+
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
+/// Returns the compressed SEC1 public key of `private_key`.
+pub fn public_key_derive(
+    private_key: &PrivateKey,
+) -> Result<[u8; group::COMPRESSED_BYTES], PrivateKeyError> {
+    secp256k1::public_key(private_key)
+}
 
 /// Signs `message_hash` with `private_key`, retrying nonces until the recovery id is at most
 /// `max_recovery_id`: 1 for a wire that carries only the parity of y, else
 /// [`MAX_RECOVERY_ID`].
 // reason: barrier so that no secret arithmetic of the caller moves past the
 // restoring of the timing mode.
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 #[inline(never)]
 pub fn sign(
     private_key: &Scalar,
@@ -111,7 +165,7 @@ pub fn sign(
     let signature = nonce_signature(private_key, &message, max_recovery_id)?;
     // The products of the nonce inverse and m + r d leave their words in the dead frames of the
     // scalar arithmetic.
-    timing::wipe_stack::<SIGNING_STACK_WORDS>();
+    bittensor_timing::wipe_stack::<SIGNING_STACK_WORDS>();
     Ok(signature)
 }
 
@@ -168,6 +222,7 @@ fn attempt(
     Some(Signature { r_scalar, s_scalar, recovery_id })
 }
 
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 /// Returns the public key whose signature of `message_hash` is `r_scalar`, `s_scalar` and
 /// `recovery_id`.
 pub fn recover(
@@ -193,6 +248,48 @@ pub fn recover(
     let signature_term = s_scalar.mul(&r_inverse);
     let public_key = Point::mul_double_scalar_public(&message_term, &signature_term, &nonce_point);
     public_key.to_affine().ok_or(RecoverError::InvalidSignature)
+}
+
+// laws: unverified -- iterates or splits byte slices via core::slice
+/// Returns whether the 65-byte low-S recoverable `signature` (`r || s || recovery_id`) signs
+/// `message_hash` under the 33-byte compressed `public_key`.
+///
+/// Rejects invalid public keys, zero scalars, non-canonical or high-S scalars, and recovery ids
+/// above [`MAX_RECOVERY_ID`] with [`VerifyError`]; returns `Ok(false)` for well-formed inputs
+/// that do not satisfy the verification equation or carry a mismatched recovery id.
+pub fn verify(
+    signature: &[u8; SIGNATURE_BYTES],
+    public_key: &[u8; group::COMPRESSED_BYTES],
+    message_hash: &[u8; MESSAGE_HASH_BYTES],
+) -> Result<bool, VerifyError> {
+    let [scalars @ .., recovery_id] = *signature;
+    if recovery_id > MAX_RECOVERY_ID {
+        return Err(VerifyError::InvalidSignature);
+    }
+    let (halves, _) = scalars.as_chunks::<{ scalar::ENCODED_BYTES }>();
+    let [r_bytes, s_bytes] = halves else { return Err(VerifyError::InvalidSignature) };
+    let r_scalar =
+        Scalar::decode(r_bytes).map_err(|DecodeError::NonCanonical| VerifyError::NonCanonical)?;
+    let s_scalar =
+        Scalar::decode(s_bytes).map_err(|DecodeError::NonCanonical| VerifyError::NonCanonical)?;
+    if r_scalar.is_zero() || s_scalar.is_zero() {
+        return Err(VerifyError::InvalidSignature);
+    }
+    if !s_scalar.is_low_s() {
+        return Err(VerifyError::NonCanonical);
+    }
+    let public_point = Point::decode_compressed(public_key)?;
+    let message = Scalar::reduce(message_hash);
+    let s_inverse = s_scalar.inverse();
+    let message_term = message.mul(&s_inverse);
+    let r_term = r_scalar.mul(&s_inverse);
+    let point = Point::mul_double_scalar_public(&message_term, &r_term, &public_point);
+    let Some(affine) = point.to_affine() else { return Ok(false) };
+    let x_bytes = field::encode(affine.x_coordinate());
+    let (computed_r, x_reduced) = Scalar::reduce_with_carry(&x_bytes);
+    let parity = u8::from(field::is_odd(affine.y_coordinate()));
+    let expected_recovery_id = (x_reduced << 1_u32) | parity;
+    Ok(computed_r.equivalent(&r_scalar) && recovery_id == expected_recovery_id)
 }
 
 /// The compressed encoding of the nonce point that `r_scalar` and `recovery_id` name: x is r,
@@ -333,5 +430,146 @@ mod tests {
             alloc::format!("{}", RecoverError::InvalidSignature),
             "signature recovers no public key"
         );
+        assert_eq!(
+            alloc::format!("{}", VerifyError::InvalidSignature),
+            "ECDSA signature scalar is zero or recovery id is out of range"
+        );
+        assert_eq!(
+            alloc::format!("{}", VerifyError::NonCanonical),
+            "ECDSA signature scalar is non-canonical or high-S"
+        );
+        let pubkey_err = VerifyError::from(CompressedDecodeError::InvalidPrefix);
+        assert_eq!(
+            alloc::format!("{pubkey_err}"),
+            "ECDSA public key is not a valid compressed curve point"
+        );
+        assert!(pubkey_err.source().is_some());
+        assert!(VerifyError::InvalidSignature.source().is_none());
+        assert!(VerifyError::NonCanonical.source().is_none());
+    }
+
+    #[test]
+    fn public_key_derive_and_verify_round_trip_across_kat_rows() {
+        for row in evm::ECDSA.rows() {
+            let key_bytes: [u8; secp256k1::PRIVATE_KEY_BYTES] =
+                row.get("private_key").unwrap().parse_bytes().unwrap();
+            let hash: [u8; MESSAGE_HASH_BYTES] =
+                row.get("message_hash").unwrap().parse_bytes().unwrap();
+            let expected_pubkey: [u8; group::COMPRESSED_BYTES] =
+                row.get("compressed_public_key").unwrap().parse_bytes().unwrap();
+            let expected_sig: [u8; SIGNATURE_BYTES] =
+                row.get("signature").unwrap().parse_bytes().unwrap();
+
+            let mut private_key = PrivateKey::ZERO;
+            private_key.fill(&key_bytes);
+            let derived = public_key_derive(&private_key).unwrap();
+            let signed = secp256k1::sign(&private_key, &hash).unwrap().encode();
+            drop(private_key);
+
+            assert_eq!(derived, expected_pubkey);
+            assert_eq!(signed, expected_sig);
+            assert_eq!(verify(&signed, &derived, &hash), Ok(true));
+        }
+
+        let mut other_key = PrivateKey::ZERO;
+        other_key.fill(&small(99));
+        let other_pubkey = public_key_derive(&other_key).unwrap();
+        drop(other_key);
+
+        let mut primary_key = PrivateKey::ZERO;
+        primary_key.fill(&[0x42; secp256k1::PRIVATE_KEY_BYTES]);
+        let primary_pubkey = public_key_derive(&primary_key).unwrap();
+        let hash = [0x17; MESSAGE_HASH_BYTES];
+        let signed = secp256k1::sign(&primary_key, &hash).unwrap().encode();
+        drop(primary_key);
+
+        assert_eq!(verify(&signed, &primary_pubkey, &hash), Ok(true));
+        assert_eq!(verify(&signed, &other_pubkey, &hash), Ok(false));
+
+        let mut wrong_hash = hash;
+        wrong_hash[0] ^= 1;
+        assert_eq!(verify(&signed, &primary_pubkey, &wrong_hash), Ok(false));
+
+        let mut wrong_recovery_id = signed;
+        wrong_recovery_id[64] ^= 1;
+        assert_eq!(verify(&wrong_recovery_id, &primary_pubkey, &hash), Ok(false));
+    }
+
+    #[test]
+    fn public_key_derive_rejects_invalid_private_keys() {
+        let order: [u8; 32] = [
+            0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+            0xFF, 0xFE, 0xBA, 0xAE, 0xDC, 0xE6, 0xAF, 0x48, 0xA0, 0x3B, 0xBF, 0xD2, 0x5E, 0x8C,
+            0xD0, 0x36, 0x41, 0x41,
+        ];
+        for invalid in [[0; 32], order, [0xFF; 32]] {
+            let mut key = PrivateKey::ZERO;
+            key.fill(&invalid);
+            assert_eq!(public_key_derive(&key), Err(PrivateKeyError::InvalidPrivateKey));
+        }
+    }
+
+    #[test]
+    fn verify_rejects_invalid_public_keys_and_non_canonical_or_invalid_signatures() {
+        let mut key = PrivateKey::ZERO;
+        key.fill(&small(7));
+        let pubkey = public_key_derive(&key).unwrap();
+        let hash = [0x33; MESSAGE_HASH_BYTES];
+        let signed = secp256k1::sign(&key, &hash).unwrap();
+        let encoded = signed.encode();
+        drop(key);
+
+        // Invalid public keys: bad prefix, x >= p, and off-curve x.
+        let mut bad_prefix = pubkey;
+        bad_prefix[0] = 0x04;
+        assert_eq!(
+            verify(&encoded, &bad_prefix, &hash),
+            Err(VerifyError::InvalidPublicKey(CompressedDecodeError::InvalidPrefix))
+        );
+        let mut non_canonical_x = [0xFF_u8; group::COMPRESSED_BYTES];
+        non_canonical_x[0] = 0x02;
+        assert_eq!(
+            verify(&encoded, &non_canonical_x, &hash),
+            Err(VerifyError::InvalidPublicKey(CompressedDecodeError::NonCanonical))
+        );
+        let mut off_curve = [0_u8; group::COMPRESSED_BYTES];
+        off_curve[0] = 0x02;
+        off_curve[32] = 5;
+        assert_eq!(
+            verify(&encoded, &off_curve, &hash),
+            Err(VerifyError::InvalidPublicKey(CompressedDecodeError::MissingSquareRoot))
+        );
+
+        // Invalid recovery id.
+        for bad_id in [4_u8, 27, 255] {
+            let mut sig = encoded;
+            sig[64] = bad_id;
+            assert_eq!(verify(&sig, &pubkey, &hash), Err(VerifyError::InvalidSignature));
+        }
+
+        // Zero r or zero s.
+        let mut zero_r = encoded;
+        zero_r[..32].fill(0);
+        assert_eq!(verify(&zero_r, &pubkey, &hash), Err(VerifyError::InvalidSignature));
+        let mut zero_s = encoded;
+        zero_s[32..64].fill(0);
+        assert_eq!(verify(&zero_s, &pubkey, &hash), Err(VerifyError::InvalidSignature));
+
+        // Non-canonical r >= n or s >= n.
+        let mut non_canonical_r = encoded;
+        non_canonical_r[..32].fill(0xFF);
+        assert_eq!(verify(&non_canonical_r, &pubkey, &hash), Err(VerifyError::NonCanonical));
+        let mut non_canonical_s = encoded;
+        non_canonical_s[32..64].fill(0xFF);
+        assert_eq!(verify(&non_canonical_s, &pubkey, &hash), Err(VerifyError::NonCanonical));
+
+        // High-S malleable twin `(r, n - s, recovery_id ^ 1)`.
+        let mut high_s = encoded;
+        let negated_s = signed.s_scalar.negate().encode();
+        for (slot, byte) in high_s.iter_mut().skip(32).zip(negated_s) {
+            *slot = byte;
+        }
+        high_s[64] ^= 1;
+        assert_eq!(verify(&high_s, &pubkey, &hash), Err(VerifyError::NonCanonical));
     }
 }

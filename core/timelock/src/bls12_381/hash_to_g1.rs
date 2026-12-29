@@ -2,8 +2,8 @@
 //! simplified SWU map to a curve 11-isogenous to G1, the isogeny, and the
 //! clearing of the cofactor by multiplication by 1 - x.
 
-use crypto::hash::sha2::{self, Sha256};
-use timing::{Choice, DataIndependentTiming};
+use bittensor_crypto::hash::sha2::{self, Sha256};
+use bittensor_timing::{Choice, DataIndependentTiming};
 
 use crate::bls12_381::field::{Fp, InverseError};
 use crate::bls12_381::group::g1::{self, SubgroupPoint};
@@ -529,6 +529,7 @@ pub struct Point {
     pub z: Fp,
 }
 
+// laws: unverified -- hashes message blocks through foreign Sha256 hasher
 /// Writes the 128 uniform bytes of `expand_message_xmd` with SHA-256 for `message` and the
 /// domain separation tag `domain_tag`.
 pub fn expand_message_xmd<const N: usize>(
@@ -566,10 +567,12 @@ pub fn expand_message_xmd<const N: usize>(
     }
 }
 
+// laws: unverified -- hashes message blocks through foreign Sha256 hasher
 /// Returns the two elements of Fp that `hash_to_field` derives from `message`.
 // reason: kept out of line so its SHA-256 and 128-byte uniform buffer pop before map_to_isogenous
 // and isogeny run inside hash on Cortex-M33.
 #[inline(never)]
+#[must_use]
 pub fn hash_to_field<const N: usize>(message: &[u8], domain_tag: &[u8; N]) -> [Fp; FIELD_ELEMENTS] {
     let mut uniform = [0_u8; UNIFORM_BYTES];
     expand_message_xmd(message, domain_tag, &mut uniform);
@@ -582,10 +585,12 @@ pub fn hash_to_field<const N: usize>(message: &[u8], domain_tag: &[u8; N]) -> [F
     values
 }
 
+// laws: unverified -- runs simplified SWU map under bittensor_timing data-independent timing barrier
 /// Returns the point of the isogenous curve that the simplified SWU map gives `value`, by the
 /// straight-line map of RFC 9380, appendix F.2, without an inversion.
 // reason: keeps 1 SWU frame separate from hash_to_field and isogeny locals on Cortex-M33.
 #[inline(never)]
+#[must_use]
 #[expect(clippy::min_ident_chars, reason = "a, b and z are the constants A', B' and Z of RFC 9380")]
 pub fn map_to_isogenous(value: &Fp) -> Point {
     let _timing_guard = DataIndependentTiming::enable();
@@ -627,9 +632,11 @@ pub fn map_to_isogenous(value: &Fp) -> Point {
     Point { x: x_numerator_selected, y: y.mul_in_timing(&divisor), z: divisor }
 }
 
+// laws: unverified -- evaluates BLS12-381 isogeny under bittensor_timing data-independent timing barrier
 /// Returns the image in G1, in Jacobian coordinates, of a point of the isogenous curve.
 // reason: keeps 1 isogeny frame out of callers' frames on Cortex-M33.
 #[inline(never)]
+#[must_use]
 pub fn isogeny(point: &Point) -> g1::Projective {
     match point.z.inverse() {
         Ok(z_inverse) => isogeny_affine(point, &z_inverse),
@@ -637,7 +644,9 @@ pub fn isogeny(point: &Point) -> g1::Projective {
     }
 }
 
+// laws: unverified -- hashes message through foreign Sha256 and BLS12-381 curve arithmetic
 /// Returns the hash of `message` to G1 under the domain separation tag `domain_tag`.
+#[must_use]
 pub fn hash<const N: usize>(message: &[u8], domain_tag: &[u8; N]) -> SubgroupPoint {
     let [first, second] = hash_to_field(message, domain_tag);
     let swu0 = map_to_isogenous(&first);

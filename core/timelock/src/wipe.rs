@@ -1,6 +1,6 @@
 //! The wipes of secret words and bytes.
 
-pub(crate) use crypto::wipe::bytes;
+pub(crate) use bittensor_crypto::wipe::bytes;
 use zeroize::Zeroize as _;
 
 /// Wipes `words` with the dependency's wipe: one volatile store per word, which the optimizer

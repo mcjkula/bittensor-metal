@@ -2,8 +2,8 @@
 
 use core::fmt;
 
-use timing::DataIndependentTiming;
-use zeroize::Zeroize;
+use bittensor_timing::DataIndependentTiming;
+use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use crate::bls12_381::field::{Fp, InverseError};
 use crate::bls12_381::fp2::{self, Fp2, Fp2Double};
@@ -27,6 +27,7 @@ pub struct Fp6 {
 }
 
 /// The scratch of a secret inversion in Fp6.
+#[clippy::has_significant_drop]
 pub struct SecretScratch {
     /// The intermediate values.
     values: [Fp2; INVERSE_VALUES],
@@ -40,6 +41,7 @@ impl Fp6 {
     /// The additive identity.
     pub const ZERO: Self = Self { c0: Fp2::ZERO, c1: Fp2::ZERO, c2: Fp2::ZERO };
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Writes the inverse of a secret element into `output`.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
@@ -52,9 +54,11 @@ impl Fp6 {
         Self::inverse_into_in_timing(value, scratch, output)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `selected` when the low bit of `on` is 1 and `other` when it is 0, with no branch.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
+    #[must_use]
     pub fn select_secret(on: u64, selected: &Self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         Self::select_in_timing(on, selected, other)
@@ -191,14 +195,18 @@ impl Fp6 {
         }
     }
 
+    // laws: unverified -- compares multi-limb Montgomery coordinates via slice iterators
     /// Returns whether two elements are equal, after reading every limb of both.
+    #[must_use]
     pub fn eql(&self, other: &Self) -> bool {
         self.c0.eql(&other.c0) & self.c1.eql(&other.c1) & self.c2.eql(&other.c2)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self + other`.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
+    #[must_use]
     pub fn add(&self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         self.add_in_timing(other)
@@ -213,9 +221,11 @@ impl Fp6 {
         }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self - other`.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
+    #[must_use]
     pub fn sub(&self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         self.sub_in_timing(other)
@@ -230,9 +240,11 @@ impl Fp6 {
         }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `-self`.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
+    #[must_use]
     pub fn neg(&self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         self.neg_in_timing()
@@ -247,9 +259,11 @@ impl Fp6 {
         }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self * other`.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
+    #[must_use]
     pub fn mul(&self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         self.mul_in_timing(other)
@@ -262,9 +276,11 @@ impl Fp6 {
         product
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self^2`.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
+    #[must_use]
     pub fn square(&self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         let mut output = Self::ZERO;
@@ -272,9 +288,11 @@ impl Fp6 {
         output
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self * v`.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
+    #[must_use]
     pub fn mul_by_nonresidue(&self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         self.mul_by_nonresidue_in_timing()
@@ -285,9 +303,11 @@ impl Fp6 {
         Self { c0: self.c2.mul_by_nonresidue_in_timing(), c1: self.c0, c2: self.c1 }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self * scalar` for an element `scalar` of Fp2.
     // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
     #[inline(never)]
+    #[must_use]
     pub fn mul_by_fp2(&self, scalar: &Fp2) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         Self {
@@ -314,6 +334,7 @@ impl Fp6 {
 }
 
 impl Zeroize for Fp6 {
+    // laws: unverified -- wipes Fp6 limbs through foreign zeroize crate
     fn zeroize(&mut self) {
         self.c0.zeroize();
         self.c1.zeroize();
@@ -333,6 +354,7 @@ impl SecretScratch {
 }
 
 impl Zeroize for SecretScratch {
+    // laws: unverified -- wipes Fp6 inversion scratch through foreign zeroize crate
     fn zeroize(&mut self) {
         for value in &mut self.values {
             value.zeroize();
@@ -341,7 +363,17 @@ impl Zeroize for SecretScratch {
     }
 }
 
+impl Drop for SecretScratch {
+    // laws: unverified -- wipes Fp6 inversion scratch on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for SecretScratch {}
+
 impl fmt::Debug for SecretScratch {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("SecretScratch(<redacted>)")
     }

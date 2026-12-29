@@ -1,12 +1,12 @@
 //! Synthetic metadata: the pinned metadata with types, storage entries or call pallets added,
 //! portable type definitions in their wire form, and a registry of such types alone.
 
-use metadata::decode::open::Metadata;
-use metadata::decode::{DecodeError, OpenError, QueryError, census};
-use metadata::registry::variant::Variants;
-use metadata::registry::{PortableType, Primitive, TypeDef, TypeId, TypeKind, portable};
-use metadata::value::Resolver;
-use scale::compact;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::decode::{DecodeError, OpenError, QueryError, census};
+use bittensor_metadata::registry::variant::Variants;
+use bittensor_metadata::registry::{PortableType, Primitive, TypeDef, TypeId, TypeKind, portable};
+use bittensor_metadata::value::Resolver;
+use bittensor_scale::compact;
 
 /// Bytes of the metadata magic and version ahead of the type registry.
 pub(crate) const HEADER_BYTES: usize = 5;

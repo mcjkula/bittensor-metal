@@ -1,7 +1,7 @@
 //! Verification of an RFC-0078 proof: the leaves and sibling hashes rebuild the tree root, the
 //! digest follows from it, and the leaves become a registry that values are read against.
 
-use crypto::hash;
+use bittensor_crypto::hash;
 
 use crate::cast;
 use crate::decode::encoding::ByteSliceRef;
@@ -38,6 +38,7 @@ const EXTENSION_FILTER_WORD_SHIFT: u8 = 6;
 /// Bit mask selecting the bit position within a 64-bit word of the extension hash filter.
 const EXTENSION_FILTER_BIT_MASK: u8 = 63;
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// A decoded proof and the scratch its verification needs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Measurement<'bytes> {
@@ -96,6 +97,7 @@ const _: () = assert!(
 );
 
 impl<'bytes> LeafView<'bytes> {
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Rebuilds the leaf view `verified` records over `proof` and `records`, without parsing the
     /// proof's extrinsic metadata or chain facts.
     pub fn reopen(
@@ -137,6 +139,7 @@ impl<'bytes> LeafView<'bytes> {
         reference.type_id(self.synthetic_start).map_err(synthetic::query_malformed)
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     /// Returns the type `id`: a type of the proof, with the variants of an enum in index order,
     /// or a synthetic type.
     pub fn resolve(&self, id: TypeId) -> Result<PortableType<'bytes>, QueryError> {
@@ -156,6 +159,7 @@ impl<'bytes> LeafView<'bytes> {
         self.nominal_portable(start, &entry)
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     /// Returns the path of type `id` without decoding its type definition or variant group.
     pub fn path(&self, id: TypeId) -> Result<Path<'bytes>, QueryError> {
         if id.get() >= self.synthetic_start {
@@ -175,11 +179,13 @@ impl<'bytes> LeafView<'bytes> {
         Ok(path)
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     /// Returns whether there is a leaf of type `id`.
     pub fn has_type(&self, id: u32) -> bool {
         self.records.get(self.lower_bound(id)).is_some_and(|wire| record_type_id(*wire) == id)
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     /// Returns the levels a zero-sized value of `id` nests, or zero when `id` is not zero-sized.
     pub fn zero_depth(&self, id: TypeId) -> Result<u8, QueryError> {
         Ok(zero_depth_flags_in(self.records, self.synthetic_start, id)? & record::ZERO_DEPTH_MASK)
@@ -192,6 +198,7 @@ impl<'bytes> LeafView<'bytes> {
             != 0)
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     /// Returns the definition of type `id` without re-validating the path's UTF-8 segments.
     pub fn resolve_type_def(&self, id: TypeId) -> Result<TypeDef<'bytes>, QueryError> {
         if id.get() >= self.synthetic_start {
@@ -276,10 +283,12 @@ impl<'bytes> LeafView<'bytes> {
 }
 
 impl<'bytes> Resolver<'bytes> for LeafView<'bytes> {
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     fn portable_type(&self, id: TypeId) -> Result<PortableType<'bytes>, QueryError> {
         self.resolve(id)
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     fn type_def(&self, id: TypeId) -> Result<TypeDef<'bytes>, QueryError> {
         self.resolve_type_def(id)
     }
@@ -292,6 +301,7 @@ impl<'bytes> Resolver<'bytes> for LeafView<'bytes> {
         Some(self.synthetic_start)
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     fn zero_sized(&self, id: TypeId, depth: Depth) -> Result<bool, FixedSizeError> {
         let zero = self.zero_depth(id).map_err(sized)?;
         let Some(below) = zero.checked_sub(1) else { return Ok(false) };
@@ -299,10 +309,12 @@ impl<'bytes> Resolver<'bytes> for LeafView<'bytes> {
         Ok(true)
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     fn type_path(&self, id: TypeId) -> Result<Path<'bytes>, QueryError> {
         Self::path(self, id)
     }
 
+    // laws: unverified -- returns dynamic Resolver trait object outside SMT subset
     #[inline]
     fn as_dyn(&self) -> Option<&dyn Resolver<'bytes>> {
         Some(self)
@@ -397,6 +409,7 @@ impl ZeroScan<'_> {
 }
 
 impl<'bytes> VerifiedView<'bytes> {
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Rebuilds the view `verified` records over the `proof` it was verified from and the
     /// `records` its scratch holds from their start, without parsing the proof again.
     pub fn reopen(
@@ -432,6 +445,7 @@ impl<'bytes> VerifiedView<'bytes> {
         })
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns the chain facts of the view `verified` records in `proof`, without rebuilding the
     /// view or parsing the proof again.
     pub fn info_of(
@@ -441,6 +455,7 @@ impl<'bytes> VerifiedView<'bytes> {
         verified.digest_fields(proof)
     }
 
+    // laws: unverified -- computes byte offset inside slice via slice::as_ptr
     /// Returns the view as integers over `proof`, the bytes it was verified from.
     pub fn verified(&self, proof: &[u8]) -> Result<Verified, ProofError> {
         let mut verified = Verified::ZERO;
@@ -492,22 +507,26 @@ impl<'bytes> VerifiedView<'bytes> {
         self.leaf_view().type_id(reference)
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     /// Returns the type `id`: a type of the proof, with the variants of an enum in index order,
     /// or a synthetic type.
     pub fn resolve(&self, id: TypeId) -> Result<PortableType<'bytes>, QueryError> {
         self.leaf_view().resolve(id)
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     /// Returns the path of type `id`.
     pub fn path(&self, id: TypeId) -> Result<Path<'bytes>, QueryError> {
         self.leaf_view().path(id)
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     /// Returns whether the proof has a leaf of type `id`.
     pub fn has_type(&self, id: u32) -> bool {
         self.leaf_view().has_type(id)
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     /// Returns the levels a zero-sized value of `id` nests, or zero when `id` is not zero-sized.
     pub fn zero_depth(&self, id: TypeId) -> Result<u8, QueryError> {
         self.leaf_view().zero_depth(id)
@@ -515,10 +534,12 @@ impl<'bytes> VerifiedView<'bytes> {
 }
 
 impl<'bytes> Resolver<'bytes> for VerifiedView<'bytes> {
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     fn portable_type(&self, id: TypeId) -> Result<PortableType<'bytes>, QueryError> {
         self.leaf_view().portable_type(id)
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     fn type_def(&self, id: TypeId) -> Result<TypeDef<'bytes>, QueryError> {
         self.leaf_view().type_def(id)
     }
@@ -531,20 +552,24 @@ impl<'bytes> Resolver<'bytes> for VerifiedView<'bytes> {
         Some(self.synthetic_start)
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     fn zero_sized(&self, id: TypeId, depth: Depth) -> Result<bool, FixedSizeError> {
         self.leaf_view().zero_sized(id, depth)
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     fn type_path(&self, id: TypeId) -> Result<Path<'bytes>, QueryError> {
         self.leaf_view().path(id)
     }
 
+    // laws: unverified -- returns dynamic Resolver trait object outside SMT subset
     #[inline]
     fn as_dyn(&self) -> Option<&dyn Resolver<'bytes>> {
         Some(self)
     }
 }
 
+// laws: unverified -- splits input byte slice prefix via core::slice::split_first
 /// Decodes a proof directly into `output` and returns the scratch its verification needs, avoiding a
 /// by-value `Measurement` return copy on the caller's stack.
 // reason: keeps `wire::decode_into` locals out of init frames and avoids a 92-byte sret copy.
@@ -567,6 +592,7 @@ pub fn measure_into<'bytes>(
     Ok(scratch_size)
 }
 
+// laws: unverified -- splits input byte slice prefix via core::slice::split_first
 /// Decodes a proof and measures the scratch its verification needs.
 pub fn measure(proof_bytes: &[u8]) -> Result<Measurement<'_>, ProofError> {
     let mut measurement = Measurement::EMPTY;
@@ -579,6 +605,7 @@ pub fn scratch_size_for(leaf_count: usize) -> Result<usize, ProofError> {
     leaf_count.checked_mul(record::RECORD_BYTES).ok_or(ProofError::ProofMalformed)
 }
 
+// laws: unverified -- indexes mutable slice subrange via core::slice::get_mut
 /// Verifies a measured proof with `scratch` for its records.
 pub fn verified_view<'bytes>(
     measurement: &Measurement<'bytes>,
@@ -644,6 +671,7 @@ fn populate_verified(
     Ok(())
 }
 
+// laws: unverified -- indexes mutable slice subrange via core::slice::get_mut
 /// Verifies a measured proof with `scratch` for its records, writes its [`Verified`] record
 /// field-by-field into `output` without staging a [`VerifiedView`] or [`Verified`] return value, and
 /// returns its compact [`LeafView`].
@@ -736,6 +764,7 @@ fn records_into_inner<'bytes>(
     Ok(records)
 }
 
+// laws: unverified -- splits input byte slice prefix via core::slice::split_first
 /// Verifies a proof in one step: [`measure`], then [`verified_view`].
 pub fn proof_bytes<'bytes>(
     proof_bytes: &'bytes [u8],
@@ -1459,9 +1488,10 @@ mod tests {
             Err(QueryError::UnknownType)
         );
         let mut envelope = Vec::from([1_u8, 22]);
-        let mut compact_buf = [0_u8; scale::compact::MAX_ENCODED_BYTES];
+        let mut compact_buf = [0_u8; bittensor_scale::compact::MAX_ENCODED_BYTES];
         let written =
-            scale::compact::encode_into(u128::from(synthetic_start), &mut compact_buf).unwrap();
+            bittensor_scale::compact::encode_into(u128::from(synthetic_start), &mut compact_buf)
+                .unwrap();
         envelope.extend_from_slice(&compact_buf[..written]);
         envelope.extend_from_slice(&bytes);
         let mut scratch2 = alloc::vec![0_u8; measurement.scratch_size];

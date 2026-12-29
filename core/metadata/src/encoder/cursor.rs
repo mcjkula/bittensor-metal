@@ -1,8 +1,9 @@
 //! The encoder cursor: one value at a time, written straight to the caller's output.
 //!
 //! The output is fixed when the cursor is made, by its length: zero measures, and any other
-//! length writes. A push that needs more output than there is returns the length it needs and
-//! changes nothing; a push that fits writes and returns the end of what is written.
+//! length writes. In writing mode, a push that needs more output than there is fails with
+//! [`EncodeError::OutputTooSmall`] reporting the required length and changes nothing; a push that
+//! fits writes and returns the end of what is written.
 
 use crate::cursor::Shape;
 use crate::decode::encoding::StorageKeyEncoding;
@@ -37,6 +38,7 @@ pub trait Output {
     /// Prepares `start..end` for writing and returns it as a mutable slice.
     fn write_range(&mut self, start: usize, end: usize) -> Option<&mut [u8]>;
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Copies `bytes` into `offset..offset + bytes.len()` and returns the end offset.
     fn copy_at(&mut self, bytes: &[u8], offset: usize) -> Result<usize, EncodeError> {
         let end = offset.checked_add(bytes.len()).ok_or(EncodeError::LengthOverflow)?;
@@ -65,14 +67,17 @@ impl Output for [u8] {
         self.len()
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     fn read_range(&self, start: usize, end: usize) -> Option<&[u8]> {
         self.get(start..end)
     }
 
+    // laws: unverified -- indexes mutable slice subrange via core::slice::get_mut
     fn write_range(&mut self, start: usize, end: usize) -> Option<&mut [u8]> {
         self.get_mut(start..end)
     }
 
+    // laws: unverified -- indexes mutable slice subrange via core::slice::get_mut
     fn move_down(
         &mut self,
         source: usize,
@@ -259,6 +264,7 @@ pub struct EncoderCursor<'metadata> {
 }
 
 impl PartialEq for EncoderCursor<'_> {
+    // laws: unverified -- compares borrowed slices via core::slice PartialEq
     fn eq(&self, other: &Self) -> bool {
         let same_context = self.metadata == other.metadata
             && self.output_len == other.output_len
@@ -300,6 +306,7 @@ impl<'metadata> EncoderCursor<'metadata> {
         }
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns a cursor that encodes the call `call_name` of the pallet `pallet_name`.
     pub fn init_call(
         metadata: &'metadata Metadata<'metadata>,
@@ -312,6 +319,7 @@ impl<'metadata> EncoderCursor<'metadata> {
         Self::init_fields(metadata, &fields, output_len)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns a cursor that encodes a key of the storage entry `entry_name` of the pallet
     /// `pallet_name`.
     pub fn init_storage_key(
@@ -325,6 +333,7 @@ impl<'metadata> EncoderCursor<'metadata> {
         Self::init_fields(metadata, &fields, output_len)
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Returns a cursor that encodes the parameters of the method `method_name` of the runtime
     /// API `api_name`.
     pub fn init_api_params(
@@ -338,6 +347,7 @@ impl<'metadata> EncoderCursor<'metadata> {
         Self::init_fields(metadata, &fields, output_len)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Returns a cursor that encodes the parameters of the view function `function_name` of
     /// the pallet `pallet_name`.
     pub fn init_view_function_params(
@@ -351,6 +361,7 @@ impl<'metadata> EncoderCursor<'metadata> {
         Self::init_fields(metadata, &fields, output_len)
     }
 
+    // laws: unverified -- maps fixed-size array elements via core::array::try_map
     /// Returns a cursor over an output of `output_len` bytes that continues from `progress`.
     pub fn resume(
         metadata: &'metadata Metadata<'metadata>,
@@ -360,11 +371,13 @@ impl<'metadata> EncoderCursor<'metadata> {
         progress.resume(metadata, output_len)
     }
 
+    // laws: unverified -- iterates mutable slice elements via core::slice::IterMut
     /// Returns where the cursor is, for [`Self::resume`].
     pub fn progress(&self) -> Result<Progress, EncodeError> {
         Progress::record(self)
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Returns the type of the next value, or `None` when every field is complete.
     pub fn expected_type(&self) -> Result<Option<TypeId>, EncodeError> {
         let header = self.header();
@@ -373,6 +386,7 @@ impl<'metadata> EncoderCursor<'metadata> {
             .expected_type()
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Returns whether every field is complete.
     pub fn done(&self) -> Result<bool, EncodeError> {
         let header = self.header();
@@ -382,10 +396,12 @@ impl<'metadata> EncoderCursor<'metadata> {
     }
 
     /// Returns the index of the field the cursor is in, which names the field of a failure.
+    #[must_use]
     pub const fn error_field(&self) -> u32 {
         self.field_index
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Completes the encoding and returns its length.
     pub fn finalize(&self, output: &mut [u8]) -> Result<usize, EncodeError> {
         let header = self.header();
@@ -394,11 +410,13 @@ impl<'metadata> EncoderCursor<'metadata> {
             .finalize(output)
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Pushes a composite, whose fields follow.
     pub fn push_composite(&mut self, output: &mut [u8]) -> Result<usize, EncodeError> {
         self.push_value(&Shape::Composite, 0, output)
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Pushes the variant `variant_index` of an enum, whose fields follow.
     pub fn push_variant(
         &mut self,
@@ -408,6 +426,7 @@ impl<'metadata> EncoderCursor<'metadata> {
         self.push_value(&Shape::Variant(variant_index), 0, output)
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Pushes a sequence of `length` elements, which follow.
     pub fn push_sequence(
         &mut self,
@@ -417,16 +436,19 @@ impl<'metadata> EncoderCursor<'metadata> {
         self.push_value(&Shape::Sequence, length, output)
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Pushes an array, whose elements follow.
     pub fn push_array(&mut self, output: &mut [u8]) -> Result<usize, EncodeError> {
         self.push_value(&Shape::Array, 0, output)
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Pushes a tuple, whose items follow.
     pub fn push_tuple(&mut self, output: &mut [u8]) -> Result<usize, EncodeError> {
         self.push_value(&Shape::Tuple, 0, output)
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Pushes a primitive.
     pub fn push_primitive(
         &mut self,
@@ -436,6 +458,7 @@ impl<'metadata> EncoderCursor<'metadata> {
         self.push_value(&Shape::Primitive(*value), 0, output)
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Pushes a compact integer.
     pub fn push_compact(
         &mut self,
@@ -445,6 +468,7 @@ impl<'metadata> EncoderCursor<'metadata> {
         self.push_value(&Shape::Compact(*value), 0, output)
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Pushes a bit sequence.
     pub fn push_bit_sequence(
         &mut self,
@@ -454,6 +478,7 @@ impl<'metadata> EncoderCursor<'metadata> {
         self.push_value(&Shape::BitSequence(*value), 0, output)
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Pushes `encoded`, a complete value of the expected field type, after validating it.
     pub fn push_encoded(
         &mut self,
@@ -463,6 +488,7 @@ impl<'metadata> EncoderCursor<'metadata> {
         self.push_encoded_value(encoded, EncodedField::Value, output)
     }
 
+    // laws: unverified -- splits byte slice via core::slice::split_at_checked
     /// Pushes `encoded`, the bytes of the expected fixed-length `u8` array field.
     pub fn push_bytes(&mut self, encoded: &[u8], output: &mut [u8]) -> Result<usize, EncodeError> {
         self.push_encoded_value(encoded, EncodedField::ByteArray, output)
@@ -592,17 +618,21 @@ impl ActiveRef<'_, '_, '_, '_, '_> {
             }
             Target::Generic
             | Target::ApiParams
-            | Target::StorageKey { prefix: _, name: _, hashers: _ } => {}
+            | Target::StorageKey { prefix: _, name: _, hashers: _ } => {
+                if self.header.short(required) {
+                    return Err(EncodeError::OutputTooSmall { required });
+                }
+            }
             Target::Call { pallet_index: _, call_index: _ } => {
                 if self.header.short(required) {
-                    return Ok(required);
+                    return Err(EncodeError::OutputTooSmall { required });
                 }
                 let _: usize = write_call_prefix(self.header, output)?;
             }
             Target::ViewFunctionParams { query_id } => {
                 let query_id = self.metadata.byte_slice(query_id).map_err(encoder::looked_up)?;
                 if self.header.short(required) {
-                    return Ok(required);
+                    return Err(EncodeError::OutputTooSmall { required });
                 }
                 if self.header.output_len != 0 {
                     let _: usize = output.copy_at(query_id, 0)?;
@@ -619,8 +649,11 @@ impl ActiveRef<'_, '_, '_, '_, '_> {
         &self,
         output: &mut O,
     ) -> Result<usize, EncodeError> {
-        if self.header.output_len < storage::PREFIX_BYTES {
+        if self.header.output_len == 0 {
             return Ok(storage::PREFIX_BYTES);
+        }
+        if self.header.short(storage::PREFIX_BYTES) {
+            return Err(EncodeError::OutputTooSmall { required: storage::PREFIX_BYTES });
         }
         write_storage_prefix(self.metadata, self.header, output)
     }
@@ -726,7 +759,7 @@ impl Active<'_, '_, '_, '_, '_> {
     ) -> Result<usize, EncodeError> {
         let required = self.header.add(self.header.cursor_offset, encoded.len())?;
         if self.header.short(required) {
-            return Ok(required);
+            return Err(EncodeError::OutputTooSmall { required });
         }
         if self.header.output_len != 0 {
             let _: usize = output.copy_at(encoded, self.header.cursor_offset)?;
@@ -750,7 +783,7 @@ impl Active<'_, '_, '_, '_, '_> {
             self.header.add(self.header.cursor_offset, self.header.staging_reserve())?;
         let required = self.header.add(raw_start, encoded.len())?;
         if self.header.short(required) {
-            return Ok(required);
+            return Err(EncodeError::OutputTooSmall { required });
         }
         let field = self.prepare_storage_field(required, raw_start)?;
         if self.header.output_len != 0 {
@@ -780,7 +813,7 @@ impl Active<'_, '_, '_, '_, '_> {
         };
         let required = self.header.add(start, push.encoded_len)?;
         if self.header.short(required) {
-            return Ok(required);
+            return Err(EncodeError::OutputTooSmall { required });
         }
         if self.header.output_len != 0 {
             let slot = output.write_range(start, required).ok_or(EncodeError::LengthOverflow)?;
@@ -813,7 +846,7 @@ impl Active<'_, '_, '_, '_, '_> {
         };
         let required = self.header.add(raw_start, push.encoded_len)?;
         if self.header.short(required) {
-            return Ok(required);
+            return Err(EncodeError::OutputTooSmall { required });
         }
         let field_start = if at_root { raw_start } else { self.header.field_start };
         let completion = match next {
@@ -1062,7 +1095,7 @@ mod tests {
     }
 
     /// Returns the first type of the pinned metadata whose definition `matches` accepts.
-    fn first_type(metadata: &Metadata<'_>, matches: impl Fn(&TypeDef<'_>) -> bool) -> TypeId {
+    fn first_type<F: Fn(&TypeDef<'_>) -> bool>(metadata: &Metadata<'_>, matches: F) -> TypeId {
         for index in 0..metadata.type_count() {
             let ty = TypeId::new(index);
             if metadata.resolve_definition(ty).is_ok_and(|definition| matches(&definition)) {

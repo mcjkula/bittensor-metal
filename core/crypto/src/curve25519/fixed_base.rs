@@ -7,7 +7,7 @@
 
 use core::array;
 
-use timing::Choice;
+use bittensor_timing::Choice;
 use zeroize::Zeroizing;
 
 use crate::curve25519::base_table;
@@ -152,7 +152,7 @@ fn accumulate_16_rows(
 /// stack.
 fn takes_negated(scalar: &CanonicalScalar) -> Choice {
     let [.., top] = scalar.expose_secret();
-    let [byte] = timing::read_opaque(array::from_ref(top));
+    let [byte] = bittensor_timing::read_opaque(array::from_ref(top));
     let high = ((byte >> BIT251_SHIFT) | (byte >> BIT252_SHIFT)) & 1;
     Choice::from_low_bit(high ^ 1)
 }

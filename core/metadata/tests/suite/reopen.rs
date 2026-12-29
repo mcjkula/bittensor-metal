@@ -1,13 +1,13 @@
 //! A decoded metadata, transaction proof and value proof rebuilt from their integers, as the C
 //! interface rebuilds them from the handle state in the caller workspace.
 
-use metadata::decode::open::Metadata;
-use metadata::decode::{QueryError, census};
-use metadata::proof::generate::{Generator, Written};
-use metadata::proof::transaction::{Transaction, TransactionValues};
-use metadata::proof::value::ProofValueCursor;
-use metadata::proof::{ProofError, merkle};
-use metadata::registry::TypeId;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::decode::{QueryError, census};
+use bittensor_metadata::proof::generate::{Generator, Written};
+use bittensor_metadata::proof::transaction::{Transaction, TransactionValues};
+use bittensor_metadata::proof::value::ProofValueCursor;
+use bittensor_metadata::proof::{ProofError, merkle};
+use bittensor_metadata::registry::TypeId;
 use vectors::metadata_proof;
 use vectors::table::Row;
 

@@ -218,7 +218,7 @@ pub(crate) fn validate_eta_bytes(bytes: &[u8]) -> bool {
         invalid |= limit.wrapping_sub(low) >> 31_u32;
         invalid |= limit.wrapping_sub(high) >> 31_u32;
     }
-    timing::is_zero_u32(invalid.cast_unsigned())
+    bittensor_timing::is_zero_u32(invalid.cast_unsigned())
 }
 
 /// Unpacks 128 validated `eta = 4` bytes into `output` (`[-4, 4]`).

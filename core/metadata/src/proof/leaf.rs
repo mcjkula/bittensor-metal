@@ -1,7 +1,7 @@
 //! The bytes RFC-0078 hashes: a lookup leaf per type or enum variant an extrinsic reaches, and
 //! the extrinsic metadata.
 
-use scale::compact;
+use bittensor_scale::compact;
 
 use crate::decode::open::Metadata;
 use crate::depth::Depth;
@@ -46,6 +46,7 @@ const VOID: u8 = 21;
 /// Reference tag of a type of the proof.
 const PER_ID: u8 = 22;
 
+// laws: unverified -- derived Debug formats borrowed slices through a trait object
 /// Writes bytes into an output, or only counts them.
 #[derive(Debug)]
 pub(crate) struct Sink<'output> {
@@ -107,6 +108,7 @@ impl<'output> Sink<'output> {
     }
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// What one leaf holds: a type, or one variant of an enum.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LeafDef<'bytes> {

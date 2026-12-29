@@ -3,14 +3,14 @@
 
 use core::iter;
 
-use crypto::ed25519;
-use metadata::decode::census;
-use metadata::decode::open::Metadata;
-use metadata::proof::generate::Generator;
-use metadata::proof::value::ProofValueCursor;
-use metadata::proof::wire::DigestFields;
-use metadata::registry::TypeId;
-use subtensor::versioned_order::{
+use bittensor_crypto::ed25519;
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::proof::generate::Generator;
+use bittensor_metadata::proof::value::ProofValueCursor;
+use bittensor_metadata::proof::wire::DigestFields;
+use bittensor_metadata::registry::TypeId;
+use bittensor_subtensor::versioned_order::{
     self, Order, OrderError, PayloadError, SignatureError, SigningForm,
 };
 use vectors::table::Row;
@@ -58,7 +58,7 @@ fn envelope(encoded: &[u8]) -> Vec<u8> {
 }
 
 /// Runs `check` on the proven value of `encoded`.
-fn proven(encoded: &[u8], check: impl FnOnce(&ProofValueCursor<'_>)) {
+fn proven<F: FnOnce(&ProofValueCursor<'_>)>(encoded: &[u8], check: F) {
     let envelope = envelope(encoded);
     let mut scratch =
         vec![0_u8; ProofValueCursor::scratch_len(&envelope).expect("the envelope measures")];

@@ -2,7 +2,7 @@
 //! norm-check rejection ordering, constant-time hint bitset staging, and `8,192`-byte peak
 //! scratch memory.
 
-use timing::DataIndependentTiming;
+use bittensor_timing::DataIndependentTiming;
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::hash::keccak::Shake256;
@@ -32,7 +32,7 @@ const MAX_KAPPA: u16 = u16::MAX - 5;
 /// Deterministic signing randomness (`rnd = [0; 32]`).
 const DETERMINISTIC_RND: [u8; mldsa::RND_BYTES] = [0; mldsa::RND_BYTES];
 
-/// Words of stack below [`for_mu`]'s frame cleared by [`timing::wipe_stack`] on exit.
+/// Words of stack below [`for_mu`]'s frame cleared by [`bittensor_timing::wipe_stack`] on exit.
 const SIGN_STACK_WORDS: usize = 640;
 
 /// 64-bit bitset words per polynomial row (`256 / 64 = 4`).
@@ -56,6 +56,7 @@ impl HintBits {
 }
 
 impl Zeroize for HintBits {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::u64s(&mut self.words);
     }
@@ -152,7 +153,7 @@ pub(crate) fn for_mu(
         wipe::bytes(output_signature);
     }
     scratch.zeroize();
-    timing::wipe_stack::<SIGN_STACK_WORDS>();
+    bittensor_timing::wipe_stack::<SIGN_STACK_WORDS>();
     result
 }
 
@@ -286,7 +287,7 @@ fn try_compute_z(
         );
         col_u16 = col_u16.wrapping_add(1);
     }
-    timing::is_zero_u32(rejected_mask)
+    bittensor_timing::is_zero_u32(rejected_mask)
 }
 
 /// Overwrites `scratch`'s commitment vector in place with `w - c * s2` and returns `true` iff
@@ -306,7 +307,7 @@ fn try_compute_w_minus_cs2(
         w_row.sub_reduce_assign(parts.work);
         rejected_mask |= w_row.low_bits_exceeds_norm_mask(field::GAMMA2 - field::BETA);
     }
-    timing::is_zero_u32(rejected_mask)
+    bittensor_timing::is_zero_u32(rejected_mask)
 }
 
 /// Records all 256 hint bits of one row into four 64-bit words without secret-dependent branches,
@@ -403,7 +404,7 @@ fn try_compute_hints(
     let count_i32 = crate::cast::truncate_usize_to_u32(hint_count).cast_signed();
     // reason: `count_i32` is in `[0, 1536]`, so `OMEGA_I32 - count_i32 < 0` iff `hint_count > 55`.
     rejected_mask |= (OMEGA_I32.wrapping_sub(count_i32) >> 31_u32).cast_unsigned();
-    if !timing::is_zero_u32(rejected_mask) {
+    if !bittensor_timing::is_zero_u32(rejected_mask) {
         return false;
     }
     emit_hint_positions(&hint_bits, output_hints);

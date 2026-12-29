@@ -4,6 +4,9 @@
 //! children by their offset in the registry's bytes, never by address. Each step checks that
 //! state before it reads, and a step that fails leaves the cursor as it was.
 
+use core::error::Error;
+use core::fmt;
+
 use crate::cast;
 use crate::cursor::frame::{ChildKind, Children, Frame};
 use crate::cursor::progress::{Mark, Progress};
@@ -37,6 +40,21 @@ pub enum CursorError {
     /// A type id names no type of the registry.
     UnknownType,
 }
+
+impl fmt::Display for CursorError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidCursor => "value cursor state is invalid",
+            Self::InvalidField => "compact wraps no compact-encodable integer",
+            Self::Malformed => "value or metadata is malformed",
+            Self::NestingTooDeep => "value nesting exceeds the limit",
+            Self::UnknownType => "type id names no registered type",
+        })
+    }
+}
+
+impl Error for CursorError {}
 
 /// What a value is: an aggregate, with the variant index of an enum, or a leaf with its value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -166,6 +184,7 @@ pub struct ValueCursor<'bytes, R: ?Sized> {
 }
 
 impl<R: ?Sized + PartialEq> PartialEq for ValueCursor<'_, R> {
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     fn eq(&self, other: &Self) -> bool {
         self.resolver == other.resolver
             && self.source == other.source
@@ -176,6 +195,7 @@ impl<R: ?Sized + PartialEq> PartialEq for ValueCursor<'_, R> {
 impl<R: ?Sized + Eq> Eq for ValueCursor<'_, R> {}
 
 impl<R: ?Sized> Clone for ValueCursor<'_, R> {
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     fn clone(&self) -> Self {
         *self
     }
@@ -184,22 +204,27 @@ impl<R: ?Sized> Clone for ValueCursor<'_, R> {
 impl<R: ?Sized> Copy for ValueCursor<'_, R> {}
 
 impl<'bytes, R: Resolver<'bytes> + ?Sized> ValueCursor<'bytes, R> {
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Returns a cursor over the value `source` of `type_id`.
     pub const fn new(resolver: &'bytes R, type_id: TypeId, source: &'bytes [u8]) -> Self {
         Self { resolver, source, progress: Progress::new(type_id), trust: Trust::Trusted }
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Returns a cursor over `source` that continues from `progress`, which each step checks
     /// before it reads.
     pub const fn resume(resolver: &'bytes R, source: &'bytes [u8], progress: &Progress) -> Self {
         Self { resolver, source, progress: *progress, trust: Trust::Unverified }
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Returns the bytes visited and the aggregates still open, for [`Self::resume`].
+    #[must_use]
     pub const fn progress(&self) -> &Progress {
         &self.progress
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Returns whether the value is complete.
     pub fn done(&self) -> Result<bool, CursorError> {
         match self.trust {
@@ -208,11 +233,14 @@ impl<'bytes, R: Resolver<'bytes> + ?Sized> ValueCursor<'bytes, R> {
         }
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Returns the bytes of the value already visited.
+    #[must_use]
     pub const fn position(&self) -> usize {
         self.progress.position()
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Advances to the next node, or returns `None` once the value is complete.
     pub fn next_node(&mut self) -> Result<Option<Node<'bytes>>, CursorError> {
         let node =
@@ -221,6 +249,7 @@ impl<'bytes, R: Resolver<'bytes> + ?Sized> ValueCursor<'bytes, R> {
         Ok(node)
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Writes up to `output.len()` next nodes through `write` and reports how many and whether
     /// the value is complete.
     pub fn next_nodes<T>(
@@ -240,6 +269,7 @@ impl<'bytes, R: Resolver<'bytes> + ?Sized> ValueCursor<'bytes, R> {
         Ok(batch)
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Skips the children of the last node and returns whether it had any.
     pub fn skip(&mut self) -> Result<bool, CursorError> {
         let skipped =
@@ -248,6 +278,7 @@ impl<'bytes, R: Resolver<'bytes> + ?Sized> ValueCursor<'bytes, R> {
         Ok(skipped)
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Shortens the walk below `node`, the last node read, when it is a sequence or array of two
     /// or more elements: elements of a primitive are skipped, and of elements that encode in zero
     /// bytes only the first is visited. Each element of a primitive would otherwise be one node,

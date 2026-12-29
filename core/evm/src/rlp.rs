@@ -4,7 +4,8 @@
 //! decoding its payload item by item. Traversal is caller-driven and has no depth limit; each
 //! item is checked for canonical framing when it is read.
 
-use core::slice;
+use core::error::Error;
+use core::{fmt, slice};
 
 /// Largest payload of a short string or list, whose length the first byte holds.
 const MAX_SHORT_PAYLOAD_BYTES: usize = 55;
@@ -40,7 +41,7 @@ const LENGTH_BYTES: usize = size_of::<usize>();
 pub const MAX_PREFIX_BYTES: usize = 1 + LENGTH_BYTES;
 
 /// One decoded item: a byte string or a list, with its payload.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Item<'input> {
     /// A byte string and its bytes.
     Bytes(&'input [u8]),
@@ -57,6 +58,18 @@ pub enum DecodeError {
     Malformed,
 }
 
+impl fmt::Display for DecodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::LengthOverflow => "RLP length prefix exceeds usize",
+            Self::Malformed => "RLP item framing is malformed or non-canonical",
+        })
+    }
+}
+
+impl Error for DecodeError {}
+
 /// Reasons an encoded length is not measured.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MeasureError {
@@ -64,9 +77,20 @@ pub enum MeasureError {
     LengthOverflow,
 }
 
+impl fmt::Display for MeasureError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::LengthOverflow => "RLP encoded length exceeds usize",
+        })
+    }
+}
+
+impl Error for MeasureError {}
+
 /// The prefix of one string or list: its first byte, then its big-endian length when the
 /// payload is long.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Prefix {
     /// The prefix bytes, followed by zeros.
     bytes: [u8; MAX_PREFIX_BYTES],
@@ -75,6 +99,7 @@ pub struct Prefix {
 }
 
 impl Prefix {
+    // laws: unverified -- slices fixed prefix buffer to runtime byte length
     /// The bytes of the prefix.
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
@@ -110,20 +135,27 @@ impl Prefix {
     /// The prefix of a long form: `long_base` plus the count of length bytes, then the
     /// significant big-endian bytes of `payload_len`.
     fn long(long_base: u8, payload_len: usize) -> Self {
-        let mut bytes = [0_u8; MAX_PREFIX_BYTES];
-        let [first, length_bytes @ ..] = &mut bytes;
-        let leading = payload_len.leading_zeros() / u8::BITS;
-        let length = payload_len.to_be_bytes();
-        let skip = usize::try_from(leading).unwrap_or(0).min(LENGTH_BYTES.saturating_sub(1));
-        let significant = length.get(skip..).unwrap_or(&[]);
-        // reason: `significant` has length in `1..=LENGTH_BYTES`, fitting `length_bytes`.
-        for (slot, &byte) in length_bytes.iter_mut().zip(significant) {
-            *slot = byte;
-        }
-        let count = u8::try_from(significant.len()).unwrap_or(0);
-        *first = long_base.saturating_add(count);
-        Self { bytes, len: count.saturating_add(1) }
+        let total_bytes = usize::BITS / u8::BITS;
+        let leading = (payload_len.leading_zeros() / u8::BITS).min(total_bytes.saturating_sub(1));
+        let shifted = payload_len.wrapping_shl(leading.saturating_mul(u8::BITS));
+        let count = u8::try_from(total_bytes.saturating_sub(leading)).unwrap_or(1);
+        let first = long_base.saturating_add(count);
+        Self { bytes: pack_long_bytes(first, shifted), len: count.saturating_add(1) }
     }
+}
+
+/// Packs the long-form prefix byte and significant big-endian length bytes into a prefix buffer.
+#[cfg(target_pointer_width = "32")]
+const fn pack_long_bytes(first: u8, shifted: usize) -> [u8; MAX_PREFIX_BYTES] {
+    let [b0, b1, b2, b3] = shifted.to_be_bytes();
+    [first, b0, b1, b2, b3]
+}
+
+/// Packs the long-form prefix byte and significant big-endian length bytes into a prefix buffer.
+#[cfg(target_pointer_width = "64")]
+const fn pack_long_bytes(first: u8, shifted: usize) -> [u8; MAX_PREFIX_BYTES] {
+    let [b0, b1, b2, b3, b4, b5, b6, b7] = shifted.to_be_bytes();
+    [first, b0, b1, b2, b3, b4, b5, b6, b7]
 }
 
 /// The prefix of a list whose payload holds `payload_len` bytes.
@@ -159,6 +191,7 @@ pub fn encoded_list_len(payload_len: usize) -> Result<usize, MeasureError> {
     encoded_payload_len(payload_len)
 }
 
+// laws: unverified -- splits RLP input slice via core::slice::split_first
 /// Decodes `input` as exactly one item.
 pub fn decode(input: &[u8]) -> Result<Item<'_>, DecodeError> {
     let (item, rest) = decode_item(input)?;
@@ -168,6 +201,7 @@ pub fn decode(input: &[u8]) -> Result<Item<'_>, DecodeError> {
     Ok(item)
 }
 
+// laws: unverified -- splits RLP input slice via core::slice::split_first
 /// Decodes the item at the front of `input`, and returns it with the bytes after it.
 pub fn decode_item(input: &[u8]) -> Result<(Item<'_>, &[u8]), DecodeError> {
     let (first, after_first) = input.split_first().ok_or(DecodeError::Malformed)?;

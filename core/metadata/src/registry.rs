@@ -74,11 +74,13 @@ const _: () = assert!(
 
 impl TypeId {
     /// The type at position `id`.
+    #[must_use]
     pub const fn new(id: u32) -> Self {
         Self(id)
     }
 
     /// Returns the position of the type.
+    #[must_use]
     pub const fn get(self) -> u32 {
         self.0
     }
@@ -94,6 +96,7 @@ impl Element<'_> for TypeId {
     type Error = ViewError;
     const MALFORMED: ViewError = ViewError::Malformed;
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     fn decode(input: &[u8], context: TypeForm) -> Result<(Self, &[u8]), ViewError> {
         match context {
             TypeForm::Registry(type_count) => wire::type_id(input, type_count),
@@ -103,7 +106,7 @@ impl Element<'_> for TypeId {
 }
 
 /// How a field or tuple item names its type.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum TypeForm {
     /// A type id of a registry of this many types.
     Registry(u32),
@@ -125,22 +128,26 @@ impl<'bytes> StoredTypeIds<'bytes> {
     }
 
     /// Returns the number of type ids.
+    #[must_use]
     pub const fn len(self) -> usize {
         self.0.len()
     }
 
     /// Returns whether there is no type id.
+    #[must_use]
     pub const fn is_empty(self) -> bool {
         self.0.is_empty()
     }
 
     /// Returns the type id at `position`.
+    #[must_use]
     pub fn get(self, position: usize) -> Option<TypeId> {
         let &wire = self.0.get(position)?;
         Some(TypeId(u32::from_le_bytes(wire)))
     }
 
     /// Returns an iterator over the type ids.
+    #[must_use]
     pub const fn iter(self) -> StoredTypeIdIter<'bytes> {
         StoredTypeIdIter(self.0)
     }
@@ -168,6 +175,7 @@ pub struct StoredTypeIdIter<'bytes>(&'bytes [[u8; TYPE_ID_BYTES]]);
 impl Iterator for StoredTypeIdIter<'_> {
     type Item = TypeId;
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     fn next(&mut self) -> Option<TypeId> {
         let (&wire, rest) = self.0.split_first()?;
         self.0 = rest;
@@ -176,7 +184,7 @@ impl Iterator for StoredTypeIdIter<'_> {
 }
 
 /// A primitive type of scale-info, by its wire index.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Primitive {
     /// A boolean byte.
     Bool = 0,
@@ -212,6 +220,7 @@ pub enum Primitive {
 
 impl Primitive {
     /// Returns the primitive with wire index `index`.
+    #[must_use]
     pub fn try_from_index(index: u8) -> Option<Self> {
         PRIMITIVES.get(usize::from(index)).copied()
     }
@@ -227,6 +236,7 @@ impl Primitive {
     }
 
     /// Returns the fixed SCALE width in bytes, or `None` for `str`.
+    #[must_use]
     pub const fn encoded_len(self) -> Option<usize> {
         match self {
             Self::Bool | Self::U8 | Self::I8 => Some(size_of::<u8>()),
@@ -241,7 +251,7 @@ impl Primitive {
 }
 
 /// The kind of a type definition, by its wire index.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum TypeKind {
     /// A struct of fields.
     Composite = 0,
@@ -263,6 +273,7 @@ pub enum TypeKind {
 
 impl TypeKind {
     /// Returns the kind with wire index `index`.
+    #[must_use]
     pub fn try_from_index(index: u8) -> Option<Self> {
         KINDS.get(usize::from(index)).copied()
     }
@@ -278,6 +289,7 @@ impl TypeKind {
     }
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// A type definition of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TypeDef<'bytes> {
@@ -306,6 +318,7 @@ pub enum TypeDef<'bytes> {
 
 impl TypeDef<'_> {
     /// Returns the kind of the definition.
+    #[must_use]
     pub const fn kind(&self) -> TypeKind {
         match self {
             Self::Composite(_) => TypeKind::Composite,
@@ -320,6 +333,7 @@ impl TypeDef<'_> {
     }
 }
 
+// laws: unverified -- derived Debug and PartialEq format or compare borrowed slices
 /// One type of the registry: its id, its path and its definition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PortableType<'bytes> {

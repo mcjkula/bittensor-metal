@@ -2,7 +2,7 @@
 
 use core::str;
 
-use evm::transaction::{self, Eip1559, Eip2930, Eip7702, Legacy, Transaction};
+use bittensor_evm::transaction::{self, Eip1559, Eip2930, Eip7702, Legacy, Transaction};
 use vectors::table::Row;
 
 /// The inputs a transaction row lends: its data and its two lists.
@@ -62,9 +62,7 @@ pub(crate) fn unsigned(row: &Row, field: &str) -> u128 {
 
 /// The little-endian 256-bit quantity of `value`.
 pub(crate) fn quantity(value: u128) -> [u8; transaction::QUANTITY_BYTES] {
-    let mut bytes = [0_u8; transaction::QUANTITY_BYTES];
-    put(&value.to_le_bytes(), &mut bytes[..16]);
-    bytes
+    transaction::u256_from_u128(value)
 }
 
 /// The lent inputs of the transaction row `row`.

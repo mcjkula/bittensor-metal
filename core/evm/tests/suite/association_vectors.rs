@@ -1,10 +1,10 @@
 //! Every row of `vectors::evm::ASSOCIATION` and of `vectors::evm::PRODUCER`.
 
-use crypto::hash;
-use crypto::secp256k1::PrivateKey;
-use crypto::secp256k1::ecdsa::RecoverError;
-use evm::association::{self, RecoverAddressError};
-use evm::h160;
+use bittensor_crypto::hash;
+use bittensor_crypto::secp256k1::PrivateKey;
+use bittensor_crypto::secp256k1::ecdsa::RecoverError;
+use bittensor_evm::association::{self, RecoverAddressError};
+use bittensor_evm::h160;
 
 use crate::support;
 

@@ -4,8 +4,8 @@
 use core::error::Error;
 use core::fmt;
 
-use crypto::wipe::SecretBytes;
-use timing::DataIndependentTiming;
+use bittensor_crypto::wipe::SecretBytes;
+use bittensor_timing::DataIndependentTiming;
 use zeroize::Zeroizing;
 
 use crate::aead::poly1305::Poly1305;
@@ -39,7 +39,7 @@ const KEY_COUNTER: u32 = 0;
 const MESSAGE_COUNTER: u32 = 1;
 
 /// Words of stack below [`seal`]'s and [`open`]'s frames that key derivation and `ChaCha20` stream
-/// generation reach on the Cortex-M33 (420 bytes), which [`timing::wipe_stack`] clears after the
+/// generation reach on the Cortex-M33 (420 bytes), which [`bittensor_timing::wipe_stack`] clears after the
 /// message is sealed or opened.
 const STACK_WORDS: usize = 108;
 
@@ -58,6 +58,7 @@ pub enum EncryptError {
 }
 
 impl fmt::Display for EncryptError {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::LengthMismatch { plaintext, ciphertext } => write!(
@@ -88,6 +89,7 @@ pub enum DecryptError {
 }
 
 impl fmt::Display for DecryptError {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::LengthMismatch { ciphertext, plaintext } => write!(
@@ -104,6 +106,7 @@ impl Error for DecryptError {}
 
 /// Encrypts `plaintext` under `key` and `nonce`: writes the ciphertext into `ciphertext`, which is
 /// as long, and the tag into `tag`. Nothing is written on failure.
+// laws: unverified -- encrypts under bittensor_timing barrier and XChaCha20-Poly1305 arithmetic
 pub fn encrypt(
     plaintext: &[u8],
     nonce: &[u8; NONCE_BYTES],
@@ -126,6 +129,7 @@ pub fn encrypt(
 
 /// Decrypts `ciphertext` under `key` and `nonce` after checking `tag` in constant time: writes
 /// the plaintext into `plaintext`, which is as long. Nothing is written on failure.
+// laws: unverified -- decrypts under bittensor_timing barrier and XChaCha20-Poly1305 arithmetic
 pub fn decrypt(
     ciphertext: &[u8],
     tag: [u8; TAG_BYTES],
@@ -140,6 +144,7 @@ pub fn decrypt(
 ///
 /// Calls `acquire` only after checking `tag` in constant time. Nothing is acquired or written on
 /// failure.
+// laws: unverified -- generic callback and bittensor_timing authenticated decryption
 pub fn decrypt_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
     ciphertext: &[u8],
     tag: [u8; TAG_BYTES],
@@ -188,7 +193,7 @@ fn seal(
         authenticate(ciphertext, poly_key.expose_secret(), tag);
     }
     // `HChaCha20` leaves words of the subkey in the dead frames of the calls.
-    timing::wipe_stack::<STACK_WORDS>();
+    bittensor_timing::wipe_stack::<STACK_WORDS>();
 }
 
 /// [`decrypt_with`] for buffers of the same length within the limit.
@@ -211,7 +216,7 @@ fn open_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
         derive_keys(key, nonce, subkey.expose_secret_mut(), poly_key.expose_secret_mut());
         let mut computed = Zeroizing::new(SecretBytes::<TAG_BYTES>::ZERO);
         authenticate(ciphertext, poly_key.expose_secret(), computed.expose_secret_mut());
-        if timing::eql(computed.expose_secret(), &tag) {
+        if bittensor_timing::eql(computed.expose_secret(), &tag) {
             match acquire(ciphertext.len()) {
                 Some(plaintext) if plaintext.len() == ciphertext.len() => {
                     chacha20::xor_stream(
@@ -237,7 +242,7 @@ fn open_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
     };
     // `HChaCha20` leaves words of the subkey in the dead frames of the calls, whether the tag
     // matches or not.
-    timing::wipe_stack::<STACK_WORDS>();
+    bittensor_timing::wipe_stack::<STACK_WORDS>();
     drop(timing);
     opened
 }
@@ -273,7 +278,7 @@ fn authenticate(
     poly_key: &[u8; poly1305::KEY_BYTES],
     tag: &mut [u8; TAG_BYTES],
 ) {
-    let mut mac = Zeroizing::new(Poly1305::EMPTY);
+    let mut mac = Poly1305::EMPTY;
     mac.initialize(poly_key);
     let (blocks, tail) = ciphertext.as_chunks::<{ poly1305::BLOCK_BYTES }>();
     mac.absorb_blocks(blocks);

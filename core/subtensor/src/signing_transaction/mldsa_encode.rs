@@ -2,8 +2,8 @@
 //!
 //! Linking ML-DSA-65 retains zero Hashed v1 or Falcon verification code.
 
-use crypto::mldsa::VerifyScratch;
-use runtime::extrinsic::SigningScheme;
+use bittensor_crypto::mldsa::VerifyScratch;
+use bittensor_runtime::extrinsic::SigningScheme;
 
 use crate::authorization::RotationMode;
 use crate::authorization::mldsa::{self, MlDsaProfile, SignerAddressRef, VerifyError};

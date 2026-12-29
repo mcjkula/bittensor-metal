@@ -2,7 +2,7 @@
 
 use core::fmt;
 
-use timing::DataIndependentTiming;
+use bittensor_timing::DataIndependentTiming;
 use zeroize::Zeroize;
 
 use crate::hash::block::{self, Pending};
@@ -319,12 +319,14 @@ impl Sha256 {
     /// Absorbs `input`; nothing of it is kept borrowed.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn update(&mut self, input: &[u8]) {
         let _timing_guard = DataIndependentTiming::enable();
         self.update_in_timing(input);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Absorbs public `input` without changing processor timing mode.
     pub fn update_public(&mut self, input: &[u8]) {
         self.update_with(input, Scrub::Keep);
@@ -333,12 +335,14 @@ impl Sha256 {
     /// Writes the digest and wipes the state.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn finalize(&mut self, output: &mut [u8; SHA256_DIGEST_BYTES]) {
         let _timing_guard = DataIndependentTiming::enable();
         self.finalize_in_timing(output);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Writes the digest of public input without changing processor timing mode or wiping.
     pub fn finalize_public(&mut self, output: &mut [u8; SHA256_DIGEST_BYTES]) {
         self.finalize_raw(Scrub::Keep, output);
@@ -383,6 +387,7 @@ impl Sha256 {
     }
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Writes the FIPS 180-4 SHA-256 digest of public `input` without enabling DIT or wiping state.
 pub fn sha256_public(input: &[u8], output: &mut [u8; SHA256_DIGEST_BYTES]) {
     let mut state = Sha256::EMPTY;
@@ -397,6 +402,7 @@ impl Default for Sha256 {
 }
 
 impl Zeroize for Sha256 {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::u32s(&mut self.state);
         self.pending.zeroize();
@@ -405,6 +411,7 @@ impl Zeroize for Sha256 {
 }
 
 impl fmt::Debug for Sha256 {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Sha256(<redacted>)")
     }
@@ -417,6 +424,7 @@ impl Sha512 {
     /// Writes the digest of `input`.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn hash(input: &[u8], output: &mut [u8; SHA512_DIGEST_BYTES]) {
         let _timing_guard = DataIndependentTiming::enable();
@@ -425,6 +433,7 @@ impl Sha512 {
         digest.finalize_in_timing(output);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Writes the digest of public `input` without enabling DIT or wiping state.
     pub fn hash_public(input: &[u8], output: &mut [u8; SHA512_DIGEST_BYTES]) {
         let mut digest = Self::EMPTY;
@@ -432,6 +441,7 @@ impl Sha512 {
         digest.finalize_public(output);
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Writes the digest of a 32-byte seed.
     pub fn hash32(input: &[u8; SEED_BYTES], output: &mut [u8; SHA512_DIGEST_BYTES]) {
         Self::hash(input, output);
@@ -450,12 +460,14 @@ impl Sha512 {
     /// Absorbs `input`; nothing of it is kept borrowed.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn update(&mut self, input: &[u8]) {
         let _timing_guard = DataIndependentTiming::enable();
         self.update_in_timing(input);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Absorbs public `input` without changing processor timing mode.
     pub fn update_public(&mut self, input: &[u8]) {
         self.update_with(input, Scrub::Keep);
@@ -464,12 +476,14 @@ impl Sha512 {
     /// Writes the digest and wipes the state.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn finalize(&mut self, output: &mut [u8; SHA512_DIGEST_BYTES]) {
         let _timing_guard = DataIndependentTiming::enable();
         self.finalize_in_timing(output);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Writes the digest of public input without changing processor timing mode or wiping.
     pub fn finalize_public(&mut self, output: &mut [u8; SHA512_DIGEST_BYTES]) {
         self.finalize_state(Scrub::Keep);
@@ -524,6 +538,7 @@ impl Default for Sha512 {
 }
 
 impl Zeroize for Sha512 {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::u64s(&mut self.state);
         self.pending.zeroize();
@@ -532,6 +547,7 @@ impl Zeroize for Sha512 {
 }
 
 impl fmt::Debug for Sha512 {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Sha512(<redacted>)")
     }
@@ -562,7 +578,7 @@ fn sha256_compress(
     for (state_word, work_word) in state.iter_mut().zip(work) {
         // reason: the barrier keeps each chaining word one stored value, so the optimizer cannot
         // fold the addition into the rounds of the next block.
-        *state_word = timing::opaque_u32(state_word.wrapping_add(work_word));
+        *state_word = bittensor_timing::opaque_u32(state_word.wrapping_add(work_word));
     }
     if scrub == Scrub::Wipe {
         wipe::u32s(&mut schedule);
@@ -744,7 +760,7 @@ fn sha256_compress_32(block: &[u8; SHA256_BLOCK_BYTES], state: &mut [u32; CHAINI
     for (state_word, work_word) in state.iter_mut().zip(work) {
         // reason: the barrier keeps each chaining word one stored value, so the optimizer cannot
         // fold the addition into the rounds of the next block.
-        *state_word = timing::opaque_u32(state_word.wrapping_add(work_word));
+        *state_word = bittensor_timing::opaque_u32(state_word.wrapping_add(work_word));
     }
     wipe::u32s(&mut schedule);
 }
@@ -854,7 +870,7 @@ fn sha512_compress_words_with(
     // reason: both sides hold the eight words of the chaining value, by their types.
     for (state_word, work_word) in state.iter_mut().zip(work) {
         // reason: as in SHA-256, the barrier keeps each chaining word one stored value.
-        *state_word = timing::opaque_u64(state_word.wrapping_add(work_word));
+        *state_word = bittensor_timing::opaque_u64(state_word.wrapping_add(work_word));
     }
     if cfg!(target_os = "none") && scrub == Scrub::Wipe {
         wipe::u64s(&mut work);

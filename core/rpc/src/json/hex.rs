@@ -1,5 +1,8 @@
 //! Lowercase hexadecimal text, and its decoding from either case with an optional `0x` prefix.
 
+use core::error::Error;
+use core::fmt;
+
 /// The prefix JSON-RPC puts before hexadecimal data.
 pub const PREFIX: &[u8] = b"0x";
 
@@ -84,6 +87,17 @@ pub enum EncodeError {
     OutputTooSmall,
 }
 
+impl fmt::Display for EncodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::OutputTooSmall => "output buffer is smaller than the hex encoding",
+        })
+    }
+}
+
+impl Error for EncodeError {}
+
 /// Reasons [`decode`] rejects its input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DecodeError {
@@ -92,6 +106,18 @@ pub enum DecodeError {
     /// The output is shorter than the decoded bytes.
     OutputTooSmall,
 }
+
+impl fmt::Display for DecodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::Malformed => "hex text has odd length or an invalid digit",
+            Self::OutputTooSmall => "output buffer is smaller than the decoded bytes",
+        })
+    }
+}
+
+impl Error for DecodeError {}
 
 /// The value of the hex digit `character`, of either case.
 #[must_use]
@@ -117,6 +143,7 @@ pub const fn encoded_len(length: usize) -> Option<usize> {
     length.checked_mul(2)
 }
 
+// laws: unverified -- slices mutable output buffer and writes hex digits
 /// Writes the lowercase digits of `input` at the front of `output` and returns their count.
 pub fn encode(input: &[u8], output: &mut [u8]) -> Result<usize, EncodeError> {
     let required = encoded_len(input.len()).ok_or(EncodeError::OutputTooSmall)?;
@@ -134,12 +161,14 @@ pub(crate) fn encode_into(input: &[u8], destination: &mut [u8]) {
     }
 }
 
+// laws: unverified -- strips optional 0x prefix via slice::strip_prefix
 /// The digits of `input` after an optional `0x` prefix.
 #[must_use]
 pub fn digits(input: &[u8]) -> &[u8] {
     input.strip_prefix(PREFIX).unwrap_or(input)
 }
 
+// laws: unverified -- strips optional 0x prefix via slice::strip_prefix
 /// Bytes `input` decodes to, or `None` when it has an odd number of digits.
 #[must_use]
 pub fn decoded_len(input: &[u8]) -> Option<usize> {
@@ -178,6 +207,7 @@ pub(crate) fn all_valid(text: &[u8]) -> bool {
     tail.iter().all(|&byte| digit(byte).is_some())
 }
 
+// laws: unverified -- strips prefix, validates SWAR words, and splits output slice
 /// Decodes `input`, with an optional `0x` prefix, at the front of `output` and returns the count
 /// of bytes written.
 ///
@@ -209,6 +239,7 @@ const fn decode_word(chunk: [u8; WORD_BYTES]) -> [u8; HALF_WORD_BYTES] {
     }
 }
 
+// laws: unverified -- decodes validated hex chunks into mutable output slice
 /// Writes the bytes of `text`, whose every byte is a hex digit, into `destination`.
 #[cfg(target_pointer_width = "64")]
 pub fn decode_valid(text: &[u8], destination: &mut [u8]) {
@@ -227,6 +258,7 @@ pub fn decode_valid(text: &[u8], destination: &mut [u8]) {
     }
 }
 
+// laws: unverified -- decodes validated hex pairs into mutable output slice
 /// Writes the bytes of `text`, whose every byte is a hex digit, into `destination`.
 #[cfg(not(target_pointer_width = "64"))]
 pub fn decode_valid(text: &[u8], destination: &mut [u8]) {

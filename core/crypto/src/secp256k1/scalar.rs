@@ -5,10 +5,11 @@
 //! folds the high limbs through `2^256 - n`, which is below 2^129, and one conditional
 //! subtraction of n leaves the canonical value.
 
+use core::error::Error;
 use core::{fmt, iter};
 
-use timing::{Choice, DataIndependentTiming, Select as _};
-use zeroize::{Zeroize, Zeroizing};
+use bittensor_timing::{Choice, DataIndependentTiming, Select as _};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 /// Bytes of an encoded scalar.
 pub const ENCODED_BYTES: usize = 32;
@@ -79,6 +80,7 @@ impl<const N: usize> LimbScratch<N> {
 }
 
 impl<const N: usize> Zeroize for LimbScratch<N> {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         crate::wipe::u64s(&mut self.0);
     }
@@ -122,15 +124,18 @@ pub struct Scalar {
 
 impl Scalar {
     /// Returns zero.
+    #[must_use]
     pub const fn zero() -> Self {
         Self { limbs: [0; LIMB_COUNT] }
     }
 
     /// Returns one.
+    #[must_use]
     pub const fn one() -> Self {
         Self { limbs: [1, 0, 0, 0] }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the scalar encoded big-endian by `bytes`.
     pub fn decode(bytes: &[u8; ENCODED_BYTES]) -> Result<Self, DecodeError> {
         let _timing_guard = DataIndependentTiming::enable();
@@ -139,6 +144,7 @@ impl Scalar {
         Ok(scalar)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the private key encoded big-endian by `bytes`.
     pub fn decode_private_key(bytes: &[u8; ENCODED_BYTES]) -> Result<Self, PrivateKeyError> {
         let mut scalar = Self::zero();
@@ -146,6 +152,7 @@ impl Scalar {
         Ok(scalar)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Writes the private key encoded big-endian by `bytes` into `output`, leaving `output`
     /// untouched on failure.
     pub fn decode_private_key_into(
@@ -159,24 +166,26 @@ impl Scalar {
         // reason: the last chunk is the lowest limb. Each limb is read once here and once when
         // written below so that one word of the value is held at a time.
         for (chunk, modulus) in chunks.iter().rev().zip(&MODULUS) {
-            let limb = u64::from_be_bytes(timing::read_opaque(chunk));
+            let limb = u64::from_be_bytes(bittensor_timing::read_opaque(chunk));
             nonzero |= limb;
             (_, borrow) = limb.borrowing_sub(*modulus, borrow);
         }
-        let is_below = u8::from(!timing::is_zero_u64(u64::from(borrow)));
-        let is_nonzero = u8::from(!timing::is_zero_u64(nonzero));
-        if !timing::opaque_predicate(is_below & is_nonzero) {
+        let is_below = u8::from(!bittensor_timing::is_zero_u64(u64::from(borrow)));
+        let is_nonzero = u8::from(!bittensor_timing::is_zero_u64(nonzero));
+        if !bittensor_timing::opaque_predicate(is_below & is_nonzero) {
             return Err(PrivateKeyError::InvalidPrivateKey);
         }
         // reason: the four big-endian chunks fill the four limbs, the last chunk the lowest.
         for (limb, chunk) in output.limbs.iter_mut().rev().zip(chunks) {
-            *limb = u64::from_be_bytes(timing::read_opaque(chunk));
+            *limb = u64::from_be_bytes(bittensor_timing::read_opaque(chunk));
         }
         Ok(())
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the big-endian integer `bytes` modulo n via a single conditional subtraction
     /// (since `2^256 < 2n`).
+    #[must_use]
     pub fn reduce(bytes: &[u8; ENCODED_BYTES]) -> Self {
         Self::reduce_with_carry(bytes).0
     }
@@ -205,7 +214,9 @@ impl Scalar {
         (output, overflow_byte)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the canonical big-endian encoding.
+    #[must_use]
     pub fn encode(&self) -> [u8; ENCODED_BYTES] {
         let mut bytes = [0; ENCODED_BYTES];
         self.encode_into(&mut bytes);
@@ -222,8 +233,10 @@ impl Scalar {
         }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self + other` modulo n via one 4-limb add and one conditional subtraction
     /// (since `self, other < n` implies `self + other < 2n`).
+    #[must_use]
     pub fn add(&self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         let mut sum = Zeroizing::new(LimbScratch::<LIMB_COUNT>::ZERO);
@@ -243,7 +256,9 @@ impl Scalar {
         output
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self - other` modulo n.
+    #[must_use]
     pub fn sub(&self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         let mut output = Self::zero();
@@ -251,7 +266,9 @@ impl Scalar {
         output
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `n - self`, or zero for zero.
+    #[must_use]
     pub fn negate(&self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         let mut output = Self::zero();
@@ -259,7 +276,9 @@ impl Scalar {
         output
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self * other` modulo n.
+    #[must_use]
     pub fn mul(&self, other: &Self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         let mut output = Self::zero();
@@ -267,14 +286,18 @@ impl Scalar {
         output
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the inverse `self^(-1) mod n`, or zero for zero, via constant-time
     /// Bernstein-Yang `safegcd`.
+    #[must_use]
     pub fn inverse(&self) -> Self {
         let _timing_guard = DataIndependentTiming::enable();
         Self { limbs: crate::safegcd::invert(&self.limbs, &crate::safegcd::SECP256K1_N) }
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns `self` or `n - self`, whichever is below `(n + 1) / 2`.
+    #[must_use]
     pub fn low_s(&self) -> Self {
         self.low_s_with_flag().0
     }
@@ -288,14 +311,18 @@ impl Scalar {
         (output, negated.get())
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns whether the scalar is zero.
+    #[must_use]
     pub fn is_zero(&self) -> bool {
         let _timing_guard = DataIndependentTiming::enable();
         let [limb0, limb1, limb2, limb3] = self.limbs;
-        timing::is_zero_u64(limb0 | limb1 | limb2 | limb3)
+        bittensor_timing::is_zero_u64(limb0 | limb1 | limb2 | limb3)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns whether `self` and `other` are the same scalar.
+    #[must_use]
     pub fn equivalent(&self, other: &Self) -> bool {
         let _timing_guard = DataIndependentTiming::enable();
         let mut differing: u64 = 0;
@@ -303,16 +330,18 @@ impl Scalar {
         for (left, right) in self.limbs.iter().zip(other.limbs.iter()) {
             differing |= left ^ right;
         }
-        timing::is_zero_u64(differing)
+        bittensor_timing::is_zero_u64(differing)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns whether the scalar is below `(n + 1) / 2`.
+    #[must_use]
     pub fn is_low_s(&self) -> bool {
         let _timing_guard = DataIndependentTiming::enable();
         let mut difference = Zeroizing::new(LimbScratch::<LIMB_COUNT>::ZERO);
         let borrow = subtract_words(&self.limbs, &HALF_PLUS_ONE, &mut difference.0);
-        let [low, ..] = timing::opaque_u64(borrow).to_le_bytes();
-        timing::opaque_predicate(low)
+        let [low, ..] = bittensor_timing::opaque_u64(borrow).to_le_bytes();
+        bittensor_timing::opaque_predicate(low)
     }
 
     /// The limbs, least significant first.
@@ -350,18 +379,23 @@ impl Scalar {
 }
 
 impl Zeroize for Scalar {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         crate::wipe::u64s(&mut self.limbs);
     }
 }
 
 impl Drop for Scalar {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl ZeroizeOnDrop for Scalar {}
+
 impl fmt::Debug for Scalar {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Scalar(<redacted>)")
     }
@@ -375,6 +409,7 @@ pub enum DecodeError {
 }
 
 impl fmt::Display for DecodeError {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {
             Self::NonCanonical => f.write_str("scalar is not below the group order"),
@@ -382,7 +417,7 @@ impl fmt::Display for DecodeError {
     }
 }
 
-impl core::error::Error for DecodeError {}
+impl Error for DecodeError {}
 
 /// Reasons bytes are no private key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -392,6 +427,7 @@ pub enum PrivateKeyError {
 }
 
 impl fmt::Display for PrivateKeyError {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {
             Self::InvalidPrivateKey => {
@@ -401,7 +437,7 @@ impl fmt::Display for PrivateKeyError {
     }
 }
 
-impl core::error::Error for PrivateKeyError {}
+impl Error for PrivateKeyError {}
 
 /// Writes the scalar encoded big-endian by `bytes` into `output`, for a caller that holds the
 /// timing mode.
@@ -415,15 +451,15 @@ fn decode_into_in_timing(
     // below, so that one word of the value is held at a time: held whole, on Cortex-M33 three
     // words of a private key spilled to the frame, where no wipe reaches them.
     for (chunk, modulus) in chunks.iter().rev().zip(&MODULUS) {
-        let limb = u64::from_be_bytes(timing::read_opaque(chunk));
+        let limb = u64::from_be_bytes(bittensor_timing::read_opaque(chunk));
         (_, borrow) = limb.borrowing_sub(*modulus, borrow);
     }
-    if timing::is_zero_u64(u64::from(borrow)) {
+    if bittensor_timing::is_zero_u64(u64::from(borrow)) {
         return Err(DecodeError::NonCanonical);
     }
     // reason: the four big-endian chunks fill the four limbs, the last chunk the lowest.
     for (limb, chunk) in output.limbs.iter_mut().rev().zip(chunks) {
-        *limb = u64::from_be_bytes(timing::read_opaque(chunk));
+        *limb = u64::from_be_bytes(bittensor_timing::read_opaque(chunk));
     }
     Ok(())
 }
@@ -436,7 +472,7 @@ fn sub_limbs_into(
 ) {
     let mut difference = Zeroizing::new(LimbScratch::<LIMB_COUNT>::ZERO);
     let borrow = subtract_words(left, right, &mut difference.0);
-    let mask = timing::opaque_u64(0_u64.wrapping_sub(borrow));
+    let mask = bittensor_timing::opaque_u64(0_u64.wrapping_sub(borrow));
     let mut carry = false;
     // reason: all three arrays hold four limbs each.
     for (slot, (&word, &order_word)) in output.iter_mut().zip(difference.0.iter().zip(&MODULUS)) {

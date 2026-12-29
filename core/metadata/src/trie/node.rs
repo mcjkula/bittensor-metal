@@ -1,7 +1,7 @@
 //! `LayoutV1` trie nodes: empty, leaf and nibbled branch, with inline or hashed values.
 
-use crypto::hash;
-use scale::compact;
+use bittensor_crypto::hash;
+use bittensor_scale::compact;
 
 use crate::registry::wire;
 use crate::trie::TrieError;
@@ -140,6 +140,7 @@ enum Storage {
 }
 
 impl<'bytes> Children<'bytes> {
+    // laws: unverified -- decodes compact integer via foreign bittensor_scale function
     /// Returns the child at `nibble`, or `None` when the branch has none there.
     pub fn child(&self, nibble: u8) -> Result<Option<NodeHandle<'bytes>>, TrieError> {
         let target = u32::from(nibble);
@@ -159,8 +160,9 @@ impl<'bytes> Children<'bytes> {
     }
 }
 
+// laws: unverified -- splits input byte slice prefix via core::slice::split_first
 /// Decodes a node. Partial keys, inline values and hashes borrow `encoded`.
-// reason: saves 16 bytes of peak stack on `bittensor_metal_metadata_storage_proof_verify` by
+// reason: saves 16 bytes of peak stack on `bt_metadata_storage_proof_verify` by
 // keeping node-decoding locals off `proof_nodes_dyn`'s frame during `lookup_from` on Cortex-M33.
 #[inline(never)]
 pub fn decode(encoded: &[u8]) -> Result<Node<'_>, TrieError> {
@@ -180,6 +182,7 @@ pub fn decode(encoded: &[u8]) -> Result<Node<'_>, TrieError> {
     Ok(node)
 }
 
+// laws: unverified -- hashes bytes via foreign bittensor_crypto BLAKE2b-256 function
 /// Returns the hash that references `encoded`.
 pub fn hash(encoded: &[u8]) -> [u8; HASH_BYTES] {
     let mut output = [0_u8; HASH_BYTES];

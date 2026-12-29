@@ -1,7 +1,7 @@
 //! FIPS 204 ML-DSA-65 key generation (`KeyGen_internal`) with row-streamed `ExpandA` in `6,144`
 //! bytes of scratch.
 
-use timing::DataIndependentTiming;
+use bittensor_timing::DataIndependentTiming;
 use zeroize::{Zeroize as _, Zeroizing};
 
 use crate::hash::keccak::Shake256;
@@ -22,7 +22,7 @@ const TR_OFFSET: usize = SEED_32_BYTES + SEED_32_BYTES;
 /// Bytes of the SHAKE256 seed expansion: `rho (32) || rho_prime (64) || K (32)`.
 const EXPANDED_SEED_BYTES: usize = 128;
 
-/// Words of stack below [`from_seed`]'s frame cleared by [`timing::wipe_stack`].
+/// Words of stack below [`from_seed`]'s frame cleared by [`bittensor_timing::wipe_stack`].
 const KEYGEN_STACK_WORDS: usize = 512;
 
 /// Domain tag `[K, L] = [6, 5]` appended to `xi` in FIPS 204 Algorithm 6.
@@ -51,7 +51,7 @@ pub(crate) fn from_seed(
     let _timing_guard = DataIndependentTiming::enable();
     expand_keypair(seed, scratch, output_public, output_secret);
     scratch.zeroize();
-    timing::wipe_stack::<KEYGEN_STACK_WORDS>();
+    bittensor_timing::wipe_stack::<KEYGEN_STACK_WORDS>();
 }
 
 /// Core key generation body running inside the DIT guard.

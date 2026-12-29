@@ -1,11 +1,11 @@
 //! Every row of the hash tables of `vectors::crypto` and `vectors::regression` hashes to its
 //! digest.
 
-use crypto::hash::blake2b::Blake2b;
-use crypto::hash::blake3::Blake3;
-use crypto::hash::hmac::HmacSha256;
-use crypto::hash::xxhash::{self, XxHash64};
-use crypto::hash::{self, keccak, sha2};
+use bittensor_crypto::hash::blake2b::Blake2b;
+use bittensor_crypto::hash::blake3::Blake3;
+use bittensor_crypto::hash::hmac::HmacSha256;
+use bittensor_crypto::hash::xxhash::{self, XxHash64};
+use bittensor_crypto::hash::{self, keccak, sha2};
 use vectors::regression;
 use vectors::table::{Cell, Row, Table};
 

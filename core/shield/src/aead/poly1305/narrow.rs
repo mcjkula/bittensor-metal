@@ -1,7 +1,7 @@
 //! 32-bit Poly1305 in fused inline 5x26-bit limbs.
 
-use timing::{Choice, Select};
-use zeroize::{Zeroize, Zeroizing};
+use bittensor_timing::{Choice, Select};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::aead::poly1305;
 use crate::{array, cast};
@@ -56,7 +56,8 @@ const TOP_LIMB_BIAS: u32 = 1 << LIMB_BITS;
 
 /// The state of one 32-bit Poly1305 computation.
 ///
-/// It is secret; its owner wipes it.
+/// It is secret; it is wiped on drop.
+#[clippy::has_significant_drop]
 pub(crate) struct Poly1305 {
     /// The clamped key r.
     multiplier: [u32; LIMBS],
@@ -87,7 +88,7 @@ impl Poly1305 {
         let mut reduced = Zeroizing::new([0_u32; LIMBS]);
         add_five(&accumulator, &mut reduced);
         let [_, _, _, _, top] = *reduced;
-        let negative = timing::opaque_u32(top) >> SIGN_SHIFT;
+        let negative = bittensor_timing::opaque_u32(top) >> SIGN_SHIFT;
         let not_below_modulus = Choice::from_low_bit(cast::truncate_u32_to_u8(negative ^ 1));
         let mut selected = Zeroizing::new([0_u32; LIMBS]);
         Select::select_into(&*reduced, &*accumulator, not_below_modulus, &mut selected);
@@ -166,6 +167,7 @@ impl Poly1305 {
 }
 
 impl Zeroize for Poly1305 {
+    // laws: unverified -- wipes Poly1305 state through foreign zeroize crate
     fn zeroize(&mut self) {
         self.multiplier.zeroize();
         self.scaled_multiplier.zeroize();
@@ -173,6 +175,15 @@ impl Zeroize for Poly1305 {
         self.pad.zeroize();
     }
 }
+
+impl Drop for Poly1305 {
+    // laws: unverified -- wipes Poly1305 state on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for Poly1305 {}
 
 /// The five 26-bit limbs of the little-endian 128-bit value in `bytes`.
 const fn limbs(bytes: [u8; poly1305::BLOCK_BYTES]) -> [u32; LIMBS] {

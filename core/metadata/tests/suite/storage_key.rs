@@ -1,14 +1,14 @@
 //! Storage keys over the pinned metadata with entries added: truncations, short output and
 //! zero-sized parts.
 
-use metadata::decode::open::Metadata;
-use metadata::decode::pallet::StorageHasher;
-use metadata::encoder::EncodeError;
-use metadata::encoder::cursor::EncoderCursor;
-use metadata::registry::{Primitive, TypeDef};
-use metadata::storage::{self, Extent, KeyDecodeError, KeyParts};
-use metadata::value::Scalar;
-use scale::compact;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::decode::pallet::StorageHasher;
+use bittensor_metadata::encoder::EncodeError;
+use bittensor_metadata::encoder::cursor::EncoderCursor;
+use bittensor_metadata::registry::{Primitive, TypeDef};
+use bittensor_metadata::storage::{self, Extent, KeyDecodeError, KeyParts};
+use bittensor_metadata::value::Scalar;
+use bittensor_scale::compact;
 
 use crate::builder::{self, WireField};
 
@@ -253,11 +253,15 @@ fn short_at(metadata: &Metadata<'_>, entry: &KeyRow<'_>, capacity: usize, key: &
     for part in entry.parts {
         let before = encoder;
         let output_before = output;
-        let required = encoder.push_encoded(part, &mut output[..capacity]).unwrap();
-        if required > capacity {
-            assert_eq!(encoder, before);
-            assert_eq!(output, output_before);
-            return true;
+        match encoder.push_encoded(part, &mut output[..capacity]) {
+            Ok(written) => assert!(written <= capacity),
+            Err(EncodeError::OutputTooSmall { required }) => {
+                assert!(required > capacity);
+                assert_eq!(encoder, before);
+                assert_eq!(output, output_before);
+                return true;
+            }
+            Err(unexpected) => panic!("unexpected storage key encode error: {unexpected}"),
         }
     }
     assert_eq!(encoder.finalize(&mut output[..capacity]), Ok(key.len()));
@@ -323,6 +327,32 @@ fn recoverable_storage_key_truncations_retain_typed_bounds_and_atomic_output() {
     );
     assert_eq!((decoded, lengths), ([0xA5; 32], [0xA5]));
     key[32] ^= 1;
+    let measured = storage::measure_key(&metadata, b"System", b"Account", &key[..key_len]);
+    assert_eq!(measured, Ok(Extent { count: 1, bytes: 32 }));
+    let mut short_bytes = [0xA5_u8; 31];
+    let mut short_lengths = [0xA5_usize; 1];
+    assert_eq!(
+        storage::decode_key(
+            &metadata,
+            b"System",
+            b"Account",
+            &key[..key_len],
+            &mut KeyParts { bytes: &mut short_bytes, lengths: &mut short_lengths },
+        ),
+        Err(KeyDecodeError::OutputTooSmall { required: Extent { count: 1, bytes: 32 } })
+    );
+    assert_eq!((short_bytes, short_lengths), ([0xA5; 31], [0xA5]));
+    assert_eq!(
+        storage::decode_key(
+            &metadata,
+            b"System",
+            b"Account",
+            &key[..key_len],
+            &mut KeyParts { bytes: &mut decoded, lengths: &mut [] },
+        ),
+        Err(KeyDecodeError::OutputTooSmall { required: Extent { count: 1, bytes: 32 } })
+    );
+    assert_eq!(decoded, [0xA5; 32]);
     let extent = decode_account(&metadata, &key[..key_len], &mut decoded, &mut lengths).unwrap();
     assert_eq!((extent.count, extent.bytes), (1, 32));
     assert_eq!((decoded, lengths), ([7; 32], [32]));
@@ -349,12 +379,16 @@ fn typed_storage_key_pushes_report_short_output_before_publication() {
         for step in 0..steps {
             let before = encoder;
             let key_before = key;
-            let required = push_account_step(&mut encoder, step, &mut key[..capacity]).unwrap();
-            short = required > capacity;
-            if short {
-                assert_eq!(encoder, before);
-                assert_eq!(key, key_before);
-                break;
+            match push_account_step(&mut encoder, step, &mut key[..capacity]) {
+                Ok(written) => assert!(written <= capacity),
+                Err(EncodeError::OutputTooSmall { required }) => {
+                    assert!(required > capacity);
+                    assert_eq!(encoder, before);
+                    assert_eq!(key, key_before);
+                    short = true;
+                    break;
+                }
+                Err(unexpected) => panic!("unexpected storage key push error: {unexpected}"),
             }
         }
         assert_eq!(short, capacity < peak);
@@ -363,6 +397,16 @@ fn typed_storage_key_pushes_report_short_output_before_publication() {
             assert_eq!(&key[..len], &expected[..key_len]);
         }
     }
+    let bare_measure = EncoderCursor::init_storage_key(&metadata, b"System", b"Number", 0).unwrap();
+    assert_eq!(bare_measure.finalize(&mut []), Ok(storage::PREFIX_BYTES));
+    let mut bare_short = [0xA5_u8; storage::PREFIX_BYTES - 1];
+    let bare_encoder =
+        EncoderCursor::init_storage_key(&metadata, b"System", b"Number", bare_short.len()).unwrap();
+    assert_eq!(
+        bare_encoder.finalize(&mut bare_short),
+        Err(EncodeError::OutputTooSmall { required: storage::PREFIX_BYTES })
+    );
+    assert_eq!(bare_short, [0xA5; storage::PREFIX_BYTES - 1]);
 }
 
 #[test]

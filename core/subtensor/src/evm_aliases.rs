@@ -6,9 +6,12 @@
 //! an EVM `H160` address is permanently bound in `HashedAccounts::EvmAliases` against a caller's
 //! state root.
 
-use crypto::hash;
-use metadata::storage;
-use metadata::trie::{Lookup, TrieError, node, verify};
+use core::error::Error;
+use core::fmt;
+
+use bittensor_crypto::hash;
+use bittensor_metadata::storage;
+use bittensor_metadata::trie::{Lookup, TrieError, node, verify};
 
 /// Bytes of an EVM `H160` address.
 pub const ADDRESS_BYTES: usize = 20;
@@ -49,9 +52,38 @@ pub enum AliasError {
     ZeroAddress,
 }
 
+impl From<TrieError> for AliasError {
+    // laws: unverified -- wraps foreign bittensor_metadata trie error type
+    fn from(source: TrieError) -> Self {
+        Self::Proof(source)
+    }
+}
+
+impl fmt::Display for AliasError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::AliasMismatch => "decoded account prefix does not match the EVM address",
+            Self::InvalidValue => "encoded alias storage value is not a 32-byte account",
+            Self::Proof(_) => "alias storage proof verification failed",
+            Self::ZeroAddress => "all-zero EVM address cannot bind an alias",
+        })
+    }
+}
+
+impl Error for AliasError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Proof(source) => Some(source),
+            Self::AliasMismatch | Self::InvalidValue | Self::ZeroAddress => None,
+        }
+    }
+}
+
 /// How an EVM `H160` address resolves to a native `AccountId32` under
 /// `HashedAccounts::EvmAliases`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum EvmAccountBinding {
     /// Permanently bound in `HashedAccounts::EvmAliases` to this full 32-byte native account;
     /// legacy Ethereum ECDSA authorization is disabled and native origin checks require an exact
@@ -102,15 +134,28 @@ impl EvmAccountBinding {
 /// Returns whether `address` is the all-zero `H160` address.
 #[must_use]
 pub const fn is_zero_address(address: &[u8; ADDRESS_BYTES]) -> bool {
-    let mut rest = address.as_slice();
-    // Bound: each pass consumes one byte from `rest`.
-    while let Some((&byte, tail)) = rest.split_first() {
-        if byte != 0 {
-            return false;
-        }
-        rest = tail;
-    }
-    true
+    let &[b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15, b16, b17, b18, b19] =
+        address;
+    (b0 | b1
+        | b2
+        | b3
+        | b4
+        | b5
+        | b6
+        | b7
+        | b8
+        | b9
+        | b10
+        | b11
+        | b12
+        | b13
+        | b14
+        | b15
+        | b16
+        | b17
+        | b18
+        | b19)
+        == 0
 }
 
 /// Returns the truncated 20-byte EVM alias of `account`: its first 20 bytes.
@@ -153,6 +198,7 @@ pub const fn try_evm_alias(
     Ok(alias)
 }
 
+// laws: unverified -- hashes Frontier preimage through foreign bittensor_crypto BLAKE2b
 /// Returns the legacy Frontier backing account of `address`: `blake2_256(b"evm:" || address)`.
 #[must_use]
 pub fn legacy_account_id(address: &[u8; ADDRESS_BYTES]) -> [u8; ACCOUNT_ID_BYTES] {
@@ -166,6 +212,7 @@ pub fn legacy_account_id(address: &[u8; ADDRESS_BYTES]) -> [u8; ACCOUNT_ID_BYTES
     digest
 }
 
+// laws: unverified -- hashes storage key through foreign bittensor_crypto BLAKE2b
 /// Returns the 68-byte `Blake2_128Concat` storage key for `HashedAccounts::EvmAliases(address)`.
 #[must_use]
 pub fn storage_key(address: &[u8; ADDRESS_BYTES]) -> [u8; STORAGE_KEY_BYTES] {
@@ -183,20 +230,83 @@ pub fn storage_key(address: &[u8; ADDRESS_BYTES]) -> [u8; STORAGE_KEY_BYTES] {
 
 /// Validates a decoded `HashedAccounts::EvmAliases` value for `address`, requiring a non-zero
 /// address, an exact 32-byte `AccountId32`, and a matching 20-byte prefix.
-pub fn decode_owner(
+pub const fn decode_owner(
     address: &[u8; ADDRESS_BYTES],
     encoded: &[u8],
 ) -> Result<[u8; ACCOUNT_ID_BYTES], AliasError> {
     if is_zero_address(address) {
         return Err(AliasError::ZeroAddress);
     }
-    let owner: &[u8; ACCOUNT_ID_BYTES] = encoded.as_array().ok_or(AliasError::InvalidValue)?;
-    if evm_alias(owner) != *address {
+    let &[
+        b0,
+        b1,
+        b2,
+        b3,
+        b4,
+        b5,
+        b6,
+        b7,
+        b8,
+        b9,
+        b10,
+        b11,
+        b12,
+        b13,
+        b14,
+        b15,
+        b16,
+        b17,
+        b18,
+        b19,
+        b20,
+        b21,
+        b22,
+        b23,
+        b24,
+        b25,
+        b26,
+        b27,
+        b28,
+        b29,
+        b30,
+        b31,
+    ] = encoded
+    else {
+        return Err(AliasError::InvalidValue);
+    };
+    let owner = [
+        b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15, b16, b17, b18, b19,
+        b20, b21, b22, b23, b24, b25, b26, b27, b28, b29, b30, b31,
+    ];
+    let &[a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19] =
+        address;
+    let diff = (b0 ^ a0)
+        | (b1 ^ a1)
+        | (b2 ^ a2)
+        | (b3 ^ a3)
+        | (b4 ^ a4)
+        | (b5 ^ a5)
+        | (b6 ^ a6)
+        | (b7 ^ a7)
+        | (b8 ^ a8)
+        | (b9 ^ a9)
+        | (b10 ^ a10)
+        | (b11 ^ a11)
+        | (b12 ^ a12)
+        | (b13 ^ a13)
+        | (b14 ^ a14)
+        | (b15 ^ a15)
+        | (b16 ^ a16)
+        | (b17 ^ a17)
+        | (b18 ^ a18)
+        | (b19 ^ a19);
+    if diff != 0 {
         return Err(AliasError::AliasMismatch);
     }
-    Ok(*owner)
+    Ok(owner)
 }
 
+// laws: unverified -- resolves absent alias via foreign bittensor_crypto legacy hash
 /// Resolves `address` from an optional raw `HashedAccounts::EvmAliases` storage value.
 pub fn resolve_from_storage(
     address: &[u8; ADDRESS_BYTES],
@@ -208,6 +318,7 @@ pub fn resolve_from_storage(
     }
 }
 
+// laws: unverified -- verifies trie proof via generic unsized Lookup parameter
 /// Verifies a storage proof of `HashedAccounts::EvmAliases(address)` against `state_root` and
 /// returns whether `address` is permanently bound or uses the legacy Frontier mapping.
 pub fn verify_binding<'bytes, L: Lookup<'bytes> + ?Sized>(
@@ -226,7 +337,7 @@ mod tests {
 
     use alloc::vec::Vec;
 
-    use scale::compact;
+    use bittensor_scale::compact;
 
     use super::*;
 

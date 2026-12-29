@@ -7,8 +7,8 @@
 
 use core::{fmt, mem};
 
-use timing::DataIndependentTiming;
-use zeroize::Zeroize;
+use bittensor_timing::DataIndependentTiming;
+use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use crate::bls12_381::field::{self, Fp, InverseError};
 use crate::bls12_381::fp2::Fp2;
@@ -135,6 +135,7 @@ pub struct EllCoeff {
 }
 
 /// The scratch of a pairing.
+#[clippy::has_significant_drop]
 pub struct SecretScratch {
     /// The coefficients of the current line.
     coefficient: EllCoeff,
@@ -142,6 +143,7 @@ pub struct SecretScratch {
     work: PairingScratch,
 }
 
+// laws: unverified -- derived Debug formats inner unverified Work scratch state
 /// The Miller and final exponentiation values and the rest of the scratch.
 #[derive(Debug)]
 struct PairingScratch {
@@ -151,6 +153,7 @@ struct PairingScratch {
     work: Work,
 }
 
+// laws: unverified -- derived Debug formats inner unverified fp12 SecretScratch
 /// The scratch of the steps of the pairing below Fp12.
 #[derive(Debug)]
 struct Work {
@@ -203,6 +206,7 @@ impl SecretScratch {
     };
 
     /// The value of the last pairing.
+    #[must_use]
     pub const fn value(&self) -> &Fp12 {
         let [first, ..] = &self.work.values;
         first
@@ -216,6 +220,7 @@ impl SecretScratch {
 }
 
 impl Zeroize for SecretScratch {
+    // laws: unverified -- wipes pairing scratch state through foreign zeroize crate
     fn zeroize(&mut self) {
         self.coefficient.zeroize();
         for value in &mut self.work.values {
@@ -235,13 +240,24 @@ impl Zeroize for SecretScratch {
     }
 }
 
+impl Drop for SecretScratch {
+    // laws: unverified -- wipes pairing scratch state on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for SecretScratch {}
+
 impl fmt::Debug for SecretScratch {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("SecretScratch(<redacted>)")
     }
 }
 
 impl Zeroize for EllCoeff {
+    // laws: unverified -- wipes Miller line coefficients through foreign zeroize crate
     fn zeroize(&mut self) {
         self.c0.zeroize();
         self.c1.zeroize();
@@ -249,6 +265,7 @@ impl Zeroize for EllCoeff {
     }
 }
 
+// laws: unverified -- runs optimal ate pairing under bittensor_timing timing barrier
 /// Writes e(p, q) into the scratch, whose value it becomes.
 // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
 #[inline(never)]
@@ -266,6 +283,7 @@ pub fn pair_secret(
     final_exponent(&mut scratch.work)
 }
 
+// laws: unverified -- runs multi-Miller pairing under bittensor_timing timing barrier
 /// Returns whether `e(left_p, left_q)` equals `e(right_p, right_q)`, by one shared two-pair
 /// Miller loop (sharing all 63 `Fp12` squarings) and one final exponentiation.
 // reason: acts as a timing barrier so no secret arithmetic moves past restoring DIT.
@@ -809,8 +827,8 @@ fn exp_by_x_in_place(
     reason = "p and q are the points of a pairing, as arkworks names them"
 )]
 fn combine_infinity(p: &g1::Point, q: &g2::Point) -> u64 {
-    u64::from(timing::opaque(u8::from(p.infinity)))
-        | u64::from(timing::opaque(u8::from(q.infinity)))
+    u64::from(bittensor_timing::opaque(u8::from(p.infinity)))
+        | u64::from(bittensor_timing::opaque(u8::from(q.infinity)))
 }
 
 #[cfg(test)]

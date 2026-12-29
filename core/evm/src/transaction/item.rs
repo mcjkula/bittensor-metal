@@ -1,6 +1,9 @@
 //! The RLP items of a transaction: integer, address and y-parity fields, access lists and
 //! EIP-7702 authorization lists.
 
+use core::error::Error;
+use core::fmt;
+
 use crate::h160;
 use crate::rlp::{self, DecodeError, Item};
 use crate::transaction::field;
@@ -28,6 +31,34 @@ pub enum AccessListError {
     MalformedRlp(DecodeError),
 }
 
+impl From<DecodeError> for AccessListError {
+    fn from(source: DecodeError) -> Self {
+        Self::MalformedRlp(source)
+    }
+}
+
+impl fmt::Display for AccessListError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidAccessList => {
+                "access list does not match address and storage key structure"
+            }
+            Self::MalformedRlp(_) => "access list RLP framing is invalid",
+        })
+    }
+}
+
+impl Error for AccessListError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidAccessList => None,
+            Self::MalformedRlp(source) => Some(source),
+        }
+    }
+}
+
 /// Reasons an EIP-7702 authorization list is rejected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AuthorizationListError {
@@ -36,6 +67,34 @@ pub enum AuthorizationListError {
     InvalidAuthorizationList,
     /// The bytes are not canonical RLP; the inner error says why.
     MalformedRlp(DecodeError),
+}
+
+impl From<DecodeError> for AuthorizationListError {
+    fn from(source: DecodeError) -> Self {
+        Self::MalformedRlp(source)
+    }
+}
+
+impl fmt::Display for AuthorizationListError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidAuthorizationList => {
+                "authorization list is empty, exceeds 255 entries, or has an invalid entry"
+            }
+            Self::MalformedRlp(_) => "authorization list RLP framing is invalid",
+        })
+    }
+}
+
+impl Error for AuthorizationListError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidAuthorizationList => None,
+            Self::MalformedRlp(source) => Some(source),
+        }
+    }
 }
 
 /// The canonical RLP of an access list whose entries are [address, list of storage keys].
@@ -135,7 +194,7 @@ pub(crate) fn validate_access_list_entries(
     let mut rest = entries;
     // Bound: each step consumes at least one byte of the list payload.
     while !rest.is_empty() {
-        let (entry, later) = rlp::decode_item(rest).map_err(AccessListError::MalformedRlp)?;
+        let (entry, later) = rlp::decode_item(rest)?;
         let _: &[u8] = access_list_entry(&entry)?;
         rest = later;
     }
@@ -145,7 +204,7 @@ pub(crate) fn validate_access_list_entries(
 /// The access list `encoded`: one canonical RLP list of entries, each [20-byte address, list of
 /// 32-byte storage keys].
 pub(crate) fn access_list(encoded: &[u8]) -> Result<AccessList<'_>, AccessListError> {
-    let Item::List(entries) = rlp::decode(encoded).map_err(AccessListError::MalformedRlp)? else {
+    let Item::List(entries) = rlp::decode(encoded)? else {
         return Err(AccessListError::InvalidAccessList);
     };
     let _: AccessList<'_> = validate_access_list_entries(entries)?;
@@ -172,8 +231,7 @@ pub(crate) fn validate_authorization_list_entries(
     let mut count: u8 = 0;
     // Bound: each step consumes at least one byte of the list payload.
     while !rest.is_empty() {
-        let (entry, later) =
-            rlp::decode_item(rest).map_err(AuthorizationListError::MalformedRlp)?;
+        let (entry, later) = rlp::decode_item(rest)?;
         // The pinned Frontier contract takes at most 255 authorizations: exactly the counts a
         // u8 holds.
         let Some(next) = count.checked_add(1) else {
@@ -191,7 +249,7 @@ pub(crate) fn validate_authorization_list_entries(
 pub(crate) fn authorization_list(
     encoded: &[u8],
 ) -> Result<AuthorizationList<'_>, AuthorizationListError> {
-    let decoded = rlp::decode(encoded).map_err(AuthorizationListError::MalformedRlp)?;
+    let decoded = rlp::decode(encoded)?;
     let Item::List(entries) = decoded else {
         return Err(AuthorizationListError::InvalidAuthorizationList);
     };
@@ -220,22 +278,18 @@ const fn is_bytes_of(item: &Item<'_>, len: usize) -> bool {
 fn access_list_entry<'entry>(entry: &Item<'entry>) -> Result<&'entry [u8], AccessListError> {
     let invalid = AccessListError::InvalidAccessList;
     let Item::List(fields) = *entry else { return Err(invalid) };
-    let Some((address_item, rest)) = next(fields).map_err(AccessListError::MalformedRlp)? else {
-        return Err(invalid);
-    };
+    let Some((address_item, rest)) = next(fields)? else { return Err(invalid) };
     if !is_bytes_of(&address_item, h160::ADDRESS_BYTES) {
         return Err(invalid);
     }
-    let Some((keys_item, rest)) = next(rest).map_err(AccessListError::MalformedRlp)? else {
-        return Err(invalid);
-    };
+    let Some((keys_item, rest)) = next(rest)? else { return Err(invalid) };
     let Item::List(mut keys) = keys_item else { return Err(invalid) };
-    if next(rest).map_err(AccessListError::MalformedRlp)?.is_some() {
+    if next(rest)?.is_some() {
         return Err(invalid);
     }
     // Bound: each step consumes at least one byte of the key list.
     while !keys.is_empty() {
-        let (key, later) = rlp::decode_item(keys).map_err(AccessListError::MalformedRlp)?;
+        let (key, later) = rlp::decode_item(keys)?;
         if !is_bytes_of(&key, STORAGE_KEY_BYTES) {
             return Err(invalid);
         }
@@ -272,7 +326,7 @@ fn authorization<'entry>(entry: &Item<'entry>) -> Result<&'entry [u8], Authoriza
     let _: &[u8] = integer_bytes(&r_item).map_err(|FieldError::MalformedField| invalid)?;
     let (s_item, rest) = authorization_field(rest)?;
     let _: &[u8] = integer_bytes(&s_item).map_err(|FieldError::MalformedField| invalid)?;
-    if next(rest).map_err(AuthorizationListError::MalformedRlp)?.is_some() {
+    if next(rest)?.is_some() {
         return Err(invalid);
     }
     Ok(fields)

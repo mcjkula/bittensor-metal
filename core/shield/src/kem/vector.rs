@@ -1,7 +1,7 @@
 //! Vectors of three ML-KEM polynomials, their inner products in the transform domain, and their
 //! products with the matrix that SHAKE128 expands from a seed.
 
-use zeroize::{Zeroize, Zeroizing};
+use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use crate::cast;
 use crate::kem::field;
@@ -41,6 +41,7 @@ pub(crate) enum OutputScale {
 }
 
 /// Precomputed odd-index twiddle products for a [`PolyVector`].
+#[clippy::has_significant_drop]
 pub(crate) struct VectorCache {
     /// One [`PolyCache`] per polynomial in the vector.
     entries: [PolyCache; RANK],
@@ -61,6 +62,7 @@ impl VectorCache {
 }
 
 impl Zeroize for VectorCache {
+    // laws: unverified -- wipes polynomial cache through foreign zeroize crate
     fn zeroize(&mut self) {
         for entry in &mut self.entries {
             entry.zeroize();
@@ -68,7 +70,17 @@ impl Zeroize for VectorCache {
     }
 }
 
+impl Drop for VectorCache {
+    // laws: unverified -- wipes polynomial cache on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for VectorCache {}
+
 /// Unreduced `i32` polynomial accumulator whose [`Zeroize`] routes through one out-of-line loop.
+#[clippy::has_significant_drop]
 struct PolyAcc([i32; field::N]);
 
 impl PolyAcc {
@@ -77,10 +89,20 @@ impl PolyAcc {
 }
 
 impl Zeroize for PolyAcc {
+    // laws: unverified -- wipes polynomial accumulator through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe_accumulator(&mut self.0);
     }
 }
+
+impl Drop for PolyAcc {
+    // laws: unverified -- wipes polynomial accumulator on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for PolyAcc {}
 
 /// A vector of [`RANK`] polynomials.
 ///
@@ -161,7 +183,7 @@ impl PolyVector {
         compressed: &[u8; COMPRESSED_BYTES],
         output: &mut Poly,
     ) {
-        let mut sums = Zeroizing::new(PolyAcc::ZERO);
+        let mut sums = PolyAcc::ZERO;
         let (chunks, _) = compressed.as_chunks::<POLY_COMPRESSED_BYTES>();
         // reason: `RANK` polynomials and `RANK` 320-byte chunks by their types.
         for (secret_poly, chunk) in self.polys.iter().zip(chunks) {
@@ -186,7 +208,7 @@ impl PolyVector {
         scale: OutputScale,
         output: &mut Poly,
     ) {
-        let mut sums = Zeroizing::new(PolyAcc::ZERO);
+        let mut sums = PolyAcc::ZERO;
         // reason: `RANK` positions, `RANK` polynomials, and `RANK` cache entries by their types.
         for ((position, poly), poly_cache) in
             positions.into_iter().zip(&self.polys).zip(&cache.entries)
@@ -260,7 +282,7 @@ impl PolyVector {
     /// Writes into each polynomial of `self` the product of row `i` of the normal matrix `A` of
     /// `seed` with `vector`, scaled into standard NTT domain (`OutputScale::Montgomery`).
     pub(crate) fn multiply_matrix_normal(&mut self, seed: &[u8; poly::SEED_BYTES], vector: &Self) {
-        let mut cache = Zeroizing::new(VectorCache::ZERO);
+        let mut cache = VectorCache::ZERO;
         cache.fill_from(vector);
         // reason: `RANK` output polynomials and `RANK` rows by their types.
         for (poly, row) in self.polys.iter_mut().zip(COLUMNS) {
@@ -282,6 +304,7 @@ impl PolyVector {
 }
 
 impl Zeroize for PolyVector {
+    // laws: unverified -- wipes polynomial vector through foreign zeroize crate
     fn zeroize(&mut self) {
         for poly in &mut self.polys {
             poly.zeroize();

@@ -1,11 +1,11 @@
 //! Runtime constants the metadata reads at open, replaced by ladders of wrappers: which
 //! wrappers it admits and how deep.
 
-use metadata::decode::open::Metadata;
-use metadata::depth::Depth;
-use metadata::registry::field::{Field, Fields};
-use metadata::registry::{Primitive, TypeDef, TypeId};
-use metadata::value::{self, CompactKind};
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::depth::Depth;
+use bittensor_metadata::registry::field::{Field, Fields};
+use bittensor_metadata::registry::{Primitive, TypeDef, TypeId};
+use bittensor_metadata::value::{self, CompactKind};
 
 use crate::builder::{self, WireField};
 

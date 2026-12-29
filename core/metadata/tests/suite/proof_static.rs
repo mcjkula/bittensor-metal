@@ -1,15 +1,15 @@
 //! Proof selection over zero-sized and static type graphs: which types a value reaches, and the
 //! digests and bytes of proofs that select through such graphs.
 
-use crypto::hash::{self, sha2};
-use metadata::decode::open::Metadata;
-use metadata::depth::Depth;
-use metadata::proof::generate::TransactionParts;
-use metadata::proof::merkle::LeafCursor;
-use metadata::proof::transaction::Transaction;
-use metadata::registry::{Primitive, TypeDef, TypeId};
-use metadata::value::WalkError;
-use metadata::value::walk::{self, Target};
+use bittensor_crypto::hash::{self, sha2};
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::depth::Depth;
+use bittensor_metadata::proof::generate::TransactionParts;
+use bittensor_metadata::proof::merkle::LeafCursor;
+use bittensor_metadata::proof::transaction::Transaction;
+use bittensor_metadata::registry::{Primitive, TypeDef, TypeId};
+use bittensor_metadata::value::WalkError;
+use bittensor_metadata::value::walk::{self, Target};
 use vectors::metadata_proof;
 
 use crate::{builder, proof_support};

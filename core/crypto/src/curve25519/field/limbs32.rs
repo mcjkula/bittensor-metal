@@ -5,7 +5,7 @@
 
 use core::array;
 
-use timing::Choice;
+use bittensor_timing::Choice;
 use zeroize::Zeroizing;
 
 use crate::cast;
@@ -225,6 +225,7 @@ pub(crate) const fn from_packed_words(words: &[u32; PACKED_WORDS]) -> [u32; LIMB
 }
 
 impl FieldCodec for [u32; LIMB_COUNT] {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     // reason: barrier keeping the 32-byte unpack out of Cortex-M33 decoding frames.
     #[inline(never)]
     fn from_bytes(bytes: &[u8; field::ENCODED_BYTES]) -> Self {
@@ -244,6 +245,7 @@ impl FieldCodec for [u32; LIMB_COUNT] {
 
     // reason: one out-of-line copy releases its 40-byte reduction buffer immediately and avoids
     // inflating `ed25519::encode` and `ed25519::verify` frames on Cortex-M33.
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     #[inline(never)]
     fn encode(&self) -> [u8; field::ENCODED_BYTES] {
         let words = self.to_canonical_words();
@@ -256,6 +258,7 @@ impl FieldCodec for [u32; LIMB_COUNT] {
         bytes
     }
 
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn to_canonical_words(&self) -> [u64; field::CANONICAL_WORDS] {
         let mut reduced = Zeroizing::new(*self);
         reduce_in_place(&mut reduced);
@@ -300,6 +303,7 @@ impl FieldCodec for [u32; LIMB_COUNT] {
         ]
     }
 
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     // reason: one out-of-line copy keeps its 40-byte reduction buffer out of caller frames.
     #[inline(never)]
     fn is_zero(&self) -> bool {
@@ -309,20 +313,22 @@ impl FieldCodec for [u32; LIMB_COUNT] {
         for limb in reduced.iter() {
             combined |= *limb;
         }
-        timing::is_zero_u32(combined)
+        bittensor_timing::is_zero_u32(combined)
     }
 }
 
 impl FieldLinear for [u32; LIMB_COUNT] {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn add_into(&self, right: &Self, output: &mut Self) {
         // reason: all three arrays hold `LIMB_COUNT` limbs by their types.
         for ((out_limb, left_limb), right_limb) in output.iter_mut().zip(self).zip(right) {
-            let [left_word] = timing::read_opaque(array::from_ref(left_limb));
-            let [right_word] = timing::read_opaque(array::from_ref(right_limb));
+            let [left_word] = bittensor_timing::read_opaque(array::from_ref(left_limb));
+            let [right_word] = bittensor_timing::read_opaque(array::from_ref(right_limb));
             *out_limb = left_word.wrapping_add(right_word);
         }
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     // reason: barrier keeping the 40-byte subtraction out of line across Cortex-M33 point formulas.
     #[inline(never)]
     fn sub_into(&self, right: &Self, output: &mut Self) {
@@ -335,12 +341,12 @@ impl FieldLinear for [u32; LIMB_COUNT] {
         for (([out_e, out_o], [left_e, left_o]), [right_e, right_o]) in
             out_pairs.iter_mut().zip(left_pairs).zip(right_pairs)
         {
-            let [le] = timing::read_opaque(array::from_ref(left_e));
-            let [re] = timing::read_opaque(array::from_ref(right_e));
+            let [le] = bittensor_timing::read_opaque(array::from_ref(left_e));
+            let [re] = bittensor_timing::read_opaque(array::from_ref(right_e));
             let biased_e = le.wrapping_add(even_bias).wrapping_sub(re).wrapping_add(carry);
             *out_e = biased_e & MASK26;
-            let [lo] = timing::read_opaque(array::from_ref(left_o));
-            let [ro] = timing::read_opaque(array::from_ref(right_o));
+            let [lo] = bittensor_timing::read_opaque(array::from_ref(left_o));
+            let [ro] = bittensor_timing::read_opaque(array::from_ref(right_o));
             let biased_o =
                 lo.wrapping_add(BIAS_ODD).wrapping_sub(ro).wrapping_add(biased_e >> EVEN_BITS);
             *out_o = biased_o & MASK25;
@@ -351,6 +357,7 @@ impl FieldLinear for [u32; LIMB_COUNT] {
         *first = first.wrapping_add(TOP_CARRY_FACTOR.wrapping_mul(carry));
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     // reason: barrier keeping the 40-byte negation out of line for cold callers.
     #[inline(never)]
     fn neg(&self) -> Self {
@@ -373,6 +380,7 @@ impl FieldLinear for [u32; LIMB_COUNT] {
         output
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn weak_carry_in_place(&mut self) {
         weak_carry_in_place_inner(self);
     }
@@ -381,10 +389,12 @@ impl FieldLinear for [u32; LIMB_COUNT] {
 impl FieldSelect for [u32; LIMB_COUNT] {
     type Mask = u32;
 
+    // laws: unverified -- uses bittensor_timing constant-time mask and barrier primitives
     fn mask_of(&self, choice: Choice) -> Self::Mask {
-        u32::from(timing::opaque(choice.get())).wrapping_neg()
+        u32::from(bittensor_timing::opaque(choice.get())).wrapping_neg()
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn conditional_assign_masked(&self, mask: Self::Mask, target: &mut Self) {
         // reason: both arrays hold `LIMB_COUNT` limbs by their types.
         for (target_limb, source_limb) in target.iter_mut().zip(self) {
@@ -392,6 +402,7 @@ impl FieldSelect for [u32; LIMB_COUNT] {
         }
     }
 
+    // laws: unverified -- uses bittensor_timing constant-time mask and barrier primitives
     fn conditional_swap(&mut self, right: &mut Self, choice: Choice) {
         let mask = self.mask_of(choice);
         // reason: both arrays hold `LIMB_COUNT` limbs by their types.
@@ -404,14 +415,17 @@ impl FieldSelect for [u32; LIMB_COUNT] {
 }
 
 impl FieldProduct for [u32; LIMB_COUNT] {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn multiply_limbs(&self, right: &Self) -> Self {
         multiply_limbs_inner(self, right)
     }
 
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn square_limbs(&self) -> Self {
         square_limbs_inner(self)
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn double_limbs(&self) -> Self {
         self.map(|limb| limb << 1_u32)
     }

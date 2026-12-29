@@ -3,7 +3,7 @@
 //!
 //! Every operation maintains canonical form `0 <= value < p = 2^256 - 2^32 - 977`.
 
-use timing::Choice;
+use bittensor_timing::Choice;
 use zeroize::Zeroizing;
 
 use crate::cast;
@@ -49,6 +49,7 @@ pub(crate) const fn from_words(words: &[u64; field::WORD_COUNT]) -> [u32; LIMB_C
 }
 
 impl FieldCodec for [u32; LIMB_COUNT] {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     // reason: barrier keeping 1 out-of-line 32-byte decode copy on Cortex-M33.
     #[inline(never)]
     fn decode(bytes: &[u8; field::ENCODED_BYTES]) -> Option<Self> {
@@ -67,6 +68,7 @@ impl FieldCodec for [u32; LIMB_COUNT] {
         if borrow { Some(*limbs) } else { None }
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     // reason: barrier keeping 1 out-of-line 32-byte encode copy on Cortex-M33.
     #[inline(never)]
     fn encode(&self) -> [u8; field::ENCODED_BYTES] {
@@ -89,43 +91,49 @@ impl FieldCodec for [u32; LIMB_COUNT] {
         ]
     }
 
+    // laws: unverified -- uses bittensor_timing constant-time mask and barrier primitives
     fn reduce(&self) -> Self {
         subtract_modulus(self, Choice::from_low_bit(0))
     }
 }
 
 impl FieldPredicate for [u32; LIMB_COUNT] {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn is_zero(&self) -> bool {
         let mut combined: u32 = 0;
         for &limb in self {
             combined |= limb;
         }
-        timing::is_zero_u32(combined)
+        bittensor_timing::is_zero_u32(combined)
     }
 
+    // laws: unverified -- uses bittensor_timing constant-time mask and barrier primitives
     fn is_odd(&self) -> bool {
         let [first, ..] = *self;
-        let [low, ..] = timing::opaque_u32(first).to_le_bytes();
-        timing::opaque_predicate(low & 1)
+        let [low, ..] = bittensor_timing::opaque_u32(first).to_le_bytes();
+        bittensor_timing::opaque_predicate(low & 1)
     }
 }
 
 impl FieldSelect for [u32; LIMB_COUNT] {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn is_equivalent(&self, right: &Self) -> bool {
         let mut differing: u32 = 0;
         // reason: both arrays hold `LIMB_COUNT` limbs.
         for (&left_limb, &right_limb) in self.iter().zip(right) {
             differing |= left_limb ^ right_limb;
         }
-        timing::is_zero_u32(differing)
+        bittensor_timing::is_zero_u32(differing)
     }
 
+    // laws: unverified -- uses bittensor_timing constant-time mask and barrier primitives
     fn conditional_assign(&self, choice: Choice, target: &mut Self) {
-        *target = timing::select(*self, *target, choice);
+        *target = bittensor_timing::select(*self, *target, choice);
     }
 }
 
 impl FieldArithmetic for [u32; LIMB_COUNT] {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     // reason: barrier keeping 1 out-of-line 32-byte addition copy on Cortex-M33.
     #[inline(never)]
     fn add(&self, right: &Self) -> Self {
@@ -140,6 +148,7 @@ impl FieldArithmetic for [u32; LIMB_COUNT] {
         subtract_modulus(&sum, Choice::from_low_bit(u8::from(carry)))
     }
 
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     // reason: barrier keeping 1 out-of-line 32-byte subtraction copy on Cortex-M33.
     #[inline(never)]
     fn sub(&self, right: &Self) -> Self {
@@ -159,15 +168,17 @@ impl FieldArithmetic for [u32; LIMB_COUNT] {
             *slot = total;
             carry = next_carry;
         }
-        timing::select(*adjusted, *diff, Choice::from_low_bit(u8::from(borrow)))
+        bittensor_timing::select(*adjusted, *diff, Choice::from_low_bit(u8::from(borrow)))
     }
 
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn negate(&self) -> Self {
         [0_u32; LIMB_COUNT].sub(self)
     }
 
     // reason: one out-of-line copy keeps Cortex-M33 code compact and releases its 64-byte product
     // buffer immediately.
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     #[inline(never)]
     fn mul(&self, right: &Self) -> Self {
         let mut product = Zeroizing::new([0_u32; PRODUCT_COUNT]);
@@ -188,6 +199,7 @@ impl FieldArithmetic for [u32; LIMB_COUNT] {
 
     // reason: one out-of-line copy keeps Cortex-M33 code compact and releases its 64-byte product
     // buffer immediately.
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     #[inline(never)]
     fn square(&self) -> Self {
         let mut product = Zeroizing::new([0_u32; PRODUCT_COUNT]);
@@ -240,7 +252,7 @@ fn subtract_modulus(value: &[u32; LIMB_COUNT], carry: Choice) -> [u32; LIMB_COUN
         borrow = next_borrow;
     }
     let use_candidate = carry.get() | (u8::from(borrow) ^ 1);
-    timing::select(*candidate, *value, Choice::from_low_bit(use_candidate))
+    bittensor_timing::select(*candidate, *value, Choice::from_low_bit(use_candidate))
 }
 
 /// Reduces a 512-bit product modulo `p = 2^256 - (2^32 + 977)` into canonical `[0, p)`.

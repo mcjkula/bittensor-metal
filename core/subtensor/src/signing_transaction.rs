@@ -5,32 +5,32 @@
 //! number is the era's birth, and whose state proves `System::LastRuntimeUpgrade` to be the
 //! proof's runtime. An immortal era is bound to the proof's genesis hash.
 
+use core::error::Error;
+use core::fmt;
 use core::ops::RangeInclusive;
 
-use crypto::falcon::{VerifyScratch512, VerifyScratch1024};
-use crypto::mldsa::VerifyScratch;
-use crypto::secp256k1::ecdsa;
-use crypto::{ed25519, hash, sr25519, ss58, wipe};
-use metadata::decode::QueryError;
-use metadata::proof::ProofError;
-use metadata::proof::parts::Parts;
-use metadata::proof::transaction::Transaction;
-use metadata::proof::wire::DigestFields;
-use metadata::registry::wire::ViewError;
-use metadata::registry::{Primitive, TypeDef};
-use metadata::schema::{self, SchemaError};
-use metadata::storage;
-use metadata::trie::{IndexError, Lookup, ProofIndex, ProofNodes};
-use runtime::extrinsic::encoding::{self, EncodingError, GenesisError, SignedEncoding};
-use runtime::extrinsic::era::{self, Era};
-use runtime::extrinsic::message::{self, Payload, TransactionMessageError};
-use runtime::extrinsic::sign::{self, VerifyError};
-use runtime::extrinsic::signed::in_place::{self, InPlaceError, Placed};
-use runtime::extrinsic::signed::{
-    self, Address, AddressSigner, MultiSignature, PartsError, Signer,
-};
-use runtime::extrinsic::{self, SigningScheme};
-use scale::{compact, sequence};
+use bittensor_crypto::falcon::{VerifyScratch512, VerifyScratch1024};
+use bittensor_crypto::mldsa::VerifyScratch;
+use bittensor_crypto::secp256k1::ecdsa;
+use bittensor_crypto::{ed25519, hash, sr25519, ss58, wipe};
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::proof::ProofError;
+use bittensor_metadata::proof::parts::Parts;
+use bittensor_metadata::proof::transaction::Transaction;
+use bittensor_metadata::proof::wire::DigestFields;
+use bittensor_metadata::registry::wire::ViewError;
+use bittensor_metadata::registry::{Primitive, TypeDef};
+use bittensor_metadata::schema::{self, SchemaError};
+use bittensor_metadata::storage;
+use bittensor_metadata::trie::{IndexError, Lookup, ProofIndex, ProofNodes};
+use bittensor_runtime::encoding::{self, EncodingError, GenesisError, SignedEncoding};
+use bittensor_runtime::era::{self, Era};
+use bittensor_runtime::extrinsic::{self, SigningScheme};
+use bittensor_runtime::message::{self, Payload, TransactionMessageError};
+use bittensor_runtime::sign::{self, VerifyError};
+use bittensor_runtime::signed::in_place::{self, InPlaceError, Placed};
+use bittensor_runtime::signed::{self, Address, AddressSigner, MultiSignature, PartsError, Signer};
+use bittensor_scale::{compact, sequence};
 
 pub mod authority;
 mod falcon_encode;
@@ -90,7 +90,7 @@ static LAST_RUNTIME_UPGRADE: [u8; storage::PREFIX_BYTES] =
     storage_value::hashed_key(b"System", b"LastRuntimeUpgrade");
 
 /// What a transaction's metadata gives for signing it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Prepared {
     /// The variant tags of the address and of each signature.
     pub encoding: SignedEncoding,
@@ -99,7 +99,7 @@ pub struct Prepared {
 }
 
 /// The block header a mortal era starts at.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct MortalHeader {
     /// The BLAKE2b-256 of the encoded header.
     pub block_hash: [u8; HASH_BYTES],
@@ -112,7 +112,7 @@ pub struct MortalHeader {
 }
 
 /// A transaction's mortality.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Mortality {
     /// Valid in every block.
     Immortal,
@@ -122,7 +122,7 @@ pub enum Mortality {
 
 /// The era of a transaction with its implicit hash: the block hash of a mortal era, the genesis
 /// hash of an immortal one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DecodedMortality<'bytes> {
     /// The era.
     pub era: Era,
@@ -141,6 +141,52 @@ pub enum PrepareError {
     InvalidType(QueryError),
     /// The metadata's extrinsic version is not 4.
     UnsupportedExtrinsicVersion,
+}
+
+impl From<EncodingError> for PrepareError {
+    // laws: unverified -- wraps foreign bittensor_runtime encoding error type
+    fn from(source: EncodingError) -> Self {
+        Self::InvalidEncoding(source)
+    }
+}
+
+impl From<RelationError> for PrepareError {
+    fn from(source: RelationError) -> Self {
+        Self::InvalidRelations(source)
+    }
+}
+
+impl From<QueryError> for PrepareError {
+    // laws: unverified -- wraps foreign bittensor_metadata query error type
+    fn from(source: QueryError) -> Self {
+        Self::InvalidType(source)
+    }
+}
+
+impl fmt::Display for PrepareError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidEncoding(_) => "address or signature metadata gives no signing tags",
+            Self::InvalidRelations(_) => {
+                "transaction call preimage relations could not be computed"
+            }
+            Self::InvalidType(_) => "address or signature metadata type cannot be resolved",
+            Self::UnsupportedExtrinsicVersion => "metadata extrinsic version is not supported",
+        })
+    }
+}
+
+impl Error for PrepareError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidEncoding(source) => Some(source),
+            Self::InvalidRelations(source) => Some(source),
+            Self::InvalidType(source) => Some(source),
+            Self::UnsupportedExtrinsicVersion => None,
+        }
+    }
 }
 
 /// Why a mortality is not bound.
@@ -166,6 +212,75 @@ pub enum MortalityError {
     MetadataMismatch,
 }
 
+impl From<GenesisError> for MortalityError {
+    // laws: unverified -- wraps foreign bittensor_runtime genesis error type
+    fn from(source: GenesisError) -> Self {
+        Self::InvalidGenesis(source)
+    }
+}
+
+impl From<HeaderError> for MortalityError {
+    // laws: unverified -- wraps header error into enum holding foreign errors
+    fn from(source: HeaderError) -> Self {
+        Self::InvalidHeader(source)
+    }
+}
+
+impl From<IndexError> for MortalityError {
+    // laws: unverified -- wraps foreign bittensor_metadata index error type
+    fn from(source: IndexError) -> Self {
+        Self::InvalidIndex(source)
+    }
+}
+
+impl From<ProofError> for MortalityError {
+    // laws: unverified -- wraps foreign bittensor_metadata proof error type
+    fn from(source: ProofError) -> Self {
+        Self::InvalidProof(source)
+    }
+}
+
+impl From<SchemaError> for MortalityError {
+    // laws: unverified -- wraps foreign bittensor_metadata schema error type
+    fn from(source: SchemaError) -> Self {
+        Self::InvalidType(source)
+    }
+}
+
+impl fmt::Display for MortalityError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::GenesisHashMismatch => "immortal era implicit hash does not match genesis hash",
+            Self::InvalidGenesis(_) => "metadata proof provides no genesis hash",
+            Self::InvalidHeader(_) => "mortal block header failed validation",
+            Self::InvalidIndex(_) => "storage proof nodes could not be indexed",
+            Self::InvalidInput => "immortal transaction supplied unexpected header or proof nodes",
+            Self::InvalidProof(_) => "transaction proof extensions could not be read",
+            Self::InvalidType(_) => "mortality extension type schema does not match Subtensor",
+            Self::Malformed => "mortality extension is missing or malformed",
+            Self::MetadataMismatch => "era variant metadata does not match Substrate",
+        })
+    }
+}
+
+impl Error for MortalityError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidGenesis(source) => Some(source),
+            Self::InvalidHeader(source) => Some(source),
+            Self::InvalidIndex(source) => Some(source),
+            Self::InvalidProof(source) => Some(source),
+            Self::InvalidType(source) => Some(source),
+            Self::GenesisHashMismatch
+            | Self::InvalidInput
+            | Self::Malformed
+            | Self::MetadataMismatch => None,
+        }
+    }
+}
+
 /// Why a header is not bound to a mortal era.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HeaderError {
@@ -181,6 +296,39 @@ pub enum HeaderError {
     MetadataMismatch,
 }
 
+impl From<LookupError> for HeaderError {
+    // laws: unverified -- wraps lookup error containing foreign bittensor_metadata TrieError
+    fn from(source: LookupError) -> Self {
+        Self::InvalidUpgrade(source)
+    }
+}
+
+impl fmt::Display for HeaderError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::BlockHashMismatch => "mortal header hash does not match era implicit hash",
+            Self::EraBirthMismatch => "mortal header number does not match era birth block",
+            Self::InvalidUpgrade(_) => "runtime upgrade storage proof lookup failed",
+            Self::Malformed => "mortal block header or runtime upgrade value is malformed",
+            Self::MetadataMismatch => "block header runtime does not match proof runtime",
+        })
+    }
+}
+
+impl Error for HeaderError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidUpgrade(source) => Some(source),
+            Self::BlockHashMismatch
+            | Self::EraBirthMismatch
+            | Self::Malformed
+            | Self::MetadataMismatch => None,
+        }
+    }
+}
+
 /// Why a signature does not sign a transaction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SigningError {
@@ -190,8 +338,20 @@ pub enum SigningError {
     TooLarge,
 }
 
+impl fmt::Display for SigningError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidSignature => "signature does not verify over the transaction payload",
+            Self::TooLarge => "transaction signing payload length overflows",
+        })
+    }
+}
+
+impl Error for SigningError {}
+
 /// A mortal block header bound to a [`SigningTransaction`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct BoundHeader<'tx> {
     /// The authenticated mortal header record.
     mortal: &'tx MortalHeader,
@@ -217,6 +377,40 @@ pub enum OpenError {
     InvalidPrepare(PrepareError),
 }
 
+impl From<MortalityError> for OpenError {
+    // laws: unverified -- wraps mortality error containing foreign metadata and runtime errors
+    fn from(source: MortalityError) -> Self {
+        Self::InvalidMortality(source)
+    }
+}
+
+impl From<PrepareError> for OpenError {
+    // laws: unverified -- wraps prepare error containing foreign metadata and runtime errors
+    fn from(source: PrepareError) -> Self {
+        Self::InvalidPrepare(source)
+    }
+}
+
+impl fmt::Display for OpenError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidMortality(_) => "transaction mortality binding failed",
+            Self::InvalidPrepare(_) => "transaction signing metadata preparation failed",
+        })
+    }
+}
+
+impl Error for OpenError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidMortality(source) => Some(source),
+            Self::InvalidPrepare(source) => Some(source),
+        }
+    }
+}
+
 /// Why an ordinary `MultiAddress::Id` signed extrinsic is not written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EncodeError {
@@ -238,6 +432,33 @@ pub enum EncodeError {
     /// The signing payload or encoded extrinsic length overflows.
     TooLarge,
 }
+
+impl fmt::Display for EncodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::Closed => f.write_str("signing transaction has already been consumed"),
+            Self::InPlaceMismatch => {
+                f.write_str("in-place call or extension bytes do not match transaction")
+            }
+            Self::InvalidPlacement => {
+                f.write_str("in-place part range lies outside the output buffer")
+            }
+            Self::InvalidSignature => {
+                f.write_str("signature does not verify over the transaction message")
+            }
+            Self::OutputTooSmall { required } => {
+                write!(f, "signed extrinsic output buffer requires {required} bytes")
+            }
+            Self::StagingMismatch => {
+                f.write_str("in-place staging buffer length does not match extensions")
+            }
+            Self::TooLarge => f.write_str("signed extrinsic length overflows the encodable bound"),
+        }
+    }
+}
+
+impl Error for EncodeError {}
 
 /// Why a `MultiAddress::Raw` authorization-profile signed extrinsic is not written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -265,6 +486,70 @@ pub enum ProfileEncodeError<V> {
     StagingMismatch,
     /// The encoded extrinsic length overflows or exceeds `u32::MAX`.
     TooLarge,
+}
+
+impl<V> From<AuthorityError> for ProfileEncodeError<V> {
+    // laws: unverified -- wraps authority error with foreign types and generic parameter
+    fn from(source: AuthorityError) -> Self {
+        Self::InvalidAuthority(source)
+    }
+}
+
+impl<V> From<PrepareError> for ProfileEncodeError<V> {
+    // laws: unverified -- wraps prepare error with foreign types and generic parameter
+    fn from(source: PrepareError) -> Self {
+        Self::InvalidRawAddress(source)
+    }
+}
+
+impl<V> fmt::Display for ProfileEncodeError<V> {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::Closed => f.write_str("signing transaction has already been consumed"),
+            Self::InPlaceMismatch => {
+                f.write_str("in-place call or extension bytes do not match transaction")
+            }
+            Self::InvalidAuthority(_) => {
+                f.write_str("authorization authority resolution or state proof failed")
+            }
+            Self::InvalidPlacement => {
+                f.write_str("in-place part range lies outside the output buffer")
+            }
+            Self::InvalidRawAddress(_) => {
+                f.write_str("metadata MultiAddress::Raw variant failed validation")
+            }
+            Self::InvalidVerification(_) => {
+                f.write_str("authorization proof or signature verification failed")
+            }
+            Self::MissingRawAddress => f.write_str("metadata MultiAddress declares no Raw variant"),
+            Self::OutputTooSmall { required } => {
+                write!(f, "signed extrinsic output buffer requires {required} bytes")
+            }
+            Self::StagingMismatch => {
+                f.write_str("in-place staging buffer length does not match extensions")
+            }
+            Self::TooLarge => f.write_str("signed extrinsic length exceeds the encodable bound"),
+        }
+    }
+}
+
+impl<V: Error + 'static> Error for ProfileEncodeError<V> {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidAuthority(source) => Some(source),
+            Self::InvalidRawAddress(source) => Some(source),
+            Self::InvalidVerification(source) => Some(source),
+            Self::Closed
+            | Self::InPlaceMismatch
+            | Self::InvalidPlacement
+            | Self::MissingRawAddress
+            | Self::OutputTooSmall { required: _ }
+            | Self::StagingMismatch
+            | Self::TooLarge => None,
+        }
+    }
 }
 
 /// A retained Subtensor signing transaction bound to its verified metadata proof, signer account,
@@ -322,30 +607,35 @@ impl<'tx> BoundHeader<'tx> {
         self.mortal.period
     }
 
+    // laws: unverified -- reads leading hash array via core::slice::first_chunk
     /// Returns the parent hash of the bound header.
     #[must_use]
     pub const fn parent_hash(&self) -> Option<&'tx [u8; HASH_BYTES]> {
         MortalHeader::parent_hash(self.encoded)
     }
 
+    // laws: unverified -- reads state root via core::slice::get range
     /// Returns the state root of the bound header.
     #[must_use]
     pub fn state_root(&self) -> Option<[u8; HASH_BYTES]> {
         self.mortal.state_root(self.encoded)
     }
 
+    // laws: unverified -- borrows state root via core::slice::get range
     /// Borrows the state root of the bound header.
     #[must_use]
     pub fn state_root_ref(&self) -> Option<&'tx [u8; HASH_BYTES]> {
         MortalHeader::state_root_ref(self.mortal.digest_offset, self.encoded)
     }
 
+    // laws: unverified -- reads extrinsics root via core::slice::get range
     /// Returns the extrinsics root of the bound header.
     #[must_use]
     pub fn extrinsics_root(&self) -> Option<[u8; HASH_BYTES]> {
         self.mortal.extrinsics_root(self.encoded)
     }
 
+    // laws: unverified -- borrows header digest tail via core::slice::get range
     /// Returns the digest of the bound header.
     #[must_use]
     pub fn digest(&self) -> Option<&'tx [u8]> {
@@ -354,6 +644,7 @@ impl<'tx> BoundHeader<'tx> {
 }
 
 impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
+    // laws: unverified -- opens signing transaction over foreign Transaction and unsized ProofNodes
     /// Opens a retained signing transaction from a verified proof `transaction`, signer `account`,
     /// and mortality inputs (`encoded_header`, `nodes`, and `scratch` for mortal eras, or empty
     /// slices for immortal eras).
@@ -378,42 +669,49 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         })
     }
 
+    // laws: unverified -- holds foreign bittensor_metadata Transaction reference field
     /// Returns the underlying verified metadata proof transaction.
     #[must_use]
     pub const fn transaction(&self) -> &'tx Transaction<'bytes> {
         self.transaction
     }
 
+    // laws: unverified -- holds foreign bittensor_metadata Transaction reference field
     /// Returns the bound permanent 32-byte signer account identifier.
     #[must_use]
     pub const fn account(&self) -> &[u8; ss58::ACCOUNT_ID_BYTES] {
         &self.account
     }
 
+    // laws: unverified -- holds foreign bittensor_metadata Transaction and SignedEncoding fields
     /// Returns the `MultiAddress::Id` and `MultiSignature` variant tags.
     #[must_use]
     pub const fn encoding(&self) -> SignedEncoding {
         self.encoding
     }
 
+    // laws: unverified -- holds foreign bittensor_metadata Transaction reference field
     /// Returns the number of call preimage relations found in the call.
     #[must_use]
     pub const fn relation_count(&self) -> usize {
         self.relation_count
     }
 
+    // laws: unverified -- holds foreign bittensor_metadata Transaction reference field
     /// Returns the bound mortality (`Immortal` or `Mortal`).
     #[must_use]
     pub const fn mortality(&self) -> Mortality {
         self.mortality
     }
 
+    // laws: unverified -- holds foreign bittensor_metadata Transaction reference field
     /// Returns the encoded mortal block header bytes (empty for immortal transactions).
     #[must_use]
     pub const fn encoded_header(&self) -> &'tx [u8] {
         self.encoded_header
     }
 
+    // laws: unverified -- holds foreign bittensor_metadata Transaction reference field
     /// Returns the bound mortal block header, or `None` for an immortal transaction.
     #[must_use]
     pub const fn header(&self) -> Option<BoundHeader<'_>> {
@@ -423,6 +721,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         }
     }
 
+    // laws: unverified -- holds foreign bittensor_metadata Transaction reference field
     /// Returns the authenticated state root of the bound mortal header, or `None` for an immortal
     /// transaction.
     #[must_use]
@@ -441,11 +740,13 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         }
     }
 
+    // laws: unverified -- extracts genesis hash from foreign bittensor_metadata Transaction
     /// Returns the authenticated `CheckGenesis` hash of this transaction.
     pub fn genesis_hash(&self) -> Result<[u8; HASH_BYTES], GenesisError> {
         encoding::genesis_hash(self.transaction.parts())
     }
 
+    // laws: unverified -- assembles foreign bittensor_runtime Payload from foreign Transaction
     /// Returns the signing payload (`call`, `extension`, `implicit`) in payload order.
     #[must_use]
     pub const fn payload(&self) -> Payload<'bytes> {
@@ -456,18 +757,21 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         }
     }
 
+    // laws: unverified -- holds foreign bittensor_metadata Transaction reference field
     /// Returns whether a terminal encoder has already consumed this signing transaction.
     #[must_use]
     pub const fn is_consumed(&self) -> bool {
         self.consumed
     }
 
+    // laws: unverified -- queries foreign bittensor_metadata Transaction for Raw tag
     /// Lazily resolves the `MultiAddress::Raw` variant tag from the proof metadata, returning
     /// `Ok(None)` when `MultiAddress` declares no `Raw` variant.
     pub fn raw_address_tag(&self) -> Result<Option<u8>, PrepareError> {
         raw_address_tag_of(self.transaction)
     }
 
+    // laws: unverified -- writes signing message through foreign bittensor_runtime message module
     /// Writes the ordinary Substrate signing message (raw up to 256 bytes, else BLAKE2b-256) into
     /// `output` and returns its byte length.
     pub fn write_signing_message(
@@ -478,6 +782,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         message::write_transaction(&payload, output)
     }
 
+    // laws: unverified -- computes extrinsic length via foreign bittensor_runtime signed module
     /// Returns the exact signed extrinsic length in bytes for an ordinary `MultiAddress::Id`
     /// `scheme`.
     #[must_use]
@@ -489,6 +794,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         )
     }
 
+    // laws: unverified -- computes profile extrinsic length via foreign bittensor_runtime module
     /// Returns the exact signed extrinsic length in bytes for an authorization `profile` carrying
     /// a `MultiAddress::Raw` proof (`106`, `1,669`, `3,179`, or `5,367` bytes).
     #[must_use]
@@ -500,6 +806,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         )
     }
 
+    // laws: unverified -- verifies Ed25519 signature and writes extrinsic via foreign crates
     /// Verifies an ordinary Ed25519 signature and writes the `MultiAddress::Id` signed extrinsic
     /// to `output`.
     pub fn encode_ed25519(
@@ -514,6 +821,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         )
     }
 
+    // laws: unverified -- verifies Ed25519 signature and writes extrinsic in place via foreign crates
     /// Verifies an ordinary Ed25519 signature and writes the `MultiAddress::Id` signed extrinsic
     /// in place into `output`.
     pub fn encode_ed25519_in_place(
@@ -532,6 +840,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         )
     }
 
+    // laws: unverified -- verifies sr25519 signature and writes extrinsic via foreign crates
     /// Verifies an ordinary `sr25519` signature and writes the `MultiAddress::Id` signed extrinsic
     /// to `output`.
     pub fn encode_sr25519(
@@ -546,6 +855,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         )
     }
 
+    // laws: unverified -- verifies sr25519 signature and writes extrinsic in place via foreign crates
     /// Verifies an ordinary `sr25519` signature and writes the `MultiAddress::Id` signed extrinsic
     /// in place into `output`.
     pub fn encode_sr25519_in_place(
@@ -564,6 +874,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         )
     }
 
+    // laws: unverified -- verifies ECDSA signature and writes extrinsic via foreign crates
     /// Verifies an ordinary ECDSA signature and writes the `MultiAddress::Id` signed extrinsic to
     /// `output`.
     pub fn encode_ecdsa(
@@ -578,6 +889,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         )
     }
 
+    // laws: unverified -- verifies ECDSA signature and writes extrinsic in place via foreign crates
     /// Verifies an ordinary ECDSA signature and writes the `MultiAddress::Id` signed extrinsic in
     /// place into `output`.
     pub fn encode_ecdsa_in_place(
@@ -596,6 +908,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         )
     }
 
+    // laws: unverified -- verifies Hashed v1 sr25519 proof and writes extrinsic via foreign crates
     /// Verifies a Hashed v1 `sr25519` authorization proof against `authority` and writes the
     /// complete `MultiAddress::Raw` (`106 B` proof + `64 B` `sr25519` signature) signed extrinsic
     /// to `output`.
@@ -609,6 +922,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         hashed_encode::encode_sr25519(self, signer_address, signature, authority, output)
     }
 
+    // laws: unverified -- verifies Hashed v1 sr25519 proof and writes in place via foreign crates
     /// Verifies a Hashed v1 `sr25519` authorization proof against `authority` and writes the
     /// complete `MultiAddress::Raw` signed extrinsic in place into `output`.
     pub fn encode_hashed_sr25519_in_place(
@@ -631,6 +945,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         )
     }
 
+    // laws: unverified -- verifies Hashed v1 Ed25519 proof and writes extrinsic via foreign crates
     /// Verifies a Hashed v1 `Ed25519` authorization proof against `authority` and writes the
     /// complete `MultiAddress::Raw` (`106 B` proof + `64 B` `Ed25519` signature) signed extrinsic
     /// to `output`.
@@ -644,6 +959,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         hashed_encode::encode_ed25519(self, signer_address, signature, authority, output)
     }
 
+    // laws: unverified -- verifies Hashed v1 Ed25519 proof and writes in place via foreign crates
     /// Verifies a Hashed v1 `Ed25519` authorization proof against `authority` and writes the
     /// complete `MultiAddress::Raw` signed extrinsic in place into `output`.
     pub fn encode_hashed_ed25519_in_place(
@@ -666,6 +982,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         )
     }
 
+    // laws: unverified -- verifies ML-DSA-65 proof and writes extrinsic via foreign crates
     /// Verifies a rotating or fixed ML-DSA-65 authorization proof against `authority` and writes
     /// the complete `MultiAddress::Raw` (`5,367 B` proof + `[0x4D; 64]` Ed25519 carrier) signed
     /// extrinsic to `output`.
@@ -679,6 +996,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         mldsa_encode::encode(self, proof, authority, scratch, output)
     }
 
+    // laws: unverified -- verifies ML-DSA-65 proof and writes in place via foreign crates
     /// Verifies a rotating or fixed ML-DSA-65 authorization proof against `authority` and writes
     /// the complete `MultiAddress::Raw` signed extrinsic in place into `output`.
     pub fn encode_mldsa65_in_place(
@@ -701,6 +1019,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         )
     }
 
+    // laws: unverified -- verifies Falcon-512 proof and writes extrinsic via foreign crates
     /// Verifies a rotating or fixed Falcon-512 authorization proof against `authority` and writes
     /// the complete `MultiAddress::Raw` (`1,669 B` proof + `[0x4D; 64]` Ed25519 carrier) signed
     /// extrinsic to `output`.
@@ -714,6 +1033,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         falcon_encode::encode_512(self, proof, authority, scratch, output)
     }
 
+    // laws: unverified -- verifies Falcon-512 proof and writes in place via foreign crates
     /// Verifies a rotating or fixed Falcon-512 authorization proof against `authority` and writes
     /// the complete `MultiAddress::Raw` signed extrinsic in place into `output`.
     pub fn encode_falcon512_in_place(
@@ -736,6 +1056,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         )
     }
 
+    // laws: unverified -- verifies Falcon-1024 proof and writes extrinsic via foreign crates
     /// Verifies a rotating or fixed Falcon-1024 authorization proof against `authority` and writes
     /// the complete `MultiAddress::Raw` (`3,179 B` proof + `[0x4D; 64]` Ed25519 carrier) signed
     /// extrinsic to `output`.
@@ -749,6 +1070,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
         falcon_encode::encode_1024(self, proof, authority, scratch, output)
     }
 
+    // laws: unverified -- verifies Falcon-1024 proof and writes in place via foreign crates
     /// Verifies a rotating or fixed Falcon-1024 authorization proof against `authority` and writes
     /// the complete `MultiAddress::Raw` signed extrinsic in place into `output`.
     pub fn encode_falcon1024_in_place(
@@ -882,7 +1204,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
             scratch_staging,
             output,
         )
-        .map_err(|failure| in_place_to_encode(&failure))?;
+        .map_err(in_place_to_encode)?;
         self.consumed = true;
         Ok(written)
     }
@@ -968,7 +1290,7 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
             scratch_staging,
             output,
         )
-        .map_err(|failure| in_place_to_profile(&failure))?;
+        .map_err(in_place_to_profile)?;
         self.consumed = true;
         Ok(written)
     }
@@ -1004,36 +1326,42 @@ struct DecodedHeader {
 }
 
 impl MortalHeader {
+    // laws: unverified -- reads leading hash array via core::slice::first_chunk
     /// Returns the parent hash of `encoded`.
     #[must_use]
     pub const fn parent_hash(encoded: &[u8]) -> Option<&[u8; HASH_BYTES]> {
         encoded.first_chunk::<HASH_BYTES>()
     }
 
+    // laws: unverified -- reads state root via core::slice::get range
     /// Borrows the state root of `encoded` using only `digest_offset`.
     #[must_use]
     pub fn state_root_ref(digest_offset: usize, encoded: &[u8]) -> Option<&[u8; HASH_BYTES]> {
         Self::hash_before_ref(digest_offset, encoded, STATE_ROOT_DISTANCE)
     }
 
+    // laws: unverified -- reads extrinsics root via core::slice::get range
     /// Borrows the extrinsics root of `encoded` using only `digest_offset`.
     #[must_use]
     pub fn extrinsics_root_ref(digest_offset: usize, encoded: &[u8]) -> Option<&[u8; HASH_BYTES]> {
         Self::hash_before_ref(digest_offset, encoded, 1)
     }
 
+    // laws: unverified -- borrows header digest tail via core::slice::get range
     /// Returns the digest of `encoded`, the header bound to this record.
     #[must_use]
     pub fn digest<'bytes>(&self, encoded: &'bytes [u8]) -> Option<&'bytes [u8]> {
         encoded.get(self.digest_offset..)
     }
 
+    // laws: unverified -- reads state root via core::slice::get range
     /// Returns the state root of `encoded`.
     #[must_use]
     pub fn state_root(&self, encoded: &[u8]) -> Option<[u8; HASH_BYTES]> {
         Self::state_root_ref(self.digest_offset, encoded).copied()
     }
 
+    // laws: unverified -- reads extrinsics root via core::slice::get range
     /// Returns the extrinsics root of `encoded`.
     #[must_use]
     pub fn extrinsics_root(&self, encoded: &[u8]) -> Option<[u8; HASH_BYTES]> {
@@ -1051,6 +1379,7 @@ impl MortalHeader {
     }
 }
 
+// laws: unverified -- inspects foreign bittensor_metadata Transaction and counts preimages
 /// Returns the tags and the preimage relations a transaction is signed with, once its
 /// extrinsic version is 4.
 pub fn prepare(transaction: &Transaction<'_>) -> Result<Prepared, PrepareError> {
@@ -1068,6 +1397,7 @@ pub fn prepare(transaction: &Transaction<'_>) -> Result<Prepared, PrepareError> 
     Ok(Prepared { encoding, relation_count })
 }
 
+// laws: unverified -- inspects foreign bittensor_metadata Transaction for Raw address tag
 /// Lazily resolves the `MultiAddress::Raw` variant tag of `transaction`, returning `Ok(None)`
 /// when the runtime's `MultiAddress` declares no `Raw` variant.
 pub fn raw_address_tag_of(transaction: &Transaction<'_>) -> Result<Option<u8>, PrepareError> {
@@ -1080,6 +1410,7 @@ pub fn raw_address_tag_of(transaction: &Transaction<'_>) -> Result<Option<u8>, P
     encoding::raw_address_tag_of(view, address).map_err(PrepareError::InvalidEncoding)
 }
 
+// laws: unverified -- computes encoded length via foreign bittensor_runtime signed module
 /// Returns the exact signed extrinsic length in bytes for an authorization `profile` with
 /// `extension_len` bytes of explicit extensions and a `call_len`-byte call.
 ///
@@ -1105,6 +1436,7 @@ pub fn profile_extrinsic_len(
     signed::encoded_len_with_raw_address(profile.proof_bytes(), scheme, extension_len, call_len)
 }
 
+// laws: unverified -- validates mortality extension in foreign bittensor_metadata Parts
 /// Reads the era of `parts` and checks the types of its mortality extension.
 pub fn decode_mortality<'bytes>(
     parts: &Parts<'bytes>,
@@ -1156,6 +1488,7 @@ pub fn decode_mortality<'bytes>(
     Ok(DecodedMortality { era: decoded, implicit: extension.implicit })
 }
 
+// laws: unverified -- binds mortality over foreign Parts and generic unsized ProofNodes
 /// Binds the mortality of `parts`.
 ///
 /// An immortal era is bound to the genesis hash, with no header and no proof nodes; a mortal era
@@ -1191,6 +1524,7 @@ pub fn bind<'bytes, N: ProofNodes<'bytes> + ?Sized>(
     }
 }
 
+// laws: unverified -- validates header and trie proof via generic unsized Lookup parameter
 /// Binds `encoded_header` to the mortal era `mortality`: its hash is the era's block hash, its
 /// number the era's birth, and `proof` shows its state running the runtime `info` names.
 pub fn validate_header<'bytes, L: Lookup<'bytes> + ?Sized>(
@@ -1223,6 +1557,7 @@ pub fn validate_header<'bytes, L: Lookup<'bytes> + ?Sized>(
     })
 }
 
+// laws: unverified -- invokes generic verification callback over wiped signing message buffer
 /// Requires the signature `check` judges to sign the transaction payload of `payload`.
 ///
 /// `check` receives the signing message, which is wiped after use; a check of one scheme links
@@ -1377,8 +1712,8 @@ const fn parts_to_encode(failure: PartsError) -> EncodeError {
 }
 
 /// Maps an [`InPlaceError`] to an ordinary [`EncodeError`].
-const fn in_place_to_encode(failure: &InPlaceError) -> EncodeError {
-    match *failure {
+const fn in_place_to_encode(failure: InPlaceError) -> EncodeError {
+    match failure {
         InPlaceError::OutputTooSmall { required } => EncodeError::OutputTooSmall { required },
         InPlaceError::OutsideOutput => EncodeError::InvalidPlacement,
         InPlaceError::StagingMismatch => EncodeError::StagingMismatch,
@@ -1407,8 +1742,8 @@ const fn parts_to_profile<V>(failure: PartsError) -> ProfileEncodeError<V> {
 }
 
 /// Maps an [`InPlaceError`] to a [`ProfileEncodeError`].
-const fn in_place_to_profile<V>(failure: &InPlaceError) -> ProfileEncodeError<V> {
-    match *failure {
+const fn in_place_to_profile<V>(failure: InPlaceError) -> ProfileEncodeError<V> {
+    match failure {
         InPlaceError::OutputTooSmall { required } => {
             ProfileEncodeError::OutputTooSmall { required }
         }

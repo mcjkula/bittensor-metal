@@ -1,9 +1,9 @@
 //! Commit hashes of Subtensor's `get_commit_hash`, from the foreign vectors.
 
-use subtensor::weights::{self, NetUidStorageIndex};
+use bittensor_subtensor::weights::{self, NetUidStorageIndex};
+use bittensor_weights::{Uid, Weight};
 use vectors::foreign;
 use vectors::table::{Cell, Row};
-use weight_types::{Uid, Weight};
 
 /// Rows of the table.
 const ROWS: usize = 3;

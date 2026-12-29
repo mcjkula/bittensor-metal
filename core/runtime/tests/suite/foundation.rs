@@ -3,23 +3,23 @@
 
 use core::str;
 
-use crypto::ed25519::Seed;
-use metadata::decode::census;
-use metadata::decode::extrinsic::ExtensionOrder;
-use metadata::decode::open::Metadata;
-use metadata::proof::generate::{Generator, TransactionParts};
-use metadata::proof::transaction::Transaction;
-use metadata::proof::wire::DigestFields;
-use metadata::proof::{GenerateError, ProofError};
-use metadata::registry::{Primitive, TypeDef, TypeId};
-use metadata::schema::SchemaError;
-use runtime::extrinsic::SigningScheme;
-use runtime::extrinsic::cursor::{CursorError, Decoder, ExtrinsicCursor, PartKind};
-use runtime::extrinsic::encoding::{self, EncodingError, TagError, VariantError};
-use runtime::extrinsic::message::{Payload, SignedExtensionsError};
-use runtime::extrinsic::sign::{self, SignError};
-use runtime::extrinsic::signed::{self, BareError, EncodeError, MultiSignature};
-use scale::{compact, primitive, sequence};
+use bittensor_crypto::ed25519::Seed;
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::extrinsic::ExtensionOrder;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::proof::generate::{Generator, TransactionParts};
+use bittensor_metadata::proof::transaction::Transaction;
+use bittensor_metadata::proof::wire::DigestFields;
+use bittensor_metadata::proof::{GenerateError, ProofError};
+use bittensor_metadata::registry::{Primitive, TypeDef, TypeId};
+use bittensor_metadata::schema::SchemaError;
+use bittensor_runtime::cursor::{CursorError, Decoder, ExtrinsicCursor, PartKind};
+use bittensor_runtime::encoding::{self, EncodingError, TagError, VariantError};
+use bittensor_runtime::extrinsic::SigningScheme;
+use bittensor_runtime::message::{Payload, SignedExtensionsError};
+use bittensor_runtime::sign::{self, SignError};
+use bittensor_runtime::signed::{self, BareError, EncodeError, MultiSignature};
+use bittensor_scale::{compact, primitive, sequence};
 use vectors::polkadot;
 use vectors::table::Row;
 

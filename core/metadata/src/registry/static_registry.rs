@@ -137,12 +137,14 @@ impl<'bytes> StaticRegistry<'bytes> {
 }
 
 impl<'bytes> Resolver<'bytes> for StaticRegistry<'bytes> {
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     fn portable_type(&self, id: TypeId) -> Result<PortableType<'bytes>, QueryError> {
         let entry = self.entry(id).ok_or(QueryError::UnknownType)?;
         let path = entry.path.borrow(self.bytes, ())?;
         Ok(PortableType { type_id: id, path, type_def: self.definition(entry.definition)? })
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     fn type_def(&self, id: TypeId) -> Result<TypeDef<'bytes>, QueryError> {
         self.definition(self.entry(id).ok_or(QueryError::UnknownType)?.definition)
     }
@@ -155,6 +157,7 @@ impl<'bytes> Resolver<'bytes> for StaticRegistry<'bytes> {
         Some(self.type_count)
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     fn zero_sized(&self, id: TypeId, depth: Depth) -> Result<bool, FixedSizeError> {
         let entry = self.entry(id).ok_or(FixedSizeError::UnknownType)?;
         let Some(required) = entry.zero_depth else { return Ok(false) };
@@ -164,11 +167,13 @@ impl<'bytes> Resolver<'bytes> for StaticRegistry<'bytes> {
         Ok(true)
     }
 
+    // laws: unverified -- searches sorted table via core::slice::binary_search_by
     fn type_path(&self, id: TypeId) -> Result<Path<'bytes>, QueryError> {
         let entry = self.entry(id).ok_or(QueryError::UnknownType)?;
         entry.path.borrow(self.bytes, ())
     }
 
+    // laws: unverified -- returns dynamic Resolver trait object outside SMT subset
     #[inline]
     fn as_dyn(&self) -> Option<&dyn Resolver<'bytes>> {
         Some(self)

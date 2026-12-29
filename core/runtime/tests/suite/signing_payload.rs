@@ -1,15 +1,15 @@
 //! The captured spec-432 signing vector: payload, signing message, the signed extrinsic of each
 //! scheme, its decoding, and a signature made and verified through the composite signer.
 
-use crypto::sr25519::{self, Keypair};
-use crypto::ss58;
-use metadata::value::walk;
-use runtime::extrinsic::cursor::{Decoder, ExtrinsicCursor, PartKind};
-use runtime::extrinsic::message::{self, Payload, PayloadError, SignedExtensionsError};
-use runtime::extrinsic::sign::{self, SignError};
-use runtime::extrinsic::signed::{self, EncodeError, MultiSignature};
-use runtime::extrinsic::{self, SigningScheme};
-use scale::compact;
+use bittensor_crypto::sr25519::{self, Keypair};
+use bittensor_crypto::ss58;
+use bittensor_metadata::value::walk;
+use bittensor_runtime::cursor::{Decoder, ExtrinsicCursor, PartKind};
+use bittensor_runtime::extrinsic::{self, SigningScheme};
+use bittensor_runtime::message::{self, Payload, PayloadError, SignedExtensionsError};
+use bittensor_runtime::sign::{self, SignError};
+use bittensor_runtime::signed::{self, EncodeError, MultiSignature};
+use bittensor_scale::compact;
 use vectors::regression;
 use vectors::table::Row;
 

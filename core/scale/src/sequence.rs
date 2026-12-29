@@ -1,7 +1,8 @@
 //! Sequences: a compact length in the `u32` domain, then that many elements.
 
+use core::error::Error;
 use core::iter::FusedIterator;
-use core::slice;
+use core::{fmt, slice};
 
 use crate::cast;
 use crate::compact::{self, CompactError};
@@ -14,6 +15,17 @@ pub enum LengthError {
     TooLong,
 }
 
+impl fmt::Display for LengthError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::TooLong => "SCALE sequence length exceeds the encodable bound",
+        })
+    }
+}
+
+impl Error for LengthError {}
+
 /// Reasons a sequence encoder writes nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SequenceEncodeError {
@@ -23,6 +35,18 @@ pub enum SequenceEncodeError {
     TooLong,
 }
 
+impl fmt::Display for SequenceEncodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::OutputTooSmall => "output buffer is smaller than the SCALE sequence encoding",
+            Self::TooLong => "SCALE sequence length exceeds the encodable bound",
+        })
+    }
+}
+
+impl Error for SequenceEncodeError {}
+
 /// Reasons a sequence decoder rejects its input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SequenceError {
@@ -30,6 +54,32 @@ pub enum SequenceError {
     MalformedLength(CompactError),
     /// The input ends inside the elements.
     UnexpectedEnd,
+}
+
+impl From<CompactError> for SequenceError {
+    fn from(source: CompactError) -> Self {
+        Self::MalformedLength(source)
+    }
+}
+
+impl fmt::Display for SequenceError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::MalformedLength(_) => "SCALE sequence length prefix is invalid",
+            Self::UnexpectedEnd => "input ended before the SCALE sequence completed",
+        })
+    }
+}
+
+impl Error for SequenceError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::MalformedLength(source) => Some(source),
+            Self::UnexpectedEnd => None,
+        }
+    }
 }
 
 /// Reasons a validated sequence decoder rejects its input.
@@ -44,6 +94,34 @@ pub enum ElementsError {
     MalformedSequence(SequenceError),
 }
 
+impl From<SequenceError> for ElementsError {
+    fn from(source: SequenceError) -> Self {
+        Self::MalformedSequence(source)
+    }
+}
+
+impl fmt::Display for ElementsError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::InvalidElement { index } => {
+                write!(f, "SCALE sequence element at index {index} is invalid")
+            }
+            Self::MalformedSequence(_) => f.write_str("SCALE sequence framing is invalid"),
+        }
+    }
+}
+
+impl Error for ElementsError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidElement { index: _ } => None,
+            Self::MalformedSequence(source) => Some(source),
+        }
+    }
+}
+
 /// Reasons [`decode_str`] rejects its input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StrError {
@@ -53,6 +131,33 @@ pub enum StrError {
     MalformedUtf8,
 }
 
+impl From<SequenceError> for StrError {
+    fn from(source: SequenceError) -> Self {
+        Self::MalformedSequence(source)
+    }
+}
+
+impl fmt::Display for StrError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::MalformedSequence(_) => "SCALE string framing is invalid",
+            Self::MalformedUtf8 => "SCALE string bytes are not valid UTF-8",
+        })
+    }
+}
+
+impl Error for StrError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::MalformedSequence(source) => Some(source),
+            Self::MalformedUtf8 => None,
+        }
+    }
+}
+
+// laws: unverified -- holds slice::Iter over generic Primitive wire elements
 /// The elements of a decoded sequence, read from the input as they are taken.
 #[derive(Debug, Clone)]
 pub struct Elements<'input, T: Primitive> {
@@ -61,6 +166,7 @@ pub struct Elements<'input, T: Primitive> {
 }
 
 impl<'input, T: Primitive> Elements<'input, T> {
+    // laws: unverified -- wraps slice::Iter over generic Primitive wire elements
     /// The wire forms of the elements not yet taken.
     #[must_use]
     pub fn wires(&self) -> &'input [T::Wire] {
@@ -71,10 +177,12 @@ impl<'input, T: Primitive> Elements<'input, T> {
 impl<T: Primitive> Iterator for Elements<'_, T> {
     type Item = T;
 
+    // laws: unverified -- advances slice::Iter over generic Primitive wire elements
     fn next(&mut self) -> Option<T> {
         self.wires.next().map(|wire| T::from_wire(*wire))
     }
 
+    // laws: unverified -- queries slice::Iter size hint over generic wire elements
     fn size_hint(&self) -> (usize, Option<usize>) {
         self.wires.size_hint()
     }
@@ -83,6 +191,79 @@ impl<T: Primitive> Iterator for Elements<'_, T> {
 impl<T: Primitive> ExactSizeIterator for Elements<'_, T> {}
 
 impl<T: Primitive> FusedIterator for Elements<'_, T> {}
+
+// laws: unverified -- holds slice::Iter backed by NonNull pointer pattern type
+/// The validated booleans of a decoded SCALE boolean sequence.
+#[derive(Debug, Clone)]
+pub struct BoolElements<'input> {
+    /// The validated `0`/`1` wire bytes not yet taken.
+    bytes: slice::Iter<'input, u8>,
+}
+
+impl<'input> BoolElements<'input> {
+    // laws: unverified -- reads slice::Iter backed by NonNull pointer pattern type
+    /// The validated `0`/`1` wire bytes not yet taken.
+    #[must_use]
+    pub fn as_bytes(&self) -> &'input [u8] {
+        self.bytes.as_slice()
+    }
+}
+
+impl Iterator for BoolElements<'_> {
+    type Item = bool;
+
+    // laws: unverified -- advances slice::Iter backed by NonNull pointer pattern type
+    fn next(&mut self) -> Option<bool> {
+        self.bytes.next().map(|&byte| byte != 0)
+    }
+
+    // laws: unverified -- queries slice::Iter backed by NonNull pointer pattern type
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        self.bytes.size_hint()
+    }
+}
+
+impl ExactSizeIterator for BoolElements<'_> {}
+
+impl FusedIterator for BoolElements<'_> {}
+
+/// Encoded width of one SCALE `char` (`u32` little-endian wire form).
+const CHAR_WIRE_BYTES: usize = size_of::<u32>();
+
+// laws: unverified -- holds slice::Iter backed by NonNull pointer pattern type
+/// The validated Unicode scalar values of a decoded SCALE character sequence.
+#[derive(Debug, Clone)]
+pub struct CharElements<'input> {
+    /// The validated little-endian `u32` wire forms not yet taken.
+    wires: slice::Iter<'input, [u8; CHAR_WIRE_BYTES]>,
+}
+
+impl<'input> CharElements<'input> {
+    // laws: unverified -- reads slice::Iter backed by NonNull pointer pattern type
+    /// The validated little-endian `u32` wire forms not yet taken.
+    #[must_use]
+    pub fn wires(&self) -> &'input [[u8; CHAR_WIRE_BYTES]] {
+        self.wires.as_slice()
+    }
+}
+
+impl Iterator for CharElements<'_> {
+    type Item = char;
+
+    // laws: unverified -- advances slice::Iter backed by NonNull pointer pattern type
+    fn next(&mut self) -> Option<char> {
+        self.wires.next().and_then(|&wire| char::from_u32(u32::from_le_bytes(wire)))
+    }
+
+    // laws: unverified -- queries slice::Iter backed by NonNull pointer pattern type
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        self.wires.size_hint()
+    }
+}
+
+impl ExactSizeIterator for CharElements<'_> {}
+
+impl FusedIterator for CharElements<'_> {}
 
 /// The element count and raw wire bytes of a decoded sequence.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,6 +274,7 @@ pub struct RawSequence<'input> {
     pub payload: &'input [u8],
 }
 
+// laws: unverified -- nonlinear symbolic product of element_bytes and length exceeds solver arithmetic
 /// Number of bytes in the encoding of a sequence of `length` elements, each `element_bytes` wide.
 pub fn byte_len_for(element_bytes: usize, length: usize) -> Result<usize, LengthError> {
     let Ok(wire_length) = u32::try_from(length) else { return Err(LengthError::TooLong) };
@@ -105,11 +287,13 @@ pub fn byte_len_for(element_bytes: usize, length: usize) -> Result<usize, Length
     Ok(len)
 }
 
+// laws: unverified -- generic Primitive parameter delegates to nonlinear byte_len_for
 /// Number of bytes in the encoding of a sequence of `length` elements of type `T`.
 pub fn byte_len<T: Primitive>(length: usize) -> Result<usize, LengthError> {
     byte_len_for(size_of::<T::Wire>(), length)
 }
 
+// laws: unverified -- generic iterator and mutable slice splitting
 /// Encodes `values` with their length at the front of `output`, and returns the number of bytes
 /// written.
 pub fn encode_into<T: Primitive, I: ExactSizeIterator<Item = T>>(
@@ -130,6 +314,7 @@ pub fn encode_into<T: Primitive, I: ExactSizeIterator<Item = T>>(
     Ok(len)
 }
 
+// laws: unverified -- generic Primitive wire slice copy and mutable slice splitting
 /// Encodes the values whose wire forms are `wires` with their length at the front of `output`,
 /// and returns the number of bytes written.
 pub fn encode_wires_into<T: Primitive>(
@@ -151,6 +336,7 @@ pub fn encode_wires_into<T: Primitive>(
     Ok(len)
 }
 
+// laws: unverified -- delegates to core::str::from_utf8 which has no MIR body
 /// Validates that `bytes` are UTF-8.
 pub const fn validate_str(bytes: &[u8]) -> Result<&str, StrError> {
     match str::from_utf8(bytes) {
@@ -159,6 +345,7 @@ pub const fn validate_str(bytes: &[u8]) -> Result<&str, StrError> {
     }
 }
 
+// laws: unverified -- iterates arbitrary byte slice via slice::Iter::position
 /// Validates that every byte in `bytes` is a SCALE boolean (`0` or `1`), returning the validated
 /// slice.
 pub fn validate_bools(bytes: &[u8]) -> Result<&[u8], ElementsError> {
@@ -168,6 +355,7 @@ pub fn validate_bools(bytes: &[u8]) -> Result<&[u8], ElementsError> {
     Ok(bytes)
 }
 
+// laws: unverified -- generic iterator parameter over arbitrary Unicode scalar stream
 /// Validates that every `u32` in `values` is a Unicode scalar value, returning the count of
 /// validated values.
 pub fn validate_chars<I: Iterator<Item = u32>>(values: I) -> Result<usize, ElementsError> {
@@ -181,6 +369,7 @@ pub fn validate_chars<I: Iterator<Item = u32>>(values: I) -> Result<usize, Eleme
     Ok(count)
 }
 
+// laws: unverified -- splits mutable output slice and copies byte payload
 /// Encodes `bytes` with their length at the front of `output`, and returns the number of bytes
 /// written.
 pub fn encode_bytes_into(bytes: &[u8], output: &mut [u8]) -> Result<usize, SequenceEncodeError> {
@@ -209,12 +398,14 @@ fn write_length(length: usize, target: &mut [u8]) -> Result<&mut [u8], SequenceE
     Ok(payload)
 }
 
+// laws: unverified -- delegates to compact::decode which splits slice prefix
 /// Decodes a sequence length in the `u32` domain from the front of `input`.
 pub fn decode_length(input: &[u8]) -> Result<(usize, &[u8]), CompactError> {
     let (length, rest) = compact::decode::<u32>(input)?;
     Ok((cast::widen_u32_to_usize(length), rest))
 }
 
+// laws: unverified -- splits input slice via compact::decode and split_at_checked
 /// Decodes a sequence of `element_bytes`-wide elements from the front of `input`, returning its
 /// element count and raw wire bytes with the remaining bytes.
 pub fn decode_raw(
@@ -231,6 +422,7 @@ pub fn decode_raw(
     Ok((RawSequence { count, payload }, after))
 }
 
+// laws: unverified -- generic Primitive parameter and slice splitting
 /// Decodes a sequence of fixed-width elements from the front of `input`, and returns its
 /// elements with the rest.
 pub fn decode<T: Primitive>(input: &[u8]) -> Result<(Elements<'_, T>, &[u8]), SequenceError> {
@@ -245,21 +437,24 @@ pub fn decode<T: Primitive>(input: &[u8]) -> Result<(Elements<'_, T>, &[u8]), Se
     Ok((Elements { wires: elements.iter() }, after))
 }
 
+// laws: unverified -- delegates to decode and validate_bools over slices
 /// Decodes a sequence of booleans, each a byte of 0 or 1, from the front of `input`.
-pub fn decode_bools(input: &[u8]) -> Result<(Elements<'_, u8>, &[u8]), ElementsError> {
-    let (elements, rest) = decode::<u8>(input).map_err(ElementsError::MalformedSequence)?;
-    let _ = validate_bools(elements.wires().as_flattened())?;
-    Ok((elements, rest))
+pub fn decode_bools(input: &[u8]) -> Result<(BoolElements<'_>, &[u8]), ElementsError> {
+    let (elements, rest) = decode::<u8>(input)?;
+    let validated = validate_bools(elements.wires().as_flattened())?;
+    Ok((BoolElements { bytes: validated.iter() }, rest))
 }
 
+// laws: unverified -- delegates to decode and validate_chars over slices
 /// Decodes a sequence of Unicode scalar values, each a little-endian `u32`, from the front of
 /// `input`.
-pub fn decode_chars(input: &[u8]) -> Result<(Elements<'_, u32>, &[u8]), ElementsError> {
-    let (elements, rest) = decode::<u32>(input).map_err(ElementsError::MalformedSequence)?;
+pub fn decode_chars(input: &[u8]) -> Result<(CharElements<'_>, &[u8]), ElementsError> {
+    let (elements, rest) = decode::<u32>(input)?;
     let _ = validate_chars(elements.clone())?;
-    Ok((elements, rest))
+    Ok((CharElements { wires: elements.wires().iter() }, rest))
 }
 
+// laws: unverified -- splits byte sequence via decode_length and split_at_checked
 /// Decodes a byte sequence from the front of `input`, and returns its bytes with the rest.
 pub fn decode_bytes(input: &[u8]) -> Result<(&[u8], &[u8]), SequenceError> {
     let (length, rest) = decode_length(input).map_err(SequenceError::MalformedLength)?;
@@ -269,6 +464,7 @@ pub fn decode_bytes(input: &[u8]) -> Result<(&[u8], &[u8]), SequenceError> {
     Ok(split)
 }
 
+// laws: unverified -- delegates to decode_bytes and core::str::from_utf8
 /// Decodes a UTF-8 string from the front of `input`, and returns it with the rest.
 pub fn decode_str(input: &[u8]) -> Result<(&str, &[u8]), StrError> {
     let (bytes, rest) = decode_bytes(input).map_err(StrError::MalformedSequence)?;
@@ -375,7 +571,7 @@ mod tests {
         let Ok((bools, after)) = decode_bools(&[0x08, 1, 0, 9]) else {
             panic!("two booleans decode")
         };
-        assert!(bools.eq([1, 0]));
+        assert!(bools.eq([true, false]));
         assert_eq!(after, &[9]);
         let surrogate = [0x04, 0x00, 0xD8, 0x00, 0x00];
         assert_eq!(
@@ -390,7 +586,7 @@ mod tests {
         let Ok((chars, _)) = decode_chars(&[0x04, 0xFF, 0xFF, 0x10, 0x00]) else {
             panic!("U+10FFFF decodes")
         };
-        assert!(chars.eq([0x10_FFFF]));
+        assert!(chars.eq(['\u{10FFFF}']));
     }
 
     #[test]

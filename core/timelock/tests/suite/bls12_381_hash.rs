@@ -2,10 +2,10 @@
 //! `bls12_381_hash_to_g1` and `bls12_381_hash_to_g1_intermediate` tables of `vectors::foreign`,
 //! step by step for the rows of the RFC and of the drand quicknet tag.
 
-use timelock::bls12_381::field::{self, Fp};
-use timelock::bls12_381::group::g1;
-use timelock::bls12_381::hash_to_g1;
-use timelock::bls12_381::jacobian::{Arithmetic as _, PublicField as _};
+use bittensor_timelock::bls12_381::field::{self, Fp};
+use bittensor_timelock::bls12_381::group::g1;
+use bittensor_timelock::bls12_381::hash_to_g1;
+use bittensor_timelock::bls12_381::jacobian::{Arithmetic as _, PublicField as _};
 use vectors::foreign;
 use vectors::table::{Row, Table};
 

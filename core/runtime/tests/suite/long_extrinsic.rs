@@ -1,7 +1,7 @@
 //! Bare extrinsics whose SCALE body length passes `u32::MAX`, on a target that can hold one.
 
-use runtime::extrinsic::cursor::{Decoder, ExtrinsicCursor, PartKind};
-use scale::compact;
+use bittensor_runtime::cursor::{Decoder, ExtrinsicCursor, PartKind};
+use bittensor_scale::compact;
 
 use crate::fixture;
 

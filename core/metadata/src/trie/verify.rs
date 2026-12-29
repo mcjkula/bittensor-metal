@@ -16,10 +16,12 @@ struct BorrowedLookup<'nodes, 'bytes, L: ?Sized> {
 }
 
 impl<'bytes, L: Lookup<'bytes> + ?Sized> Lookup<'bytes> for BorrowedLookup<'_, 'bytes, L> {
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     fn lookup(&self, expected: &[u8; node::HASH_BYTES]) -> Result<&'bytes [u8], TrieError> {
         self.nodes.lookup(expected)
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     fn lookup_from(
         &self,
         expected: &[u8; node::HASH_BYTES],
@@ -45,6 +47,7 @@ enum Descent<'bytes> {
     },
 }
 
+// laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
 /// Reads the value of `key` from a storage proof against `state_root`: `Some` with the value the
 /// proof holds, `None` when the proof shows the key absent. The value borrows the proof nodes.
 pub fn proof_nodes<'bytes, L: Lookup<'bytes> + ?Sized>(

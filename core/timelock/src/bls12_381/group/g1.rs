@@ -1,6 +1,6 @@
 //! The group G1 of points over Fp of y^2 = x^3 + 4.
 
-use timing::Choice;
+use bittensor_timing::Choice;
 
 use crate::bls12_381::field::{self, Fp};
 use crate::bls12_381::group::{self, DecodeError};
@@ -36,15 +36,18 @@ impl SubgroupPoint {
     }
 
     /// The point.
+    #[must_use]
     pub const fn point(&self) -> &Point {
         &self.point
     }
 }
 
+// laws: unverified -- uses bittensor_timing selection and BLS12-381 curve arithmetic
 /// Returns whether a point of the curve lies in the prime-order subgroup, by the test of Scott:
 /// -x^2 P equals the endomorphism (beta x, y) of P.
 // reason: keeps 2 projective subgroup-check temporaries out of decode_compressed's frame.
 #[inline(never)]
+#[must_use]
 pub fn is_in_subgroup(point: &Point) -> bool {
     if point.infinity {
         return true;
@@ -58,6 +61,7 @@ pub fn is_in_subgroup(point: &Point) -> bool {
     minus_x_squared.eql_affine(&endomorphism)
 }
 
+// laws: unverified -- decodes compressed G1 bytes via slice conversion and curve arithmetic
 /// Decodes a compressed point of 48 bytes and checks that it lies in the subgroup.
 // reason: kept out of line so quicknet::verify does not inline G1 decompression and subgroup
 // checking into its verification stack frame (-1.6 KB M33 stack).

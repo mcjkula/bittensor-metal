@@ -1,6 +1,6 @@
 //! The SCALE length prefix that Substrate hashes in front of a sequence.
 
-use scale::compact;
+use bittensor_scale::compact;
 
 use crate::hash::blake2b::Blake2b;
 

@@ -4,6 +4,9 @@
 //! for values up to `0x3FFF`, four for values up to `0x3FFF_FFFF`, and otherwise a length byte
 //! followed by the value's significant bytes, least significant first.
 
+use core::error::Error;
+use core::fmt;
+
 use crate::cast;
 use crate::output::EncodeError;
 
@@ -68,6 +71,20 @@ pub enum CompactError {
     ValueTooLarge,
 }
 
+impl fmt::Display for CompactError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::Malformed => "SCALE compact integer length exceeds sixteen bytes",
+            Self::NonMinimal => "SCALE compact integer is not minimally encoded",
+            Self::UnexpectedEnd => "input ended before the SCALE compact integer completed",
+            Self::ValueTooLarge => "SCALE compact integer exceeds the target integer range",
+        })
+    }
+}
+
+impl Error for CompactError {}
+
 /// Number of bytes in the encoding of `value`.
 #[must_use]
 pub const fn byte_len(value: u128) -> usize {
@@ -92,6 +109,7 @@ const fn significant_bytes(value: u128) -> u32 {
     value.bit_width().div_ceil(u8::BITS)
 }
 
+// laws: unverified -- splits mutable output slice via slice chunk helpers
 /// Encodes `value` at the front of `output`, and returns the number of bytes written.
 pub fn encode_into(value: u128, output: &mut [u8]) -> Result<usize, EncodeError> {
     if value <= MAX_SINGLE_BYTE_VALUE {
@@ -145,6 +163,7 @@ fn encode_big_integer_into(value: u128, output: &mut [u8]) -> Result<usize, Enco
     Ok(written)
 }
 
+// laws: unverified -- generic target integer parameter and slice splitting
 /// Decodes a canonical compact integer from the front of `input`, and returns it with the rest.
 pub fn decode<T: TryFrom<u64> + TryFrom<u128>>(input: &[u8]) -> Result<(T, &[u8]), CompactError> {
     let Some((&first, after)) = input.split_first() else {

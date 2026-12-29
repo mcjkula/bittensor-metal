@@ -227,6 +227,7 @@ impl<F: Coordinate> ScalarScratch<F> {
 }
 
 impl<F: Coordinate> Zeroize for ScalarScratch<F> {
+    // laws: unverified -- wipes generic scalar scratch state through foreign zeroize crate
     fn zeroize(&mut self) {
         for entry in &mut self.table {
             entry.x.zeroize();
@@ -282,7 +283,7 @@ fn div_2by1_curve_parameter(high: u64, low: u64) -> (u64, u64) {
 
     for _ in 0_u32..2_u32 {
         let (reduced, borrow) = remainder.overflowing_sub(divisor);
-        let take = timing::opaque_u64(u64::from(!borrow));
+        let take = bittensor_timing::opaque_u64(u64::from(!borrow));
         // reason: two's-complement negation produces all-ones when take == 1 and zero when 0.
         let half_mask = u128::from(0_u64.wrapping_sub(take));
         let mask = half_mask | (half_mask << u64::BITS);
@@ -318,7 +319,7 @@ pub(crate) fn decompose<F: Coordinate>(
     let (words, _) = scalar.as_chunks::<{ size_of::<u64>() }>();
     // reason: both hold four words.
     for (limb, word) in quotient.iter_mut().zip(words) {
-        *limb = timing::opaque_u64(u64::from_le_bytes(*word));
+        *limb = bittensor_timing::opaque_u64(u64::from_le_bytes(*word));
     }
     let [low_digits @ .., top_digit] = digits;
     let mut limbs_left = quotient.len();
@@ -342,7 +343,7 @@ pub(crate) fn decompose<F: Coordinate>(
 pub(crate) fn endomorphism_digit(digits: &[u64; jacobian::BASIS_LEN], bit: u32) -> u64 {
     let mut output: u64 = 0;
     for digit in digits.iter().rev() {
-        output = (output << 1_u32) | (timing::opaque_u64(*digit).wrapping_shr(bit) & 1);
+        output = (output << 1_u32) | (bittensor_timing::opaque_u64(*digit).wrapping_shr(bit) & 1);
     }
     output
 }
@@ -355,7 +356,7 @@ pub(crate) fn comb_digit(scalar: &[u8; field::FR_BYTES], bit: u32) -> u64 {
     let (words, _) = scalar.as_chunks::<{ size_of::<u64>() }>();
     let mut output: u64 = 0;
     for word in words.iter().rev() {
-        let column = timing::opaque_u64(u64::from_le_bytes(*word));
+        let column = bittensor_timing::opaque_u64(u64::from_le_bytes(*word));
         output = (output << 1_u32) | (column.wrapping_shr(bit) & 1);
     }
     output
@@ -365,7 +366,7 @@ pub(crate) fn comb_digit(scalar: &[u8; field::FR_BYTES], bit: u32) -> u64 {
 // reason: acts as a barrier so the comparison is compiled for an unknown operand.
 #[inline(never)]
 pub(crate) fn equal_small(value: u64, expected: u64) -> u64 {
-    let diff = timing::opaque_u64(value) ^ expected;
+    let diff = bittensor_timing::opaque_u64(value) ^ expected;
     // reason: bit 63 of `x | -x` is 1 iff `x != 0`, without a branch.
     ((diff | diff.wrapping_neg()) >> 63_u32) ^ 1
 }
@@ -374,7 +375,7 @@ pub(crate) fn equal_small(value: u64, expected: u64) -> u64 {
 // reason: acts as a barrier so the comparison is compiled for an unknown operand.
 #[inline(never)]
 pub(crate) fn nonzero_small(value: u64) -> u64 {
-    let observed = timing::opaque_u64(value);
+    let observed = bittensor_timing::opaque_u64(value);
     // reason: bit 63 of `x | -x` is 1 iff `x != 0`, without a branch.
     (observed | observed.wrapping_neg()) >> 63_u32
 }

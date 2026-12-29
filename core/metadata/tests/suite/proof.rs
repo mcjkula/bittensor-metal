@@ -1,19 +1,19 @@
 //! RFC-0078 proofs generated and verified against pinned and foreign producer vectors.
 
-use crypto::hash::{self, sha2};
-use metadata::decode::census;
-use metadata::decode::extrinsic::ExtensionOrder;
-use metadata::decode::open::Metadata;
-use metadata::proof::generate::{Generator, TransactionParts};
-use metadata::proof::transaction::Transaction;
-use metadata::proof::value::{self, ProofValueCursor};
-use metadata::proof::verify::{self, VerifiedView};
-use metadata::proof::wire::{self, DigestFields};
-use metadata::proof::{GenerateError, ProofError, merkle};
-use metadata::registry::reference::TypeRef;
-use metadata::registry::{TypeDef, TypeId};
-use metadata::value::walk;
-use scale::compact;
+use bittensor_crypto::hash::{self, sha2};
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::extrinsic::ExtensionOrder;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::proof::generate::{Generator, TransactionParts};
+use bittensor_metadata::proof::transaction::Transaction;
+use bittensor_metadata::proof::value::{self, ProofValueCursor};
+use bittensor_metadata::proof::verify::{self, VerifiedView};
+use bittensor_metadata::proof::wire::{self, DigestFields};
+use bittensor_metadata::proof::{GenerateError, ProofError, merkle};
+use bittensor_metadata::registry::reference::TypeRef;
+use bittensor_metadata::registry::{TypeDef, TypeId};
+use bittensor_metadata::value::walk;
+use bittensor_scale::compact;
 use vectors::table::{Cell, Row};
 use vectors::{metadata_proof, polkadot};
 

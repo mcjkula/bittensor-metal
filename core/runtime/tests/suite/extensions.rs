@@ -1,12 +1,12 @@
 //! Transaction extensions are encoded by metadata identifier, with the order and the values the
 //! metadata names, and signing encodings demand the byte arrays the metadata authenticates.
 
-use metadata::decode::open::Metadata;
-use metadata::value::WalkError;
-use runtime::extrinsic::extensions::{
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::value::WalkError;
+use bittensor_runtime::extensions::{
     self, EncodeError, Encoded, IdentifiedExtension, IdentifiedExtensions,
 };
-use runtime::extrinsic::message::{self, Payload, PayloadError, SignedExtensionsError};
+use bittensor_runtime::message::{self, Payload, PayloadError, SignedExtensionsError};
 
 use crate::fixture;
 

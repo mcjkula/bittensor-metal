@@ -1,7 +1,7 @@
 //! GHASH of NIST SP 800-38D, by carry-less multiplication built from integer multiplications
 //! whose carries fall into holes of the operands.
 
-use crypto::wipe::SecretBytes;
+use bittensor_crypto::wipe::SecretBytes;
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::aes_gcm::aes;
@@ -112,6 +112,7 @@ impl Multiplier for WideKey {
         mid_spread: [0; SPREAD_LANES],
     };
 
+    // laws: unverified -- maps fixed arrays through core::array::map raw pointers
     fn from_hash_key(hash_key: u128) -> Self {
         let low = cast::truncate_u128_to_u64(hash_key);
         let high = high_half(hash_key);
@@ -126,6 +127,7 @@ impl Multiplier for WideKey {
         }
     }
 
+    // laws: unverified -- maps fixed arrays through core::array::map raw pointers
     fn multiply(&self, left: u128) -> Product {
         let left_low = cast::truncate_u128_to_u64(left);
         let left_high = high_half(left);
@@ -138,6 +140,7 @@ impl Multiplier for WideKey {
 }
 
 impl Zeroize for WideKey {
+    // laws: unverified -- wipes precomputed GHASH key words via foreign zeroize crate
     fn zeroize(&mut self) {
         self.low.zeroize();
         self.high.zeroize();
@@ -155,6 +158,7 @@ impl Multiplier for NarrowKey {
         mid: [[0; SPREAD_LANES]; KARATSUBA_PARTS],
     };
 
+    // laws: unverified -- maps fixed arrays through core::array::map raw pointers
     fn from_hash_key(hash_key: u128) -> Self {
         let low = cast::truncate_u128_to_u64(hash_key);
         let high = high_half(hash_key);
@@ -162,6 +166,7 @@ impl Multiplier for NarrowKey {
         Self { low: spread_64_as_32(low), high: spread_64_as_32(high), mid: spread_64_as_32(mid) }
     }
 
+    // laws: unverified -- maps fixed arrays through core::array::map raw pointers
     fn multiply(&self, left: u128) -> Product {
         let left_low = cast::truncate_u128_to_u64(left);
         let left_high = high_half(left);
@@ -173,6 +178,7 @@ impl Multiplier for NarrowKey {
 }
 
 impl Zeroize for NarrowKey {
+    // laws: unverified -- wipes precomputed GHASH key words via foreign zeroize crate
     fn zeroize(&mut self) {
         self.low.zeroize();
         self.high.zeroize();
@@ -188,10 +194,12 @@ struct PrecomputedKey(WideKey);
 impl Multiplier for PrecomputedKey {
     const EMPTY: Self = Self(WideKey::EMPTY);
 
+    // laws: unverified -- delegates GHASH key expansion using core::array::map raw pointers
     fn from_hash_key(hash_key: u128) -> Self {
         Self(WideKey::from_hash_key(hash_key))
     }
 
+    // laws: unverified -- delegates GHASH carry-less multiply using core::array::map raw pointers
     fn multiply(&self, left: u128) -> Product {
         self.0.multiply(left)
     }
@@ -205,16 +213,19 @@ struct PrecomputedKey(NarrowKey);
 impl Multiplier for PrecomputedKey {
     const EMPTY: Self = Self(NarrowKey::EMPTY);
 
+    // laws: unverified -- delegates GHASH key expansion using core::array::map raw pointers
     fn from_hash_key(hash_key: u128) -> Self {
         Self(NarrowKey::from_hash_key(hash_key))
     }
 
+    // laws: unverified -- delegates GHASH carry-less multiply using core::array::map raw pointers
     fn multiply(&self, left: u128) -> Product {
         self.0.multiply(left)
     }
 }
 
 impl Zeroize for PrecomputedKey {
+    // laws: unverified -- wipes precomputed GHASH key words via foreign zeroize crate
     fn zeroize(&mut self) {
         self.0.zeroize();
     }
@@ -302,6 +313,7 @@ impl Ghash {
 }
 
 impl Zeroize for Ghash {
+    // laws: unverified -- wipes GHASH key and accumulator via foreign zeroize crate
     fn zeroize(&mut self) {
         self.key.zeroize();
         self.accumulator.zeroize();
@@ -310,8 +322,8 @@ impl Zeroize for Ghash {
 
 /// `value` after the barrier of `timing`, one half at a time.
 fn opaque_u128(value: u128) -> u128 {
-    let low = timing::opaque_u64(cast::truncate_u128_to_u64(value));
-    let high = timing::opaque_u64(high_half(value));
+    let low = bittensor_timing::opaque_u64(cast::truncate_u128_to_u64(value));
+    let high = bittensor_timing::opaque_u64(high_half(value));
     (u128::from(high) << HALF_BITS) | u128::from(low)
 }
 

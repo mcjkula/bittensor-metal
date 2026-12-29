@@ -9,7 +9,10 @@
 //! is the little-endian `u64` of a decimal text, else the SCALE encoding of the text when it fits
 //! 32 bytes, else the BLAKE2b-256 of that encoding.
 
-use timing::DataIndependentTiming;
+use core::error::Error;
+use core::fmt;
+
+use bittensor_timing::DataIndependentTiming;
 use zeroize::Zeroizing;
 
 use crate::bip39::{self, MnemonicError};
@@ -56,7 +59,7 @@ const HEX_TEN: u8 = 10;
 /// All-ones validity mask returned when every decoded hex digit is valid.
 const HEX_VALID_MASK: u8 = 0xFF;
 
-/// Words of stack below [`derive_seed_path_into`]'s frame that [`timing::wipe_stack`] clears
+/// Words of stack below [`derive_seed_path_into`]'s frame that [`bittensor_timing::wipe_stack`] clears
 /// after the derivation: on the Cortex-M33 the seed words the calls leave lie within the first 20
 /// bytes.
 ///
@@ -65,7 +68,7 @@ const HEX_VALID_MASK: u8 = 0xFF;
 const SEED_PATH_STACK_WORDS: usize = 40;
 
 /// A junction of a derivation path: its chain code, and whether it is hard.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Junction {
     /// A hard junction, `//text`.
     Hard([u8; CHAIN_CODE_BYTES]),
@@ -80,6 +83,17 @@ pub enum JunctionError {
     TooLong,
 }
 
+impl fmt::Display for JunctionError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::TooLong => f.write_str("derivation junction text exceeds u32::MAX bytes"),
+        }
+    }
+}
+
+impl Error for JunctionError {}
+
 /// Reasons a path derives no keypair.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PathError {
@@ -90,6 +104,21 @@ pub enum PathError {
     /// A soft junction gives a child whose public key is the identity.
     UnexpectedIdentity,
 }
+
+impl fmt::Display for PathError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::MalformedJunction => {
+                "derivation path is missing a leading slash or has an empty junction"
+            }
+            Self::TooLong => "derivation junction text exceeds u32::MAX bytes",
+            Self::UnexpectedIdentity => "soft derivation produced the identity public key",
+        })
+    }
+}
+
+impl Error for PathError {}
 
 /// Reasons a junction of a path does not parse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,6 +140,21 @@ pub enum HardPathError {
     UnexpectedSoftJunction,
 }
 
+impl fmt::Display for HardPathError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::MalformedJunction => {
+                "derivation path is missing a leading slash or has an empty junction"
+            }
+            Self::TooLong => "derivation junction text exceeds u32::MAX bytes",
+            Self::UnexpectedSoftJunction => "Ed25519 derivation path contains a soft junction",
+        })
+    }
+}
+
+impl Error for HardPathError {}
+
 /// Reasons a secret URI derives no ed25519 seed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SeedUriError {
@@ -118,6 +162,38 @@ pub enum SeedUriError {
     InvalidPath(HardPathError),
     /// The URI gives no root secret.
     InvalidRoot(UriError),
+}
+
+impl From<HardPathError> for SeedUriError {
+    fn from(source: HardPathError) -> Self {
+        Self::InvalidPath(source)
+    }
+}
+
+impl From<UriError> for SeedUriError {
+    fn from(source: UriError) -> Self {
+        Self::InvalidRoot(source)
+    }
+}
+
+impl fmt::Display for SeedUriError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidPath(_) => "secret URI hard derivation path is invalid",
+            Self::InvalidRoot(_) => "secret URI root secret is invalid",
+        })
+    }
+}
+
+impl Error for SeedUriError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidPath(source) => Some(source),
+            Self::InvalidRoot(source) => Some(source),
+        }
+    }
 }
 
 /// Reasons a secret URI derives no keypair.
@@ -135,6 +211,42 @@ pub enum UriError {
     MissingPhrase,
 }
 
+impl From<MnemonicError> for UriError {
+    fn from(source: MnemonicError) -> Self {
+        Self::InvalidMnemonic(source)
+    }
+}
+
+impl From<PathError> for UriError {
+    fn from(source: PathError) -> Self {
+        Self::InvalidPath(source)
+    }
+}
+
+impl fmt::Display for UriError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidHex => "secret URI hex seed contains a non-hex byte",
+            Self::InvalidMnemonic(_) => "secret URI mnemonic phrase is invalid",
+            Self::InvalidPassword => "secret URI password contains a newline",
+            Self::InvalidPath(_) => "secret URI derivation path is invalid",
+            Self::MissingPhrase => "secret URI is empty",
+        })
+    }
+}
+
+impl Error for UriError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidMnemonic(source) => Some(source),
+            Self::InvalidPath(source) => Some(source),
+            Self::InvalidHex | Self::InvalidPassword | Self::MissingPhrase => None,
+        }
+    }
+}
+
 /// The junctions of a path, parsed one by one as they are taken; the first failure ends them.
 #[derive(Debug, Clone)]
 struct Junctions<S> {
@@ -147,6 +259,7 @@ struct Junctions<S> {
 impl<'path, S: Iterator<Item = &'path [u8]>> Iterator for Junctions<S> {
     type Item = Result<Junction, ParseError>;
 
+    // laws: unverified -- generic callback or type parameter outside SMT subset
     fn next(&mut self) -> Option<Self::Item> {
         let segments = self.segments.as_mut()?;
         let junction = if self.rooted {
@@ -187,6 +300,7 @@ fn junction_of<'path, S: Iterator<Item = &'path [u8]>>(
     }
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Returns the chain code of the junction text `text`.
 pub fn junction_chain_code(text: &[u8]) -> Result<[u8; CHAIN_CODE_BYTES], JunctionError> {
     let mut chain_code = [0_u8; CHAIN_CODE_BYTES];
@@ -194,6 +308,7 @@ pub fn junction_chain_code(text: &[u8]) -> Result<[u8; CHAIN_CODE_BYTES], Juncti
     Ok(chain_code)
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Writes to `chain_code` the chain code of the junction text `text`, as
 /// [`junction_chain_code`]. Nothing is written on failure.
 pub fn junction_chain_code_into(
@@ -240,6 +355,7 @@ const fn low_byte(value: usize) -> u8 {
     low
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Writes the root mini-secret of `uri` to `mini_secret` and returns the path behind its phrase.
 /// A failure that reaches the phrase leaves `mini_secret` zero; an earlier one leaves it as it was.
 pub fn root<'uri>(
@@ -273,6 +389,7 @@ pub fn root<'uri>(
     decoded.map(|()| path)
 }
 
+// laws: unverified -- wipes secret state through foreign zeroize crate
 /// Derives into `keypair` the keypair of the secret URI `uri`. Nothing is written on failure.
 pub fn keypair_from_uri(uri: &[u8], keypair: &mut Keypair) -> Result<(), UriError> {
     let mut parent = Keypair::ZERO;
@@ -296,6 +413,7 @@ fn derive_from_root(
     derive_path(parent, path, keypair).map_err(UriError::InvalidPath)
 }
 
+// laws: unverified -- wipes secret state through foreign zeroize crate
 /// Derives into `child` the junctions of `path` from `parent`, left to right; each failure is
 /// reported when its junction is reached, and nothing is written on failure.
 pub fn derive_path(parent: &Keypair, path: &[u8], child: &mut Keypair) -> Result<(), PathError> {
@@ -334,6 +452,7 @@ fn derive_junctions(parent: &Keypair, path: &[u8], current: &mut Keypair) -> Res
     Ok(())
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Derives into `seed` the ed25519 seed of the secret URI `uri`: the root mini-secret taken as
 /// the seed, then the hard junctions of its path. Nothing is written on failure.
 pub fn seed_from_uri(uri: &[u8], seed: &mut Seed) -> Result<(), SeedUriError> {
@@ -348,6 +467,7 @@ fn seed_from_root(uri: &[u8], parent: &mut Seed, seed: &mut Seed) -> Result<(), 
     derive_seed_path(parent, path, seed).map_err(SeedUriError::InvalidPath)
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Derives into `child` the hard junctions of `path` from the ed25519 seed `parent`, left to
 /// right; each failure is reported when its junction is reached, and nothing is written on
 /// failure.
@@ -355,6 +475,7 @@ pub fn derive_seed_path(parent: &Seed, path: &[u8], child: &mut Seed) -> Result<
     derive_seed_path_into(parent.expose_secret(), path, child.expose_secret_mut())
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Derives into the seed bytes `child` the hard junctions of `path` from the seed bytes
 /// `parent`, as [`derive_seed_path`]. Nothing is written on failure.
 ///
@@ -377,7 +498,7 @@ pub fn derive_seed_path_into(
     // The register saves of the junction parser and of the seed wipes leave words of the
     // running seed in the dead frames of the calls, on a refused junction as on success: the
     // parent is copied before the first junction is read.
-    timing::wipe_stack::<SEED_PATH_STACK_WORDS>();
+    bittensor_timing::wipe_stack::<SEED_PATH_STACK_WORDS>();
     derived
 }
 
@@ -457,7 +578,11 @@ fn decode_hex_seed(
         valid &= high_ok & low_ok;
         *slot = (high_nibble << NIBBLE_BITS) | low_nibble;
     }
-    if timing::opaque(valid) == HEX_VALID_MASK { Ok(()) } else { Err(UriError::InvalidHex) }
+    if bittensor_timing::opaque(valid) == HEX_VALID_MASK {
+        Ok(())
+    } else {
+        Err(UriError::InvalidHex)
+    }
 }
 
 /// Returns `0xFF` when `diff < bound` and `0x00` otherwise, without branching.

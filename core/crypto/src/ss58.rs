@@ -5,6 +5,9 @@
 //! are rejected in both directions, and a two-byte prefix encoding of a value below 64 is not
 //! canonical.
 
+use core::error::Error;
+use core::fmt;
+
 use crate::cast;
 use crate::hash::blake2b;
 
@@ -159,6 +162,20 @@ pub enum EncodeError {
     },
 }
 
+impl fmt::Display for EncodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::InvalidPrefix => f.write_str("SS58 network prefix is reserved or exceeds 16383"),
+            Self::OutputTooSmall { required } => {
+                write!(f, "SS58 output buffer needs {required} bytes")
+            }
+        }
+    }
+}
+
+impl Error for EncodeError {}
+
 /// Reasons an address decodes to no account identifier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DecodeError {
@@ -169,8 +186,20 @@ pub enum DecodeError {
     InvalidPrefix,
 }
 
+impl fmt::Display for DecodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidAddress => "SS58 address encoding or checksum is invalid",
+            Self::InvalidPrefix => "SS58 network prefix is reserved or malformed",
+        })
+    }
+}
+
+impl Error for DecodeError {}
+
 /// The account identifier and the network prefix of an address.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Decoded {
     /// The account identifier.
     pub account_id: [u8; ACCOUNT_ID_BYTES],
@@ -178,6 +207,7 @@ pub struct Decoded {
     pub prefix: u16,
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Writes the address of `account_id` under `prefix` to the start of `address`, and returns its
 /// length.
 pub fn encode(
@@ -203,8 +233,9 @@ pub fn encode(
 
 /// Decodes `address` to its account identifier and network prefix.
 // reason: with the JSON-RPC request and btauth/1 encoders as further callers, keeping this out
-// of line pushed `bittensor_metal_crypto_ss58_decode` to 936 bytes of stack on Cortex-M33;
+// of line pushed `bt_crypto_ss58_decode` to 936 bytes of stack on Cortex-M33;
 // inlined, it peaks at 880.
+// laws: unverified -- iterates or splits byte slices via core::slice
 #[inline]
 pub fn decode(address: &[u8]) -> Result<Decoded, DecodeError> {
     let mut buffer = [0_u8; MAX_PREIMAGE_BYTES];

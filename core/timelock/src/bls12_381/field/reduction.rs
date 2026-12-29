@@ -4,7 +4,7 @@
 
 use core::fmt;
 
-use zeroize::Zeroize;
+use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use crate::bls12_381::field::montgomery::{self, Modulus};
 use crate::wipe;
@@ -16,6 +16,7 @@ pub const MAX_WIDE_BYTES: usize = 64;
 const WIDE_LIMBS: usize = MAX_WIDE_BYTES / size_of::<u64>();
 
 /// The scratch of a reduction into a field of `N` limbs.
+#[clippy::has_significant_drop]
 pub struct ReductionScratch<const N: usize> {
     /// The integer, little-endian.
     wide: [u64; WIDE_LIMBS],
@@ -55,6 +56,7 @@ impl SecretWords {
 }
 
 impl Zeroize for SecretWords {
+    // laws: unverified -- wipes secret arithmetic words through foreign zeroize crate
     fn zeroize(&mut self) {
         self.carry1.zeroize();
         self.carry2.zeroize();
@@ -78,6 +80,7 @@ impl<const N: usize> ReductionScratch<N> {
 }
 
 impl<const N: usize> Zeroize for ReductionScratch<N> {
+    // laws: unverified -- wipes wide reduction scratch words through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::words(&mut self.wide);
         wipe::words(&mut self.low);
@@ -88,7 +91,17 @@ impl<const N: usize> Zeroize for ReductionScratch<N> {
     }
 }
 
+impl<const N: usize> Drop for ReductionScratch<N> {
+    // laws: unverified -- wipes wide reduction scratch words on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl<const N: usize> ZeroizeOnDrop for ReductionScratch<N> {}
+
 impl<const N: usize> fmt::Debug for ReductionScratch<N> {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("ReductionScratch(<redacted>)")
     }
@@ -187,7 +200,7 @@ fn load_words(bytes: &[u8], words: &mut [u64; WIDE_LIMBS]) {
 fn big_endian_word(bytes: &[u8]) -> u64 {
     let mut word: u64 = 0;
     for byte in bytes {
-        word = (word << u8::BITS) | u64::from(timing::opaque(*byte));
+        word = (word << u8::BITS) | u64::from(bittensor_timing::opaque(*byte));
     }
     word
 }
@@ -197,7 +210,7 @@ fn big_endian_word(bytes: &[u8]) -> u64 {
 // operand.
 #[inline(never)]
 fn copy_word(value: u64, output: &mut u64) {
-    *output = timing::opaque_u64(value);
+    *output = bittensor_timing::opaque_u64(value);
 }
 
 /// Subtracts the prime from `value` `reductions` times, each time only when `value` is at least
@@ -246,13 +259,13 @@ fn mul_row<const N: usize>(
     else {
         return;
     };
-    words.word = timing::opaque_u64(right_word);
+    words.word = bittensor_timing::opaque_u64(right_word);
     words.carry1 = 0;
     words.carry2 = 0;
     let SecretWords { carry1, carry2, factor, word, carry: _, borrow: _ } = words;
     let first_row = montgomery::multiply_accumulate(
-        timing::opaque_u64(*first_slot),
-        timing::opaque_u64(*first_left),
+        bittensor_timing::opaque_u64(*first_slot),
+        bittensor_timing::opaque_u64(*first_left),
         *word,
         carry1,
     );
@@ -263,8 +276,8 @@ fn mul_row<const N: usize>(
     // reason: all three tails hold `N - 1` limbs.
     for ((slot, left_word), modulus_word) in rest_slots.iter_mut().zip(rest_left).zip(rest_mod) {
         let row = montgomery::multiply_accumulate(
-            timing::opaque_u64(*slot),
-            timing::opaque_u64(*left_word),
+            bittensor_timing::opaque_u64(*slot),
+            bittensor_timing::opaque_u64(*left_word),
             *word,
             carry1,
         );
@@ -288,8 +301,8 @@ fn add_reduced<const N: usize>(
     words.carry = 0;
     // reason: the three arrays hold `N` limbs by their types.
     for ((slot, left_word), right_word) in output.iter_mut().zip(left).zip(right) {
-        let (sum, overflow) = timing::opaque_u64(*left_word)
-            .carrying_add(timing::opaque_u64(*right_word), words.carry != 0);
+        let (sum, overflow) = bittensor_timing::opaque_u64(*left_word)
+            .carrying_add(bittensor_timing::opaque_u64(*right_word), words.carry != 0);
         *slot = sum;
         words.carry = u64::from(overflow);
     }
@@ -319,19 +332,20 @@ fn conditional_subtract_in_place<const N: usize>(
     // reason: both arrays hold `N` limbs by their types.
     for (slot, modulus_word) in value.iter_mut().zip(modulus.limbs()) {
         let (difference, under) =
-            timing::opaque_u64(*slot).borrowing_sub(*modulus_word, words.borrow != 0);
+            bittensor_timing::opaque_u64(*slot).borrowing_sub(*modulus_word, words.borrow != 0);
         *slot = difference;
         words.borrow = u64::from(under);
     }
-    let addends = timing::select(
+    let addends = bittensor_timing::select(
         *modulus.limbs(),
         [0; N],
-        timing::Choice::from_low_bit(montgomery::low_byte(words.borrow)),
+        bittensor_timing::Choice::from_low_bit(montgomery::low_byte(words.borrow)),
     );
     words.carry = 0;
     // reason: both arrays hold `N` limbs by their types.
     for (slot, addend) in value.iter_mut().zip(&addends) {
-        let (sum, overflow) = timing::opaque_u64(*slot).carrying_add(*addend, words.carry != 0);
+        let (sum, overflow) =
+            bittensor_timing::opaque_u64(*slot).carrying_add(*addend, words.carry != 0);
         *slot = sum;
         words.carry = u64::from(overflow);
     }

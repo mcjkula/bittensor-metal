@@ -33,22 +33,27 @@ const GENERIC: u8 = 0;
 struct BorrowedOutput<'output, O: ?Sized>(&'output mut O);
 
 impl<O: Output + ?Sized> Output for BorrowedOutput<'_, O> {
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     fn capacity(&self) -> usize {
         self.0.capacity()
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     fn read_range(&self, start: usize, end: usize) -> Option<&[u8]> {
         self.0.read_range(start, end)
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     fn write_range(&mut self, start: usize, end: usize) -> Option<&mut [u8]> {
         self.0.write_range(start, end)
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     fn copy_at(&mut self, bytes: &[u8], offset: usize) -> Result<usize, EncodeError> {
         self.0.copy_at(bytes, offset)
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     fn move_down(
         &mut self,
         source: usize,
@@ -210,6 +215,7 @@ impl Progress {
         })
     }
 
+    // laws: unverified -- maps fixed-size array elements via core::array::try_map
     /// Returns the type of the next value, or `None` when every field is complete, without copying
     /// the progress.
     pub fn expected_type_in_place(
@@ -222,6 +228,7 @@ impl Progress {
             .expected_type()
     }
 
+    // laws: unverified -- maps fixed-size array elements via core::array::try_map
     /// Returns whether every field is complete, without copying the progress.
     pub fn done_in_place(&self, metadata: &MetadataView<'_, '_>) -> Result<bool, EncodeError> {
         let mut header = Header::EMPTY;
@@ -231,10 +238,12 @@ impl Progress {
     }
 
     /// Returns the index of the field the cursor is in, which names the field of a failure.
+    #[must_use]
     pub const fn error_field(&self) -> u32 {
         self.field_index
     }
 
+    // laws: unverified -- dispatches dynamically through Output trait object during encoding
     /// Completes the encoding in place without copying the progress and returns its length.
     pub fn finalize_in_place(
         &self,
@@ -244,6 +253,7 @@ impl Progress {
         self.finalize_into(metadata, output)
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Completes the encoding in place into an [`Output`] buffer and returns its length.
     pub fn finalize_into<O: Output + ?Sized>(
         &self,
@@ -277,6 +287,7 @@ impl Progress {
         })
     }
 
+    // laws: unverified -- indexes mutable slice subrange via core::slice::get_mut
     /// Resets this progress in place to encode one value of `type_id`, without constructing a full
     /// `Progress` on the stack.
     pub fn init_type_in_place(&mut self, type_id: TypeId) {
@@ -295,6 +306,7 @@ impl Progress {
         self.source_kind = 0;
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Initializes this progress in place to encode the call `call_name` of `pallet_name`.
     pub fn init_call_in_place(
         &mut self,
@@ -307,6 +319,7 @@ impl Progress {
         Ok(())
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Initializes this progress in place to encode a key of storage entry `entry_name` of
     /// `pallet_name`.
     pub fn init_storage_key_in_place(
@@ -320,6 +333,7 @@ impl Progress {
         Ok(())
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Initializes this progress in place to encode the parameters of runtime API method
     /// `method_name` of `api_name`.
     pub fn init_api_params_in_place(
@@ -333,6 +347,7 @@ impl Progress {
         Ok(())
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Initializes this progress in place to encode the parameters of view function
     /// `function_name` of `pallet_name`.
     pub fn init_view_function_params_in_place(
@@ -346,12 +361,14 @@ impl Progress {
         Ok(())
     }
 
+    // laws: unverified -- indexes mutable slice subrange via core::slice::get_mut
     /// Applies `prepared` to this progress in place without copying a full [`Progress`].
     pub fn apply_prepared(&mut self, prepared: &Prepared) {
         self.position.init_in_place(prepared.first);
         self.apply_packed(&prepared.packed);
     }
 
+    // laws: unverified -- maps fixed-size array elements via core::array::try_map
     /// Pushes a composite in place, writing to `output` (or measuring when `output` is empty).
     pub fn push_composite_in_place(
         &mut self,
@@ -361,6 +378,7 @@ impl Progress {
         self.push_value_in_place(metadata, &Shape::Composite, 0, output)
     }
 
+    // laws: unverified -- maps fixed-size array elements via core::array::try_map
     /// Pushes the variant `variant_index` of an enum in place.
     pub fn push_variant_in_place(
         &mut self,
@@ -371,6 +389,7 @@ impl Progress {
         self.push_value_in_place(metadata, &Shape::Variant(variant_index), 0, output)
     }
 
+    // laws: unverified -- maps fixed-size array elements via core::array::try_map
     /// Pushes a sequence of `length` elements in place.
     pub fn push_sequence_in_place(
         &mut self,
@@ -381,6 +400,7 @@ impl Progress {
         self.push_value_in_place(metadata, &Shape::Sequence, length, output)
     }
 
+    // laws: unverified -- maps fixed-size array elements via core::array::try_map
     /// Pushes an array in place.
     pub fn push_array_in_place(
         &mut self,
@@ -390,6 +410,7 @@ impl Progress {
         self.push_value_in_place(metadata, &Shape::Array, 0, output)
     }
 
+    // laws: unverified -- maps fixed-size array elements via core::array::try_map
     /// Pushes a tuple in place.
     pub fn push_tuple_in_place(
         &mut self,
@@ -399,6 +420,7 @@ impl Progress {
         self.push_value_in_place(metadata, &Shape::Tuple, 0, output)
     }
 
+    // laws: unverified -- maps fixed-size array elements via core::array::try_map
     /// Pushes a primitive in place.
     pub fn push_primitive_in_place(
         &mut self,
@@ -409,6 +431,7 @@ impl Progress {
         self.push_value_in_place(metadata, &Shape::Primitive(*value), 0, output)
     }
 
+    // laws: unverified -- maps fixed-size array elements via core::array::try_map
     /// Pushes a compact integer in place.
     pub fn push_compact_in_place(
         &mut self,
@@ -419,6 +442,7 @@ impl Progress {
         self.push_value_in_place(metadata, &Shape::Compact(*value), 0, output)
     }
 
+    // laws: unverified -- maps fixed-size array elements via core::array::try_map
     /// Pushes a bit sequence in place.
     pub fn push_bit_sequence_in_place(
         &mut self,
@@ -429,6 +453,7 @@ impl Progress {
         self.push_value_in_place(metadata, &Shape::BitSequence(*value), 0, output)
     }
 
+    // laws: unverified -- maps fixed-size array elements via core::array::try_map
     /// Pushes `encoded`, a complete value of the expected field type, in place after validating it.
     pub fn push_encoded_in_place(
         &mut self,
@@ -439,6 +464,7 @@ impl Progress {
         self.push_encoded_field_in_place(metadata, encoded, EncodedField::Value, output)
     }
 
+    // laws: unverified -- maps fixed-size array elements via core::array::try_map
     /// Pushes `encoded`, the bytes of the expected fixed-length `u8` array field, in place.
     pub fn push_bytes_in_place(
         &mut self,
@@ -449,6 +475,7 @@ impl Progress {
         self.push_encoded_field_in_place(metadata, encoded, EncodedField::ByteArray, output)
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Pushes a typed [`Input`] in place into an [`Output`] buffer.
     pub fn push_input_into<O: Output + ?Sized>(
         &mut self,
@@ -466,13 +493,12 @@ impl Progress {
             trust: Trust::Unverified,
         };
         let written = active.push_value(value, sequence_length, output)?;
-        if output.capacity() == 0 || output.capacity() >= written {
-            let packed = PackedHeader::pack(&header)?;
-            self.apply_packed(&packed);
-        }
+        let packed = PackedHeader::pack(&header)?;
+        self.apply_packed(&packed);
         Ok(written)
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Pushes `encoded`, a complete value of the expected field type, in place into an [`Output`]
     /// buffer after validating it.
     pub fn push_encoded_into<O: Output + ?Sized>(
@@ -484,6 +510,7 @@ impl Progress {
         self.push_encoded_field_into(metadata, encoded, EncodedField::Value, output)
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Pushes `encoded`, the bytes of the expected fixed-length `u8` array field, in place into an
     /// [`Output`] buffer.
     pub fn push_bytes_into<O: Output + ?Sized>(
@@ -497,7 +524,7 @@ impl Progress {
 
     /// Non-generic finalization over `&mut dyn Output`.
     // reason: keeps 32 bytes of `Header` and `ActiveRef::finalize` state off
-    // `bittensor_metal_metadata_value_encode`'s stack frame on Cortex-M33.
+    // `bt_metadata_value_encode`'s stack frame on Cortex-M33.
     #[inline(never)]
     fn finalize_dyn(
         &self,
@@ -549,10 +576,8 @@ impl Progress {
             trust: Trust::Unverified,
         };
         let written = active.push_encoded_value(encoded, field, output)?;
-        if output.capacity() == 0 || output.capacity() >= written {
-            let packed = PackedHeader::pack(&header)?;
-            self.apply_packed(&packed);
-        }
+        let packed = PackedHeader::pack(&header)?;
+        self.apply_packed(&packed);
         Ok(written)
     }
 
@@ -621,6 +646,7 @@ pub struct Prepared {
 }
 
 impl Prepared {
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Prepares the header to encode the call `call_name` of `pallet_name`.
     pub fn call(
         metadata: &MetadataView<'_, '_>,
@@ -631,6 +657,7 @@ impl Prepared {
         Self::pack_fields(metadata, &fields)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Prepares the header to encode a key of storage entry `entry_name` of `pallet_name`.
     pub fn storage_key(
         metadata: &MetadataView<'_, '_>,
@@ -641,6 +668,7 @@ impl Prepared {
         Self::pack_fields(metadata, &fields)
     }
 
+    // laws: unverified -- indexes slice tail via core::slice::get
     /// Prepares the header to encode the parameters of runtime API method `method_name` of
     /// `api_name`.
     pub fn api_params(
@@ -652,6 +680,7 @@ impl Prepared {
         Self::pack_fields(metadata, &fields)
     }
 
+    // laws: unverified -- indexes slice subrange via core::slice::get
     /// Prepares the header to encode the parameters of view function `function_name` of
     /// `pallet_name`.
     pub fn view_function_params(

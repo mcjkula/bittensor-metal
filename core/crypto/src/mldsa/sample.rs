@@ -124,6 +124,7 @@ impl SecretLanes {
 }
 
 impl Zeroize for SecretLanes {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::u64s(&mut self.lanes);
     }
@@ -151,10 +152,12 @@ impl PublicShake128 {
 }
 
 impl BlockSource for PublicShake128 {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn advance(&mut self) {
         keccak::permute_public(&mut self.lanes);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn block(&self) -> &[u64] {
         &self.lanes[..SHAKE128_RATE_LANES]
     }
@@ -176,10 +179,12 @@ impl PublicShake256 {
 }
 
 impl BlockSource for PublicShake256 {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn advance(&mut self) {
         keccak::permute_public(&mut self.lanes);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn block(&self) -> &[u64] {
         &self.lanes[..SHAKE256_RATE_LANES]
     }
@@ -201,10 +206,12 @@ impl SecretShake256 {
 }
 
 impl BlockSource for SecretShake256 {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn advance(&mut self) {
         keccak::permute_secret(&mut self.state.lanes);
     }
 
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn block(&self) -> &[u64] {
         &self.state.lanes[..SHAKE256_RATE_LANES]
     }

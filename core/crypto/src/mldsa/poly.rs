@@ -149,6 +149,7 @@ impl Poly {
 }
 
 impl Zeroize for Poly {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::i32s(&mut self.coefficients);
     }

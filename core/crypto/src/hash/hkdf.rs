@@ -1,9 +1,10 @@
 //! HKDF of RFC 5869 over HMAC-SHA-256 and HMAC-SHA-512.
 
+use core::error::Error;
 use core::{fmt, mem};
 
-use timing::DataIndependentTiming;
-use zeroize::{Zeroize, Zeroizing};
+use bittensor_timing::DataIndependentTiming;
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::hash::hmac::{BlockHash, Hmac};
 use crate::hash::sha2::{self, Sha256, Sha512};
@@ -33,6 +34,17 @@ pub enum HkdfError {
     OutputTooLong,
 }
 
+impl fmt::Display for HkdfError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::OutputTooLong => f.write_str("HKDF output length exceeds 255 hash blocks"),
+        }
+    }
+}
+
+impl Error for HkdfError {}
+
 /// An extracted RFC 5869 pseudorandom key (PRK) over `H`.
 ///
 /// The key bytes are wiped on drop. The type is neither `Clone` nor `PartialEq`, and its `Debug`
@@ -52,14 +64,18 @@ impl<H: BlockHash> Hkdf<H> {
     /// An empty `salt` is treated as `HashLen` zero bytes, per RFC 5869 section 2.2.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- generic callback or type parameter outside SMT subset
     #[inline(never)]
+    #[must_use]
     pub fn extract(salt: &[u8], ikm: &[u8]) -> Self {
         let mut hkdf = Self::ZERO;
         hkdf.extract_into(salt, ikm);
         hkdf
     }
 
+    // laws: unverified -- generic callback or type parameter outside SMT subset
     /// Constructs a carrier from an already extracted pseudorandom key `prk`.
+    #[must_use]
     pub fn from_prk(prk: &H::Digest) -> Self {
         let mut hkdf = Self::ZERO;
         // reason: both arrays are `H::Digest` and therefore hold the same number of bytes.
@@ -75,6 +91,7 @@ impl<H: BlockHash> Hkdf<H> {
     /// `output.len() > 255 * HashLen`.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- generic callback or type parameter outside SMT subset
     #[inline(never)]
     pub fn derive(
         salt: &[u8],
@@ -93,11 +110,13 @@ impl<H: BlockHash> Hkdf<H> {
             Hmac::<H>::mac_in_timing(ikm, salt, &mut prk);
             expand_in_timing::<H>(&prk, info, output);
         }
-        timing::wipe_stack::<EXPAND_STACK_WORDS>();
+        bittensor_timing::wipe_stack::<EXPAND_STACK_WORDS>();
         Ok(())
     }
 
+    // laws: unverified -- generic callback or type parameter outside SMT subset
     /// Exposes the extracted pseudorandom key to the one operation that needs its bytes.
+    #[must_use]
     pub const fn expose_secret(&self) -> &H::Digest {
         &self.prk
     }
@@ -108,6 +127,7 @@ impl<H: BlockHash> Hkdf<H> {
     /// `output.len() > 255 * HashLen`.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- generic callback or type parameter outside SMT subset
     #[inline(never)]
     pub fn expand(&self, info: &[u8], output: &mut [u8]) -> Result<(), HkdfError> {
         let hash_len = self.prk.as_ref().len();
@@ -117,7 +137,7 @@ impl<H: BlockHash> Hkdf<H> {
         }
         let _timing_guard = DataIndependentTiming::enable();
         expand_in_timing::<H>(&self.prk, info, output);
-        timing::wipe_stack::<EXPAND_STACK_WORDS>();
+        bittensor_timing::wipe_stack::<EXPAND_STACK_WORDS>();
         Ok(())
     }
 
@@ -126,27 +146,33 @@ impl<H: BlockHash> Hkdf<H> {
     /// An empty `salt` is treated as `HashLen` zero bytes, per RFC 5869 section 2.2.
     // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
     // of the timing mode.
+    // laws: unverified -- generic callback or type parameter outside SMT subset
     #[inline(never)]
     pub fn extract_into(&mut self, salt: &[u8], ikm: &[u8]) {
         let _timing_guard = DataIndependentTiming::enable();
         Hmac::<H>::mac_in_timing(ikm, salt, &mut self.prk);
-        timing::wipe_stack::<EXPAND_STACK_WORDS>();
+        bittensor_timing::wipe_stack::<EXPAND_STACK_WORDS>();
     }
 }
 
 impl<H: BlockHash> Zeroize for Hkdf<H> {
+    // laws: unverified -- generic callback or type parameter outside SMT subset
     fn zeroize(&mut self) {
         self.prk.zeroize();
     }
 }
 
 impl<H: BlockHash> Drop for Hkdf<H> {
+    // laws: unverified -- generic callback or type parameter outside SMT subset
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl<H: BlockHash> ZeroizeOnDrop for Hkdf<H> {}
+
 impl<H: BlockHash> fmt::Debug for Hkdf<H> {
+    // laws: unverified -- generic callback or type parameter outside SMT subset
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Hkdf(<redacted>)")
     }

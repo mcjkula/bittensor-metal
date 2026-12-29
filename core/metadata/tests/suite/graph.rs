@@ -1,16 +1,16 @@
 //! Facts precomputed over the type graph: fixed sizes, zero-sized types, depths and the
 //! workspace they need, on the pinned metadata with types added.
 
-use metadata::cursor::{CursorError, Node, ValueCursor};
-use metadata::decode::open::Metadata;
-use metadata::decode::pallet::StorageEntryType;
-use metadata::decode::{FixedSizeError, QueryError, census};
-use metadata::depth::Depth;
-use metadata::registry::bits::BitSequenceDef;
-use metadata::registry::variant::{Variant, Variants};
-use metadata::registry::{PortableType, Primitive, TypeDef, TypeId, portable};
-use metadata::value::walk::{self, Target};
-use metadata::value::{Resolver, WalkError};
+use bittensor_metadata::cursor::{CursorError, Node, ValueCursor};
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::decode::pallet::StorageEntryType;
+use bittensor_metadata::decode::{FixedSizeError, QueryError, census};
+use bittensor_metadata::depth::Depth;
+use bittensor_metadata::registry::bits::BitSequenceDef;
+use bittensor_metadata::registry::variant::{Variant, Variants};
+use bittensor_metadata::registry::{PortableType, Primitive, TypeDef, TypeId, portable};
+use bittensor_metadata::value::walk::{self, Target};
+use bittensor_metadata::value::{Resolver, WalkError};
 
 use crate::builder::{self, FirstTypes};
 

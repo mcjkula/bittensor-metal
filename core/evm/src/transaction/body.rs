@@ -1,7 +1,7 @@
 //! The fields of an unsigned transaction in wire order, their lengths, their signing hash and
 //! their signed encoding.
 
-use crypto::hash::keccak::{self, Keccak256};
+use bittensor_crypto::hash::keccak::{self, Keccak256};
 
 use crate::rlp::{self, MeasureError};
 use crate::transaction::field::{self, Field};

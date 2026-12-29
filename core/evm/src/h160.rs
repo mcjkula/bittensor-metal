@@ -1,12 +1,12 @@
 //! H160 addresses: the last 20 bytes of the Keccak-256 of a public key's coordinates, and the
 //! Frontier account id that Subtensor maps an address to.
 
-use crypto::hash::{self, keccak};
-use crypto::secp256k1::PrivateKey;
-use crypto::secp256k1::group::{self, Affine, Point, UncompressedDecodeError};
-use crypto::secp256k1::scalar::{PrivateKeyError, Scalar};
-use crypto::wipe::SecretBytes;
-use timing::DataIndependentTiming;
+use bittensor_crypto::hash::{self, keccak};
+use bittensor_crypto::secp256k1::PrivateKey;
+use bittensor_crypto::secp256k1::group::{self, Affine, Point, UncompressedDecodeError};
+use bittensor_crypto::secp256k1::scalar::{PrivateKeyError, Scalar};
+use bittensor_crypto::wipe::SecretBytes;
+use bittensor_timing::DataIndependentTiming;
 use zeroize::Zeroizing;
 
 /// Bytes of an address.
@@ -29,6 +29,7 @@ const _: () = assert!(
     "an address is the tail of a Keccak-256 digest"
 );
 
+// laws: unverified -- validates secp256k1 point and hashes coordinates via bittensor_crypto
 /// The address of the uncompressed SEC1 public key `uncompressed_public_key`.
 pub fn try_from_public_key(
     uncompressed_public_key: &[u8; group::UNCOMPRESSED_BYTES],
@@ -38,6 +39,7 @@ pub fn try_from_public_key(
     Ok(from_coordinates(coordinates))
 }
 
+// laws: unverified -- hashes secp256k1 affine coordinates via bittensor_crypto and zeroize
 /// The address of the public key `public_key`.
 #[must_use]
 pub fn from_affine(public_key: &Affine) -> [u8; ADDRESS_BYTES] {
@@ -46,6 +48,7 @@ pub fn from_affine(public_key: &Affine) -> [u8; ADDRESS_BYTES] {
     from_coordinates(coordinates)
 }
 
+// laws: unverified -- derives secp256k1 address under bittensor_timing data-independent barrier
 /// The address of the public key of `private_key`.
 // reason: kept out of line as a barrier so that no secret arithmetic of the caller moves past the
 // restoring of the timing mode.
@@ -73,6 +76,7 @@ pub(crate) fn private_scalar(private_key: &PrivateKey) -> Result<Scalar, Private
     Scalar::decode_private_key(private_key.expose_secret())
 }
 
+// laws: unverified -- hashes Frontier address prefix via bittensor_crypto BLAKE2b
 /// The Frontier account id of `address`: the BLAKE2b-256 of `evm:` and the address.
 #[must_use]
 pub fn to_account_id(address: &[u8; ADDRESS_BYTES]) -> [u8; ACCOUNT_ID_BYTES] {

@@ -6,26 +6,30 @@
 //! transaction's era must hold the last block of the key, the two transactions must share a
 //! genesis hash, and an inner transaction of the outer signer must take the next nonce.
 
-use crypto::ss58;
-use metadata::decode::QueryError;
-use metadata::decode::directory::PalletCallRef;
-use metadata::proof::ProofError;
-use metadata::proof::parts::{Parts, TransactionExtension};
-use metadata::registry::field::{Field, Fields};
-use metadata::registry::wire::ViewError;
-use metadata::registry::{Primitive, TypeDef, TypeId};
-use metadata::schema::{self, SchemaError};
-use metadata::storage;
-use metadata::trie::Lookup;
-use metadata::value::Resolver;
-use runtime::extrinsic::encoding::{self, GenesisError};
-use runtime::extrinsic::{self, SigningScheme, signed};
-use scale::{compact, sequence};
-use subtensor::authorization::Profile;
-use subtensor::authorization::hashed::{self, HashedScheme};
-use subtensor::authorization::pq_descriptor::{self, PqProfile};
-use subtensor::signing_transaction::{self, HeaderError, MortalHeader, MortalityError};
-use subtensor::storage_value::{self, LookupError};
+use core::error::Error;
+use core::fmt;
+
+use bittensor_crypto::ss58;
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::decode::directory::PalletCallRef;
+use bittensor_metadata::proof::ProofError;
+use bittensor_metadata::proof::parts::{Parts, TransactionExtension};
+use bittensor_metadata::registry::field::{Field, Fields};
+use bittensor_metadata::registry::wire::ViewError;
+use bittensor_metadata::registry::{Primitive, TypeDef, TypeId};
+use bittensor_metadata::schema::{self, SchemaError};
+use bittensor_metadata::storage;
+use bittensor_metadata::trie::Lookup;
+use bittensor_metadata::value::Resolver;
+use bittensor_runtime::encoding::{self, GenesisError};
+use bittensor_runtime::extrinsic::{self, SigningScheme};
+use bittensor_runtime::signed;
+use bittensor_scale::{compact, sequence};
+use bittensor_subtensor::authorization::Profile;
+use bittensor_subtensor::authorization::hashed::{self, HashedScheme};
+use bittensor_subtensor::authorization::pq_descriptor::{self, PqProfile};
+use bittensor_subtensor::signing_transaction::{self, HeaderError, MortalHeader, MortalityError};
+use bittensor_subtensor::storage_value::{self, LookupError};
 
 use crate::ciphertext::{self, EncryptError, Scratch};
 use crate::{aead, kem};
@@ -69,7 +73,7 @@ pub const MAX_ERA_PERIOD: u64 = 8;
 const CALL_INDEX_BYTES: usize = 2;
 
 /// The pallet and call indexes of `MevShield::submit_encrypted`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CallEncoding {
     /// The index of the pallet in `RuntimeCall`.
     pub pallet_index: u8,
@@ -78,7 +82,7 @@ pub struct CallEncoding {
 }
 
 /// The sizes a Shield transaction measures before its inner signature is known.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Bounds {
     /// Bytes of the inner signed extrinsic.
     pub inner_extrinsic: usize,
@@ -89,7 +93,7 @@ pub struct Bounds {
 }
 
 /// Authorization mode selecting a transaction's `MultiAddress` and `MultiSignature` wire sizes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AuthorizationMode {
     /// Classical `MultiAddress::Id` signed with `scheme`.
     Classical(SigningScheme),
@@ -100,8 +104,9 @@ pub enum AuthorizationMode {
 impl AuthorizationMode {
     /// Returns the `MultiSignature` scheme carried on the wire for this mode.
     ///
-    /// Post-quantum profiles carry [`subtensor::authorization::CARRIER_SIGNATURE`] inside
+    /// Post-quantum profiles carry [`bittensor_subtensor::authorization::CARRIER_SIGNATURE`] inside
     /// `MultiSignature::Ed25519`.
+    // laws: unverified -- matches foreign bittensor_runtime and bittensor_subtensor enum types
     #[must_use]
     pub const fn signature_scheme(self) -> SigningScheme {
         match self {
@@ -121,6 +126,7 @@ impl AuthorizationMode {
 
     /// Returns the encoded `MultiAddress` byte length including its variant tag and, for
     /// `MultiAddress::Raw`, its compact length prefix.
+    // laws: unverified -- calls foreign bittensor_runtime and bittensor_subtensor sizing helpers
     #[must_use]
     pub fn address_len(self) -> Option<usize> {
         match self {
@@ -131,6 +137,7 @@ impl AuthorizationMode {
 
     /// Returns the encoded byte length of a signed extrinsic using this mode, `extension_len`
     /// bytes of extension values, and a `call_len`-byte call, or `None` on overflow.
+    // laws: unverified -- calls foreign bittensor_runtime and bittensor_subtensor sizing helpers
     #[must_use]
     pub fn extrinsic_len(self, extension_len: usize, call_len: usize) -> Option<usize> {
         match self {
@@ -146,7 +153,7 @@ impl AuthorizationMode {
 }
 
 /// Selected authorization modes and payload byte lengths for [`bounds_for`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct BoundsInput {
     /// Authorization mode of the inner signed extrinsic.
     pub inner_mode: AuthorizationMode,
@@ -161,7 +168,7 @@ pub struct BoundsInput {
 }
 
 /// Rotating Hashed v1 commitment-chain values (`32`-byte commitments).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct HashedAuthority<'bytes> {
     /// Selected Hashed v1 scheme (`Sr25519` or `Ed25519`).
     pub scheme: HashedScheme,
@@ -174,7 +181,7 @@ pub struct HashedAuthority<'bytes> {
 }
 
 /// Rotating or fixed post-quantum commitment-chain values (`64`-byte commitments).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PostQuantumAuthority<'bytes> {
     /// Selected post-quantum profile (ML-DSA-65, Falcon-512, or Falcon-1024).
     pub profile: PqProfile,
@@ -187,7 +194,7 @@ pub struct PostQuantumAuthority<'bytes> {
 }
 
 /// Authorization profile and commitment-chain values of one transaction in a Shield composition.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AccountAuthority<'bytes> {
     /// Classical `MultiAddress::Id` transaction with no key-rotation commitment chain.
     Classical(SigningScheme),
@@ -199,6 +206,7 @@ pub enum AccountAuthority<'bytes> {
 
 impl AccountAuthority<'_> {
     /// Returns the [`AuthorizationMode`] corresponding to this authority.
+    // laws: unverified -- matches foreign bittensor_runtime and bittensor_subtensor enum types
     #[must_use]
     pub const fn mode(&self) -> AuthorizationMode {
         match *self {
@@ -224,7 +232,7 @@ impl AccountAuthority<'_> {
 }
 
 /// Permanent account, nonce, and authorization of one transaction in a Shield composition.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TransactionAuthority<'bytes> {
     /// Permanent 32-byte account identifier of the transaction signer.
     pub account: &'bytes [u8; ss58::ACCOUNT_ID_BYTES],
@@ -235,7 +243,7 @@ pub struct TransactionAuthority<'bytes> {
 }
 
 /// Outer-to-inner authority pair validated by [`validate_successor_authority`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SuccessorAuthority<'bytes> {
     /// Outer `MevShield::submit_encrypted` carrier transaction authority (executes first).
     pub outer: TransactionAuthority<'bytes>,
@@ -244,7 +252,7 @@ pub struct SuccessorAuthority<'bytes> {
 }
 
 /// Validated outer-to-inner authority relationship returned by [`validate_successor_authority`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ValidatedSuccessor {
     /// Outer and inner transactions share one permanent account under a verified successor
     /// nonce, authorization mode, and commitment transition.
@@ -290,6 +298,36 @@ pub enum SuccessorAuthorityError {
     ZeroCommitment,
 }
 
+impl fmt::Display for SuccessorAuthorityError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::CommitmentMismatch => {
+                "same-account inner commitment does not match outer successor commitment"
+            }
+            Self::FixedCommitmentChanged => "fixed post-quantum transaction changed its commitment",
+            Self::GenerationMismatch => {
+                "same-account inner generation does not follow outer generation"
+            }
+            Self::GenerationOverflow => "rotating transaction generation overflows u64",
+            Self::NonZeroFixedGeneration => {
+                "fixed post-quantum transaction has a non-zero generation"
+            }
+            Self::NonceMismatch => "same-account inner nonce does not follow outer nonce",
+            Self::NonceOverflow => "same-account outer nonce overflows u32",
+            Self::ProfileMismatch => {
+                "same-account transactions use different authorization profiles"
+            }
+            Self::UnchangedCommitment => {
+                "rotating transaction reuses its current commitment as next commitment"
+            }
+            Self::ZeroCommitment => "transaction supplies an all-zero commitment",
+        })
+    }
+}
+
+impl Error for SuccessorAuthorityError {}
+
 /// The inner transaction a Shield transaction seals.
 #[derive(Debug, Clone, Copy)]
 pub struct Inner<'parts, 'bytes> {
@@ -313,7 +351,7 @@ pub struct Outer<'parts, 'bytes> {
 }
 
 /// What the outer header's state binds a Shield transaction to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Binding<'bytes> {
     /// The indexes of the outer call.
     pub call: CallEncoding,
@@ -332,6 +370,17 @@ pub enum BoundsError {
     TooLarge,
 }
 
+impl fmt::Display for BoundsError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::TooLarge => "shield transaction size exceeds bounds",
+        })
+    }
+}
+
+impl Error for BoundsError {}
+
 /// Why an extension's nonce is not read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NonceError {
@@ -341,6 +390,42 @@ pub enum NonceError {
     InvalidType(SchemaError),
     /// The nonce extension is missing, or its values are not one compact `u32`.
     MetadataMismatch,
+}
+
+impl From<ProofError> for NonceError {
+    // laws: unverified -- wraps foreign bittensor_metadata proof error type
+    fn from(source: ProofError) -> Self {
+        Self::InvalidProof(source)
+    }
+}
+
+impl From<SchemaError> for NonceError {
+    // laws: unverified -- wraps foreign bittensor_metadata schema error type
+    fn from(source: SchemaError) -> Self {
+        Self::InvalidType(source)
+    }
+}
+
+impl fmt::Display for NonceError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidProof(_) => "shield transaction proof extensions are unreadable",
+            Self::InvalidType(_) => "CheckNonce extension type does not match Subtensor schema",
+            Self::MetadataMismatch => "CheckNonce extension is missing or not one compact u32",
+        })
+    }
+}
+
+impl Error for NonceError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidProof(source) => Some(source),
+            Self::InvalidType(source) => Some(source),
+            Self::MetadataMismatch => None,
+        }
+    }
 }
 
 /// Why a Shield transaction is not bound.
@@ -375,6 +460,94 @@ pub enum BindError {
     ValidityMismatch,
 }
 
+impl From<SchemaError> for BindError {
+    // laws: unverified -- wraps foreign bittensor_metadata schema error type
+    fn from(source: SchemaError) -> Self {
+        Self::InvalidCall(source)
+    }
+}
+
+impl From<GenesisError> for BindError {
+    // laws: unverified -- wraps foreign bittensor_runtime genesis error type
+    fn from(source: GenesisError) -> Self {
+        Self::InvalidGenesis(source)
+    }
+}
+
+impl From<HeaderError> for BindError {
+    // laws: unverified -- wraps foreign bittensor_subtensor header error type
+    fn from(source: HeaderError) -> Self {
+        Self::InvalidHeader(source)
+    }
+}
+
+impl From<MortalityError> for BindError {
+    // laws: unverified -- wraps foreign bittensor_subtensor mortality error type
+    fn from(source: MortalityError) -> Self {
+        Self::InvalidMortality(source)
+    }
+}
+
+impl From<NonceError> for BindError {
+    // laws: unverified -- wraps nonce error containing foreign bittensor_metadata error types
+    fn from(source: NonceError) -> Self {
+        Self::InvalidNonce(source)
+    }
+}
+
+impl From<LookupError> for BindError {
+    // laws: unverified -- wraps foreign bittensor_subtensor storage lookup error type
+    fn from(source: LookupError) -> Self {
+        Self::InvalidStorage(source)
+    }
+}
+
+impl fmt::Display for BindError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::GenesisHashMismatch => {
+                "inner and outer transactions use different genesis hashes"
+            }
+            Self::InvalidCall(_) => {
+                "outer call type does not match Subtensor's MevShield::submit_encrypted"
+            }
+            Self::InvalidGenesis(_) => "transaction does not provide a valid genesis hash",
+            Self::InvalidHeader(_) => "outer header is not bound to the outer era",
+            Self::InvalidKey => "next key is not a canonical ML-KEM-768 encapsulation key",
+            Self::InvalidMortality(_) => "outer transaction mortality is unreadable",
+            Self::InvalidNonce(_) => "transaction nonce is unreadable",
+            Self::InvalidStorage(_) => "state proof does not provide required storage value",
+            Self::KeyExpired => "outer header block is not before next key expiry",
+            Self::Malformed => "shield storage value or header field is malformed",
+            Self::MetadataMismatch => "inner and outer proofs commit to different metadata",
+            Self::NonceMismatch => "same-account inner transaction does not take the next nonce",
+            Self::ValidityMismatch => "transaction era does not satisfy shield validity bounds",
+        })
+    }
+}
+
+impl Error for BindError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidCall(source) => Some(source),
+            Self::InvalidGenesis(source) => Some(source),
+            Self::InvalidHeader(source) => Some(source),
+            Self::InvalidMortality(source) => Some(source),
+            Self::InvalidNonce(source) => Some(source),
+            Self::InvalidStorage(source) => Some(source),
+            Self::GenesisHashMismatch
+            | Self::InvalidKey
+            | Self::KeyExpired
+            | Self::Malformed
+            | Self::MetadataMismatch
+            | Self::NonceMismatch
+            | Self::ValidityMismatch => None,
+        }
+    }
+}
+
 /// Why a sealed outer call is not written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SealError {
@@ -384,10 +557,23 @@ pub enum SealError {
     TooLarge,
 }
 
+impl fmt::Display for SealError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidKey => "next key is not a canonical ML-KEM-768 encapsulation key",
+            Self::TooLarge => "sealed outer call exceeds buffer or ciphertext limit",
+        })
+    }
+}
+
+impl Error for SealError {}
+
 /// Returns `MevShield::submit_encrypted` of the call type `call_type`.
 ///
 /// `RuntimeCall`, the pallet's call enum and the ciphertext's `BoundedVec<u8>` must have
 /// Subtensor's paths and shapes.
+// laws: unverified -- generic Resolver parameter queries foreign bittensor_metadata schema
 pub fn submit_call<'bytes, R: Resolver<'bytes> + ?Sized>(
     resolver: &R,
     call_type: TypeId,
@@ -423,6 +609,7 @@ pub fn submit_call<'bytes, R: Resolver<'bytes> + ?Sized>(
 }
 
 /// Returns the indexes of `MevShield::submit_encrypted` of the call type `call_type`.
+// laws: unverified -- generic Resolver parameter queries foreign bittensor_metadata schema
 pub fn call_encoding<'bytes, R: Resolver<'bytes> + ?Sized>(
     resolver: &R,
     call_type: TypeId,
@@ -433,6 +620,7 @@ pub fn call_encoding<'bytes, R: Resolver<'bytes> + ?Sized>(
 
 /// Returns the bytes of an outer call that carries a `ciphertext_len`-byte ciphertext, or `None`
 /// when the length exceeds SCALE's `u32` sequence domain or overflows `usize`.
+// laws: unverified -- computes SCALE sequence byte length via foreign bittensor_scale
 #[must_use]
 pub fn call_len(ciphertext_len: usize) -> Option<usize> {
     let sequence_len = sequence::byte_len::<u8>(ciphertext_len).ok()?;
@@ -445,6 +633,7 @@ pub fn call_len(ciphertext_len: usize) -> Option<usize> {
 /// The inner transaction has `inner_extension_len` bytes of extension values and an
 /// `inner_call_len`-byte call; the outer one has `outer_extension_len` bytes of extension
 /// values.
+// laws: unverified -- delegates to bounds_for over foreign bittensor_runtime and bittensor_scale sizing
 pub fn bounds(
     inner_extension_len: usize,
     inner_call_len: usize,
@@ -461,6 +650,7 @@ pub fn bounds(
 
 /// Returns the exact sizes of a Shield transaction for selected inner and outer authorization
 /// modes without assuming a post-quantum proof for classical transactions.
+// laws: unverified -- computes extrinsic and call bounds via foreign bittensor_runtime and bittensor_scale
 pub fn bounds_for(input: &BoundsInput) -> Result<Bounds, BoundsError> {
     let inner_extrinsic = input
         .inner_mode
@@ -491,6 +681,7 @@ pub fn bounds_for(input: &BoundsInput) -> Result<Bounds, BoundsError> {
 ///
 /// When `pair.outer.account != pair.inner.account`, nonces, profiles, generations, and commitment
 /// chains are independent.
+// laws: unverified -- validates authorities carrying foreign bittensor_runtime and bittensor_subtensor types
 pub fn validate_successor_authority(
     pair: &SuccessorAuthority<'_>,
 ) -> Result<ValidatedSuccessor, SuccessorAuthorityError> {
@@ -513,30 +704,25 @@ pub fn validate_successor_authority(
 /// Binds a Shield transaction after the outer extension values are read.
 ///
 /// The checks run in order: the outer call, the outer header, the next key and its expiry,
-/// the eras, the genesis hashes and the nonces. The key is checked in `scratch`, which is
-/// wiped.
+/// the eras, the genesis hashes and the nonces.
+// laws: unverified -- generic Lookup parameter binds foreign metadata, header, and storage proofs
 pub fn bind<'bytes, L: Lookup<'bytes> + ?Sized>(
     inner: &Inner<'_, '_>,
     outer: &Outer<'_, '_>,
     proof: &L,
-    scratch: &mut kem::Scratch,
 ) -> Result<Binding<'bytes>, BindError> {
     let view = outer.parts.view();
     if inner.parts.view().digest() != view.digest() {
         return Err(BindError::MetadataMismatch);
     }
-    let call = call_encoding(view, view.call_ty()).map_err(BindError::InvalidCall)?;
-    let mortality =
-        signing_transaction::decode_mortality(outer.parts).map_err(BindError::InvalidMortality)?;
+    let call = call_encoding(view, view.call_ty())?;
+    let mortality = signing_transaction::decode_mortality(outer.parts)?;
     let header =
-        signing_transaction::validate_header(view.info(), &mortality, outer.encoded_header, proof)
-            .map_err(BindError::InvalidHeader)?;
+        signing_transaction::validate_header(view.info(), &mortality, outer.encoded_header, proof)?;
     let state_root = header.state_root(outer.encoded_header).ok_or(BindError::Malformed)?;
-    let next_key = storage_value::lookup(&state_root, &NEXT_KEY_STORAGE, proof)
-        .map_err(BindError::InvalidStorage)?;
-    let next_key = decode_next_key(next_key, scratch)?;
-    let expiry = storage_value::lookup(&state_root, &NEXT_KEY_EXPIRES_AT_STORAGE, proof)
-        .map_err(BindError::InvalidStorage)?;
+    let next_key = storage_value::lookup(&state_root, &NEXT_KEY_STORAGE, proof)?;
+    let next_key = decode_next_key(next_key)?;
+    let expiry = storage_value::lookup(&state_root, &NEXT_KEY_EXPIRES_AT_STORAGE, proof)?;
     let next_key_expires_at = decode_next_key_expires_at(expiry)?;
     let expires_at = u64::from(next_key_expires_at);
     if header.number >= expires_at {
@@ -551,14 +737,14 @@ pub fn bind<'bytes, L: Lookup<'bytes> + ?Sized>(
             return Err(BindError::ValidityMismatch);
         }
     }
-    let inner_genesis = encoding::genesis_hash(inner.parts).map_err(BindError::InvalidGenesis)?;
-    let outer_genesis = encoding::genesis_hash(outer.parts).map_err(BindError::InvalidGenesis)?;
+    let inner_genesis = encoding::genesis_hash(inner.parts)?;
+    let outer_genesis = encoding::genesis_hash(outer.parts)?;
     if inner_genesis != outer_genesis {
         return Err(BindError::GenesisHashMismatch);
     }
     if inner.account == outer.account {
-        let inner_nonce = checked_nonce(inner.parts).map_err(BindError::InvalidNonce)?;
-        let outer_nonce = checked_nonce(outer.parts).map_err(BindError::InvalidNonce)?;
+        let inner_nonce = checked_nonce(inner.parts)?;
+        let outer_nonce = checked_nonce(outer.parts)?;
         if outer_nonce.checked_add(1) != Some(inner_nonce) {
             return Err(BindError::NonceMismatch);
         }
@@ -570,6 +756,7 @@ pub fn bind<'bytes, L: Lookup<'bytes> + ?Sized>(
 ///
 /// The call of `call` is written at the front of `output`, and its length returned. The ML-KEM
 /// scratch is wiped, and the shared secret once the extrinsic is encrypted.
+// laws: unverified -- splits output slices and seals via ML-KEM, AEAD, and bittensor_scale
 pub fn seal(
     call: CallEncoding,
     next_key: &[u8; kem::ENCAPSULATION_KEY_BYTES],
@@ -605,55 +792,49 @@ pub fn seal(
 
 /// Returns the next key of its encoded storage value.
 ///
-/// The key must be a canonical ML-KEM-768 encapsulation key, checked in `scratch`.
-pub fn decode_next_key<'bytes>(
-    encoded: &'bytes [u8],
-    scratch: &mut kem::Scratch,
-) -> Result<&'bytes [u8; kem::ENCAPSULATION_KEY_BYTES], BindError> {
+/// The key must be a canonical ML-KEM-768 encapsulation key.
+// laws: unverified -- decodes SCALE byte sequence and validates 384 ML-KEM coefficient triples
+pub fn decode_next_key(encoded: &[u8]) -> Result<&[u8; kem::ENCAPSULATION_KEY_BYTES], BindError> {
     let (key, rest) = sequence::decode_bytes(encoded).map_err(|_undecoded| BindError::Malformed)?;
     if !rest.is_empty() {
         return Err(BindError::Malformed);
     }
     let key = key.as_array::<{ kem::ENCAPSULATION_KEY_BYTES }>().ok_or(BindError::InvalidKey)?;
-    kem::validate_encapsulation_key(key, scratch).map_err(|_noncanonical| BindError::InvalidKey)?;
-    Ok(key)
+    kem::validate_encapsulation_key(key).map_err(|_noncanonical| BindError::InvalidKey)
 }
 
 /// Returns the expiry of its encoded storage value, one little-endian `u32`.
+// laws: unverified -- converts four-byte slice via core::slice::as_array and returns BindError
 pub fn decode_next_key_expires_at(encoded: &[u8]) -> Result<u32, BindError> {
     let bytes = encoded.as_array::<{ size_of::<u32>() }>().ok_or(BindError::Malformed)?;
     Ok(u32::from_le_bytes(*bytes))
 }
 
 /// Returns the nonce of `parts`' `CheckNonce` extension without checking its schema.
+// laws: unverified -- reads foreign bittensor_metadata proof parts and bittensor_scale compact integer
 pub fn nonce(parts: &Parts<'_>) -> Result<u32, NonceError> {
-    let extension = parts
-        .extension_by_identifier(CHECK_NONCE)
-        .map_err(NonceError::InvalidProof)?
-        .ok_or(NonceError::MetadataMismatch)?;
+    let extension =
+        parts.extension_by_identifier(CHECK_NONCE)?.ok_or(NonceError::MetadataMismatch)?;
     decode_nonce(&extension)
 }
 
 /// Returns the nonce of `parts`' `CheckNonce` extension once its type is Subtensor's
 /// `CheckNonce` of one compact `u32`.
+// laws: unverified -- validates foreign bittensor_metadata CheckNonce schema and decodes SCALE compact u32
 pub fn checked_nonce(parts: &Parts<'_>) -> Result<u32, NonceError> {
-    let extension = parts
-        .extension_by_identifier(CHECK_NONCE)
-        .map_err(NonceError::InvalidProof)?
-        .ok_or(NonceError::MetadataMismatch)?;
+    let extension =
+        parts.extension_by_identifier(CHECK_NONCE)?.ok_or(NonceError::MetadataMismatch)?;
     let view = parts.view();
-    schema::require_path(view, extension.explicit_type_id, &CHECK_NONCE_PATH)
-        .map_err(NonceError::InvalidType)?;
-    schema::require_void(view, extension.implicit_type_id).map_err(NonceError::InvalidType)?;
-    let compact_type = schema::require_single_unnamed_field(view, extension.explicit_type_id)
-        .map_err(NonceError::InvalidType)?;
+    schema::require_path(view, extension.explicit_type_id, &CHECK_NONCE_PATH)?;
+    schema::require_void(view, extension.implicit_type_id)?;
+    let compact_type = schema::require_single_unnamed_field(view, extension.explicit_type_id)?;
     let resolved = view
         .portable_type(compact_type)
         .map_err(|failure| NonceError::InvalidType(looked_up(failure)))?;
     let TypeDef::Compact(nonce_type) = resolved.type_def else {
         return Err(NonceError::MetadataMismatch);
     };
-    schema::require_primitive(view, nonce_type, Primitive::U32).map_err(NonceError::InvalidType)?;
+    schema::require_primitive(view, nonce_type, Primitive::U32)?;
     decode_nonce(&extension)
 }
 

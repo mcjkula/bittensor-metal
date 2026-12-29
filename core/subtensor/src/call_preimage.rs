@@ -5,17 +5,20 @@
 //! call. A preimage is a proof value of the same runtime's `RuntimeCall` whose BLAKE2b-256 is the
 //! hash of at least one relation.
 
-use crypto::hash;
-use metadata::cursor::{CursorError, Node, Shape};
-use metadata::decode::QueryError;
-use metadata::depth;
-use metadata::proof::transaction::Transaction;
-use metadata::proof::value::ProofValueCursor;
-use metadata::proof::verify::VerifiedView;
-use metadata::registry::wire::ViewError;
-use metadata::registry::{Primitive, TypeDef, TypeId};
-use metadata::schema::{self, SchemaError};
-use metadata::value::Resolver as _;
+use core::error::Error;
+use core::fmt;
+
+use bittensor_crypto::hash;
+use bittensor_metadata::cursor::{CursorError, Node, Shape};
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::depth;
+use bittensor_metadata::proof::transaction::Transaction;
+use bittensor_metadata::proof::value::ProofValueCursor;
+use bittensor_metadata::proof::verify::VerifiedView;
+use bittensor_metadata::registry::wire::ViewError;
+use bittensor_metadata::registry::{Primitive, TypeDef, TypeId};
+use bittensor_metadata::schema::{self, SchemaError};
+use bittensor_metadata::value::Resolver as _;
 
 use crate::{cast, versioned_order};
 
@@ -44,9 +47,6 @@ const POKE_DEPOSIT_FIELDS: &[&[u8]] = &[b"threshold", b"other_signatories", CALL
 
 /// Frames of the walk: one per depth a value reaches.
 const FRAMES: usize = cast::widen_u8_to_usize(depth::MAX_TYPE_NESTING).saturating_add(1);
-
-/// Bytes of one word of a relation's record.
-const WORD_BYTES: usize = size_of::<u32>();
 
 /// The `RuntimeCall` variants whose calls refer to another call by its hash, with the path of
 /// the pallet call type and each relating call's fields.
@@ -96,7 +96,7 @@ struct PalletCall {
 
 /// One relation: where the containing call and its call hash lie in the transaction's call, and
 /// the preimage that hashes to it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Relation {
     /// The offset of the containing call.
     pub call_start: u32,
@@ -129,8 +129,26 @@ pub enum RelationError {
     UnknownType,
 }
 
+impl fmt::Display for RelationError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidCursor => "call preimage cursor state is invalid",
+            Self::InvalidField => "compact field does not wrap a compact integer",
+            Self::InvalidInput => "relation records buffer cannot hold the relations",
+            Self::Malformed => "call encoding or metadata proof is malformed",
+            Self::MetadataMismatch => "relating pallet metadata does not match Subtensor",
+            Self::NestingTooDeep => "call value exceeds the type nesting limit",
+            Self::Overflow => "call preimage offset or count overflows u32",
+            Self::UnknownType => "type identifier is missing from the metadata proof",
+        })
+    }
+}
+
+impl Error for RelationError {}
+
 /// A preimage call with its BLAKE2b-256.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Preimage<'bytes> {
     /// The call.
     pub call: &'bytes [u8],
@@ -149,6 +167,19 @@ pub enum PreimageError {
     SyntheticCallType,
 }
 
+impl fmt::Display for PreimageError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::ForeignMetadata => "preimage proof belongs to different runtime metadata",
+            Self::NotRuntimeCall => "preimage root type is not the runtime call type",
+            Self::SyntheticCallType => "transaction call type is a synthetic proof type",
+        })
+    }
+}
+
+impl Error for PreimageError {}
+
 /// Why two preimages are not distinct.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DistinctError {
@@ -158,12 +189,35 @@ pub enum DistinctError {
     PreimageHashCollision,
 }
 
+impl fmt::Display for DistinctError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::PreimageDuplicate => "preimage duplicates an earlier call",
+            Self::PreimageHashCollision => "distinct preimage calls share the same hash",
+        })
+    }
+}
+
+impl Error for DistinctError {}
+
 /// Why a relation's call hash is not read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HashError {
     /// The call hash lies outside the call.
     InvalidInput,
 }
+
+impl fmt::Display for HashError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidInput => "call hash offset lies outside the encoded call",
+        })
+    }
+}
+
+impl Error for HashError {}
 
 /// Packed tag bits in [`CallFrame::state`] (top 3 bits of `u32`).
 const STAGE_SHIFT: u32 = 29;
@@ -298,6 +352,7 @@ impl CallFrame {
     }
 }
 
+// laws: unverified -- derived Debug formats foreign bittensor_metadata Transaction reference
 /// The walk over a transaction's call.
 #[derive(Debug)]
 struct Walk<'walk, 'bytes> {
@@ -316,25 +371,23 @@ impl Relation {
     /// one.
     #[must_use]
     pub const fn try_from_record(record: &[u8; RELATION_BYTES]) -> Option<Self> {
-        match record.as_chunks::<WORD_BYTES>() {
-            (&[call_start, call_len, call_hash_start, present, index], []) => {
-                let preimage_index = match (u32::from_le_bytes(present), u32::from_le_bytes(index))
-                {
-                    (0, 0) => None,
-                    (1, index_value) => Some(index_value),
-                    _ => return None,
-                };
-                Some(Self {
-                    call_start: u32::from_le_bytes(call_start),
-                    call_len: u32::from_le_bytes(call_len),
-                    call_hash_start: u32::from_le_bytes(call_hash_start),
-                    preimage_index,
-                })
-            }
-            _ => None,
-        }
+        let &[a0, a1, a2, a3, b0, b1, b2, b3, c0, c1, c2, c3, d0, d1, d2, d3, e0, e1, e2, e3] =
+            record;
+        let preimage_index =
+            match (u32::from_le_bytes([d0, d1, d2, d3]), u32::from_le_bytes([e0, e1, e2, e3])) {
+                (0, 0) => None,
+                (1, index_value) => Some(index_value),
+                _ => return None,
+            };
+        Some(Self {
+            call_start: u32::from_le_bytes([a0, a1, a2, a3]),
+            call_len: u32::from_le_bytes([b0, b1, b2, b3]),
+            call_hash_start: u32::from_le_bytes([c0, c1, c2, c3]),
+            preimage_index,
+        })
     }
 
+    // laws: unverified -- slices encoded call via core::slice::get range
     /// Returns the containing call in `call`.
     pub fn containing_call<'bytes>(
         &self,
@@ -347,6 +400,7 @@ impl Relation {
         call.get(start..end).ok_or(RelationError::InvalidCursor)
     }
 
+    // laws: unverified -- slices encoded call via core::slice::get and first_chunk
     /// Returns the call hash in `call`.
     pub fn call_hash<'bytes>(
         &self,
@@ -359,22 +413,22 @@ impl Relation {
 
     /// Returns the record a workspace holds.
     #[must_use]
-    pub fn to_record(self) -> [u8; RELATION_BYTES] {
-        let mut record = [0_u8; RELATION_BYTES];
+    pub const fn to_record(self) -> [u8; RELATION_BYTES] {
         let (present, index) = match self.preimage_index {
             Some(index) => (1_u32, index),
             None => (0, 0),
         };
-        let words = [self.call_start, self.call_len, self.call_hash_start, present, index];
-        // reason: the record holds exactly five words.
-        for (slot, word) in record.as_chunks_mut::<WORD_BYTES>().0.iter_mut().zip(words) {
-            *slot = word.to_le_bytes();
-        }
-        record
+        let [a0, a1, a2, a3] = self.call_start.to_le_bytes();
+        let [b0, b1, b2, b3] = self.call_len.to_le_bytes();
+        let [c0, c1, c2, c3] = self.call_hash_start.to_le_bytes();
+        let [d0, d1, d2, d3] = present.to_le_bytes();
+        let [e0, e1, e2, e3] = index.to_le_bytes();
+        [a0, a1, a2, a3, b0, b1, b2, b3, c0, c1, c2, c3, d0, d1, d2, d3, e0, e1, e2, e3]
     }
 }
 
 impl Preimage<'_> {
+    // laws: unverified -- compares variable-length byte slices via slice equality
     /// Returns the preimage once it differs from `previous`.
     pub fn distinct_from(self, previous: &Preimage<'_>) -> Result<Self, DistinctError> {
         if previous.call == self.call {
@@ -522,12 +576,14 @@ impl<'walk, 'bytes> Walk<'walk, 'bytes> {
     }
 }
 
+// laws: unverified -- walks foreign bittensor_metadata Transaction value cursor
 /// Counts the relations of the call of `transaction`, once its call type is Subtensor's
 /// `RuntimeCall`.
 pub fn count(transaction: &Transaction<'_>) -> Result<usize, RelationError> {
     Walk::try_new(transaction, None)?.run()
 }
 
+// laws: unverified -- walks foreign bittensor_metadata Transaction value cursor
 /// Writes the relations of the call of `transaction` to `records`, each without a preimage, and
 /// returns how many there are.
 // reason: keeps `Walk`'s 520-byte frame array and `ValueCursor` out of `signing_transaction_init`'s
@@ -540,6 +596,7 @@ pub fn relate(
     Walk::try_new(transaction, Some(records))?.run()
 }
 
+// laws: unverified -- inspects foreign bittensor_metadata Transaction and ProofValueCursor
 /// Returns the preimage `value` holds once its proof belongs to the metadata of `transaction` and
 /// is a `RuntimeCall`.
 pub fn admit<'bytes>(
@@ -549,6 +606,7 @@ pub fn admit<'bytes>(
     admit_verified(transaction, value.view().digest(), value.root_type_id(), value.encoded())
 }
 
+// laws: unverified -- inspects foreign bittensor_metadata Transaction and hashes via bittensor_crypto
 /// Checks a verified preimage's digest and root type against `transaction` and returns its
 /// preimage record without needing a [`ProofValueCursor`].
 pub fn admit_verified<'bytes>(
@@ -753,12 +811,12 @@ mod tests {
 
     use alloc::vec::Vec;
 
-    use metadata::decode::census;
-    use metadata::decode::open::Metadata;
-    use metadata::proof::generate::{Generator, TransactionParts};
-    use metadata::proof::verify;
-    use metadata::proof::wire::DigestFields;
-    use scale::compact;
+    use bittensor_metadata::decode::census;
+    use bittensor_metadata::decode::open::Metadata;
+    use bittensor_metadata::proof::generate::{Generator, TransactionParts};
+    use bittensor_metadata::proof::verify;
+    use bittensor_metadata::proof::wire::DigestFields;
+    use bittensor_scale::compact;
     use vectors::table::Row;
     use vectors::{call_preimage, signing};
 

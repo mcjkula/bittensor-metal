@@ -1,10 +1,10 @@
 use core::fmt::Write as _;
 
-use crypto::hash;
-use metadata::decode::census::{self, WorkspaceCounts};
-use metadata::decode::open::Metadata;
-use metadata::decode::{DecodeError, OpenError};
-use metadata::registry::TypeId;
+use bittensor_crypto::hash;
+use bittensor_metadata::decode::census::{self, WorkspaceCounts};
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::decode::{DecodeError, OpenError};
+use bittensor_metadata::registry::TypeId;
 
 /// Bytes of a type summary record.
 const SUMMARY_BYTES: usize = 12 + size_of::<usize>();

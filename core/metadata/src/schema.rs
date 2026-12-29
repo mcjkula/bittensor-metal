@@ -1,6 +1,9 @@
 //! Checks that a type has the shape a caller depends on: its path, a newtype of one unnamed
 //! field, a primitive, a byte array or `H256`.
 
+use core::error::Error;
+use core::fmt;
+
 use crate::decode::QueryError;
 use crate::registry::path::Path;
 use crate::registry::wire::ViewError;
@@ -27,6 +30,20 @@ pub enum SchemaError {
     UnknownType,
 }
 
+impl fmt::Display for SchemaError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::Malformed => "metadata is malformed",
+            Self::MetadataMismatch => "type does not have the expected shape",
+            Self::UnknownType => "type id names no registered type",
+        })
+    }
+}
+
+impl Error for SchemaError {}
+
+// laws: unverified -- iterates slice elements via core::slice::Iter
 /// Returns whether `path` is exactly the segments `expected`.
 pub fn path_equals(path: &Path<'_>, expected: &[&[u8]]) -> Result<bool, SchemaError> {
     let mut segments = path.iter();
@@ -45,6 +62,7 @@ pub fn path_equals(path: &Path<'_>, expected: &[&[u8]]) -> Result<bool, SchemaEr
     }
 }
 
+// laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
 /// Requires the path of `type_id` to be `expected`.
 pub fn require_path<'bytes, R: Resolver<'bytes> + ?Sized>(
     resolver: &R,
@@ -80,6 +98,7 @@ fn require_path_inner<'bytes, R: Resolver<'bytes> + ?Sized>(
     Ok(())
 }
 
+// laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
 /// Requires `type_id` to be the unit tuple with an empty path.
 pub fn require_void<'bytes, R: Resolver<'bytes> + ?Sized>(
     resolver: &R,
@@ -120,6 +139,7 @@ fn require_void_inner<'bytes, R: Resolver<'bytes> + ?Sized>(
     }
 }
 
+// laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
 /// Requires `type_id` to be a composite of one unnamed field, and returns the field's type.
 pub fn require_single_unnamed_field<'bytes, R: Resolver<'bytes> + ?Sized>(
     resolver: &R,
@@ -161,6 +181,7 @@ fn require_single_unnamed_field_inner<'bytes, R: Resolver<'bytes> + ?Sized>(
     Ok(field.ty)
 }
 
+// laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
 /// Requires `type_id` to be the primitive `expected`.
 pub fn require_primitive<'bytes, R: Resolver<'bytes> + ?Sized>(
     resolver: &R,
@@ -196,6 +217,7 @@ fn require_primitive_inner<'bytes, R: Resolver<'bytes> + ?Sized>(
     Ok(())
 }
 
+// laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
 /// Requires `type_id` to be an array of `expected_len` `u8`.
 pub fn require_byte_array<'bytes, R: Resolver<'bytes> + ?Sized>(
     resolver: &R,
@@ -234,6 +256,7 @@ fn require_byte_array_inner<'bytes, R: Resolver<'bytes> + ?Sized>(
     require_primitive_inner(resolver, ty, Primitive::U8)
 }
 
+// laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
 /// Requires `type_id` to be `primitive_types::H256`, a newtype of 32 bytes.
 pub fn require_h256<'bytes, R: Resolver<'bytes> + ?Sized>(
     resolver: &R,

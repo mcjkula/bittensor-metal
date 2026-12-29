@@ -6,36 +6,37 @@
 
 use core::ops::Range;
 
-use crypto::falcon::{
+use bittensor_crypto::falcon::{
     KeygenScratch512, KeygenScratch1024, SecretKey512, SecretKey1024, SignScratch512,
     SignScratch1024, VerifyScratch512, VerifyScratch1024,
 };
-use crypto::mldsa::{KeygenScratch, SignScratch, SigningKey, VerifyScratch};
-use crypto::{ed25519, hash, secp256k1, sr25519};
-use metadata::decode::open::Metadata;
-use metadata::proof::transaction::Transaction;
-use metadata::proof::{ProofError, verify};
-use metadata::trie::{ProofIndex, TrieError, index_workspace_len, node};
-use runtime::extrinsic::cursor::{Decoder, ExtrinsicCursor, PartKind};
-use runtime::extrinsic::era::{self, Era};
-use runtime::extrinsic::signed::in_place::Placed;
-use runtime::extrinsic::{self, SigningScheme, sign, signed};
-use scale::{compact, sequence};
-use subtensor::authorization::falcon::{
+use bittensor_crypto::mldsa::{KeygenScratch, SignScratch, SigningKey, VerifyScratch};
+use bittensor_crypto::{ed25519, hash, secp256k1, sr25519};
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::proof::transaction::Transaction;
+use bittensor_metadata::proof::{ProofError, verify};
+use bittensor_metadata::trie::{ProofIndex, TrieError, index_workspace_len, node};
+use bittensor_runtime::cursor::{Decoder, ExtrinsicCursor, PartKind};
+use bittensor_runtime::era::{self, Era};
+use bittensor_runtime::extrinsic::{self, SigningScheme};
+use bittensor_runtime::signed::in_place::Placed;
+use bittensor_runtime::{sign, signed};
+use bittensor_scale::{compact, sequence};
+use bittensor_subtensor::authorization::falcon::{
     self, Falcon512Mode, Falcon1024Mode, FalconProfile, Sign512Request, Sign1024Request,
     SignerAddress512Ref, SignerAddress1024Ref,
 };
-use subtensor::authorization::hashed::{self, HashedScheme};
-use subtensor::authorization::mldsa::{self, MlDsaProfile, SignRequest};
-use subtensor::authorization::pq_descriptor::{PqAuthority, PqDescriptor, PqProfile};
-use subtensor::authorization::{self, DerivedSeed, MasterSeed, Profile};
-use subtensor::signing_transaction::authority::{
+use bittensor_subtensor::authorization::hashed::{self, HashedScheme};
+use bittensor_subtensor::authorization::mldsa::{self, MlDsaProfile, SignRequest};
+use bittensor_subtensor::authorization::pq_descriptor::{PqAuthority, PqDescriptor, PqProfile};
+use bittensor_subtensor::authorization::{self, DerivedSeed, MasterSeed, Profile};
+use bittensor_subtensor::signing_transaction::authority::{
     self, AuthorityError, HashedAuthority, PqAuthorityInput,
 };
-use subtensor::signing_transaction::{
+use bittensor_subtensor::signing_transaction::{
     self, EncodeError, InPlaceParts, ProfileEncodeError, SigningTransaction,
 };
-use subtensor::storage_value;
+use bittensor_subtensor::storage_value;
 use vectors::table::Row;
 use vectors::{metadata_proof, signing};
 

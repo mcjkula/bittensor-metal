@@ -110,15 +110,15 @@ impl<'buffer> Arena<'buffer> {
         }
     }
 
+    /// Bytes handed out, counting the padding that aligns each block.
+    pub const fn used(&self) -> usize {
+        self.used.get()
+    }
+
     /// Takes back every block. No collection still holds one: each of them
     /// borrows the arena, and a reset borrows it exclusively.
     pub const fn reset(&mut self) {
         *self.used.get_mut() = 0;
-    }
-
-    /// Bytes handed out, counting the padding that aligns each block.
-    pub const fn used(&self) -> usize {
-        self.used.get()
     }
 
     /// The `size` bytes at `offset`, for an `offset` and a `size` whose sum

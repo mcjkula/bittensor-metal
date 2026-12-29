@@ -63,6 +63,7 @@ impl NameRef {
     }
 }
 
+// laws: unverified -- derived Debug formats borrowed slices through a trait object
 /// Scratch for the names of one scope: the metadata they borrow from and one record per name.
 #[derive(Debug)]
 pub(crate) struct NameScratch<'scratch, 'bytes> {

@@ -150,12 +150,14 @@ impl Modulus32 {
 }
 
 impl InvertModulus for Modulus64 {
+    // laws: unverified -- uses bittensor_timing constant-time mask and barrier primitives
     fn invert_words(&self, input: &[u64; WORDS]) -> [u64; WORDS] {
         invert64(input, self)
     }
 }
 
 impl InvertModulus for Modulus32 {
+    // laws: unverified -- uses bittensor_timing constant-time mask and barrier primitives
     fn invert_words(&self, input: &[u64; WORDS]) -> [u64; WORDS] {
         invert32(input, self)
     }
@@ -217,8 +219,8 @@ fn divsteps62(mut zeta: i64, f0: u64, g0: u64, trans: &mut [i64; TRANS_ENTRIES])
         // `zeta_neg` is all 1s when `zeta < 0` (i.e. `delta = -zeta - 1/2 > 0`), else 0.
         let zeta_neg = (zeta >> 63_u32).cast_unsigned();
         let g_odd = (g_low & 1).wrapping_neg();
-        let swap = timing::opaque_u64(zeta_neg & g_odd);
-        let odd = timing::opaque_u64(g_odd);
+        let swap = bittensor_timing::opaque_u64(zeta_neg & g_odd);
+        let odd = bittensor_timing::opaque_u64(g_odd);
 
         let x_val = (f_low ^ swap).wrapping_sub(swap);
         let y_val = (u_val ^ swap).wrapping_sub(swap);
@@ -309,8 +311,8 @@ fn update_de62(
     let d0 = output_d[0];
     let e0 = output_e[0];
 
-    let sd = timing::opaque_u64((output_d[4] >> 63_u32).cast_unsigned()).cast_signed();
-    let se = timing::opaque_u64((output_e[4] >> 63_u32).cast_unsigned()).cast_signed();
+    let sd = bittensor_timing::opaque_u64((output_d[4] >> 63_u32).cast_unsigned()).cast_signed();
+    let se = bittensor_timing::opaque_u64((output_e[4] >> 63_u32).cast_unsigned()).cast_signed();
     let md_init = (tu & sd).wrapping_add(tv & se);
     let me_init = (tq & sd).wrapping_add(tr & se);
 
@@ -407,7 +409,7 @@ fn normalize62(co_d: &mut [i64; LIMBS_62], f_neg_mask: i64, modulus: &[i64; LIMB
     let [mut d0, mut d1, mut d2, mut d3, mut d4] = *co_d;
 
     // Step 1: if d < 0, add M so d in (-M, M).
-    let cond_add1 = timing::opaque_u64((d4 >> 63_u32).cast_unsigned()).cast_signed();
+    let cond_add1 = bittensor_timing::opaque_u64((d4 >> 63_u32).cast_unsigned()).cast_signed();
     d0 = d0.wrapping_add(m0 & cond_add1);
     d1 = d1.wrapping_add(m1 & cond_add1);
     d2 = d2.wrapping_add(m2 & cond_add1);
@@ -415,7 +417,7 @@ fn normalize62(co_d: &mut [i64; LIMBS_62], f_neg_mask: i64, modulus: &[i64; LIMB
     d4 = d4.wrapping_add(m4 & cond_add1);
 
     // Step 2: if f < 0, negate d so d still lies in (-M, M).
-    let neg_mask = timing::opaque_u64(f_neg_mask.cast_unsigned()).cast_signed();
+    let neg_mask = bittensor_timing::opaque_u64(f_neg_mask.cast_unsigned()).cast_signed();
     d0 = (d0 ^ neg_mask).wrapping_sub(neg_mask);
     d1 = (d1 ^ neg_mask).wrapping_sub(neg_mask);
     d2 = (d2 ^ neg_mask).wrapping_sub(neg_mask);
@@ -433,7 +435,7 @@ fn normalize62(co_d: &mut [i64; LIMBS_62], f_neg_mask: i64, modulus: &[i64; LIMB
     d3 &= M62_I64;
 
     // Step 3: if d < 0, add M so d in [0, M).
-    let cond_add2 = timing::opaque_u64((d4 >> 63_u32).cast_unsigned()).cast_signed();
+    let cond_add2 = bittensor_timing::opaque_u64((d4 >> 63_u32).cast_unsigned()).cast_signed();
     d0 = d0.wrapping_add(m0 & cond_add2);
     d1 = d1.wrapping_add(m1 & cond_add2);
     d2 = d2.wrapping_add(m2 & cond_add2);
@@ -539,8 +541,8 @@ fn divsteps30(mut zeta: i32, f0: u32, g0: u32, trans: &mut [i32; TRANS_ENTRIES])
     for _ in 0..DIVSTEPS_30 {
         let zeta_neg = (zeta >> 31_u32).cast_unsigned();
         let g_odd = (g_low & 1).wrapping_neg();
-        let swap = timing::opaque_u32(zeta_neg & g_odd);
-        let odd = timing::opaque_u32(g_odd);
+        let swap = bittensor_timing::opaque_u32(zeta_neg & g_odd);
+        let odd = bittensor_timing::opaque_u32(g_odd);
 
         let x_val = (f_low ^ swap).wrapping_sub(swap);
         let y_val = (u_val ^ swap).wrapping_sub(swap);
@@ -583,8 +585,8 @@ fn update_de30(
     let e0 = *e0_ref;
     let m0 = *m0_ref;
 
-    let sd = timing::opaque_u32((output_d[8] >> 31_u32).cast_unsigned()).cast_signed();
-    let se = timing::opaque_u32((output_e[8] >> 31_u32).cast_unsigned()).cast_signed();
+    let sd = bittensor_timing::opaque_u32((output_d[8] >> 31_u32).cast_unsigned()).cast_signed();
+    let se = bittensor_timing::opaque_u32((output_e[8] >> 31_u32).cast_unsigned()).cast_signed();
     let md_init = (tu & sd).wrapping_add(tv & se);
     let me_init = (tq & sd).wrapping_add(tr & se);
 
@@ -706,19 +708,19 @@ fn carry_30(limbs: &mut [i32; LIMBS_30]) {
 
 /// Normalizes `co_d in (-2M, M)` into `[0, M)`, negating when `f_neg_mask` is `-1`.
 fn normalize30(co_d: &mut [i32; LIMBS_30], f_neg_mask: i32, modulus: &[i32; LIMBS_30]) {
-    let cond_add1 = timing::opaque_u32((co_d[8] >> 31_u32).cast_unsigned()).cast_signed();
+    let cond_add1 = bittensor_timing::opaque_u32((co_d[8] >> 31_u32).cast_unsigned()).cast_signed();
     // reason: both arrays hold nine 30-bit limbs.
     for (limb, &mod_limb) in co_d.iter_mut().zip(modulus) {
         *limb = limb.wrapping_add(mod_limb & cond_add1);
     }
 
-    let neg_mask = timing::opaque_u32(f_neg_mask.cast_unsigned()).cast_signed();
+    let neg_mask = bittensor_timing::opaque_u32(f_neg_mask.cast_unsigned()).cast_signed();
     for limb in co_d.iter_mut() {
         *limb = (*limb ^ neg_mask).wrapping_sub(neg_mask);
     }
     carry_30(co_d);
 
-    let cond_add2 = timing::opaque_u32((co_d[8] >> 31_u32).cast_unsigned()).cast_signed();
+    let cond_add2 = bittensor_timing::opaque_u32((co_d[8] >> 31_u32).cast_unsigned()).cast_signed();
     // reason: both arrays hold nine 30-bit limbs.
     for (limb, &mod_limb) in co_d.iter_mut().zip(modulus) {
         *limb = limb.wrapping_add(mod_limb & cond_add2);

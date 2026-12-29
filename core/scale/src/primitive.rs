@@ -1,6 +1,8 @@
 //! Fixed-width primitives: little-endian integers, byte arrays and booleans.
 
 use core::convert::identity;
+use core::error::Error;
+use core::fmt;
 
 use crate::output::EncodeError;
 
@@ -10,10 +12,40 @@ pub const U128_BYTES: usize = 16;
 /// Bytes of a 256-bit integer, carried as its little-endian bytes.
 pub const U256_BYTES: usize = 32;
 
+/// Fixed-width byte array operations backing [`Primitive::Wire`].
+pub trait WireBytes: Copy {
+    /// Splits one wire form off the front of `input`.
+    fn split_from(input: &[u8]) -> Option<(Self, &[u8])>;
+
+    /// Cuts `bytes` into whole wire forms and the bytes left over.
+    fn slice_chunks(bytes: &[u8]) -> (&[Self], &[u8]);
+
+    /// Cuts `bytes` into whole writable wire forms and the bytes left over.
+    fn slice_chunks_mut(bytes: &mut [u8]) -> (&mut [Self], &mut [u8]);
+}
+
+impl<const N: usize> WireBytes for [u8; N] {
+    // laws: unverified -- splits slice prefix via slice::split_first_chunk
+    fn split_from(input: &[u8]) -> Option<(Self, &[u8])> {
+        let (&wire, rest) = input.split_first_chunk::<N>()?;
+        Some((wire, rest))
+    }
+
+    // laws: unverified -- views slice chunks via slice::as_chunks
+    fn slice_chunks(bytes: &[u8]) -> (&[Self], &[u8]) {
+        bytes.as_chunks::<N>()
+    }
+
+    // laws: unverified -- views mutable slice chunks via slice::as_chunks_mut
+    fn slice_chunks_mut(bytes: &mut [u8]) -> (&mut [Self], &mut [u8]) {
+        bytes.as_chunks_mut::<N>()
+    }
+}
+
 /// A value of fixed width whose wire form is its little-endian bytes.
 pub trait Primitive: Copy {
     /// The wire form: an array of the value's width.
-    type Wire: Copy;
+    type Wire: WireBytes;
 
     /// The value of a wire form.
     fn from_wire(wire: Self::Wire) -> Self;
@@ -21,14 +53,23 @@ pub trait Primitive: Copy {
     /// The wire form of the value.
     fn to_wire(self) -> Self::Wire;
 
+    // laws: unverified -- delegates slice prefix split to WireBytes::split_from
     /// Splits the wire form of one value off the front of `input`.
-    fn split_wire(input: &[u8]) -> Option<(Self::Wire, &[u8])>;
+    fn split_wire(input: &[u8]) -> Option<(Self::Wire, &[u8])> {
+        Self::Wire::split_from(input)
+    }
 
+    // laws: unverified -- delegates slice chunking to WireBytes::slice_chunks
     /// Cuts `bytes` into whole wire forms and the bytes left over.
-    fn wires(bytes: &[u8]) -> (&[Self::Wire], &[u8]);
+    fn wires(bytes: &[u8]) -> (&[Self::Wire], &[u8]) {
+        Self::Wire::slice_chunks(bytes)
+    }
 
+    // laws: unverified -- delegates mutable slice chunking to WireBytes::slice_chunks_mut
     /// Cuts `bytes` into whole writable wire forms and the bytes left over.
-    fn wires_mut(bytes: &mut [u8]) -> (&mut [Self::Wire], &mut [u8]);
+    fn wires_mut(bytes: &mut [u8]) -> (&mut [Self::Wire], &mut [u8]) {
+        Self::Wire::slice_chunks_mut(bytes)
+    }
 }
 
 /// Implements [`Primitive`] for a closed list of types, each by its width.
@@ -44,19 +85,6 @@ macro_rules! primitive {
             fn to_wire(self) -> Self::Wire {
                 $to(self)
             }
-
-            fn split_wire(input: &[u8]) -> Option<(Self::Wire, &[u8])> {
-                let (&wire, rest) = input.split_first_chunk()?;
-                Some((wire, rest))
-            }
-
-            fn wires(bytes: &[u8]) -> (&[Self::Wire], &[u8]) {
-                bytes.as_chunks()
-            }
-
-            fn wires_mut(bytes: &mut [u8]) -> (&mut [Self::Wire], &mut [u8]) {
-                bytes.as_chunks_mut()
-            }
         }
     )*};
 }
@@ -66,10 +94,12 @@ primitive! {
     u16, u16::from_le_bytes, u16::to_le_bytes;
     u32, u32::from_le_bytes, u32::to_le_bytes;
     u64, u64::from_le_bytes, u64::to_le_bytes;
+    u128, u128::from_le_bytes, u128::to_le_bytes;
     i8, i8::from_le_bytes, i8::to_le_bytes;
     i16, i16::from_le_bytes, i16::to_le_bytes;
     i32, i32::from_le_bytes, i32::to_le_bytes;
     i64, i64::from_le_bytes, i64::to_le_bytes;
+    i128, i128::from_le_bytes, i128::to_le_bytes;
     [u8; U128_BYTES], identity, identity;
     [u8; U256_BYTES], identity, identity;
 }
@@ -81,6 +111,17 @@ pub enum PrimitiveError {
     UnexpectedEnd,
 }
 
+impl fmt::Display for PrimitiveError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::UnexpectedEnd => "input ended before the SCALE primitive completed",
+        })
+    }
+}
+
+impl Error for PrimitiveError {}
+
 /// Reasons [`decode_bool`] rejects its input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BoolError {
@@ -90,6 +131,19 @@ pub enum BoolError {
     UnexpectedEnd,
 }
 
+impl fmt::Display for BoolError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::Malformed => "SCALE boolean byte is neither 0 nor 1",
+            Self::UnexpectedEnd => "input ended before the SCALE boolean byte",
+        })
+    }
+}
+
+impl Error for BoolError {}
+
+// laws: unverified -- generic Primitive parameter delegates to slice chunk splitting
 /// Decodes one value from the front of `input`, and returns it with the rest.
 pub fn decode<T: Primitive>(input: &[u8]) -> Result<(T, &[u8]), PrimitiveError> {
     let Some((wire, rest)) = T::split_wire(input) else {
@@ -98,6 +152,7 @@ pub fn decode<T: Primitive>(input: &[u8]) -> Result<(T, &[u8]), PrimitiveError> 
     Ok((T::from_wire(wire), rest))
 }
 
+// laws: unverified -- generic Primitive parameter delegates to mutable slice chunk splitting
 /// Encodes `value` at the front of `output`, and returns the number of bytes written.
 pub fn encode_into<T: Primitive>(value: T, output: &mut [u8]) -> Result<usize, EncodeError> {
     let (slots, _) = T::wires_mut(output);
@@ -115,6 +170,19 @@ pub enum ArrayLenError {
     SourceShorter,
 }
 
+impl fmt::Display for ArrayLenError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::SourceLonger => "source slice is longer than the destination array",
+            Self::SourceShorter => "source slice is shorter than the destination array",
+        })
+    }
+}
+
+impl Error for ArrayLenError {}
+
+// laws: unverified -- copies bytes across slices via slice::copy_from_slice
 /// Copies `source` into `output` when both hold the same number of bytes.
 pub fn try_copy_array(source: &[u8], output: &mut [u8]) -> Result<(), ArrayLenError> {
     if source.len() > output.len() {
@@ -128,6 +196,7 @@ pub fn try_copy_array(source: &[u8], output: &mut [u8]) -> Result<(), ArrayLenEr
     Ok(())
 }
 
+// laws: unverified -- writes low chunk via slice::first_chunk_mut
 /// Widens `value` to a little-endian byte array of `BYTES` bytes: `value` in the low bytes,
 /// zeros above.
 #[must_use]
@@ -140,6 +209,7 @@ pub fn widen_u64<const BYTES: usize>(value: u64) -> [u8; BYTES] {
     bytes
 }
 
+// laws: unverified -- splits prefix chunk via slice::split_first_chunk
 /// Narrows a little-endian byte slice to a `u64` when every byte above the low eight is zero.
 #[must_use]
 pub fn narrow_u64(bytes: &[u8]) -> Option<u64> {
@@ -160,6 +230,7 @@ pub const fn bool_from_byte(byte: u8) -> Option<bool> {
     }
 }
 
+// laws: unverified -- splits slice via slice::split_first
 /// Decodes one boolean from the front of `input`, and returns it with the rest.
 pub const fn decode_bool(input: &[u8]) -> Result<(bool, &[u8]), BoolError> {
     let Some((&byte, rest)) = input.split_first() else { return Err(BoolError::UnexpectedEnd) };

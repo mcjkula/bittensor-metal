@@ -7,7 +7,7 @@ use crate::registry::path::Path;
 use crate::value::Resolver;
 
 /// A cursor over the path of one type: the type and the index of the next segment.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PathCursor {
     /// The type whose path is read.
     type_id: TypeId,
@@ -17,16 +17,19 @@ pub struct PathCursor {
 
 impl PathCursor {
     /// Returns a cursor at the first segment of the path of `type_id`.
+    #[must_use]
     pub const fn new(type_id: TypeId) -> Self {
         Self { type_id, index: 0 }
     }
 
     /// Returns a cursor at the segment `index` of the path of `type_id`, which [`Self::next`]
     /// checks against the path before it reads.
+    #[must_use]
     pub const fn resume(type_id: TypeId, index: u32) -> Self {
         Self { type_id, index }
     }
 
+    // laws: unverified -- splits input byte slice prefix via core::slice::split_first
     /// Returns the next segment from an already resolved `path`, or `None` after the last.
     pub fn next_in_path<'bytes>(
         &mut self,
@@ -47,6 +50,7 @@ impl PathCursor {
         Ok(Some(text))
     }
 
+    // laws: unverified -- generic unsized Resolver, Output, or ProofNodes parameter outside SMT subset
     /// Returns the next segment, or `None` after the last, resolving the type's path in one call.
     pub fn next<'bytes, R: Resolver<'bytes> + ?Sized>(
         &mut self,
@@ -59,11 +63,13 @@ impl PathCursor {
     }
 
     /// Returns the type whose path is read.
+    #[must_use]
     pub const fn type_id(self) -> TypeId {
         self.type_id
     }
 
     /// Returns the index of the next segment.
+    #[must_use]
     pub const fn index(self) -> u32 {
         self.index
     }

@@ -8,8 +8,8 @@
 use core::error::Error;
 use core::fmt;
 
-use timing::DataIndependentTiming;
-use zeroize::{Zeroize, Zeroizing};
+use bittensor_timing::DataIndependentTiming;
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::falcon::fpr::Fpr;
 use crate::falcon::fxp::Fxr;
@@ -98,10 +98,10 @@ pub const SIGNATURE_HEADER_1024: u8 = 0x3A;
 /// Maximum squared L2 norm `||(s1, s2)||^2` accepted for Falcon-1024.
 pub const NORM_BOUND_1024: u32 = 70_265_242;
 
-/// Words of stack below signing / public-key derivation frames cleared by [`timing::wipe_stack`].
+/// Words of stack below signing / public-key derivation frames cleared by [`bittensor_timing::wipe_stack`].
 const SIGN_STACK_WORDS: usize = 768;
 
-/// Words of stack below key-generation frames cleared by [`timing::wipe_stack`].
+/// Words of stack below key-generation frames cleared by [`bittensor_timing::wipe_stack`].
 const KEYGEN_STACK_WORDS: usize = 768;
 
 /// `Fpr` elements required in [`SignScratch512`]: `9 * 512`.
@@ -154,6 +154,7 @@ pub enum VerifyError {
 }
 
 impl fmt::Display for VerifyError {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::InvalidPublicKey => "Falcon public key encoding is invalid",
@@ -177,6 +178,7 @@ pub enum SignError {
 }
 
 impl fmt::Display for SignError {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::AttemptLimitExceeded => "Falcon signing exceeded its retry limit",
@@ -196,6 +198,7 @@ pub enum KeygenError {
 }
 
 impl fmt::Display for KeygenError {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::AttemptLimitExceeded => {
@@ -215,6 +218,7 @@ pub enum SecretKeyError {
 }
 
 impl fmt::Display for SecretKeyError {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidEncoding => f.write_str("Falcon secret key encoding is invalid"),
@@ -255,6 +259,7 @@ impl SecretKey512 {
         self.bytes = *bytes;
     }
 
+    // laws: unverified -- lends mutable reference into internal secret storage
     /// Exposes the encoded `1,281`-byte Falcon-512 secret key mutably for in-place initialization.
     pub const fn expose_secret_mut(&mut self) -> &mut [u8; SECRET_KEY_BYTES_512] {
         &mut self.bytes
@@ -262,18 +267,23 @@ impl SecretKey512 {
 }
 
 impl Zeroize for SecretKey512 {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::bytes(&mut self.bytes);
     }
 }
 
 impl Drop for SecretKey512 {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl ZeroizeOnDrop for SecretKey512 {}
+
 impl fmt::Debug for SecretKey512 {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("SecretKey512(<redacted>)")
     }
@@ -310,6 +320,7 @@ impl SecretKey1024 {
         self.bytes = *bytes;
     }
 
+    // laws: unverified -- lends mutable reference into internal secret storage
     /// Exposes the encoded `2,305`-byte Falcon-1024 secret key mutably for in-place initialization.
     pub const fn expose_secret_mut(&mut self) -> &mut [u8; SECRET_KEY_BYTES_1024] {
         &mut self.bytes
@@ -317,18 +328,23 @@ impl SecretKey1024 {
 }
 
 impl Zeroize for SecretKey1024 {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe::bytes(&mut self.bytes);
     }
 }
 
 impl Drop for SecretKey1024 {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl ZeroizeOnDrop for SecretKey1024 {}
+
 impl fmt::Debug for SecretKey1024 {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("SecretKey1024(<redacted>)")
     }
@@ -354,12 +370,14 @@ impl VerifyScratch512 {
 }
 
 impl Zeroize for VerifyScratch512 {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe_u16s(&mut self.u16s);
     }
 }
 
 impl fmt::Debug for VerifyScratch512 {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("VerifyScratch512(..)")
     }
@@ -385,12 +403,14 @@ impl VerifyScratch1024 {
 }
 
 impl Zeroize for VerifyScratch1024 {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
     fn zeroize(&mut self) {
         wipe_u16s(&mut self.u16s);
     }
 }
 
 impl fmt::Debug for VerifyScratch1024 {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("VerifyScratch1024(..)")
     }
@@ -429,6 +449,7 @@ impl SignScratch512 {
 }
 
 impl Zeroize for SignScratch512 {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn zeroize(&mut self) {
         wipe_fprs(&mut self.flr);
         wipe_u16s(&mut self.u16s);
@@ -437,12 +458,16 @@ impl Zeroize for SignScratch512 {
 }
 
 impl Drop for SignScratch512 {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl ZeroizeOnDrop for SignScratch512 {}
+
 impl fmt::Debug for SignScratch512 {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("SignScratch512(<redacted>)")
     }
@@ -481,6 +506,7 @@ impl SignScratch1024 {
 }
 
 impl Zeroize for SignScratch1024 {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn zeroize(&mut self) {
         wipe_fprs(&mut self.flr);
         wipe_u16s(&mut self.u16s);
@@ -489,12 +515,16 @@ impl Zeroize for SignScratch1024 {
 }
 
 impl Drop for SignScratch1024 {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl ZeroizeOnDrop for SignScratch1024 {}
+
 impl fmt::Debug for SignScratch1024 {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("SignScratch1024(<redacted>)")
     }
@@ -538,6 +568,7 @@ impl KeygenScratch512 {
 }
 
 impl Zeroize for KeygenScratch512 {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn zeroize(&mut self) {
         wipe_fxrs(&mut self.fxr);
         wipe::u32s(&mut self.u32s);
@@ -547,12 +578,16 @@ impl Zeroize for KeygenScratch512 {
 }
 
 impl Drop for KeygenScratch512 {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl ZeroizeOnDrop for KeygenScratch512 {}
+
 impl fmt::Debug for KeygenScratch512 {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("KeygenScratch512(<redacted>)")
     }
@@ -597,6 +632,7 @@ impl KeygenScratch1024 {
 }
 
 impl Zeroize for KeygenScratch1024 {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn zeroize(&mut self) {
         wipe_fxrs(&mut self.fxr);
         wipe::u32s(&mut self.u32s);
@@ -606,12 +642,16 @@ impl Zeroize for KeygenScratch1024 {
 }
 
 impl Drop for KeygenScratch1024 {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn drop(&mut self) {
         self.zeroize();
     }
 }
 
+impl ZeroizeOnDrop for KeygenScratch1024 {}
+
 impl fmt::Debug for KeygenScratch1024 {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("KeygenScratch1024(<redacted>)")
     }
@@ -624,6 +664,7 @@ pub struct HashToPoint {
 }
 
 impl HashToPoint {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Initializes a `hash_to_point` stream with the 40-byte signature `nonce`.
     #[must_use]
     pub fn new(nonce: &[u8; NONCE_BYTES]) -> Self {
@@ -632,11 +673,13 @@ impl HashToPoint {
         Self { sponge }
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Absorbs a chunk of `message` bytes.
     pub fn update(&mut self, bytes: &[u8]) {
         self.sponge.update_public(bytes);
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Finishes hashing into a Falcon-512 challenge polynomial `point` (`512` elements in
     /// `[0, 12_288]`).
     #[must_use]
@@ -645,6 +688,7 @@ impl HashToPoint {
         verify::finish_hash_to_point(&mut reader, point)
     }
 
+    // laws: unverified -- iterates or splits byte slices via core::slice
     /// Finishes hashing into a Falcon-1024 challenge polynomial `point` (`1,024` elements in
     /// `[0, 12_288]`).
     #[must_use]
@@ -655,11 +699,13 @@ impl HashToPoint {
 }
 
 impl fmt::Debug for HashToPoint {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("HashToPoint(..)")
     }
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Verifies an original padded Falcon-512 signature (`HASH_ID_ORIGINAL_FALCON`) over `message`.
 ///
 /// Runs purely in integer arithmetic modulo `12_289` using `2,048` bytes of `scratch`.
@@ -679,6 +725,7 @@ pub fn verify_512_original(
     ))
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Verifies an original padded Falcon-1024 signature (`HASH_ID_ORIGINAL_FALCON`) over `message`.
 ///
 /// Runs purely in integer arithmetic modulo `12_289` using `4,096` bytes of `scratch`.
@@ -698,6 +745,7 @@ pub fn verify_1024_original(
     ))
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Verifies an original padded Falcon-512 signature against a precomputed `point` produced by
 /// [`HashToPoint::finish_512`].
 pub fn verify_512_point(
@@ -716,6 +764,7 @@ pub fn verify_512_point(
     ))
 }
 
+// laws: unverified -- iterates or splits byte slices via core::slice
 /// Verifies an original padded Falcon-1024 signature against a precomputed `point` produced by
 /// [`HashToPoint::finish_1024`].
 pub fn verify_1024_point(
@@ -734,6 +783,7 @@ pub fn verify_1024_point(
     ))
 }
 
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 /// Validates `secret_key` and derives the corresponding Falcon-512 public key into `output_public`.
 ///
 /// Wipes `scratch` and dead stack frames before returning.
@@ -753,7 +803,7 @@ pub fn public_key_512(
         Some(output_public),
     );
     scratch.zeroize();
-    timing::wipe_stack::<SIGN_STACK_WORDS>();
+    bittensor_timing::wipe_stack::<SIGN_STACK_WORDS>();
     if ok {
         Ok(())
     } else {
@@ -762,6 +812,7 @@ pub fn public_key_512(
     }
 }
 
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 /// Validates `secret_key` and derives the corresponding Falcon-1024 public key into
 /// `output_public`.
 ///
@@ -782,7 +833,7 @@ pub fn public_key_1024(
         Some(output_public),
     );
     scratch.zeroize();
-    timing::wipe_stack::<SIGN_STACK_WORDS>();
+    bittensor_timing::wipe_stack::<SIGN_STACK_WORDS>();
     if ok {
         Ok(())
     } else {
@@ -791,6 +842,7 @@ pub fn public_key_1024(
     }
 }
 
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 /// Signs `message` with Falcon-512 (`HASH_ID_ORIGINAL_FALCON`) from a caller-supplied `stream`.
 ///
 /// Draws the 40-byte nonce once and 56-byte sampler seeds per retry (bit-exact with
@@ -816,10 +868,11 @@ pub fn sign_512_from_stream(
         &mut work,
     );
     scratch.zeroize();
-    timing::wipe_stack::<SIGN_STACK_WORDS>();
+    bittensor_timing::wipe_stack::<SIGN_STACK_WORDS>();
     finish_sign_result(outcome, output_signature)
 }
 
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 /// Signs `message` with Falcon-1024 (`HASH_ID_ORIGINAL_FALCON`) from a caller-supplied `stream`.
 ///
 /// Draws the 40-byte nonce once and 56-byte sampler seeds per retry (bit-exact with
@@ -845,10 +898,11 @@ pub fn sign_1024_from_stream(
         &mut work,
     );
     scratch.zeroize();
-    timing::wipe_stack::<SIGN_STACK_WORDS>();
+    bittensor_timing::wipe_stack::<SIGN_STACK_WORDS>();
     finish_sign_result(outcome, output_signature)
 }
 
+// laws: unverified -- wipes secret state through foreign zeroize crate
 /// Signs `message` with Falcon-512 (`HASH_ID_ORIGINAL_FALCON`) by expanding `entropy` through
 /// `SHAKE256` into the `fn-dsa-sign 0.3.0` signing stream.
 pub fn sign_512_original(
@@ -864,6 +918,7 @@ pub fn sign_512_original(
     sign_512_from_stream(secret_key, message, &mut stream, scratch, output_signature)
 }
 
+// laws: unverified -- wipes secret state through foreign zeroize crate
 /// Signs `message` with Falcon-1024 (`HASH_ID_ORIGINAL_FALCON`) by expanding `entropy` through
 /// `SHAKE256` into the `fn-dsa-sign 0.3.0` signing stream.
 pub fn sign_1024_original(
@@ -879,6 +934,7 @@ pub fn sign_1024_original(
     sign_1024_from_stream(secret_key, message, &mut stream, scratch, output_signature)
 }
 
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 /// Derives a deterministic Falcon-512 key pair from `seed` (bit-exact with `fn-dsa-kgen 0.3.0`,
 /// `no_avx2`, single-lane `SHAKE256_PRNG`).
 ///
@@ -901,7 +957,7 @@ pub fn keygen_512_from_seed(
         &mut work,
     );
     scratch.zeroize();
-    timing::wipe_stack::<KEYGEN_STACK_WORDS>();
+    bittensor_timing::wipe_stack::<KEYGEN_STACK_WORDS>();
     if ok {
         Ok(())
     } else {
@@ -911,6 +967,7 @@ pub fn keygen_512_from_seed(
     }
 }
 
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
 /// Derives a deterministic Falcon-1024 key pair from `seed` (bit-exact with `fn-dsa-kgen 0.3.0`,
 /// `no_avx2`, single-lane `SHAKE256_PRNG`).
 ///
@@ -933,7 +990,7 @@ pub fn keygen_1024_from_seed(
         &mut work,
     );
     scratch.zeroize();
-    timing::wipe_stack::<KEYGEN_STACK_WORDS>();
+    bittensor_timing::wipe_stack::<KEYGEN_STACK_WORDS>();
     if ok {
         Ok(())
     } else {

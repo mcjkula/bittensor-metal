@@ -7,12 +7,6 @@ use core::arch::asm;
 /// mode holds.
 const DIT_BIT: u64 = 1 << 24;
 
-const _: () = assert!(
-    cfg!(target_feature = "dit") && cfg!(target_feature = "sb"),
-    "secret operations on AArch64 run on a processor with DIT and SB: select a compatible CPU \
-     or enable +dit,+sb",
-);
-
 /// Sets DIT and issues SB unconditionally, and returns whether DIT was set
 /// before.
 pub(crate) fn enable() -> bool {

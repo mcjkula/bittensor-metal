@@ -1,6 +1,6 @@
 //! The root a proof's leaves and sibling hashes rebuild.
 
-use crypto::hash;
+use bittensor_crypto::hash;
 
 use crate::cast;
 use crate::proof::record::{self, LeafRecord};

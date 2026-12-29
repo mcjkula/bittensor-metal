@@ -3,18 +3,19 @@
 //!
 //! Spec: `sp_runtime::generic::UncheckedExtrinsic::encode`, versions 4 and 5.
 
-use core::slice;
+use core::error::Error;
+use core::{fmt, slice};
 
-use crypto::secp256k1::ecdsa;
-use crypto::{ed25519, sr25519, ss58};
-use metadata::decode::QueryError;
-use metadata::decode::open::{Metadata, MetadataView};
-use metadata::value::{WalkError, walk};
-use scale::compact;
+use bittensor_crypto::secp256k1::ecdsa;
+use bittensor_crypto::{ed25519, sr25519, ss58};
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::decode::open::{Metadata, MetadataView};
+use bittensor_metadata::value::{WalkError, walk};
+use bittensor_scale::compact;
 
-use crate::extrinsic::encoding::{self, TagError, VariantError};
-use crate::extrinsic::message::{self, Payload, SignedExtensions, SignedExtensionsError};
+use crate::encoding::{self, TagError, VariantError};
 use crate::extrinsic::{self, SigningScheme};
+use crate::message::{self, Payload, SignedExtensions, SignedExtensionsError};
 
 pub mod in_place;
 
@@ -33,7 +34,7 @@ const _: () = assert!(
 );
 
 /// A signature of one scheme, the value of a `MultiSignature` variant.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum MultiSignature<'bytes> {
     /// An Ed25519 signature.
     Ed25519(&'bytes [u8; ed25519::SIGNATURE_BYTES]),
@@ -65,7 +66,7 @@ impl MultiSignature<'_> {
 }
 
 /// The sender address of a signed extrinsic, a variant of `MultiAddress`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Address<'bytes> {
     /// `MultiAddress::Id`: a 32-byte account id.
     Id(&'bytes [u8; ss58::ACCOUNT_ID_BYTES]),
@@ -74,6 +75,7 @@ pub enum Address<'bytes> {
 }
 
 impl Address<'_> {
+    // laws: unverified -- computes SCALE compact prefix length via foreign bittensor_scale
     /// Returns the encoded bytes of a `MultiAddress::Raw` carrying `raw_len` bytes: the variant
     /// tag, compact `u32` length prefix, and raw bytes.
     ///
@@ -87,6 +89,7 @@ impl Address<'_> {
         1_usize.checked_add(prefix)?.checked_add(raw_len)
     }
 
+    // laws: unverified -- computes SCALE compact prefix length via foreign bittensor_scale
     /// Returns the encoded bytes of this `MultiAddress` value including its variant tag.
     ///
     /// # Errors
@@ -102,7 +105,7 @@ impl Address<'_> {
 }
 
 /// The signer of an extrinsic: its address and signature, each behind its variant tag.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct AddressSigner<'bytes> {
     /// The tag of the address's `MultiAddress` variant.
     pub address_tag: u8,
@@ -115,7 +118,7 @@ pub struct AddressSigner<'bytes> {
 }
 
 /// The signer of an extrinsic: its account and signature, each behind its variant tag.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Signer<'bytes> {
     /// The tag of `MultiAddress::Id`.
     pub address_tag: u8,
@@ -152,6 +155,20 @@ pub enum PartsError {
     TooLarge,
 }
 
+impl fmt::Display for PartsError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::OutputTooSmall { required } => {
+                write!(f, "signed extrinsic output buffer requires {required} bytes")
+            }
+            Self::TooLarge => f.write_str("signed extrinsic length exceeds the encodable bound"),
+        }
+    }
+}
+
+impl Error for PartsError {}
+
 /// Reasons an extrinsic whose length is known is not written; nothing is then written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WriteError {
@@ -161,6 +178,19 @@ pub enum WriteError {
         required: usize,
     },
 }
+
+impl fmt::Display for WriteError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::OutputTooSmall { required } => {
+                write!(f, "extrinsic output buffer requires {required} bytes")
+            }
+        }
+    }
+}
+
+impl Error for WriteError {}
 
 /// Reasons a bare extrinsic is not written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -178,6 +208,52 @@ pub enum BareError {
     TooLarge,
     /// The metadata accepts neither extrinsic version 4 nor 5.
     UnsupportedExtrinsicVersion,
+}
+
+impl From<WalkError> for BareError {
+    // laws: unverified -- wraps foreign bittensor_metadata error type
+    fn from(source: WalkError) -> Self {
+        Self::InvalidCall(source)
+    }
+}
+
+impl From<QueryError> for BareError {
+    // laws: unverified -- wraps foreign bittensor_metadata error type
+    fn from(source: QueryError) -> Self {
+        Self::InvalidHeader(source)
+    }
+}
+
+impl fmt::Display for BareError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::InvalidCall(_) => {
+                f.write_str("bare extrinsic call does not match the metadata call type")
+            }
+            Self::InvalidHeader(_) => f.write_str("extrinsic metadata header is unreadable"),
+            Self::OutputTooSmall { required } => {
+                write!(f, "bare extrinsic output buffer requires {required} bytes")
+            }
+            Self::TooLarge => f.write_str("bare extrinsic length exceeds u32::MAX"),
+            Self::UnsupportedExtrinsicVersion => {
+                f.write_str("metadata accepts neither extrinsic version 4 nor 5")
+            }
+        }
+    }
+}
+
+impl Error for BareError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidCall(source) => Some(source),
+            Self::InvalidHeader(source) => Some(source),
+            Self::OutputTooSmall { required: _ }
+            | Self::TooLarge
+            | Self::UnsupportedExtrinsicVersion => None,
+        }
+    }
 }
 
 /// Reasons a signed extrinsic is not written from a signature and the metadata.
@@ -198,6 +274,56 @@ pub enum EncodeError {
     },
     /// The extrinsic's length overflows, or exceeds `u32::MAX`.
     TooLarge,
+}
+
+impl From<WalkError> for EncodeError {
+    // laws: unverified -- wraps foreign bittensor_metadata error type
+    fn from(source: WalkError) -> Self {
+        Self::InvalidCall(source)
+    }
+}
+
+impl From<SignedExtensionsError> for EncodeError {
+    // laws: unverified -- wraps extension error containing foreign bittensor_metadata types
+    fn from(source: SignedExtensionsError) -> Self {
+        Self::InvalidSignedExtensions(source)
+    }
+}
+
+impl fmt::Display for EncodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::InvalidAddressTag(_) => {
+                f.write_str("metadata gives no tag for an account address")
+            }
+            Self::InvalidCall(_) => {
+                f.write_str("signed extrinsic call does not match the metadata call type")
+            }
+            Self::InvalidSignatureTag(_) => {
+                f.write_str("metadata gives no tag for the signature scheme")
+            }
+            Self::InvalidSignedExtensions(_) => {
+                f.write_str("signed extrinsic extensions do not fit the metadata")
+            }
+            Self::OutputTooSmall { required } => {
+                write!(f, "signed extrinsic output buffer requires {required} bytes")
+            }
+            Self::TooLarge => f.write_str("signed extrinsic length exceeds the encodable bound"),
+        }
+    }
+}
+
+impl Error for EncodeError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidAddressTag(source) | Self::InvalidSignatureTag(source) => Some(source),
+            Self::InvalidCall(source) => Some(source),
+            Self::InvalidSignedExtensions(source) => Some(source),
+            Self::OutputTooSmall { required: _ } | Self::TooLarge => None,
+        }
+    }
 }
 
 /// The inner length of an extrinsic, which its compact prefix encodes, and its whole length.
@@ -261,6 +387,7 @@ impl Lengths {
     }
 }
 
+// laws: unverified -- computes SCALE compact prefix length via foreign bittensor_scale
 /// Returns the bytes of a signed extrinsic of `scheme` with a `MultiAddress::Id` address,
 /// `extension_len` bytes of extension values and a `call_len`-byte call.
 ///
@@ -272,6 +399,7 @@ pub fn encoded_len(scheme: SigningScheme, extension_len: usize, call_len: usize)
     Lengths::signed(scheme, extension_len, call_len).map(Lengths::output)
 }
 
+// laws: unverified -- computes SCALE compact prefix length via foreign bittensor_scale
 /// Returns the bytes of a signed extrinsic carrying `address` and a `scheme` signature with
 /// `extension_len` bytes of extension values and a `call_len`-byte call.
 ///
@@ -289,6 +417,7 @@ pub fn encoded_len_with_address(
     Lengths::signed_with_address(address_len, scheme, extension_len, call_len).map(Lengths::output)
 }
 
+// laws: unverified -- computes SCALE compact prefix length via foreign bittensor_scale
 /// Returns the bytes of a signed extrinsic carrying a `MultiAddress::Raw` payload of `raw_len`
 /// bytes and a `scheme` signature with `extension_len` bytes of extension values and a
 /// `call_len`-byte call.
@@ -307,6 +436,7 @@ pub fn encoded_len_with_raw_address(
     Lengths::signed_with_address(address_len, scheme, extension_len, call_len).map(Lengths::output)
 }
 
+// laws: unverified -- writes compact length and slices through bittensor_scale and core::slice
 /// Writes the signed extrinsic of `signer` with the extension values `extension` and the call
 /// `call` to `output`, and returns its length.
 pub fn write_parts(
@@ -318,6 +448,7 @@ pub fn write_parts(
     write_address_parts(&signer.as_address_signer(), extension, call, output)
 }
 
+// laws: unverified -- writes compact length and slices through bittensor_scale and core::slice
 /// Writes the signed extrinsic of `signer` (supporting both `MultiAddress::Id` and
 /// `MultiAddress::Raw`) with the extension values `extension` and the call `call` to `output`,
 /// and returns its length.
@@ -339,6 +470,7 @@ pub fn write_address_parts(
         .map_err(|WriteError::OutputTooSmall { required }| PartsError::OutputTooSmall { required })
 }
 
+// laws: unverified -- validates against foreign metadata and writes SCALE framed extrinsic
 /// Writes the bare extrinsic of `call` to `output` in version 4 if the metadata accepts it, else
 /// version 5, once the call is a value of the call type. Returns its length.
 pub fn write_bare(
@@ -349,15 +481,15 @@ pub fn write_bare(
     write_bare_in_view(&metadata.view(), call, output)
 }
 
+// laws: unverified -- validates against foreign metadata and writes SCALE framed extrinsic
 /// Writes the bare extrinsic of `call` against a borrowed [`MetadataView`].
 pub fn write_bare_in_view(
     metadata: &MetadataView<'_, '_>,
     call: &[u8],
     output: &mut [u8],
 ) -> Result<usize, BareError> {
-    walk::validate(metadata, metadata.call_ty(), call).map_err(BareError::InvalidCall)?;
-    let versions =
-        metadata.extrinsic_header().map_err(BareError::InvalidHeader)?.supported_versions;
+    walk::validate(metadata, metadata.call_ty(), call)?;
+    let versions = metadata.extrinsic_header()?.supported_versions;
     let version = if message::supports_version(versions, message::SIGNED_VERSION) {
         message::SIGNED_VERSION
     } else if message::supports_version(versions, BARE_VERSION_5) {
@@ -371,6 +503,7 @@ pub fn write_bare_in_view(
         .map_err(|WriteError::OutputTooSmall { required }| BareError::OutputTooSmall { required })
 }
 
+// laws: unverified -- validates against foreign metadata and writes SCALE framed extrinsic
 /// Writes the signed extrinsic of `payload` with `account_id` and `signature` to `output` once
 /// the call is a value of the call type and the extension values fit the metadata, and returns
 /// its length.
@@ -384,6 +517,7 @@ pub fn encode(
     encode_address_in_view(&metadata.view(), payload, Address::Id(account_id), signature, output)
 }
 
+// laws: unverified -- validates against foreign metadata and writes SCALE framed extrinsic
 /// Writes a signed extrinsic using a borrowed [`MetadataView`] without rebuilding [`Metadata`].
 pub fn encode_in_view(
     metadata: &MetadataView<'_, '_>,
@@ -395,6 +529,7 @@ pub fn encode_in_view(
     encode_address_in_view(metadata, payload, Address::Id(account_id), signature, output)
 }
 
+// laws: unverified -- validates against foreign metadata and writes SCALE framed extrinsic
 /// Writes the signed extrinsic of `payload` with `address` and `signature` to `output`, and
 /// returns its length.
 ///
@@ -410,6 +545,7 @@ pub fn encode_address(
     encode_address_in_view(&metadata.view(), payload, address, signature, output)
 }
 
+// laws: unverified -- validates against foreign metadata and writes SCALE framed extrinsic
 /// Writes a signed extrinsic with `address` using a borrowed [`MetadataView`].
 pub fn encode_address_in_view(
     metadata: &MetadataView<'_, '_>,
@@ -420,9 +556,8 @@ pub fn encode_address_in_view(
 ) -> Result<usize, EncodeError> {
     let signature_tag = encoding::signature_tag_in_view(metadata, signature.scheme())
         .map_err(EncodeError::InvalidSignatureTag)?;
-    walk::validate(metadata, metadata.call_ty(), payload.call).map_err(EncodeError::InvalidCall)?;
-    let signed = SignedExtensions::validate_in_view(metadata, payload.extension, payload.implicit)
-        .map_err(EncodeError::InvalidSignedExtensions)?;
+    walk::validate(metadata, metadata.call_ty(), payload.call)?;
+    let signed = SignedExtensions::validate_in_view(metadata, payload.extension, payload.implicit)?;
     let address_tag = match address {
         Address::Id(_) => {
             encoding::address_tag_in_view(metadata).map_err(EncodeError::InvalidAddressTag)?

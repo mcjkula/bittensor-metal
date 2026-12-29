@@ -3,7 +3,8 @@
 //! The reader validates the grammar and the nesting as it goes and returns each token with the raw
 //! bytes it covers; strings stay escaped until [`DecodedString`] decodes them.
 
-use core::str;
+use core::error::Error;
+use core::{fmt, str};
 
 use crate::json::hex;
 
@@ -88,12 +89,35 @@ pub enum ParseError {
     NestingTooDeep,
 }
 
+impl fmt::Display for ParseError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::Malformed => "JSON text is malformed",
+            Self::NestingTooDeep => "JSON nesting exceeds maximum depth",
+        })
+    }
+}
+
+impl Error for ParseError {}
+
 /// Reasons the escaped bytes of a string do not decode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnescapeError {
     /// An escape is not a JSON escape, or a surrogate is unpaired.
     Malformed,
 }
+
+impl fmt::Display for UnescapeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::Malformed => "JSON string escape sequence is malformed",
+        })
+    }
+}
+
+impl Error for UnescapeError {}
 
 /// One token of JSON text; slices borrow the text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -182,12 +206,14 @@ impl<'input> Reader<'input> {
         self.depth
     }
 
+    // laws: unverified -- slices borrowed JSON input with dynamic start index
     /// The text from `start` to the next byte to read.
     #[must_use]
     pub fn span(&self, start: usize) -> &'input [u8] {
         self.input.get(start..self.index).unwrap_or(&[])
     }
 
+    // laws: unverified -- loops over arbitrary JSON token stream
     /// Returns the next token, or `None` after the root value and its trailing whitespace.
     pub fn read(&mut self) -> Result<Option<Token<'input>>, ParseError> {
         // Bound: every pass returns, or consumes a colon or a comma of the input.
@@ -257,11 +283,13 @@ impl<'input> Reader<'input> {
         }
     }
 
+    // laws: unverified -- delegates to Reader::read over arbitrary JSON
     /// Returns the next token, which must exist.
     pub fn read_required(&mut self) -> Result<Token<'input>, ParseError> {
         self.read()?.ok_or(ParseError::Malformed)
     }
 
+    // laws: unverified -- loops over nested JSON values via Reader::read_required
     /// Reads past the value that begins with `first`, the token just read.
     pub fn skip_value(&mut self, first: &Token<'input>) -> Result<(), ParseError> {
         if matches!(*first, Token::BeginObject | Token::BeginArray) {
@@ -541,6 +569,13 @@ impl<'input> DecodedString<'input> {
         Self { raw, index: 0, encoded: [0; MAX_UTF8_BYTES], encoded_index: 0, encoded_len: 0 }
     }
 
+    /// Returns the underlying escaped byte slice.
+    #[must_use]
+    pub const fn raw(&self) -> &'input [u8] {
+        self.raw
+    }
+
+    // laws: unverified -- indexes raw escaped slice and decodes UTF-8 escapes
     /// Returns the next decoded byte, or `None` at the end.
     // reason: 1 out-of-line copy keeps the RPC links small; each inlined copy is larger.
     #[inline(never)]
@@ -586,8 +621,9 @@ impl<'input> DecodedString<'input> {
     }
 }
 
+// laws: unverified -- scans slice for backslash and streams JSON unescapes
 /// Whether the decoding of the raw string `raw` is `expected`.
-// reason: prevents 400+ unrolled `next_byte` loops across `rpc::response`, saving 10 KB flash on
+// reason: prevents 400+ unrolled `next_byte` loops across `bittensor_rpc::response`, saving 10 KB flash on
 // Cortex-M33.
 #[inline(never)]
 pub fn string_eq(raw: &[u8], expected: &[u8]) -> Result<bool, UnescapeError> {
@@ -620,6 +656,7 @@ const fn special_json_bytes_mask(word: usize) -> usize {
     non_ascii | control | quote | slash
 }
 
+// laws: unverified -- splits sign and iterates decimal digits of slice
 /// The `i64` a JSON number holds, when it is an integer of that range written without a
 /// leading zero.
 #[must_use]
@@ -634,6 +671,7 @@ pub fn parse_i64(raw: &[u8]) -> Option<i64> {
     i64::try_from(magnitude).ok().map(i64::wrapping_neg)
 }
 
+// laws: unverified -- iterates decimal digits of arbitrary JSON number slice
 /// The `u64` a JSON number holds, when it is a non-negative integer of that range written
 /// without a leading zero.
 #[must_use]

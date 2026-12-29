@@ -1,7 +1,7 @@
 //! 32-bit Bernstein-Yang `safegcd` (`divsteps30`, 37 batches = 1,110 steps) using
 //! `u32::carrying_mul_add` (`UMAAL` on Cortex-M33).
 
-use timing::Choice;
+use bittensor_timing::Choice;
 use zeroize::Zeroize as _;
 
 use crate::bls12_381::field::{self, montgomery};
@@ -175,7 +175,8 @@ fn reduce_de_sum(sum: &[u32; EXT_32]) -> [u32; montgomery::FP_LIMBS_32] {
     let mut shifted = shr_30(&aligned);
     let [.., top] = shifted;
     let is_neg = Choice::from_low_bit(montgomery::low_byte(u64::from(top >> 31_u32)));
-    let addend = timing::select(montgomery::FP_MODULUS_32, [0; montgomery::FP_LIMBS_32], is_neg);
+    let addend =
+        bittensor_timing::select(montgomery::FP_MODULUS_32, [0; montgomery::FP_LIMBS_32], is_neg);
     let mut carry = false;
     // reason: both arrays hold `FP_LIMBS_32` limbs by their types.
     for (slot, word) in shifted.iter_mut().zip(addend) {
@@ -189,7 +190,7 @@ fn reduce_de_sum(sum: &[u32; EXT_32]) -> [u32; montgomery::FP_LIMBS_32] {
     {
         (*slot, borrow) = word.borrowing_sub(modulus_word, borrow);
     }
-    timing::select(diff, shifted, Choice::from_low_bit(u8::from(!borrow)))
+    bittensor_timing::select(diff, shifted, Choice::from_low_bit(u8::from(!borrow)))
 }
 
 /// Computes `(v * e) / 2^30 mod p`, canonical in `[0, p)`, for batch 0 where `d == 0`.
@@ -248,7 +249,7 @@ pub(crate) fn invert_fp(value: &[u64; field::FP_LIMBS]) -> [u64; field::FP_LIMBS
     let [.., f_top] = f;
     let neg_f = Choice::from_low_bit(montgomery::low_byte(u64::from(f_top >> 31_u32)));
     let mut neg_d = montgomery::sub(&[0; field::FP_LIMBS], &d_64, &montgomery::FP_MODULUS);
-    let result = timing::select(neg_d, d_64, neg_f);
+    let result = bittensor_timing::select(neg_d, d_64, neg_f);
     f.zeroize();
     g.zeroize();
     d.zeroize();

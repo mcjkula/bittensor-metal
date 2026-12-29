@@ -2,9 +2,9 @@
 
 use core::str;
 
-use metadata::decode::census;
-use metadata::decode::open::Metadata;
-use scale::compact;
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_scale::compact;
 
 /// Bytes of an implicit value of the spec-432 transaction extensions.
 pub(crate) const IMPLICIT_BYTES: usize = 73;

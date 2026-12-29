@@ -107,6 +107,7 @@ impl GenerateError {
 }
 
 impl fmt::Display for GenerateError {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match *self {
             Self::UnsupportedExtrinsicVersion => "metadata has no extrinsic version 4 extensions",
@@ -175,6 +176,33 @@ impl ProofError {
         }
     }
 }
+
+impl fmt::Display for ProofError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::DuplicateExtensionIdentifier => {
+                "proof repeats a transaction extension identifier"
+            }
+            Self::DuplicateLeaf => "proof repeats a type tree leaf",
+            Self::IncompleteProof => "proof omits a referenced type",
+            Self::InvalidCursor => "proof value cursor state is invalid",
+            Self::InvalidEnvelope => "proof value envelope is invalid",
+            Self::InvalidField => "compact wraps no compact-encodable integer",
+            Self::Malformed => "value does not encode its type",
+            Self::MetadataHashMismatch => "transaction metadata hash does not match the proof",
+            Self::MissingLeaf => "proof has no leaf",
+            Self::NestingTooDeep => "value nesting exceeds the limit",
+            Self::ProofGeometryMismatch => "proof tree does not match its leaf indexes",
+            Self::ProofMalformed => "proof encoding is malformed",
+            Self::ScratchTooSmall => "scratch is too small",
+            Self::SpecVersionMismatch => "transaction spec version does not match the proof",
+            Self::TooLarge => "extension bounds overflow",
+        })
+    }
+}
+
+impl Error for ProofError {}
 
 /// Maps a lookup in a verified proof to the proof's failure.
 pub(crate) const fn incomplete(failure: QueryError) -> ProofError {

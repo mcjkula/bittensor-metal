@@ -1,6 +1,9 @@
 //! ristretto255, the prime-order group of RFC 9496, on Edwards25519 points.
 
-use timing::{Choice, DataIndependentTiming};
+use core::error::Error;
+use core::fmt;
+
+use bittensor_timing::{Choice, DataIndependentTiming};
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::curve25519::edwards::Edwards25519;
@@ -39,6 +42,18 @@ pub enum RistrettoDecodeError {
     NonCanonical,
 }
 
+impl fmt::Display for RistrettoDecodeError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::InvalidEncoding => "ristretto255 encoding names no group element",
+            Self::NonCanonical => "ristretto255 encoding is negative or not reduced modulo p",
+        })
+    }
+}
+
+impl Error for RistrettoDecodeError {}
+
 impl Ristretto255 {
     /// The identity element.
     pub const IDENTITY: Self = Self { point: Edwards25519::IDENTITY };
@@ -52,6 +67,7 @@ impl Ristretto255 {
     )]
     // reason: out of line, so that the decoding's temporaries are released before verification
     // goes on: sr25519 verification peaks 848 bytes of stack lower on Cortex-M33 with it.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     #[inline(never)]
     pub fn decode(bytes: &[u8; ENCODED_BYTES]) -> Result<Self, RistrettoDecodeError> {
         let _timing_guard = DataIndependentTiming::enable();
@@ -92,6 +108,7 @@ impl Ristretto255 {
         Ok(Self { point: Edwards25519 { x: *x, y: *y, z: FieldElement::ONE, t: *t } })
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Writes `scalar` times the generator to `output`, and returns `false` when the product
     /// has x = 0, as a zero scalar gives.
     #[must_use]
@@ -99,9 +116,11 @@ impl Ristretto255 {
         Edwards25519::mul_base_checked(scalar, &mut output.point)
     }
 
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
     /// Returns the canonical encoding of the element, by the encoding of RFC
     /// 9496 section 4.3.2, whose names the temporaries keep.
     #[expect(clippy::min_ident_chars, reason = "x and y are the names of RFC 9496")]
+    #[must_use]
     pub fn encode(&self) -> [u8; ENCODED_BYTES] {
         let _timing_guard = DataIndependentTiming::enable();
         let point = &self.point;
@@ -143,6 +162,7 @@ impl Ristretto255 {
 }
 
 impl Zeroize for Ristretto255 {
+    // laws: unverified -- iterates or splits byte slices via core::slice
     fn zeroize(&mut self) {
         self.point.zeroize();
     }

@@ -26,11 +26,12 @@
 //! SOFTWARE.
 //! ```
 
+use core::error::Error;
 use core::fmt;
 
-use crypto::wipe::SecretBytes;
-use timing::DataIndependentTiming;
-use zeroize::{Zeroize, Zeroizing};
+use bittensor_crypto::wipe::SecretBytes;
+use bittensor_timing::DataIndependentTiming;
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::aes_gcm::aes::Aes256;
 use crate::aes_gcm::ghash::Ghash;
@@ -66,13 +67,14 @@ const TAG_COUNTER: u32 = 1;
 /// The counter of the first block of the message.
 const FIRST_MESSAGE_COUNTER: u32 = 2;
 
-/// Words of stack below [`seal`]'s and [`open`]'s frames that [`timing::wipe_stack`] clears once
+/// Words of stack below [`seal`]'s and [`open`]'s frames that [`bittensor_timing::wipe_stack`] clears once
 /// the scratch is wiped, covering the dead frames of key setup, counter mode, and GHASH.
 const STACK_WORDS: usize = 256;
 
 /// Working memory of [`seal`] and [`open`]: the round keys and the state of the circuit.
 ///
 /// Both functions wipe it before they return, on success and on failure.
+#[clippy::has_significant_drop]
 pub struct Scratch {
     /// The round keys and the state of the circuit.
     aes: Aes256,
@@ -89,12 +91,23 @@ impl Scratch {
 }
 
 impl Zeroize for Scratch {
+    // laws: unverified -- wipes AES-256 scratch words through foreign zeroize crate
     fn zeroize(&mut self) {
         self.wipe();
     }
 }
 
+impl Drop for Scratch {
+    // laws: unverified -- wipes AES-256 scratch words on drop via zeroize
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for Scratch {}
+
 impl fmt::Debug for Scratch {
+    // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Scratch(<redacted>)")
     }
@@ -106,6 +119,17 @@ pub enum MessageLengthError {
     /// The message is longer than [`MAX_MESSAGE_BYTES`].
     MessageTooLong,
 }
+
+impl fmt::Display for MessageLengthError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match *self {
+            Self::MessageTooLong => "AES-GCM message length exceeds the 32-bit counter limit",
+        })
+    }
+}
+
+impl Error for MessageLengthError {}
 
 /// Why a message is not sealed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -120,6 +144,23 @@ pub enum SealError {
     /// The plaintext is longer than [`MAX_MESSAGE_BYTES`].
     MessageTooLong,
 }
+
+impl fmt::Display for SealError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::LengthMismatch { plaintext, ciphertext } => write!(
+                f,
+                "AES-GCM ciphertext buffer of {ciphertext} bytes does not match plaintext of {plaintext} bytes"
+            ),
+            Self::MessageTooLong => {
+                f.write_str("AES-GCM plaintext length exceeds the 32-bit counter limit")
+            }
+        }
+    }
+}
+
+impl Error for SealError {}
 
 /// Why a ciphertext is not opened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,6 +178,26 @@ pub enum OpenError {
     TagMismatch,
 }
 
+impl fmt::Display for OpenError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::LengthMismatch { ciphertext, plaintext } => write!(
+                f,
+                "AES-GCM plaintext buffer of {plaintext} bytes does not match ciphertext of {ciphertext} bytes"
+            ),
+            Self::MessageTooLong => {
+                f.write_str("AES-GCM ciphertext length exceeds the 32-bit counter limit")
+            }
+            Self::TagMismatch => {
+                f.write_str("AES-GCM authentication tag does not match ciphertext")
+            }
+        }
+    }
+}
+
+impl Error for OpenError {}
+
 /// Returns `len` when a message of `len` bytes fits the counter of GCM.
 pub const fn validate_message_length(len: usize) -> Result<usize, MessageLengthError> {
     if exceeds_counter(len) {
@@ -145,6 +206,7 @@ pub const fn validate_message_length(len: usize) -> Result<usize, MessageLengthE
     Ok(len)
 }
 
+// laws: unverified -- runs bitsliced AES-GCM under bittensor_timing data-independent timing barrier
 /// Encrypts `plaintext` under `key` and `nonce` into `output`, which is as long, and returns
 /// the tag.
 ///
@@ -173,7 +235,7 @@ pub fn seal(
     let tag = seal_in_timing(plaintext, nonce, key, scratch, output);
     scratch.wipe();
     // Key setup, counter mode and GHASH leave round-key and hash-key words in their dead frames.
-    timing::wipe_stack::<STACK_WORDS>();
+    bittensor_timing::wipe_stack::<STACK_WORDS>();
     Ok(tag)
 }
 
@@ -195,6 +257,7 @@ fn seal_in_timing(
     tag
 }
 
+// laws: unverified -- delegates AES-GCM decryption under bittensor_timing data-independent timing barrier
 /// Decrypts `ciphertext` under `key` and `nonce` into `output`, which is as long, after
 /// checking `tag` in constant time.
 ///
@@ -211,6 +274,7 @@ pub fn open(
     open_with(ciphertext, tag, nonce, key, output.len(), |len| output.get_mut(..len), scratch)
 }
 
+// laws: unverified -- generic output callback and bittensor_timing data-independent timing barrier
 /// Decrypts `ciphertext` under `key` and `nonce` into a lazily acquired output buffer.
 ///
 /// Calls `output` only after tag verification succeeds in constant time. `scratch` is wiped
@@ -240,7 +304,7 @@ pub fn open_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
     let opened = open_in_timing_with(ciphertext, tag, nonce, key, output, scratch);
     scratch.wipe();
     // Key setup, GHASH and counter mode leave round-key and hash-key words in their dead frames.
-    timing::wipe_stack::<STACK_WORDS>();
+    bittensor_timing::wipe_stack::<STACK_WORDS>();
     opened
 }
 
@@ -260,7 +324,7 @@ fn open_in_timing_with<'output, F: FnOnce(usize) -> Option<&'output mut [u8]>>(
     scratch.aes.initialize(key);
     let mut expected = Zeroizing::new(SecretBytes::<TAG_BYTES>::ZERO);
     authenticate(ciphertext, nonce, scratch, expected.expose_secret_mut());
-    if !timing::eql(expected.expose_secret(), &tag) {
+    if !bittensor_timing::eql(expected.expose_secret(), &tag) {
         return Err(OpenError::TagMismatch);
     }
     let Some(destination) = output(ciphertext.len()) else {

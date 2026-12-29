@@ -1,5 +1,5 @@
 [package]
-name = "scale"
+name = "bittensor-scale"
 version.workspace = true
 description = "SCALE codec primitives: fixed-width integers, compact integers and sequences."
 edition.workspace = true
