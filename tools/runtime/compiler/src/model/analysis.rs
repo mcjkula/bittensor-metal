@@ -1,10 +1,10 @@
 //! The analyses of a type graph the generated interface is built from: each type's children,
 //! whether it contains itself, and the largest size it encodes to.
 
-use metadata::depth::{Depth, DepthError};
-use metadata::registry::variant::Variants;
-use metadata::registry::wire::ViewError;
-use metadata::registry::{Primitive, TypeDef, TypeId};
+use bittensor_metadata::depth::{Depth, DepthError};
+use bittensor_metadata::registry::variant::Variants;
+use bittensor_metadata::registry::wire::ViewError;
+use bittensor_metadata::registry::{Primitive, TypeDef, TypeId};
 
 use crate::model::{self, ModelError};
 use crate::table::Table;

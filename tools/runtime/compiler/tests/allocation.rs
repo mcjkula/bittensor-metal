@@ -4,11 +4,11 @@
 use std::alloc::System;
 
 use allocators::SealedGlobal;
-use metadata::decode::census;
-use metadata::decode::open::Metadata;
-use runtime_compiler::growth::GrowError;
-use runtime_compiler::model::construction::ConstructionError;
-use runtime_compiler::model::{self, DeriveError};
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_runtime_compiler::growth::GrowError;
+use bittensor_runtime_compiler::model::construction::ConstructionError;
+use bittensor_runtime_compiler::model::{self, DeriveError};
 
 #[global_allocator]
 static HEAP: SealedGlobal = SealedGlobal::new(&System);

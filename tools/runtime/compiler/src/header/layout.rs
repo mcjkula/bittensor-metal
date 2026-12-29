@@ -1,10 +1,11 @@
-//! The layout declarations of the C target: structs, their fields and the types of those fields.
-use metadata::registry::{Primitive, TypeId};
+//! The layout declarations of the C target: structs, aliases, fields, and field types.
+
+use bittensor_metadata::registry::{Primitive, TypeId};
 
 /// A primitive that C holds in one scalar of at most eight bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scalar {
-    /// `bool`, one byte.
+    /// `BtBool`, one byte validated to `0` or `1`.
     Bool,
     /// `char`, a Unicode scalar value in four bytes.
     Char,
@@ -52,7 +53,8 @@ impl Scalar {
     /// Returns the C type of the scalar.
     pub const fn c_name(self) -> &'static str {
         match self {
-            Self::Bool | Self::U8 => "uint8_t",
+            Self::Bool => "BtBool",
+            Self::U8 => "uint8_t",
             Self::Char | Self::U32 => "uint32_t",
             Self::U16 => "uint16_t",
             Self::U64 => "uint64_t",
@@ -62,12 +64,26 @@ impl Scalar {
             Self::I64 => "int64_t",
         }
     }
+
+    /// Returns the Rust primitive type name mirroring this scalar.
+    pub const fn rust_name(self) -> &'static str {
+        match self {
+            Self::Bool | Self::U8 => "u8",
+            Self::Char | Self::U32 => "u32",
+            Self::U16 => "u16",
+            Self::U64 => "u64",
+            Self::I8 => "i8",
+            Self::I16 => "i16",
+            Self::I32 => "i32",
+            Self::I64 => "i64",
+        }
+    }
 }
 
 /// What a pointer field points at.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PointerTarget {
-    /// A declaration of the target.
+    /// A declaration of the target or of the base header.
     Named(String),
     /// A scalar.
     Scalar(Scalar),
@@ -78,11 +94,13 @@ pub enum PointerTarget {
 /// The type of one C field.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FieldType {
+    /// Opaque 8-byte-aligned byte storage: `BT_ALIGN(8) uint8_t storage[N];`.
+    AlignedStorage(u32),
     /// An anonymous struct of fields.
     Fields(Vec<Field>),
     /// A declaration of the target or of the base header.
     Named(String),
-    /// A pointer to constant data: to one value, or to the first of `length` values.
+    /// A pointer to constant data: to one value, or to the first of `len` values.
     Pointer {
         /// What it points at.
         target: PointerTarget,
@@ -93,7 +111,7 @@ pub enum FieldType {
     Scalar(Scalar),
     /// `size_t`.
     Size,
-    /// `BittensorMetalSlice`.
+    /// `BtSlice`.
     Slice,
     /// An anonymous union of alternatives.
     UnionFields(Vec<Field>),
@@ -112,19 +130,32 @@ pub struct Field {
     pub source: Option<String>,
 }
 
-/// The cursor facts of a decoded view declaration.
+/// The cursor facts of a decoded sequence cursor declaration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct View {
     /// The `PascalCase` base of the names derived from the view.
     pub base_pascal: String,
     /// The `snake_case` base of the functions derived from the view.
     pub base_snake: String,
-    /// The type a cursor's item takes when it is not a declaration of its own.
+    /// The item type a cursor yields.
     pub item_type: String,
     /// The function that advances the cursor.
     pub next_function: String,
-    /// The declaration of a cursor's dynamic item.
+    /// The declaration of a cursor's dynamic item, if any.
     pub item_value_type: Option<String>,
+}
+
+/// One C `typedef <target> <name>;` alias (used for deduplicated fieldless enums).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Alias {
+    /// The C alias name.
+    pub name: String,
+    /// The underlying C type (such as `uint8_t`).
+    pub target: String,
+    /// The upstream scale-info path or operation it was derived from.
+    pub source: String,
+    /// The scale-info type id it lays out.
+    pub type_id: Option<TypeId>,
 }
 
 /// One C struct declaration.
@@ -140,7 +171,7 @@ pub struct Struct {
     pub type_id: Option<TypeId>,
     /// The model index of that type.
     pub type_index: Option<u32>,
-    /// The cursor facts, for a decoded view.
+    /// The cursor facts, for a decoded sequence cursor.
     pub view: Option<View>,
     /// Whether an input reaches the declaration.
     pub is_input: bool,

@@ -1,29 +1,25 @@
 //! The C target model: the declarations of the generated header, lowered from one model, with
 //! their upstream sources kept for collision reports.
 
-use metadata::registry::TypeId;
+use bittensor_metadata::registry::TypeId;
 
 use crate::growth::GrowError;
 use crate::header::collision::CollisionError;
 use crate::header::function::Declaration;
-use crate::header::layout::{Field, Struct};
-use crate::header::spelling::{Lowering, Prior};
+use crate::header::layout::{Alias, Field, Struct};
+use crate::header::lowering::Catalog;
 use crate::model::{Identity, Model};
 use crate::names::{NameError, RuntimeName, RustNameError};
 
+pub(crate) mod builtins;
 pub mod collision;
-mod declarations;
-mod dynamic;
-mod fixed;
 pub mod function;
-mod input;
 pub mod layout;
+pub mod lowering;
+pub(crate) mod naming;
 pub mod render;
-mod share;
-mod spelling;
 #[cfg(test)]
 mod tests;
-mod view;
 
 /// Most declarations of one list of the target.
 pub const MAX_DECLARATIONS: usize = 1 << 20;
@@ -67,7 +63,7 @@ pub enum LowerError {
 pub struct Input {
     /// The function.
     pub function: String,
-    /// The struct of its arguments.
+    /// The struct or direct type of its arguments.
     pub ty: String,
     /// The fields of that struct.
     pub fields: Vec<Field>,
@@ -138,19 +134,32 @@ pub struct Target<'metadata> {
     pub operations: Vec<OperationNames>,
     /// The integer macros.
     pub integers: Vec<Integer>,
-    /// The structs of fixed size.
+    /// The deduplicated unit-enum typedefs.
+    pub aliases: Vec<Alias>,
+    /// The structs of fixed size (reserved for direct synthetic tests).
     pub fixed_types: Vec<Struct>,
-    /// The input structs of dynamic size.
+    /// The generated structs in topological order.
     pub dynamic_types: Vec<Struct>,
-    /// The decoded views.
+    /// Additional view structs (reserved for direct synthetic tests).
     pub view_types: Vec<Struct>,
-    /// The functions and the structs they introduce.
+    /// The function declarations, in order.
     pub declarations: Vec<Declaration>,
+    /// Complete lowered catalog consumed directly by `c_emit`.
+    pub catalog: Catalog,
 }
 
 /// Returns the C target of `model`, every name of it checked against every other.
 pub fn lower<'metadata>(model: &Model<'metadata>) -> Result<Target<'metadata>, LowerError> {
-    let target = lower_target(model)?;
+    lower_with_options(model, None, None)
+}
+
+/// Returns the C target of `model` with optional stem and crate-name overrides, every name checked.
+pub fn lower_with_options<'metadata>(
+    model: &Model<'metadata>,
+    prefix_override: Option<&[u8]>,
+    crate_name_override: Option<&str>,
+) -> Result<Target<'metadata>, LowerError> {
+    let target = lower_target_with_options(model, prefix_override, crate_name_override)?;
     if collision::find(model, &target).map_err(LowerError::Collision)?.is_some() {
         return Err(LowerError::DuplicateName);
     }
@@ -159,49 +168,23 @@ pub fn lower<'metadata>(model: &Model<'metadata>) -> Result<Target<'metadata>, L
 
 /// Returns the C target of `model` before its names are checked.
 pub fn lower_target<'metadata>(model: &Model<'metadata>) -> Result<Target<'metadata>, LowerError> {
-    let runtime_name =
-        RuntimeName::derive(model.identity.runtime_name).map_err(LowerError::Name)?;
-    let type_names = spelling::derive_type_names(model)?;
-    let lowering = Lowering {
-        runtime_name: &runtime_name,
-        model,
-        type_names: &type_names,
-        prior: Prior::EMPTY,
-    };
-    let extrinsic = declarations::extrinsic(&lowering)?;
-    let mut dynamic_types = input::types(&lowering)?;
-    let mut operations = declarations::operation_names(&lowering, &mut dynamic_types)?;
-    share::isolated_inputs(model, &mut dynamic_types, &mut operations)?;
-    let fixed_types = fixed::types(&lowering, &operations)?;
-    let reserved = spelling::reserved_path_names(&lowering)?;
-    let view_lowering = Lowering {
-        runtime_name: &runtime_name,
-        model,
-        type_names: &type_names,
-        prior: Prior::new(&fixed_types, &dynamic_types, &reserved),
-    };
-    let view_types = dynamic::view_types(&view_lowering, &mut operations)?;
-    let declarations = declarations::final_section(
-        &lowering,
-        &extrinsic,
-        &operations,
-        &dynamic_types,
-        &view_types,
-    )?;
-    let integers = declarations::integers(&lowering, &dynamic_types, &view_types)?;
-    let outer_call_type_index = model.type_index(model.outer_call).ok_or(LowerError::Malformed)?;
-    Ok(Target {
-        runtime_name,
-        identity: model.identity,
-        extrinsic,
-        outer_call_type_index,
-        operations,
-        integers,
-        fixed_types,
-        dynamic_types,
-        view_types,
-        declarations,
-    })
+    lower_target_with_options(model, None, None)
+}
+
+/// Returns the C target of `model` with optional stem and crate-name overrides before collision
+/// checking.
+pub fn lower_target_with_options<'metadata>(
+    model: &Model<'metadata>,
+    prefix_override: Option<&[u8]>,
+    crate_name_override: Option<&str>,
+) -> Result<Target<'metadata>, LowerError> {
+    let runtime_name = RuntimeName::derive_with_options(
+        model.identity.runtime_name,
+        prefix_override,
+        crate_name_override,
+    )
+    .map_err(LowerError::Name)?;
+    lowering::run(model, runtime_name)
 }
 
 const _: () = assert!(size_of::<OperationNames>() == 144, "the names of one operation");

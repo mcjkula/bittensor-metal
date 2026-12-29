@@ -45,7 +45,7 @@ impl Parameter {
     }
 }
 
-/// One C function declaration; each returns `BittensorMetalStatus`.
+/// One C function declaration; each returns `BtStatus`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Function {
     /// The C name.

@@ -5,10 +5,10 @@ extern crate alloc;
 
 use alloc::collections::BTreeMap;
 
-use metadata::depth::Depth;
-use metadata::registry::field::Fields;
-use metadata::registry::variant::Variants;
-use metadata::registry::{TypeDef, TypeId, TypeIds};
+use bittensor_metadata::depth::Depth;
+use bittensor_metadata::registry::field::Fields;
+use bittensor_metadata::registry::variant::Variants;
+use bittensor_metadata::registry::{TypeDef, TypeId, TypeIds};
 
 use crate::growth::{self, GrowError};
 use crate::model::{self, ModelError, Type};

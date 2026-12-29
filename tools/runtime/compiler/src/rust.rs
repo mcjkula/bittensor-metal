@@ -1,52 +1,75 @@
-//! The Rust target: the three generated packages of one runtime, rendered from its admitted
-//! model and its C target, so that every Rust layout and export mirrors its C declaration.
+//! Unified standalone package emission for generated Rust (`interface/`) and C (`<header>.h`,
+//! `c/`, `link_root/`) runtime interfaces.
 
-extern crate alloc;
+use core::fmt::{self, Write as _};
 
-use alloc::collections::{BTreeMap, BTreeSet};
-
-use metadata::decode::FixedSizeError;
-use metadata::decode::open::Metadata;
-use metadata::depth::DepthError;
+use bittensor_metadata::decode::FixedSizeError;
+use bittensor_metadata::decode::open::Metadata;
 
 use crate::admission::Admitted;
-use crate::growth::GrowError;
-use crate::header::Target;
-use crate::header::function::Declaration;
+use crate::growth::{self, GrowError};
+use crate::header::{self, LowerError, Target};
 use crate::model::ModelError;
-use crate::names::{NameError, RustNameError};
-use crate::rust::dynamic::Dynamic;
-use crate::rust::layout::Layouts;
-use crate::rust::naming::TypeNames;
-use crate::rust::operation::Operations;
-use crate::rust::runtime_input::RuntimeInput;
-use crate::rust::sequence::Sequence;
-use crate::rust::storage::Key;
-use crate::rust::storage::map::MapKey;
-
-pub mod call;
-pub mod constant;
-pub mod decode;
-pub mod dynamic;
-pub mod export;
-pub mod extension;
-pub mod extrinsic;
-pub mod import;
-pub mod layout;
-pub mod literal;
-pub mod member;
-pub mod naming;
-pub mod operation;
-pub mod package;
-pub mod registry;
-pub mod runtime_input;
-pub mod sequence;
-pub mod source;
-pub mod storage;
-pub mod structure;
+use crate::names::{NameError, RuntimeName, RustNameError};
+use crate::{c_emit, rust_emit};
 
 /// The most items, modules, pieces or files one collection of the Rust target holds.
 pub const MAX_ITEMS: usize = 1 << 16;
+
+/// How generated standalone `Cargo.toml` manifests reference the core Bittensor crates.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DependencySource {
+    /// Local path to the repository's `core` directory (e.g. `core/scale`, `core/c`, ...).
+    Path(String),
+    /// Git repository URL and optional pinned revision.
+    Git {
+        /// Repository URL.
+        url: String,
+        /// Optional commit SHA or tag.
+        rev: Option<String>,
+    },
+}
+
+/// Which generated artifacts [`emit`] produces.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EmitTarget {
+    /// Emit the C header, standalone `c/` and `link_root/` packages, and standalone `interface/`.
+    All,
+    /// Emit only the standalone Rust `interface/` package.
+    RustOnly,
+    /// Emit only the C header and standalone `c/` and `link_root/` packages.
+    COnly,
+}
+
+/// Options controlling standalone package emission.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EmitOptions<'options> {
+    /// Artifacts to emit (`All`, `RustOnly`, or `COnly`).
+    pub target: EmitTarget,
+    /// Core crate dependency coordinates for generated standalone `Cargo.toml` manifests.
+    pub dependencies: DependencySource,
+    /// Optional C prefix stem override.
+    pub prefix_override: Option<&'options [u8]>,
+    /// Optional Rust base Cargo crate name override.
+    pub crate_name_override: Option<&'options str>,
+}
+
+/// Reasons standalone artifact emission failed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EmitAllError {
+    /// C implementation package emission failed.
+    CEmit(Box<c_emit::EmitError>),
+    /// C header rendering failed.
+    FormatHeader(fmt::Error),
+    /// A file collection exceeded its growth bound.
+    Growth(GrowError),
+    /// C header lowering failed.
+    Lower(Box<LowerError>),
+    /// Runtime naming failed.
+    Name(NameError),
+    /// Rust interface package emission failed.
+    RustEmit(Box<rust_emit::EmitError>),
+}
 
 /// Reasons the Rust target of a runtime is not rendered.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -107,284 +130,181 @@ pub struct File {
     pub text: String,
 }
 
-/// The Rust target of one runtime: its layouts and the operations it renders.
+const _: () = assert!(size_of::<File>() == 48, "a path string and a text string");
+
+/// The rendered standalone `interface/`, `c/`, and `link_root/` package files of one runtime.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Interface {
-    /// The fixed layouts.
-    pub layouts: Layouts,
-    /// The operations.
-    pub operations: Operations,
-    /// The inputs of dynamic size.
-    pub dynamic: Dynamic,
-    /// The cursors of sequences with admitted items.
-    pub sequences: Vec<Sequence>,
-    /// The storage keys with no inputs.
-    pub keys: Vec<Key>,
-    /// The storage maps whose key components have fixed encodings.
-    pub map_keys: Vec<MapKey>,
-    /// The results decoded as unit, a scalar or a padding-free fixed layout.
-    pub fixed_outputs: Vec<decode::value::Output>,
-    /// The decoded sequence views and their shared registry.
-    pub sequence_outputs: Option<sequence::output::Outputs>,
-    /// The empty and fixed-width inputs of runtime APIs.
-    pub runtime_inputs: Vec<RuntimeInput>,
-    /// The transaction extensions with no caller inputs.
-    pub extensions: Vec<extension::EmptyExtension>,
-    /// The generated extrinsic cursor.
-    pub extrinsic: extrinsic::Extrinsic,
-    /// The outputs with fieldless variants.
-    pub fieldless_outputs: Vec<decode::variant::FieldlessOutput>,
-    /// The pallet events with admitted payloads.
-    pub events: Vec<decode::variant::event::Event>,
-    /// Whole results using the nested event projections.
-    pub nested_results: Vec<decode::variant::event::result::ResultOutput>,
-    /// The cursors of the runtime's outer event record.
-    pub event_cursors: Option<decode::variant::event::outer::Cursors>,
-    /// The decoded records of compact fields.
-    pub compact_records: decode::record::Records,
-    /// The decoded records that borrow the input.
-    pub borrowed_records: decode::borrowed::Records,
-    /// The decoded owned records.
-    pub owned_records: decode::owned::Records,
-    /// The shared static metadata registry for wire validation.
-    pub wire_registry: registry::Registry,
-    /// Results sharing the decoder of a sequence item.
-    pub sequence_records: Vec<sequence::record::Output>,
+    /// Emitted package files.
+    files: Vec<File>,
 }
 
-impl Interface {
-    /// Verifies that every C export declared by `target` has a lowered Rust export.
-    fn verify_exports(
-        mut self,
-        target: &Target<'_>,
-        lowered: &BTreeSet<String>,
-    ) -> Result<Self, RenderError> {
-        let mut missing_count: usize = 0;
-        let mut first_missing = None;
-        for declaration in &target.declarations {
-            if let Declaration::Function(function) = declaration
-                && !lowered.contains(&function.name)
-            {
-                missing_count = missing_count.saturating_add(1);
-                if first_missing.is_none() {
-                    first_missing = Some(function.name.clone());
-                }
-            }
+/// Emits the requested artifacts for `admitted` according to `options`, returning every generated
+/// file (including the C header `<file_stem>.h` when emitting C artifacts).
+pub fn emit(
+    admitted: Admitted<'_, '_>,
+    options: &EmitOptions<'_>,
+) -> Result<Vec<File>, EmitAllError> {
+    let model = admitted.model();
+    let runtime_name = RuntimeName::derive_with_options(
+        model.identity.runtime_name,
+        options.prefix_override,
+        options.crate_name_override,
+    )
+    .map_err(EmitAllError::Name)?;
+    let mut files = growth::with_room(96, MAX_ITEMS).map_err(EmitAllError::Growth)?;
+    if matches!(options.target, EmitTarget::All | EmitTarget::COnly) {
+        let target =
+            header::lower_with_options(model, options.prefix_override, options.crate_name_override)
+                .map_err(|failure| EmitAllError::Lower(Box::new(failure)))?;
+        let mut header_text = String::new();
+        header::render::header(&mut header_text, &target).map_err(EmitAllError::FormatHeader)?;
+        let header_file =
+            File { path: format!("{}.h", target.runtime_name.file_stem), text: header_text };
+        growth::push(&mut files, header_file, MAX_ITEMS).map_err(EmitAllError::Growth)?;
+        let c_files = c_emit::emit(admitted, &target, &options.dependencies)
+            .map_err(|failure| EmitAllError::CEmit(Box::new(failure)))?;
+        for file in c_files {
+            growth::push(&mut files, file, MAX_ITEMS).map_err(EmitAllError::Growth)?;
         }
-        self.operations.pending = missing_count;
-        if let Some(first) = first_missing {
-            return Err(RenderError::UnloweredExports { count: missing_count, first });
+    }
+    if matches!(options.target, EmitTarget::All | EmitTarget::RustOnly) {
+        let rust_files = rust_emit::emit(admitted, &runtime_name, &options.dependencies)
+            .map_err(|failure| EmitAllError::RustEmit(Box::new(failure)))?;
+        for file in rust_files {
+            growth::push(&mut files, file, MAX_ITEMS).map_err(EmitAllError::Growth)?;
         }
-        Ok(self)
     }
+    Ok(files)
 }
 
-/// The input-side lowering results shared across the decoder lowering passes.
-struct LoweredInputs {
-    layouts: Layouts,
-    operations: Operations,
-    runtime_inputs: Vec<RuntimeInput>,
-    extensions: Vec<extension::EmptyExtension>,
-    dynamic: Dynamic,
-    extrinsic: extrinsic::Extrinsic,
-}
-
-/// Lowers layouts, calls, runtime inputs, extensions, dynamic composites, and extrinsics.
-fn lower_inputs<'metadata>(
-    model: &crate::model::Model<'metadata>,
-    target: &Target<'metadata>,
-    names: &TypeNames,
-    lowered: &mut BTreeSet<String>,
-) -> Result<LoweredInputs, RenderError> {
-    let mut layouts = layout::lower(target, names, model)?;
-    let operations = operation::lower(model, target, &mut layouts)?;
-    let runtime_inputs = runtime_input::lower(model, target, &mut layouts)?;
-    let extensions = extension::lower(model, target)?;
-    let rendered = operations
-        .calls
-        .iter()
-        .map(|call| call.c_function.clone())
-        .chain(runtime_inputs.iter().map(|input| String::from(input.c_function())))
-        .collect();
-    let dynamic =
-        dynamic::lowering::operations::lower(model, target, &mut layouts, names, &rendered)?;
-    let extrinsic = extrinsic::lower(model, target, &layouts, &dynamic)?;
-    lowered.extend(operations.constants.iter().map(|constant| constant.c_function.clone()));
-    lowered.extend(operations.calls.iter().map(|call| call.c_function.clone()));
-    lowered.extend(runtime_inputs.iter().map(|input| String::from(input.c_function())));
-    lowered.extend(extensions.iter().map(|ext| String::from(ext.function())));
-    lowered.extend(dynamic.operations.iter().map(|op| op.c_function.clone()));
-    let _: bool = lowered.insert(target.extrinsic.cursor_function.clone());
-    let _: bool = lowered.insert(target.extrinsic.cursor_next_function.clone());
-    lowered.extend(target.extrinsic.encode_functions.iter().cloned());
-    if let Some(raw_functions) = &target.extrinsic.raw_address_encode_functions {
-        lowered.extend(raw_functions.iter().cloned());
-    }
-    lowered.extend(target.extrinsic.sign_functions.iter().cloned());
-    Ok(LoweredInputs { layouts, operations, runtime_inputs, extensions, dynamic, extrinsic })
-}
-
-/// Lowers the non-event decoders and storage keys before event and result projection.
-struct LoweredOutputs {
-    fieldless_outputs: Vec<decode::variant::FieldlessOutput>,
-    sequence_outputs: Option<sequence::output::Outputs>,
-    sequences: Vec<Sequence>,
-    keys: Vec<Key>,
-    map_keys: Vec<MapKey>,
-    fixed_outputs: Vec<decode::value::Output>,
-    compact: decode::record::Records,
-    owned: decode::owned::Records,
-    borrowed_records: decode::borrowed::Records,
-}
-
-/// Lowers fieldless outputs, sequence outputs, storage keys, fixed decoders, and record decoders.
-fn lower_outputs<'metadata>(
-    model: &crate::model::Model<'metadata>,
-    target: &Target<'metadata>,
-    names: &TypeNames,
-    layouts: &mut Layouts,
-    dynamic: &Dynamic,
-    lowered: &mut BTreeSet<String>,
-) -> Result<LoweredOutputs, RenderError> {
-    let fieldless_outputs = decode::variant::lower(model, target, names)?;
-    lowered.extend(fieldless_outputs.iter().map(|output| String::from(output.function())));
-    let sequence_outputs = sequence::output::lower(model, target)?;
-    if let Some(outputs) = &sequence_outputs {
-        lowered.extend(outputs.functions().map(String::from));
-    }
-    let sequences = sequence::lower(model, target, layouts, sequence_outputs.as_ref())?;
-    lowered.extend(sequences.iter().map(|sequence| sequence.function.clone()));
-    let keys = storage::lower(model, target)?;
-    lowered.extend(keys.iter().map(|key| String::from(key.function())));
-    let map_keys = storage::map::lower(model, target, layouts)?;
-    lowered.extend(map_keys.iter().map(|key| String::from(key.function())));
-    let fixed_outputs = decode::value::lower(model, target, layouts)?;
-    lowered.extend(fixed_outputs.iter().map(|output| String::from(output.function())));
-    let compact = decode::record::lower(model, target, layouts, names)?;
-    lowered.extend(compact.functions().map(String::from));
-    let owned = decode::owned::lower(model, target, layouts, names, &compact, dynamic, lowered)?;
-    lowered.extend(owned.functions().map(String::from));
-    let borrowed_records =
-        decode::borrowed::lower(model, target, names, &sequences, dynamic, lowered)?;
-    lowered.extend(borrowed_records.functions().map(String::from));
-    Ok(LoweredOutputs {
-        fieldless_outputs,
-        sequence_outputs,
-        sequences,
-        keys,
-        map_keys,
-        fixed_outputs,
-        compact,
-        owned,
-        borrowed_records,
-    })
-}
-
-/// Returns the Rust target of the admitted `model`, whose C target is `target`.
+/// Emits the standalone `interface/`, `c/`, and `link_root/` packages of `model` and `target`.
 pub fn lower<'metadata>(
     model: Admitted<'_, 'metadata>,
     target: &Target<'metadata>,
-    metadata: &Metadata<'metadata>,
+    _metadata: &Metadata<'metadata>,
 ) -> Result<Interface, RenderError> {
-    let model = model.model();
-    let names = TypeNames::derive(model)?;
-    let mut lowered = BTreeSet::new();
-    let LoweredInputs { mut layouts, operations, runtime_inputs, extensions, dynamic, extrinsic } =
-        lower_inputs(model, target, &names, &mut lowered)?;
-    let LoweredOutputs {
-        fieldless_outputs,
-        sequence_outputs,
-        mut sequences,
-        keys,
-        map_keys,
-        fixed_outputs,
-        compact,
-        owned,
-        borrowed_records,
-    } = lower_outputs(model, target, &names, &mut layouts, &dynamic, &mut lowered)?;
-    let views_by_name = index_views(&target.view_types);
-    let context = decode::variant::event::Lower {
-        model,
-        views: &target.view_types,
-        views_by_name: &views_by_name,
-        layouts: &layouts,
-        names: &names,
-        inputs: &dynamic.composites,
-        sequences: &[],
-        type_prefix: &target.runtime_name.type_prefix,
-        compact: &compact,
-        borrowed: &borrowed_records,
-        sequence_outputs: sequence_outputs.as_ref(),
-    };
-    let event_layouts = context.with_sequences(&sequences);
-    let events = decode::variant::event::lower(&event_layouts, target)?;
-    lowered.extend(events.iter().map(|event| String::from(event.function())));
-    let event_cursors =
-        decode::variant::event::outer::lower(&event_layouts, metadata, target, &events, &owned)?;
-    if let Some(cursors) = &event_cursors {
-        lowered.extend(cursors.functions().map(String::from));
+    let deps = DependencySource::Path(String::from("../../../../../core"));
+    let mut files = rust_emit::emit(model, &target.runtime_name, &deps)
+        .map_err(|error| map_rust_emit_error(&error))?;
+    let c_files = c_emit::emit(model, target, &deps).map_err(map_c_emit_error)?;
+    for file in c_files {
+        growth::push(&mut files, file, MAX_ITEMS).map_err(RenderError::Growth)?;
     }
-    let records =
-        sequence::record::append(target, &context, &dynamic, &owned, &mut sequences, &mut lowered)?;
-    let nested_results = decode::variant::event::result::lower(
-        &context.with_sequences(&sequences),
-        target,
-        &mut lowered,
-    )?;
-    let wire_registry =
-        render_wire_registry(model, metadata, &extrinsic, sequence_outputs.as_ref())?;
-    let interface = Interface {
-        layouts,
-        operations,
-        dynamic,
-        sequences,
-        keys,
-        map_keys,
-        fixed_outputs,
-        sequence_outputs,
-        runtime_inputs,
-        extensions,
-        extrinsic,
-        fieldless_outputs,
-        events,
-        nested_results,
-        event_cursors,
-        compact_records: compact,
-        borrowed_records,
-        owned_records: owned,
-        wire_registry,
-        sequence_records: records,
-    };
-    interface.verify_exports(target, &lowered)
+    Ok(Interface { files })
 }
 
-/// Indexes view declarations by C typedef name.
-fn index_views(
-    views: &[crate::header::layout::Struct],
-) -> BTreeMap<&str, &crate::header::layout::Struct> {
-    views.iter().map(|view| (view.name.as_str(), view)).collect()
-}
-
-/// Collects reachable wire type ids and renders the shared static registry.
-fn render_wire_registry(
-    model: &crate::model::Model<'_>,
-    metadata: &Metadata<'_>,
-    extrinsic: &extrinsic::Extrinsic,
-    sequence_outputs: Option<&sequence::output::Outputs>,
-) -> Result<registry::Registry, RenderError> {
-    let mut ids = extrinsic.registry_ids().clone();
-    if let Some(outputs) = sequence_outputs {
-        ids.extend(outputs.registry_ids().iter().copied());
+/// Returns the rendered package files of `interface`.
+pub fn render(interface: &Interface, _target: &Target<'_>) -> Result<Vec<File>, RenderError> {
+    let mut output =
+        growth::with_room(interface.files.len(), MAX_ITEMS).map_err(RenderError::Growth)?;
+    for file in &interface.files {
+        growth::push(&mut output, file.clone(), MAX_ITEMS).map_err(RenderError::Growth)?;
     }
-    registry::render(model, metadata, &ids)
+    Ok(output)
 }
 
-/// Returns the files of the three packages of `interface`, whose C target is `target`.
-pub fn render(interface: &Interface, target: &Target<'_>) -> Result<Vec<File>, RenderError> {
-    package::files(interface, target)
+/// Maps a [`c_emit::EmitError`] to [`RenderError`].
+fn map_c_emit_error(error: c_emit::EmitError) -> RenderError {
+    match error {
+        c_emit::EmitError::Format(_) | c_emit::EmitError::Malformed => RenderError::Malformed,
+        c_emit::EmitError::Growth(grow) => RenderError::Growth(grow),
+        c_emit::EmitError::UnloweredExports { count, first } => {
+            RenderError::UnloweredExports { count, first }
+        }
+    }
 }
 
-/// Maps a value nested past the metadata's limit to its error.
-const fn too_deep(_: DepthError) -> RenderError {
-    RenderError::NestingTooDeep
+/// Maps a [`rust_emit::EmitError`] to [`RenderError`].
+const fn map_rust_emit_error(error: &rust_emit::EmitError) -> RenderError {
+    match *error {
+        rust_emit::EmitError::Format(_) | rust_emit::EmitError::Malformed => RenderError::Malformed,
+        rust_emit::EmitError::Growth(grow) => RenderError::Growth(grow),
+    }
+}
+
+/// Writes one TOML dependency entry for `crate_name` under `deps`, escaping all TOML basic string
+/// characters (including Windows backslashes and quotes).
+pub(crate) fn write_toml_dep(
+    crate_name: &str,
+    subdir: &str,
+    deps: &DependencySource,
+    output: &mut String,
+) -> fmt::Result {
+    write!(output, "{crate_name} = {{ ")?;
+    match deps {
+        DependencySource::Path(core_dir) => {
+            let trimmed = core_dir.trim_end_matches(['/', '\\']);
+            output.push_str("path = ");
+            write_toml_string(&format!("{trimmed}/{subdir}"), output)?;
+        }
+        DependencySource::Git { url, rev } => {
+            output.push_str("git = ");
+            write_toml_string(url, output)?;
+            if let Some(commit) = rev {
+                output.push_str(", rev = ");
+                write_toml_string(commit, output)?;
+            }
+        }
+    }
+    writeln!(output, " }}")
+}
+
+/// First printable ASCII scalar value; lower values require `\uXXXX` escaping in TOML strings.
+const ASCII_SPACE: u32 = 0x20;
+
+/// Writes `value` as a properly escaped TOML basic string literal (`"..."`).
+pub(crate) fn write_toml_string(value: &str, output: &mut String) -> fmt::Result {
+    output.push('"');
+    for ch in value.chars() {
+        match ch {
+            '\\' => output.push_str("\\\\"),
+            '"' => output.push_str("\\\""),
+            '\u{08}' => output.push_str("\\b"),
+            '\t' => output.push_str("\\t"),
+            '\n' => output.push_str("\\n"),
+            '\u{0C}' => output.push_str("\\f"),
+            '\r' => output.push_str("\\r"),
+            control if u32::from(control) < ASCII_SPACE || control == '\u{7F}' => {
+                write!(output, "\\u{:04X}", u32::from(control))?;
+            }
+            other => output.push(other),
+        }
+    }
+    output.push('"');
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn toml_dependency_escaping_handles_windows_paths_quotes_and_git_revs() {
+        let mut output = String::new();
+        write_toml_dep(
+            "bittensor-scale",
+            "scale",
+            &DependencySource::Path(String::from(r#"C:\work\metal\core\"#)),
+            &mut output,
+        )
+        .unwrap();
+        assert_eq!(output, "bittensor-scale = { path = \"C:\\\\work\\\\metal\\\\core/scale\" }\n");
+
+        output.clear();
+        write_toml_dep(
+            "bittensor-c",
+            "c",
+            &DependencySource::Git {
+                url: String::from("https://example.invalid/repo\"name.git"),
+                rev: Some(String::from("v0.1.0\\tag")),
+            },
+            &mut output,
+        )
+        .unwrap();
+        assert_eq!(
+            output,
+            "bittensor-c = { git = \"https://example.invalid/repo\\\"name.git\", rev = \"v0.1.0\\\\tag\" }\n"
+        );
+    }
 }

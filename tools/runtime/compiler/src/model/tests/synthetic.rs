@@ -1,7 +1,7 @@
 //! Portable types written in their wire form, so that a test reads them through the metadata
 //! decoder as the compiler reads the pinned metadata.
-use metadata::registry::{TypeId, portable};
-use scale::compact;
+use bittensor_metadata::registry::{TypeId, portable};
+use bittensor_scale::compact;
 
 use crate::model::{PathOwnership, Type};
 

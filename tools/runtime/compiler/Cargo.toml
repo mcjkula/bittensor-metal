@@ -1,5 +1,5 @@
 [package]
-name = "runtime_compiler"
+name = "bittensor-runtime-compiler"
 version.workspace = true
 description = "Compiles Metadata V16 into the generated Subtensor interface."
 edition.workspace = true
@@ -8,13 +8,13 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-metadata.workspace = true
-runtime.workspace = true
-scale.workspace = true
+bittensor-metadata.workspace = true
+bittensor-runtime.workspace = true
+bittensor-scale.workspace = true
 
 [dev-dependencies]
 allocators = { workspace = true, features = ["std"] }
-crypto.workspace = true
+bittensor-crypto.workspace = true
 subtensor_metadata.workspace = true
 vectors.workspace = true
 

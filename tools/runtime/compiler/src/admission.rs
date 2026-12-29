@@ -8,16 +8,16 @@ extern crate alloc;
 
 use alloc::collections::BTreeSet;
 
-use metadata::decode::QueryError;
-use metadata::query;
-use metadata::registry::bits::BitSequenceFormat;
-use metadata::registry::field::Fields;
-use metadata::registry::variant::{Variant, Variants};
-use metadata::registry::wire::ViewError;
-use metadata::registry::{Primitive, TypeDef, TypeId};
-use metadata::schema::{self, SchemaError};
-use metadata::value::{WalkError, walk};
-use runtime::extrinsic::encoding::{self, EncodingError, SignedEncoding};
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::query;
+use bittensor_metadata::registry::bits::BitSequenceFormat;
+use bittensor_metadata::registry::field::Fields;
+use bittensor_metadata::registry::variant::{Variant, Variants};
+use bittensor_metadata::registry::wire::ViewError;
+use bittensor_metadata::registry::{Primitive, TypeDef, TypeId};
+use bittensor_metadata::schema::{self, SchemaError};
+use bittensor_metadata::value::{WalkError, walk};
+use bittensor_runtime::encoding::{self, EncodingError, SignedEncoding};
 
 use crate::cast;
 use crate::model::operation::{CallIndex, Operation, OperationDefinition, Parameter};

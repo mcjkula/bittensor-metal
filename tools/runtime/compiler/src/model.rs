@@ -1,12 +1,12 @@
 //! The one language-neutral model of a runtime: its reachable operations, their scale-info
 //! types and the layout facts every generated target reads.
 
-use metadata::decode::QueryError;
-use metadata::decode::open::Metadata;
-use metadata::depth::{Depth, DepthError};
-use metadata::registry::field::Fields;
-use metadata::registry::wire::ViewError;
-use metadata::registry::{PortableType, Primitive, TypeDef, TypeId};
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::depth::{self, Depth, DepthError};
+use bittensor_metadata::registry::field::Fields;
+use bittensor_metadata::registry::wire::ViewError;
+use bittensor_metadata::registry::{PortableType, Primitive, TypeDef, TypeId, TypeIds};
 
 use crate::cast;
 use crate::growth::{self, GrowError};
@@ -294,6 +294,46 @@ impl<'metadata> Model<'metadata> {
         }
     }
 
+    /// Returns the static nesting depth (in child edges) inside a zero-sized type `id`, capped at
+    /// `MAX_TYPE_NESTING + 1`, matching `bittensor_metadata::decode::analysis`.
+    pub fn zero_depth(&self, id: TypeId) -> Result<u8, ModelError> {
+        self.zero_depth_at(id, Depth::ROOT)
+    }
+
+    /// Returns the maximum [`Self::zero_depth`] among omitted (zero-sized) fields of `fields`, or
+    /// `None` when `fields` contains no omitted zero-sized field.
+    pub fn omitted_fields_depth(&self, fields: &Fields<'_>) -> Result<Option<u8>, ModelError> {
+        let mut max_omitted: Option<u8> = None;
+        for field in fields {
+            let field = field.map_err(unreadable)?;
+            if !self.type_carries_data(field.ty)? {
+                let child = self.zero_depth(field.ty)?;
+                max_omitted = Some(match max_omitted {
+                    Some(previous) => previous.max(child),
+                    None => child,
+                });
+            }
+        }
+        Ok(max_omitted)
+    }
+
+    /// Returns the maximum [`Self::zero_depth`] among omitted (zero-sized) items of `items`, or
+    /// `None` when `items` contains no omitted zero-sized item.
+    pub fn omitted_items_depth(&self, items: &TypeIds<'_>) -> Result<Option<u8>, ModelError> {
+        let mut max_omitted: Option<u8> = None;
+        for item in items {
+            let item = item.map_err(unreadable)?;
+            if !self.type_carries_data(item)? {
+                let child = self.zero_depth(item)?;
+                max_omitted = Some(match max_omitted {
+                    Some(previous) => previous.max(child),
+                    None => child,
+                });
+            }
+        }
+        Ok(max_omitted)
+    }
+
     /// Returns whether a decoded value of `id` borrows its encoded bytes, within `depth`.
     fn borrows_at_depth(
         &self,
@@ -383,6 +423,44 @@ impl<'metadata> Model<'metadata> {
             }
         }
         Ok(Borrowed { borrows: false, visited_depth })
+    }
+
+    /// Recursive worker for [`Self::zero_depth`], bounded by `depth`.
+    fn zero_depth_at(&self, id: TypeId, depth: Depth) -> Result<u8, ModelError> {
+        let cap = depth::MAX_TYPE_NESTING.saturating_add(1);
+        let ty = self.type_by_id(id).ok_or(ModelError::Malformed)?;
+        if ty.fixed_size != Some(0) {
+            return Ok(0);
+        }
+        let Ok(next) = depth.descend() else { return Ok(cap) };
+        match ty.source.type_def {
+            TypeDef::Primitive(_)
+            | TypeDef::Sequence(_)
+            | TypeDef::BitSequence(_)
+            | TypeDef::Array { len: 0, ty: _ }
+            | TypeDef::Variant(_) => Ok(0),
+            TypeDef::Array { len: _, ty: elem } | TypeDef::Compact(elem) => {
+                Ok(self.zero_depth_at(elem, next)?.saturating_add(1).min(cap))
+            }
+            TypeDef::Composite(fields) => {
+                let mut deepest: u8 = 0;
+                for field in &fields {
+                    let field = field.map_err(unreadable)?;
+                    let child = self.zero_depth_at(field.ty, next)?.saturating_add(1).min(cap);
+                    deepest = deepest.max(child);
+                }
+                Ok(deepest)
+            }
+            TypeDef::Tuple(items) => {
+                let mut deepest: u8 = 0;
+                for item in &items {
+                    let item = item.map_err(unreadable)?;
+                    let child = self.zero_depth_at(item, next)?.saturating_add(1).min(cap);
+                    deepest = deepest.max(child);
+                }
+                Ok(deepest)
+            }
+        }
     }
 }
 

@@ -1,10 +1,10 @@
 //! Model tests for the runtime compiler, on portable types read through the metadata decoder.
 use allocators::{AllocationCounts, CountingSystem};
-use metadata::decode::census;
-use metadata::decode::open::Metadata;
-use metadata::depth::{self, Depth};
-use metadata::registry::TypeDef;
-use metadata::registry::bits::BitSequenceDef;
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::depth::{self, Depth};
+use bittensor_metadata::registry::TypeDef;
+use bittensor_metadata::registry::bits::BitSequenceDef;
 
 use crate::growth::GrowError;
 use crate::model::analysis::{self, MaximumError, MaximumSize, RecursionWork};
@@ -292,15 +292,18 @@ fn recursive_alternatives_do_not_hide_an_inhabited_unit_alternative() {
     let mutual_types = types_of(&mutual_wires, &[None, None]);
     let mutual_pos = synthetic::identity(2);
     let mutual_table = Table { types: &mutual_types, position: &mutual_pos };
-    let mut memo = inhabited::Memo::with_types(2).unwrap();
-    assert_eq!(
-        inhabited::has_value_with_memo(&mutual_table, synthetic::id(0), Depth::ROOT, &mut memo),
-        Ok(true)
-    );
-    assert_eq!(
-        inhabited::has_value_with_memo(&mutual_table, synthetic::id(1), Depth::ROOT, &mut memo),
-        Ok(true)
-    );
+    let mut pair_memo = inhabited::Memo::with_types(2).unwrap();
+    for id in [0, 1] {
+        assert_eq!(
+            inhabited::has_value_with_memo(
+                &mutual_table,
+                synthetic::id(id),
+                Depth::ROOT,
+                &mut pair_memo,
+            ),
+            Ok(true)
+        );
+    }
 
     // Three-node cycle where `C = B | A` depends on both outer `A` and middle `B` before `B`
     // resolves as inhabited via `Unit`, then `A` revisits `C` in its second field.

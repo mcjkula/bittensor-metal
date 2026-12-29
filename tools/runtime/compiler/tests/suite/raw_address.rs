@@ -1,17 +1,17 @@
 //! `MultiAddress::Raw` tag resolution, conditional code generation, and dynamic agreement tests.
 
-use metadata::decode::open::Metadata;
-use metadata::registry::{Primitive, TypeDef, TypeId};
-use runtime::extrinsic::encoding::{EncodingError, VariantError};
-use runtime::extrinsic::message::Payload;
-use runtime::extrinsic::signed::in_place::{self, Placed};
-use runtime::extrinsic::signed::{self, Address, AddressSigner, MultiSignature};
-use runtime_compiler::admission::{self, AdmissionError};
-use runtime_compiler::header;
-use runtime_compiler::model::construction::ConstructionError;
-use runtime_compiler::model::operation::{OperationDefinition, SignedTags};
-use runtime_compiler::model::{self, DeriveError, Model};
-use runtime_compiler::rust::{self, File};
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::registry::{Primitive, TypeDef, TypeId};
+use bittensor_runtime::encoding::{EncodingError, VariantError};
+use bittensor_runtime::message::Payload;
+use bittensor_runtime::signed::in_place::{self, Placed};
+use bittensor_runtime::signed::{self, Address, AddressSigner, MultiSignature};
+use bittensor_runtime_compiler::admission::{self, AdmissionError};
+use bittensor_runtime_compiler::header;
+use bittensor_runtime_compiler::model::construction::ConstructionError;
+use bittensor_runtime_compiler::model::operation::{OperationDefinition, SignedTags};
+use bittensor_runtime_compiler::model::{self, DeriveError, Model};
+use bittensor_runtime_compiler::rust::{self, File};
 
 use crate::patch;
 
@@ -146,7 +146,7 @@ fn with_malformed_raw_variant() -> Vec<u8> {
 }
 
 #[test]
-fn raw_address_tag_resolves_from_metadata_and_emits_rust_and_c_encoders() {
+fn raw_address_tag_resolves_from_metadata_and_emits_c_encoders() {
     let (tags, functions, _, files) = compile_bytes(subtensor_metadata::METADATA);
     assert_eq!(tags.address, 0);
     assert_eq!(tags.raw_address, Some(2));
@@ -154,41 +154,25 @@ fn raw_address_tag_resolves_from_metadata_and_emits_rust_and_c_encoders() {
     assert_eq!(
         functions,
         Some([
-            String::from("bittensor_metal_node_subtensor_extrinsic_ed25519_raw_address_encode"),
-            String::from("bittensor_metal_node_subtensor_extrinsic_sr25519_raw_address_encode"),
-            String::from("bittensor_metal_node_subtensor_extrinsic_ecdsa_raw_address_encode"),
+            String::from("bt_subtensor_extrinsic_ed25519_raw_address_encode"),
+            String::from("bt_subtensor_extrinsic_sr25519_raw_address_encode"),
+            String::from("bt_subtensor_extrinsic_ecdsa_raw_address_encode"),
         ])
     );
-    let native = files.iter().find(|file| file.path == "interface/src/extrinsic.rs").unwrap();
-    assert!(native.text.contains("const RAW_TAG: u8 = 2;"));
-    assert!(native.text.contains("pub const RAW_ADDRESS_TAG: Option<u8> = Some(RAW_TAG);"));
-    assert!(native.text.contains("pub fn raw_address_encoded_len("));
-    assert!(native.text.contains("pub fn encode_raw_address_into("));
-    assert!(native.text.contains("signed::encoded_len_with_raw_address("));
-    assert!(native.text.contains("signed::write_address_parts("));
-    let raw_c =
-        files.iter().find(|file| file.path == "c/src/extrinsic/signed/raw_address.rs").unwrap();
-    assert!(raw_c.text.contains("extrinsic::signed::encoded_len_with_raw_address("));
-    assert!(raw_c.text.contains("Address::Raw(raw_bytes)"));
-    assert!(raw_c.text.contains("signed::publish_address("));
+    let extrinsic = files.iter().find(|file| file.path == "c/src/extrinsic.rs").unwrap();
+    assert!(extrinsic.text.contains("const RAW_ADDRESS_TAG: u8 = 2;"));
+    assert!(extrinsic.text.contains("signed::encoded_len_with_raw_address("));
+    assert!(extrinsic.text.contains("Address::Raw(raw_bytes)"));
     for scheme in ["ed25519", "sr25519", "ecdsa"] {
-        let name = format!("bittensor_metal_node_subtensor_extrinsic_{scheme}_raw_address_encode");
-        assert!(raw_c.text.contains(&name));
+        let name = format!("bt_subtensor_extrinsic_{scheme}_raw_address_encode");
+        assert!(extrinsic.text.contains(&name));
     }
 
     let moved_bytes = with_raw_tag(77);
     let (moved_tags, _, _, moved_files) = compile_bytes(&moved_bytes);
     assert_eq!(moved_tags.raw_address, Some(77));
-    let moved_native =
-        moved_files.iter().find(|file| file.path == "interface/src/extrinsic.rs").unwrap();
-    assert!(moved_native.text.contains("const RAW_TAG: u8 = 77;"));
-    let moved_c = moved_files
-        .iter()
-        .find(|file| file.path == "c/src/extrinsic/signed/raw_address.rs")
-        .unwrap();
-    assert!(moved_c.text.contains("[77, 0]"));
-    assert!(moved_c.text.contains("[77, 1]"));
-    assert!(moved_c.text.contains("[77, 2]"));
+    let moved_ext = moved_files.iter().find(|file| file.path == "c/src/extrinsic.rs").unwrap();
+    assert!(moved_ext.text.contains("const RAW_ADDRESS_TAG: u8 = 77;"));
 }
 
 #[test]
@@ -198,11 +182,9 @@ fn absent_raw_variant_omits_raw_address_encoders() {
     assert_eq!(tags.raw_address, None);
     assert_eq!(functions, None);
     assert!(!header_text.contains("raw_address_encode"));
-    let native = files.iter().find(|file| file.path == "interface/src/extrinsic.rs").unwrap();
-    assert!(native.text.contains("pub const RAW_ADDRESS_TAG: Option<u8> = None;"));
-    assert!(!native.text.contains("encode_raw_address_into"));
-    assert!(!native.text.contains("raw_address_encoded_len"));
-    assert!(!files.iter().any(|file| file.path == "c/src/extrinsic/signed/raw_address.rs"));
+    let extrinsic = files.iter().find(|file| file.path == "c/src/extrinsic.rs").unwrap();
+    assert!(!extrinsic.text.contains("RAW_ADDRESS_TAG"));
+    assert!(!extrinsic.text.contains("encode_signed_raw"));
 }
 
 #[test]

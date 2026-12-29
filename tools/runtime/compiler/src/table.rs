@@ -1,8 +1,8 @@
 //! The types of a model and the position of each metadata type id among them.
 
-use metadata::decode::QueryError;
-use metadata::registry::{PortableType, TypeDef, TypeId};
-use metadata::value::Resolver;
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::registry::{PortableType, TypeDef, TypeId};
+use bittensor_metadata::value::Resolver;
 
 use crate::cast;
 use crate::model::Type;

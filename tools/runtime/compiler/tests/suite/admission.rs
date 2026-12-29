@@ -1,17 +1,17 @@
 //! Generation-time admission failures: the pinned model with one fact changed fails with the
 //! expected admission error class.
 
-use metadata::decode::QueryError;
-use metadata::registry::{PortableType, Primitive, TypeDef, TypeId, portable};
-use metadata::schema::SchemaError;
-use metadata::value::WalkError;
-use runtime::extrinsic::encoding::EncodingError;
-use runtime_compiler::admission::{self, AdmissionError};
-use runtime_compiler::model::construction::ConstructionError;
-use runtime_compiler::model::operation::{
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::registry::{PortableType, Primitive, TypeDef, TypeId, portable};
+use bittensor_metadata::schema::SchemaError;
+use bittensor_metadata::value::WalkError;
+use bittensor_runtime::encoding::EncodingError;
+use bittensor_runtime_compiler::admission::{self, AdmissionError};
+use bittensor_runtime_compiler::model::construction::ConstructionError;
+use bittensor_runtime_compiler::model::operation::{
     ImplicitVersion, Operation, OperationDefinition, OperationKind, OperationName, Parameter,
 };
-use runtime_compiler::model::{self, DeriveError, Model};
+use bittensor_runtime_compiler::model::{self, DeriveError, Model};
 
 use crate::patch;
 

@@ -4,19 +4,19 @@
 //! entries, constants, event, error and view functions; then the extrinsic, its transaction
 //! extensions, the runtime APIs and the custom values.
 
-use metadata::decode::QueryError;
-use metadata::decode::open::Metadata;
-use metadata::decode::pallet::{
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::decode::pallet::{
     MethodParam, Pallet, StorageEntry, StorageEntryType, StorageHasher,
 };
-use metadata::query::{self, KeyTypes};
-use metadata::registry::field::Fields;
-use metadata::registry::sequence::Counted;
-use metadata::registry::wire::ViewError;
-use metadata::registry::{Primitive, TypeDef, TypeId};
-use metadata::storage;
-use metadata::value::{WalkError, walk};
-use runtime::extrinsic::encoding::{self, EncodingError};
+use bittensor_metadata::query::{self, KeyTypes};
+use bittensor_metadata::registry::field::Fields;
+use bittensor_metadata::registry::sequence::Counted;
+use bittensor_metadata::registry::wire::ViewError;
+use bittensor_metadata::registry::{Primitive, TypeDef, TypeId};
+use bittensor_metadata::storage;
+use bittensor_metadata::value::{WalkError, walk};
+use bittensor_runtime::encoding::{self, EncodingError};
 
 use crate::growth::{self, GrowError};
 use crate::model::operation::{
@@ -348,7 +348,7 @@ const fn unreadable(_: ViewError) -> ConstructionError {
 
 #[cfg(test)]
 mod tests {
-    use metadata::decode::census;
+    use bittensor_metadata::decode::census;
 
     use super::*;
 

@@ -1,7 +1,7 @@
 //! Whether a type has a value: a type that can only be built from itself has none.
 
-use metadata::depth::Depth;
-use metadata::registry::{TypeDef, TypeId};
+use bittensor_metadata::depth::Depth;
+use bittensor_metadata::registry::{TypeDef, TypeId};
 
 use crate::model::{self, ModelError};
 use crate::table::Table;
@@ -209,7 +209,7 @@ fn definition(
 /// Evaluates inhabitation across the alternatives of one variant.
 fn variant(
     types: &Table<'_, '_>,
-    variants: &metadata::registry::variant::Variants<'_>,
+    variants: &bittensor_metadata::registry::variant::Variants<'_>,
     current: Depth,
     inside: Inside<'_>,
     memo: &mut Memo,

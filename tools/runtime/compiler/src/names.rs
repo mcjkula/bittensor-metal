@@ -1,5 +1,7 @@
-//! The name grammar of the generated interface: identifiers in the three cases of C, the names
-//! a runtime's files and declarations take, field names, and derived Rust type names.
+//! The name grammar of the generated interface.
+//!
+//! Covers identifiers in the three cases of C, the names a runtime's files and declarations take,
+//! adjacent-word deduplication, field names, and derived Rust type names.
 
 use core::fmt;
 
@@ -164,6 +166,11 @@ pub enum NameError {
     Empty,
     /// A collection of names did not grow; the inner error says why.
     Growth(GrowError),
+    /// A Cargo crate name does not follow Cargo package identifier syntax.
+    InvalidCrateName,
+    /// A Cargo crate name (or its derived `-c` / `-link-root` package) collides with a core
+    /// dependency crate name.
+    ReservedCrateName,
 }
 
 /// The letter case of a generated identifier.
@@ -177,39 +184,148 @@ pub enum Case {
     Upper,
 }
 
-/// The names a runtime's generated files and declarations start with.
+/// The names a runtime's generated files, declarations, and Cargo crates start with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeName {
-    /// The stem of each generated file, such as `bittensor_metal_node_subtensor`.
+    /// Short snake-case runtime stem, such as `subtensor` or `forms`.
+    pub stem: String,
+    /// The stem of the generated header file, such as `bittensor_subtensor`.
     pub file_stem: String,
-    /// The prefix of each C type, such as `BittensorMetalNodeSubtensor`.
+    /// The C include guard macro, such as `BITTENSOR_SUBTENSOR_H`.
+    pub header_guard: String,
+    /// The prefix of each C function, such as `bt_subtensor_`.
+    pub fn_prefix: String,
+    /// The prefix of each C type, such as `BtSubtensor`.
     pub type_prefix: String,
-    /// The prefix of each C macro, such as `BITTENSOR_METAL_NODE_SUBTENSOR_`.
+    /// The prefix of each C macro, such as `BT_SUBTENSOR_`.
     pub macro_prefix: String,
+    /// The base Cargo package name, such as `bittensor-node-subtensor`.
+    pub crate_name: String,
 }
 
 impl RuntimeName {
     /// Returns the names of the runtime whose `spec_name` is `spec_name`.
     pub fn derive(spec_name: &[u8]) -> Result<Self, NameError> {
-        if spec_name.len() > MAX_IDENTIFIER_BYTES {
-            return Err(NameError::Growth(GrowError::LimitReached));
-        }
-        let mut separated =
-            growth::with_room(spec_name.len(), MAX_IDENTIFIER_BYTES).map_err(NameError::Growth)?;
-        for &byte in spec_name {
-            let mapped = if byte == b'-' { b'_' } else { byte };
-            growth::push(&mut separated, mapped, MAX_IDENTIFIER_BYTES)
-                .map_err(NameError::Growth)?;
-        }
-        let snake = identifier(&separated, Case::Snake)?;
-        let pascal = identifier(&separated, Case::Pascal)?;
-        let upper = identifier(&separated, Case::Upper)?;
+        Self::derive_with_options(spec_name, None, None)
+    }
+
+    /// Returns the names of the runtime whose `spec_name` is `spec_name`, with optional overrides
+    /// for the short identifier stem and base Cargo crate name.
+    pub fn derive_with_options(
+        spec_name: &[u8],
+        prefix_override: Option<&[u8]>,
+        crate_name_override: Option<&str>,
+    ) -> Result<Self, NameError> {
+        let full_separated = replace_hyphens(spec_name)?;
+        let full_snake = identifier(&full_separated, Case::Snake)?;
+        let stem_source = match prefix_override {
+            Some(custom) => replace_hyphens(custom)?,
+            None => strip_node_prefix(&full_separated),
+        };
+        let stem = match identifier(&stem_source, Case::Snake) {
+            Ok(derived) => derived,
+            Err(NameError::Empty) if prefix_override.is_none() => full_snake.clone(),
+            Err(failure) => return Err(failure),
+        };
+        let pascal = identifier(stem.as_bytes(), Case::Pascal)?;
+        let upper = identifier(stem.as_bytes(), Case::Upper)?;
+        let stem_copy = stem.clone();
+        let crate_name = match crate_name_override {
+            Some(custom) => {
+                if custom.is_empty() {
+                    return Err(NameError::Empty);
+                }
+                if custom.len() > MAX_IDENTIFIER_BYTES {
+                    return Err(NameError::Growth(GrowError::LimitReached));
+                }
+                validate_crate_name(custom)?;
+                String::from(custom)
+            }
+            None => {
+                let candidate = format!("bittensor-{}", full_snake.replace('_', "-"));
+                if is_reserved_crate_name(&candidate) {
+                    format!("{candidate}-runtime")
+                } else {
+                    candidate
+                }
+            }
+        };
         Ok(Self {
-            file_stem: format!("bittensor_metal_{snake}"),
-            type_prefix: format!("BittensorMetal{pascal}"),
-            macro_prefix: format!("BITTENSOR_METAL_{upper}_"),
+            stem,
+            file_stem: format!("bittensor_{stem_copy}"),
+            header_guard: format!("BITTENSOR_{upper}_H"),
+            fn_prefix: format!("bt_{stem_copy}_"),
+            type_prefix: format!("Bt{pascal}"),
+            macro_prefix: format!("BT_{upper}_"),
+            crate_name,
         })
     }
+}
+
+/// Core and external dependency names (normalized with `_`) that generated package names and
+/// their `-c` / `-link-root` siblings must not collide with.
+const RESERVED_CRATE_IDENTS: [&str; 8] = [
+    "bittensor_c",
+    "bittensor_crypto",
+    "bittensor_metadata",
+    "bittensor_runtime",
+    "bittensor_scale",
+    "bittensor_subtensor",
+    "bittensor_weights",
+    "zeroize",
+];
+
+/// Returns whether `name`, `<name>-c`, or `<name>-link-root` collides with a core dependency.
+fn is_reserved_crate_name(name: &str) -> bool {
+    let normalized = name.replace('-', "_");
+    let c_normalized = format!("{normalized}_c");
+    let root_normalized = format!("{normalized}_link_root");
+    RESERVED_CRATE_IDENTS.iter().any(|reserved| {
+        normalized.eq_ignore_ascii_case(reserved)
+            || c_normalized.eq_ignore_ascii_case(reserved)
+            || root_normalized.eq_ignore_ascii_case(reserved)
+    })
+}
+
+/// Validates that `name` is a legal Cargo package name and that neither `name`, `<name>-c`, nor
+/// `<name>-link-root` collides with any dependency declared in generated manifests.
+fn validate_crate_name(name: &str) -> Result<(), NameError> {
+    let Some((&first, rest)) = name.as_bytes().split_first() else {
+        return Err(NameError::Empty);
+    };
+    if !first.is_ascii_alphabetic()
+        || !rest.iter().all(|&byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+    {
+        return Err(NameError::InvalidCrateName);
+    }
+    if is_reserved_crate_name(name) {
+        return Err(NameError::ReservedCrateName);
+    }
+    Ok(())
+}
+
+/// Replaces ASCII `-` bytes with `_` within [`MAX_IDENTIFIER_BYTES`].
+fn replace_hyphens(source: &[u8]) -> Result<Vec<u8>, NameError> {
+    if source.len() > MAX_IDENTIFIER_BYTES {
+        return Err(NameError::Growth(GrowError::LimitReached));
+    }
+    let mut separated =
+        growth::with_room(source.len(), MAX_IDENTIFIER_BYTES).map_err(NameError::Growth)?;
+    for &byte in source {
+        let mapped = if byte == b'-' { b'_' } else { byte };
+        growth::push(&mut separated, mapped, MAX_IDENTIFIER_BYTES).map_err(NameError::Growth)?;
+    }
+    Ok(separated)
+}
+
+/// Strips a leading `node_` prefix from `separated` when non-empty bytes remain.
+fn strip_node_prefix(separated: &[u8]) -> Vec<u8> {
+    if let Some(rest) = separated.strip_prefix(b"node_")
+        && rest.iter().any(|&byte| byte != b'_')
+    {
+        return Vec::from(rest);
+    }
+    Vec::from(separated)
 }
 
 /// The name of a field: its source name, or a name from its position.
@@ -422,6 +538,144 @@ pub fn c_field_identifier(source: &[u8]) -> Result<String, NameError> {
     Ok(normalized)
 }
 
+/// Removes adjacent duplicate words and concatenated-word stutters from a `PascalCase` identifier.
+///
+/// Collapses repeats such as `DigestDigestItem` -> `DigestItem`,
+/// `CheckMortalityCheckMortality` -> `CheckMortality`, and
+/// `MultiaddressMultiAddress` -> `MultiAddress`.
+pub fn dedup_pascal(text: &str) -> String {
+    let words = split_pascal_words(text);
+    let reduced = collapse_adjacent_words(words);
+    let mut output = String::with_capacity(text.len());
+    for word in reduced {
+        output.push_str(word);
+    }
+    output
+}
+
+/// Removes adjacent duplicate words and concatenated-word stutters from a `snake_case` identifier.
+pub fn dedup_snake(text: &str) -> String {
+    let words: Vec<&str> = text.split('_').filter(|word| !word.is_empty()).collect();
+    let reduced = collapse_adjacent_words(words);
+    reduced.join("_")
+}
+
+/// Removes adjacent duplicate words and concatenated-word stutters from an `UPPER_SNAKE_CASE`
+/// identifier.
+pub fn dedup_upper(text: &str) -> String {
+    let words: Vec<&str> = text.split('_').filter(|word| !word.is_empty()).collect();
+    let reduced = collapse_adjacent_words(words);
+    reduced.join("_")
+}
+
+/// Splits a `PascalCase` ASCII string into word slices.
+fn split_pascal_words(text: &str) -> Vec<&str> {
+    let bytes = text.as_bytes();
+    let mut words = Vec::new();
+    let mut start: usize = 0;
+    for index in 1..bytes.len() {
+        let current = bytes.get(index).copied().unwrap_or(0);
+        let previous = bytes.get(index.saturating_sub(1)).copied().unwrap_or(0);
+        let next = bytes.get(index.saturating_add(1)).copied();
+        let acronym_end =
+            previous.is_ascii_uppercase() && next.is_some_and(|after| after.is_ascii_lowercase());
+        let upper_step =
+            current.is_ascii_uppercase() && (previous.is_ascii_lowercase() || acronym_end);
+        let digit_step = previous.is_ascii_digit() && current.is_ascii_alphabetic();
+        if upper_step || digit_step {
+            if let Some(word) = text.get(start..index) {
+                words.push(word);
+            }
+            start = index;
+        }
+    }
+    if let Some(tail) = text.get(start..)
+        && !tail.is_empty()
+    {
+        words.push(tail);
+    }
+    words
+}
+
+/// Collapses adjacent repeated word runs and single-vs-multi-word concatenations.
+fn collapse_adjacent_words(mut words: Vec<&str>) -> Vec<&str> {
+    let mut changed = true;
+    // Bound: every iteration that sets `changed` strictly decreases `words.len()`.
+    while changed && words.len() > 1 {
+        changed = false;
+        if let Some(next) = collapse_one_pass(&words) {
+            words = next;
+            changed = true;
+        }
+    }
+    words
+}
+
+/// Finds and removes the first adjacent duplicate run or compound stutter in `words`.
+fn collapse_one_pass<'text>(words: &[&'text str]) -> Option<Vec<&'text str>> {
+    let count = words.len();
+    for span in (1..=count / 2).rev() {
+        for start in 0..=count.saturating_sub(span.saturating_mul(2)) {
+            let left = words.get(start..start.saturating_add(span))?;
+            let right = words
+                .get(start.saturating_add(span)..start.saturating_add(span.saturating_mul(2)))?;
+            if words_eq_ascii(left, right) {
+                return Some(skip_range(words, start, start.saturating_add(span)));
+            }
+        }
+    }
+    for index in 0..count {
+        let single = *words.get(index)?;
+        for span in 2..=count.saturating_sub(index.saturating_add(1)) {
+            let following =
+                words.get(index.saturating_add(1)..index.saturating_add(1).saturating_add(span))?;
+            if matches_concat_ascii(single, following) {
+                return Some(skip_range(words, index, index.saturating_add(1)));
+            }
+        }
+    }
+    None
+}
+
+/// Returns whether two word slices match ASCII case-insensitively element by element.
+fn words_eq_ascii(left: &[&str], right: &[&str]) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    // reason: both slices have the exact same length, checked above.
+    left.iter().zip(right).all(|(first, second)| first.eq_ignore_ascii_case(second))
+}
+
+/// Returns whether `single` equals the concatenation of `parts` ASCII case-insensitively.
+fn matches_concat_ascii(single: &str, parts: &[&str]) -> bool {
+    let total: usize = parts.iter().map(|part| part.len()).sum();
+    if single.len() != total {
+        return false;
+    }
+    let mut offset: usize = 0;
+    for part in parts {
+        let end = offset.saturating_add(part.len());
+        let Some(slice) = single.get(offset..end) else { return false };
+        if !slice.eq_ignore_ascii_case(part) {
+            return false;
+        }
+        offset = end;
+    }
+    true
+}
+
+/// Returns a copy of `words` omitting `[start..end)`.
+fn skip_range<'text>(words: &[&'text str], start: usize, end: usize) -> Vec<&'text str> {
+    let mut output = Vec::with_capacity(words.len().saturating_sub(end.saturating_sub(start)));
+    if let Some(prefix) = words.get(..start) {
+        output.extend_from_slice(prefix);
+    }
+    if let Some(suffix) = words.get(end..) {
+        output.extend_from_slice(suffix);
+    }
+    output
+}
+
 /// Returns the derived Rust name of each type of `types`, in order.
 ///
 /// A name that ends in a word NAME-8 bans loses that word. Where that leaves nothing, or a name
@@ -605,9 +859,55 @@ mod tests {
     #[test]
     fn runtime_names_derive_from_the_spec_name() {
         let names = RuntimeName::derive(b"node-subtensor").unwrap();
-        assert_eq!(names.file_stem, "bittensor_metal_node_subtensor");
-        assert_eq!(names.type_prefix, "BittensorMetalNodeSubtensor");
-        assert_eq!(names.macro_prefix, "BITTENSOR_METAL_NODE_SUBTENSOR_");
+        assert_eq!(names.stem, "subtensor");
+        assert_eq!(names.file_stem, "bittensor_subtensor");
+        assert_eq!(names.header_guard, "BITTENSOR_SUBTENSOR_H");
+        assert_eq!(names.fn_prefix, "bt_subtensor_");
+        assert_eq!(names.type_prefix, "BtSubtensor");
+        assert_eq!(names.macro_prefix, "BT_SUBTENSOR_");
+        assert_eq!(names.crate_name, "bittensor-node-subtensor");
+
+        let forms = RuntimeName::derive(b"forms").unwrap();
+        assert_eq!(forms.stem, "forms");
+        assert_eq!(forms.file_stem, "bittensor_forms");
+        assert_eq!(forms.header_guard, "BITTENSOR_FORMS_H");
+        assert_eq!(forms.fn_prefix, "bt_forms_");
+        assert_eq!(forms.type_prefix, "BtForms");
+        assert_eq!(forms.macro_prefix, "BT_FORMS_");
+        assert_eq!(forms.crate_name, "bittensor-forms");
+
+        let bare_node = RuntimeName::derive(b"node-").unwrap();
+        assert_eq!(bare_node.stem, "node");
+        assert_eq!(bare_node.file_stem, "bittensor_node");
+
+        let overridden = RuntimeName::derive_with_options(
+            b"node-subtensor",
+            Some(b"finney"),
+            Some("custom-crate"),
+        )
+        .unwrap();
+        assert_eq!(overridden.stem, "finney");
+        assert_eq!(overridden.file_stem, "bittensor_finney");
+        assert_eq!(overridden.header_guard, "BITTENSOR_FINNEY_H");
+        assert_eq!(overridden.fn_prefix, "bt_finney_");
+        assert_eq!(overridden.type_prefix, "BtFinney");
+        assert_eq!(overridden.macro_prefix, "BT_FINNEY_");
+        assert_eq!(overridden.crate_name, "custom-crate");
+    }
+
+    #[test]
+    fn adjacent_word_deduplication_collapses_stutters_in_all_cases() {
+        assert_eq!(dedup_pascal("MultiaddressMultiAddress"), "MultiAddress");
+        assert_eq!(dedup_pascal("DigestDigestItem"), "DigestItem");
+        assert_eq!(dedup_pascal("CheckMortalityCheckMortality"), "CheckMortality");
+        assert_eq!(
+            dedup_pascal("NodeSubtensorNodeSubtensorRuntimeRuntimeCall"),
+            "NodeSubtensorRuntimeCall"
+        );
+        assert_eq!(dedup_snake("digest_digest_item"), "digest_item");
+        assert_eq!(dedup_snake("multiaddress_multi_address"), "multi_address");
+        assert_eq!(dedup_snake("check_mortality_check_mortality"), "check_mortality");
+        assert_eq!(dedup_upper("DIGEST_DIGEST_ITEM"), "DIGEST_ITEM");
     }
 
     #[test]
@@ -746,6 +1046,24 @@ mod tests {
             RuntimeName::derive(&oversized),
             Err(NameError::Growth(GrowError::LimitReached))
         );
+    }
+
+    #[test]
+    fn runtime_name_rejects_invalid_and_colliding_crate_names() {
+        for bad in ["123bad", "-leading", "bad/name", "has space"] {
+            assert_eq!(
+                RuntimeName::derive_with_options(b"node-subtensor", None, Some(bad)),
+                Err(NameError::InvalidCrateName),
+                "crate name `{bad}` must be rejected"
+            );
+        }
+        for colliding in ["bittensor", "bittensor-c", "bittensor_c", "bittensor-scale", "zeroize"] {
+            assert_eq!(
+                RuntimeName::derive_with_options(b"node-subtensor", None, Some(colliding)),
+                Err(NameError::ReservedCrateName),
+                "colliding crate name `{colliding}` must be rejected"
+            );
+        }
     }
 
     #[test]

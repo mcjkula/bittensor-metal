@@ -3,16 +3,16 @@
 use core::fmt::Write as _;
 use core::str;
 
-use crypto::hash;
-use metadata::decode::census;
-use metadata::decode::open::Metadata;
-use metadata::decode::pallet::StorageHasher;
-use metadata::registry::TypeDef;
-use runtime_compiler::model::operation::{
+use bittensor_crypto::hash;
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::decode::pallet::StorageHasher;
+use bittensor_metadata::registry::TypeDef;
+use bittensor_runtime_compiler::model::operation::{
     ImplicitVersion, Operation, OperationDefinition, OperationKind, OperationName,
 };
-use runtime_compiler::model::{self, Identity, Model, PathOwnership, Type};
-use runtime_compiler::names::{self, DefinitionKind, TypeName};
+use bittensor_runtime_compiler::model::{self, Identity, Model, PathOwnership, Type};
+use bittensor_runtime_compiler::names::{self, DefinitionKind, TypeName};
 
 /// BLAKE2b-256 of the canonical model dump for the pinned metadata.
 const PINNED_MODEL_DIGEST: [u8; 32] = [

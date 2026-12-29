@@ -1,12 +1,12 @@
 //! Metadata evolution tests that add types to the pinned registry or rewrite its entries.
 
-use metadata::decode::open::Metadata;
-use metadata::registry::{TypeDef, TypeId, portable};
-use metadata::value::walk;
-use runtime_compiler::header::layout::FieldType;
-use runtime_compiler::header::{self, Target};
-use runtime_compiler::model::operation::OperationDefinition;
-use runtime_compiler::model::{self, Model, PathOwnership};
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::registry::{TypeDef, TypeId, portable};
+use bittensor_metadata::value::walk;
+use bittensor_runtime_compiler::header::layout::FieldType;
+use bittensor_runtime_compiler::header::{self, Target};
+use bittensor_runtime_compiler::model::operation::OperationDefinition;
+use bittensor_runtime_compiler::model::{self, Model, PathOwnership};
 
 use crate::patch::{self, Naming};
 
@@ -126,7 +126,7 @@ fn remark_of_units(base: &Metadata<'_>, named: Naming) -> Vec<u8> {
 }
 
 #[test]
-fn admitted_zero_sized_sequence_inputs_use_void_pointer_carriers() {
+fn admitted_zero_sized_sequence_inputs_use_length_only_slice_carriers() {
     let mut workspace = Vec::new();
     let base = patch::open(subtensor_metadata::METADATA, &mut workspace);
     let count = base.type_count();
@@ -143,7 +143,15 @@ fn admitted_zero_sized_sequence_inputs_use_void_pointer_carriers() {
             model.type_by_id(patch::type_by_path(&changed, &[b"sp_core", b"Void"])).unwrap();
         assert!(!never.inhabited);
         assert_ne!(never.fixed_size, Some(0));
-        assert!(patch::header_of(&model).contains("const void *values;"));
+        let expected_slice = match named {
+            Naming::Pathless => {
+                "typedef struct BtSubtensorUnitSlice {\n  size_t len;\n} BtSubtensorUnitSlice;"
+            }
+            Naming::Named => {
+                "typedef struct BtSubtensorCompilerUnitSlice {\n  size_t len;\n} BtSubtensorCompilerUnitSlice;"
+            }
+        };
+        assert!(patch::header_of(&model).contains(expected_slice));
     }
 }
 
@@ -263,9 +271,9 @@ fn recursive_inputs_close_cycles_without_scale_info_paths() {
             assert_eq!(before.fixed_size, after.fixed_size);
             assert_eq!(before.reachable_from_input, after.reachable_from_input);
         }
-        let call_input =
-            patch::header_of(&model).contains("BittensorMetalNodeSubtensorExtrinsicCallInput");
-        assert_eq!(call_input, matches!(root, Naming::Pathless));
+        let header = patch::header_of(&model);
+        let has_named_call = header.contains("BtSubtensorRuntimeCall");
+        assert_eq!(has_named_call, matches!(root, Naming::Named));
     }
 }
 
@@ -445,9 +453,9 @@ fn a_pathless_sequence_uses_its_field_context_after_metadata_admission() {
         let ownership = model.type_by_id(sequence).unwrap().path_ownership;
         let expected = if is_named { PathOwnership::Owner } else { PathOwnership::Anonymous };
         assert_eq!(ownership, expected);
-        let cursor = if is_named { "PathlessSequenceCursor" } else { "PathlessRecordItemsCursor" };
+        let cursor = if is_named { "PathlessSequenceCursor" } else { "PathlessByteCursor" };
         let header = patch::header_of(&model);
-        assert!(header.contains(&format!("BittensorMetalNodeSubtensor{cursor}")));
+        assert!(header.contains(&format!("BtSubtensor{cursor}")));
     }
 }
 
@@ -455,13 +463,15 @@ fn a_pathless_sequence_uses_its_field_context_after_metadata_admission() {
 fn variant_inputs_keep_one_digest_item_input_role() {
     let mut workspace = Vec::new();
     let source = patch::open(subtensor_metadata::METADATA, &mut workspace);
+    let digest_item_id =
+        patch::type_by_path(&source, &[b"sp_runtime", b"generic", b"digest", b"DigestItem"]);
     let model = model::derive(&source).unwrap();
     let target = header::lower(&model).unwrap();
     let roles = target
         .dynamic_types
         .iter()
         .filter(|declaration| {
-            declaration.type_id == Some(TypeId::new(15))
+            declaration.type_id == Some(digest_item_id)
                 && declaration.source == "sp_runtime.generic.digest.DigestItem"
         })
         .count();

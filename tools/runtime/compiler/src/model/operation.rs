@@ -1,8 +1,8 @@
 //! The operations of a model: what a metadata declares that a caller encodes or decodes.
 use core::slice;
 
-use metadata::decode::pallet::StorageHasher;
-use metadata::registry::TypeId;
+use bittensor_metadata::decode::pallet::StorageHasher;
+use bittensor_metadata::registry::TypeId;
 
 use crate::model::{self, ModelError};
 

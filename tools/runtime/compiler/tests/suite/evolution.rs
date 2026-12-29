@@ -1,22 +1,22 @@
 //! Metadata evolution tests: the pinned metadata with one fact changed, and the model and C
 //! header the change reaches.
 
-use crypto::hash::{self, sha2};
-use metadata::decode::pallet::StorageEntryType;
-use metadata::query;
-use metadata::registry::bits::{BitOrder, BitStore};
-use metadata::registry::{Primitive, TypeDef, TypeId};
-use metadata::schema::SchemaError;
-use runtime::extrinsic::encoding::{EncodingError, VariantError};
-use runtime_compiler::header::layout::{FieldType, Scalar};
-use runtime_compiler::header::{self, LowerError};
-use runtime_compiler::model::construction::ConstructionError;
-use runtime_compiler::model::operation::{
+use bittensor_crypto::hash::{self, sha2};
+use bittensor_metadata::decode::pallet::StorageEntryType;
+use bittensor_metadata::query;
+use bittensor_metadata::registry::bits::{BitOrder, BitStore};
+use bittensor_metadata::registry::{Primitive, TypeDef, TypeId};
+use bittensor_metadata::schema::SchemaError;
+use bittensor_runtime::encoding::{EncodingError, VariantError};
+use bittensor_runtime_compiler::header::layout::{FieldType, Scalar};
+use bittensor_runtime_compiler::header::{self, LowerError};
+use bittensor_runtime_compiler::model::construction::ConstructionError;
+use bittensor_runtime_compiler::model::operation::{
     CallIndex, ImplicitVersion, OperationDefinition, OperationKind, Parameter,
 };
-use runtime_compiler::model::{self, DeriveError, Model, PathOwnership};
-use runtime_compiler::names::NameError;
-use runtime_compiler::{admission, rust};
+use bittensor_runtime_compiler::model::{self, DeriveError, Model, PathOwnership};
+use bittensor_runtime_compiler::names::NameError;
+use bittensor_runtime_compiler::{admission, rust};
 use vectors::bit_sequence;
 use vectors::table::Row;
 
@@ -38,7 +38,7 @@ fn metadata_evolution_changes_only_its_owning_generated_facts() {
     assert_ne!(base_model.identity.metadata_hash, changed_model.identity.metadata_hash);
     changed_model.identity.metadata_hash = base_model.identity.metadata_hash;
     let renamed = header::lower(&changed_model).unwrap();
-    assert_eq!(renamed.runtime_name.file_stem, "bittensor_metal_oode_subtensor");
+    assert_eq!(renamed.runtime_name.file_stem, "bittensor_oode_subtensor");
     assert_ne!(base_c, patch::rendered(&renamed));
     changed_model.identity.runtime_name = base_model.identity.runtime_name;
     assert_eq!(base_c, patch::header_of(&changed_model));
@@ -62,7 +62,7 @@ fn metadata_evolution_changes_only_its_owning_generated_facts() {
     let field_changed_target = header::lower(&field_changed_model).unwrap();
     assert_ne!(base_c, patch::rendered(&field_changed_target));
     let renamed_field = field_changed_target
-        .fixed_types
+        .dynamic_types
         .iter()
         .filter(|declaration| declaration.source == "frame_system.AccountInfo")
         .flat_map(|declaration| &declaration.fields)
@@ -214,7 +214,7 @@ fn runtime_names_determine_the_c_target_names() {
     let value = patch::open(subtensor_metadata::METADATA, &mut workspace);
     let mut model = model::derive(&value).unwrap();
     let cases = [
-        ["node-subtensor", "node_subtensor", "NodeSubtensor", "NODE_SUBTENSOR"],
+        ["node-subtensor", "subtensor", "Subtensor", "SUBTENSOR"],
         ["statemint", "statemint", "Statemint", "STATEMINT"],
         ["123-main", "x_123_main", "X123Main", "X_123_MAIN"],
     ];
@@ -222,11 +222,11 @@ fn runtime_names_determine_the_c_target_names() {
         model.identity.runtime_name = runtime_name.as_bytes();
         let target = header::lower(&model).unwrap();
         assert_eq!(target.identity.runtime_name, runtime_name.as_bytes());
-        assert_eq!(target.runtime_name.file_stem, format!("bittensor_metal_{snake}"));
-        assert_eq!(target.runtime_name.type_prefix, format!("BittensorMetal{pascal}"));
-        assert_eq!(target.runtime_name.macro_prefix, format!("BITTENSOR_METAL_{upper}_"));
-        assert_eq!(target.extrinsic.cursor_type, format!("BittensorMetal{pascal}ExtrinsicCursor"));
-        let next = format!("bittensor_metal_{snake}_extrinsic_cursor_next");
+        assert_eq!(target.runtime_name.file_stem, format!("bittensor_{snake}"));
+        assert_eq!(target.runtime_name.type_prefix, format!("Bt{pascal}"));
+        assert_eq!(target.runtime_name.macro_prefix, format!("BT_{upper}_"));
+        assert_eq!(target.extrinsic.cursor_type, format!("Bt{pascal}ExtrinsicCursor"));
+        let next = format!("bt_{snake}_extrinsic_cursor_next");
         assert_eq!(target.extrinsic.cursor_next_function, next);
     }
     model.identity.runtime_name = b"___";
@@ -263,7 +263,7 @@ fn a_custom_metadata_value_reaches_the_c_target() {
     let operation = target.operations.last().unwrap();
     assert_eq!(operation.source, "Custom.x");
     let output = operation.output.as_ref().unwrap();
-    assert_eq!(output.function, "bittensor_metal_node_subtensor_custom_x_decode");
+    assert_eq!(output.function, "bt_subtensor_custom_x_decode");
 }
 
 /// Returns the parsed bytes of hex cell `column` in `row`.
@@ -434,7 +434,7 @@ fn pathless_recursive_input_bindings_encode_nested_sequences() {
     let admitted = admission::admit(&model).unwrap();
     let c_target = header::lower(admitted.model()).unwrap();
     let header_text = patch::rendered(&c_target);
-    assert!(header_text.contains("BittensorMetalNodeSubtensorCoreExecuteBlockBlockInput"));
+    assert!(header_text.contains("BtSubtensorCoreExecuteBlockInput"));
     let rust_interface = rust::lower(admitted, &c_target, &value).unwrap();
     let files = rust::render(&rust_interface, &c_target).unwrap();
     assert_ne!(files.len(), 0);
@@ -475,9 +475,7 @@ fn constructed_u32_call_elides_unit_parameters_without_losing_wire_bytes() {
     let size_macro = target
         .integers
         .iter()
-        .find(|integer| {
-            integer.name == "BITTENSOR_METAL_NODE_SUBTENSOR_SYSTEM_REMARK_ENCODED_BYTES"
-        })
+        .find(|integer| integer.name == "BT_SUBTENSOR_SYSTEM_REMARK_BYTES")
         .unwrap();
     assert_eq!(size_macro.value, 6);
 }

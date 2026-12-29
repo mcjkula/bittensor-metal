@@ -1,11 +1,11 @@
 //! Byte surgery on the pinned metadata: the offsets of its parts and the SCALE pieces a test
 //! writes in their place.
 
-use metadata::decode::census;
-use metadata::decode::open::Metadata;
-use metadata::registry::{TypeId, portable};
-use runtime_compiler::header::{self, Target, render};
-use runtime_compiler::model::Model;
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::registry::{TypeId, portable};
+use bittensor_runtime_compiler::header::{self, Target, render};
+use bittensor_runtime_compiler::model::Model;
 
 /// Whether a type the test adds has a scale-info path.
 #[derive(Debug, Clone, Copy)]
