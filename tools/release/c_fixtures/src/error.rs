@@ -2,9 +2,9 @@
 
 use core::fmt;
 
-use metadata::decode::census::SizeError;
-use metadata::decode::{OpenError, QueryError, VariantError};
-use metadata::proof::GenerateError;
+use bittensor_metadata::decode::census::SizeError;
+use bittensor_metadata::decode::{OpenError, QueryError, VariantError};
+use bittensor_metadata::proof::GenerateError;
 use vectors::table::{HexError, IntegerError};
 
 /// Reasons the fixtures cannot be generated from the vectors and the metadata.

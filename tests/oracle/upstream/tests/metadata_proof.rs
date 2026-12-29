@@ -3,10 +3,10 @@
 
 use frame_metadata::{RuntimeMetadata, RuntimeMetadataPrefixed};
 use merkleized_metadata::{ExtraInfo, FrameMetadataPrepared, SignedExtrinsicData};
-use metadata::decode::census;
-use metadata::decode::open::Metadata;
-use metadata::proof::generate::{Generator, TransactionParts};
-use metadata::proof::merkle;
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::proof::generate::{Generator, TransactionParts};
+use bittensor_metadata::proof::merkle;
 use parity_scale_codec::{Decode, Encode};
 use vectors::metadata::{SUBTENSOR_SPEC419_V15, SUBTENSOR_SPEC452_V15, SUBTENSOR_SPEC452_V16};
 use vectors::metadata_proof::{CURRENT, OCCURRENCE_CENSUS, OCCURRENCE_CLOSURE};

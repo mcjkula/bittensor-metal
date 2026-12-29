@@ -2,7 +2,7 @@
 //! macro against the Rust item it describes, from explicit lists, and the
 //! header's declared function set against the static archive's export set.
 
-use c as _;
+use bittensor_c as _;
 
 /// The header translated by bindgen.
 #[allow(

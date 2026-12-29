@@ -1,7 +1,7 @@
 //! Subtensor weight derivation benchmarks across small, high-UID and full-domain inputs.
 
-use subtensor::weights::{self, Constraint};
-use weight_types::{Uid, Weight};
+use bittensor_subtensor::weights::{self, Constraint};
+use bittensor_weights::{Uid, Weight};
 
 use crate::cases::crypto;
 use crate::error::BenchError;

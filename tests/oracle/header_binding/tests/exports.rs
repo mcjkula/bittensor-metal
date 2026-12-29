@@ -61,9 +61,9 @@ fn assert_abi_matches<H: ExternFnAbi, R: ExternFnAbi>(name: &str, header_fn: H, 
     assert_eq!(header_fn.shapes(), rust_fn.shapes(), "ABI signature mismatch for {name}");
 }
 
-/// The `bittensor_metal_` functions an archive defines, read with `nm`.
+/// The `bt_` functions an archive defines, read with `nm`.
 fn exported(archive: &str) -> BTreeSet<String> {
-    let configured = env::var_os("BITTENSOR_METAL_NM");
+    let configured = env::var_os("BITTENSOR_NM").or_else(|| env::var_os("BITTENSOR_METAL_NM"));
     let default = OsStr::new("nm");
     let nm = configured.as_deref().unwrap_or(default);
     let listing =
@@ -81,20 +81,17 @@ fn exported(archive: &str) -> BTreeSet<String> {
             let name = fields.next()?;
             (fields.next()? == "T").then_some(name)
         })
-        .map(|name| {
-            name.strip_prefix('_')
-                .filter(|name| name.starts_with("bittensor_metal_"))
-                .unwrap_or(name)
-        })
-        .filter(|name| name.starts_with("bittensor_metal_"))
+        .map(|name| name.strip_prefix('_').filter(|name| name.starts_with("bt_")).unwrap_or(name))
+        .filter(|name| name.starts_with("bt_"))
         .map(str::to_owned)
         .collect()
 }
 
 #[test]
 fn declared_functions_are_the_archive_exports() {
-    let archive = env::var("BITTENSOR_METAL_ARCHIVE")
-        .expect("BITTENSOR_METAL_ARCHIVE names the static archive");
+    let archive = env::var("BITTENSOR_ARCHIVE")
+        .or_else(|_| env::var("BITTENSOR_METAL_ARCHIVE"))
+        .expect("BITTENSOR_ARCHIVE or BITTENSOR_METAL_ARCHIVE names the static archive");
     let exported = exported(&archive);
     let declared: BTreeSet<String> =
         DECLARED_FUNCTIONS.iter().map(|name| (*name).to_owned()).collect();
@@ -125,210 +122,222 @@ fn every_declared_function_links_against_c_exports() {
 fn bindgen_ffi_signatures_match_c_exports_across_every_module() {
     // Pure constant-query exports (return usize and match the Rust size/align constants).
     let size_queries: [(&str, unsafe extern "C" fn() -> usize, extern "C" fn() -> usize, usize);
-        34] = [
+        36] = [
         (
-            "bittensor_metal_timelock_scratch_len",
-            header::bittensor_metal_timelock_scratch_len,
-            c::timelock::bittensor_metal_timelock_scratch_len,
-            c::timelock::scratch::SCRATCH_BYTES,
+            "bt_timelock_scratch_len",
+            header::bt_timelock_scratch_len,
+            bittensor_c::timelock::bt_timelock_scratch_len,
+            bittensor_c::timelock::scratch::SCRATCH_BYTES,
         ),
         (
-            "bittensor_metal_timelock_scratch_align",
-            header::bittensor_metal_timelock_scratch_align,
-            c::timelock::bittensor_metal_timelock_scratch_align,
-            c::timelock::scratch::SCRATCH_ALIGNMENT,
+            "bt_timelock_scratch_align",
+            header::bt_timelock_scratch_align,
+            bittensor_c::timelock::bt_timelock_scratch_align,
+            bittensor_c::timelock::scratch::SCRATCH_ALIGNMENT,
         ),
         (
-            "bittensor_metal_timelock_decrypt_scratch_len",
-            header::bittensor_metal_timelock_decrypt_scratch_len,
-            c::timelock::bittensor_metal_timelock_decrypt_scratch_len,
-            c::timelock::scratch::DECRYPT_SCRATCH_BYTES,
+            "bt_timelock_decrypt_scratch_len",
+            header::bt_timelock_decrypt_scratch_len,
+            bittensor_c::timelock::bt_timelock_decrypt_scratch_len,
+            bittensor_c::timelock::scratch::DECRYPT_SCRATCH_BYTES,
         ),
         (
-            "bittensor_metal_timelock_decrypt_scratch_align",
-            header::bittensor_metal_timelock_decrypt_scratch_align,
-            c::timelock::bittensor_metal_timelock_decrypt_scratch_align,
-            c::timelock::scratch::SCRATCH_ALIGNMENT,
+            "bt_timelock_decrypt_scratch_align",
+            header::bt_timelock_decrypt_scratch_align,
+            bittensor_c::timelock::bt_timelock_decrypt_scratch_align,
+            bittensor_c::timelock::scratch::SCRATCH_ALIGNMENT,
         ),
         (
-            "bittensor_metal_timelock_pulse_scratch_len",
-            header::bittensor_metal_timelock_pulse_scratch_len,
-            c::timelock::bittensor_metal_timelock_pulse_scratch_len,
-            c::timelock::scratch::PULSE_SCRATCH_BYTES,
+            "bt_timelock_pulse_scratch_len",
+            header::bt_timelock_pulse_scratch_len,
+            bittensor_c::timelock::bt_timelock_pulse_scratch_len,
+            bittensor_c::timelock::scratch::PULSE_SCRATCH_BYTES,
         ),
         (
-            "bittensor_metal_timelock_pulse_scratch_align",
-            header::bittensor_metal_timelock_pulse_scratch_align,
-            c::timelock::bittensor_metal_timelock_pulse_scratch_align,
-            c::timelock::scratch::SCRATCH_ALIGNMENT,
+            "bt_timelock_pulse_scratch_align",
+            header::bt_timelock_pulse_scratch_align,
+            bittensor_c::timelock::bt_timelock_pulse_scratch_align,
+            bittensor_c::timelock::scratch::SCRATCH_ALIGNMENT,
         ),
         (
-            "bittensor_metal_shield_scratch_len",
-            header::bittensor_metal_shield_scratch_len,
-            c::shield::bittensor_metal_shield_scratch_len,
-            c::shield::SHIELD_SCRATCH_BYTES,
+            "bt_shield_scratch_len",
+            header::bt_shield_scratch_len,
+            bittensor_c::shield::bt_shield_scratch_len,
+            bittensor_c::shield::SHIELD_SCRATCH_BYTES,
         ),
         (
-            "bittensor_metal_shield_scratch_align",
-            header::bittensor_metal_shield_scratch_align,
-            c::shield::bittensor_metal_shield_scratch_align,
-            c::shield::SHIELD_SCRATCH_ALIGNMENT,
+            "bt_shield_scratch_align",
+            header::bt_shield_scratch_align,
+            bittensor_c::shield::bt_shield_scratch_align,
+            bittensor_c::shield::SHIELD_SCRATCH_ALIGNMENT,
         ),
         (
-            "bittensor_metal_shield_transaction_workspace_align",
-            header::bittensor_metal_shield_transaction_workspace_align,
-            c::shield::bittensor_metal_shield_transaction_workspace_align,
-            c::shield::SHIELD_TRANSACTION_WORKSPACE_ALIGNMENT,
+            "bt_shield_transaction_workspace_align",
+            header::bt_shield_transaction_workspace_align,
+            bittensor_c::shield::bt_shield_transaction_workspace_align,
+            bittensor_c::shield::SHIELD_TRANSACTION_WORKSPACE_ALIGNMENT,
         ),
         (
-            "bittensor_metal_metadata_workspace_align",
-            header::bittensor_metal_metadata_workspace_align,
-            c::metadata::open::bittensor_metal_metadata_workspace_align,
-            c::metadata::handle::WORKSPACE_ALIGNMENT,
+            "bt_metadata_workspace_align",
+            header::bt_metadata_workspace_align,
+            bittensor_c::metadata::open::bt_metadata_workspace_align,
+            bittensor_c::metadata::handle::WORKSPACE_ALIGNMENT,
         ),
         (
-            "bittensor_metal_metadata_proof_transaction_workspace_align",
-            header::bittensor_metal_metadata_proof_transaction_workspace_align,
-            c::metadata::open::bittensor_metal_metadata_proof_transaction_workspace_align,
-            c::metadata::handle::WORKSPACE_ALIGNMENT,
+            "bt_metadata_proof_transaction_workspace_align",
+            header::bt_metadata_proof_transaction_workspace_align,
+            bittensor_c::metadata::open::bt_metadata_proof_transaction_workspace_align,
+            bittensor_c::metadata::handle::WORKSPACE_ALIGNMENT,
         ),
         (
-            "bittensor_metal_metadata_proof_value_workspace_align",
-            header::bittensor_metal_metadata_proof_value_workspace_align,
-            c::metadata::open::bittensor_metal_metadata_proof_value_workspace_align,
-            c::metadata::handle::WORKSPACE_ALIGNMENT,
+            "bt_metadata_proof_value_workspace_align",
+            header::bt_metadata_proof_value_workspace_align,
+            bittensor_c::metadata::open::bt_metadata_proof_value_workspace_align,
+            bittensor_c::metadata::handle::WORKSPACE_ALIGNMENT,
         ),
         (
-            "bittensor_metal_subtensor_signing_transaction_workspace_align",
-            header::bittensor_metal_subtensor_signing_transaction_workspace_align,
-            c::subtensor::signing_transaction::bittensor_metal_subtensor_signing_transaction_workspace_align,
-            c::subtensor::signing_transaction::SIGNING_TRANSACTION_WORKSPACE_ALIGNMENT,
+            "bt_subtensor_signing_transaction_workspace_align",
+            header::bt_subtensor_signing_transaction_workspace_align,
+            bittensor_c::subtensor::signing_transaction::bt_subtensor_signing_transaction_workspace_align,
+            bittensor_c::subtensor::signing_transaction::SIGNING_TRANSACTION_WORKSPACE_ALIGNMENT,
         ),
         (
-            "bittensor_metal_subtensor_weights_derive_scratch_len",
-            header::bittensor_metal_subtensor_weights_derive_scratch_len,
-            c::subtensor::weights::bittensor_metal_subtensor_weights_derive_scratch_len,
-            subtensor::weights::DERIVE_SCRATCH_BYTES,
+            "bt_subtensor_hashed_message_scratch_align",
+            header::bt_subtensor_hashed_message_scratch_align,
+            bittensor_c::subtensor::authorization::message::bt_subtensor_hashed_message_scratch_align,
+            1,
         ),
         (
-            "bittensor_metal_crypto_mldsa65_keygen_scratch_len",
-            header::bittensor_metal_crypto_mldsa65_keygen_scratch_len,
-            c::crypto::mldsa::bittensor_metal_crypto_mldsa65_keygen_scratch_len,
-            c::crypto::mldsa::KEYGEN_SCRATCH_BYTES,
+            "bt_subtensor_weights_derive_scratch_len",
+            header::bt_subtensor_weights_derive_scratch_len,
+            bittensor_c::subtensor::weights::bt_subtensor_weights_derive_scratch_len,
+            bittensor_subtensor::weights::DERIVE_SCRATCH_BYTES,
         ),
         (
-            "bittensor_metal_crypto_mldsa65_keygen_scratch_align",
-            header::bittensor_metal_crypto_mldsa65_keygen_scratch_align,
-            c::crypto::mldsa::bittensor_metal_crypto_mldsa65_keygen_scratch_align,
-            c::crypto::mldsa::KEYGEN_SCRATCH_ALIGNMENT,
+            "bt_subtensor_weights_derive_scratch_align",
+            header::bt_subtensor_weights_derive_scratch_align,
+            bittensor_c::subtensor::weights::bt_subtensor_weights_derive_scratch_align,
+            1,
         ),
         (
-            "bittensor_metal_crypto_mldsa65_sign_scratch_len",
-            header::bittensor_metal_crypto_mldsa65_sign_scratch_len,
-            c::crypto::mldsa::bittensor_metal_crypto_mldsa65_sign_scratch_len,
-            c::crypto::mldsa::SIGN_SCRATCH_BYTES,
+            "bt_crypto_mldsa65_keygen_scratch_len",
+            header::bt_crypto_mldsa65_keygen_scratch_len,
+            bittensor_c::crypto::mldsa::bt_crypto_mldsa65_keygen_scratch_len,
+            bittensor_c::crypto::mldsa::KEYGEN_SCRATCH_BYTES,
         ),
         (
-            "bittensor_metal_crypto_mldsa65_sign_scratch_align",
-            header::bittensor_metal_crypto_mldsa65_sign_scratch_align,
-            c::crypto::mldsa::bittensor_metal_crypto_mldsa65_sign_scratch_align,
-            c::crypto::mldsa::SIGN_SCRATCH_ALIGNMENT,
+            "bt_crypto_mldsa65_keygen_scratch_align",
+            header::bt_crypto_mldsa65_keygen_scratch_align,
+            bittensor_c::crypto::mldsa::bt_crypto_mldsa65_keygen_scratch_align,
+            bittensor_c::crypto::mldsa::KEYGEN_SCRATCH_ALIGNMENT,
         ),
         (
-            "bittensor_metal_crypto_mldsa65_verify_scratch_len",
-            header::bittensor_metal_crypto_mldsa65_verify_scratch_len,
-            c::crypto::mldsa::bittensor_metal_crypto_mldsa65_verify_scratch_len,
-            c::crypto::mldsa::VERIFY_SCRATCH_BYTES,
+            "bt_crypto_mldsa65_sign_scratch_len",
+            header::bt_crypto_mldsa65_sign_scratch_len,
+            bittensor_c::crypto::mldsa::bt_crypto_mldsa65_sign_scratch_len,
+            bittensor_c::crypto::mldsa::SIGN_SCRATCH_BYTES,
         ),
         (
-            "bittensor_metal_crypto_mldsa65_verify_scratch_align",
-            header::bittensor_metal_crypto_mldsa65_verify_scratch_align,
-            c::crypto::mldsa::bittensor_metal_crypto_mldsa65_verify_scratch_align,
-            c::crypto::mldsa::VERIFY_SCRATCH_ALIGNMENT,
+            "bt_crypto_mldsa65_sign_scratch_align",
+            header::bt_crypto_mldsa65_sign_scratch_align,
+            bittensor_c::crypto::mldsa::bt_crypto_mldsa65_sign_scratch_align,
+            bittensor_c::crypto::mldsa::SIGN_SCRATCH_ALIGNMENT,
         ),
         (
-            "bittensor_metal_crypto_falcon512_keygen_scratch_len",
-            header::bittensor_metal_crypto_falcon512_keygen_scratch_len,
-            c::crypto::falcon::bittensor_metal_crypto_falcon512_keygen_scratch_len,
-            c::crypto::falcon::KEYGEN_512_SCRATCH_BYTES,
+            "bt_crypto_mldsa65_verify_scratch_len",
+            header::bt_crypto_mldsa65_verify_scratch_len,
+            bittensor_c::crypto::mldsa::bt_crypto_mldsa65_verify_scratch_len,
+            bittensor_c::crypto::mldsa::VERIFY_SCRATCH_BYTES,
         ),
         (
-            "bittensor_metal_crypto_falcon512_keygen_scratch_align",
-            header::bittensor_metal_crypto_falcon512_keygen_scratch_align,
-            c::crypto::falcon::bittensor_metal_crypto_falcon512_keygen_scratch_align,
-            c::crypto::falcon::KEYGEN_512_SCRATCH_ALIGNMENT,
+            "bt_crypto_mldsa65_verify_scratch_align",
+            header::bt_crypto_mldsa65_verify_scratch_align,
+            bittensor_c::crypto::mldsa::bt_crypto_mldsa65_verify_scratch_align,
+            bittensor_c::crypto::mldsa::VERIFY_SCRATCH_ALIGNMENT,
         ),
         (
-            "bittensor_metal_crypto_falcon512_sign_scratch_len",
-            header::bittensor_metal_crypto_falcon512_sign_scratch_len,
-            c::crypto::falcon::bittensor_metal_crypto_falcon512_sign_scratch_len,
-            c::crypto::falcon::SIGN_512_SCRATCH_BYTES,
+            "bt_crypto_falcon512_keygen_scratch_len",
+            header::bt_crypto_falcon512_keygen_scratch_len,
+            bittensor_c::crypto::falcon::bt_crypto_falcon512_keygen_scratch_len,
+            bittensor_c::crypto::falcon::KEYGEN_512_SCRATCH_BYTES,
         ),
         (
-            "bittensor_metal_crypto_falcon512_sign_scratch_align",
-            header::bittensor_metal_crypto_falcon512_sign_scratch_align,
-            c::crypto::falcon::bittensor_metal_crypto_falcon512_sign_scratch_align,
-            c::crypto::falcon::SIGN_512_SCRATCH_ALIGNMENT,
+            "bt_crypto_falcon512_keygen_scratch_align",
+            header::bt_crypto_falcon512_keygen_scratch_align,
+            bittensor_c::crypto::falcon::bt_crypto_falcon512_keygen_scratch_align,
+            bittensor_c::crypto::falcon::KEYGEN_512_SCRATCH_ALIGNMENT,
         ),
         (
-            "bittensor_metal_crypto_falcon512_verify_scratch_len",
-            header::bittensor_metal_crypto_falcon512_verify_scratch_len,
-            c::crypto::falcon::bittensor_metal_crypto_falcon512_verify_scratch_len,
-            c::crypto::falcon::VERIFY_512_SCRATCH_BYTES,
+            "bt_crypto_falcon512_sign_scratch_len",
+            header::bt_crypto_falcon512_sign_scratch_len,
+            bittensor_c::crypto::falcon::bt_crypto_falcon512_sign_scratch_len,
+            bittensor_c::crypto::falcon::SIGN_512_SCRATCH_BYTES,
         ),
         (
-            "bittensor_metal_crypto_falcon512_verify_scratch_align",
-            header::bittensor_metal_crypto_falcon512_verify_scratch_align,
-            c::crypto::falcon::bittensor_metal_crypto_falcon512_verify_scratch_align,
-            c::crypto::falcon::VERIFY_512_SCRATCH_ALIGNMENT,
+            "bt_crypto_falcon512_sign_scratch_align",
+            header::bt_crypto_falcon512_sign_scratch_align,
+            bittensor_c::crypto::falcon::bt_crypto_falcon512_sign_scratch_align,
+            bittensor_c::crypto::falcon::SIGN_512_SCRATCH_ALIGNMENT,
         ),
         (
-            "bittensor_metal_crypto_falcon1024_keygen_scratch_len",
-            header::bittensor_metal_crypto_falcon1024_keygen_scratch_len,
-            c::crypto::falcon::bittensor_metal_crypto_falcon1024_keygen_scratch_len,
-            c::crypto::falcon::KEYGEN_1024_SCRATCH_BYTES,
+            "bt_crypto_falcon512_verify_scratch_len",
+            header::bt_crypto_falcon512_verify_scratch_len,
+            bittensor_c::crypto::falcon::bt_crypto_falcon512_verify_scratch_len,
+            bittensor_c::crypto::falcon::VERIFY_512_SCRATCH_BYTES,
         ),
         (
-            "bittensor_metal_crypto_falcon1024_keygen_scratch_align",
-            header::bittensor_metal_crypto_falcon1024_keygen_scratch_align,
-            c::crypto::falcon::bittensor_metal_crypto_falcon1024_keygen_scratch_align,
-            c::crypto::falcon::KEYGEN_1024_SCRATCH_ALIGNMENT,
+            "bt_crypto_falcon512_verify_scratch_align",
+            header::bt_crypto_falcon512_verify_scratch_align,
+            bittensor_c::crypto::falcon::bt_crypto_falcon512_verify_scratch_align,
+            bittensor_c::crypto::falcon::VERIFY_512_SCRATCH_ALIGNMENT,
         ),
         (
-            "bittensor_metal_crypto_falcon1024_sign_scratch_len",
-            header::bittensor_metal_crypto_falcon1024_sign_scratch_len,
-            c::crypto::falcon::bittensor_metal_crypto_falcon1024_sign_scratch_len,
-            c::crypto::falcon::SIGN_1024_SCRATCH_BYTES,
+            "bt_crypto_falcon1024_keygen_scratch_len",
+            header::bt_crypto_falcon1024_keygen_scratch_len,
+            bittensor_c::crypto::falcon::bt_crypto_falcon1024_keygen_scratch_len,
+            bittensor_c::crypto::falcon::KEYGEN_1024_SCRATCH_BYTES,
         ),
         (
-            "bittensor_metal_crypto_falcon1024_sign_scratch_align",
-            header::bittensor_metal_crypto_falcon1024_sign_scratch_align,
-            c::crypto::falcon::bittensor_metal_crypto_falcon1024_sign_scratch_align,
-            c::crypto::falcon::SIGN_1024_SCRATCH_ALIGNMENT,
+            "bt_crypto_falcon1024_keygen_scratch_align",
+            header::bt_crypto_falcon1024_keygen_scratch_align,
+            bittensor_c::crypto::falcon::bt_crypto_falcon1024_keygen_scratch_align,
+            bittensor_c::crypto::falcon::KEYGEN_1024_SCRATCH_ALIGNMENT,
         ),
         (
-            "bittensor_metal_crypto_falcon1024_verify_scratch_len",
-            header::bittensor_metal_crypto_falcon1024_verify_scratch_len,
-            c::crypto::falcon::bittensor_metal_crypto_falcon1024_verify_scratch_len,
-            c::crypto::falcon::VERIFY_1024_SCRATCH_BYTES,
+            "bt_crypto_falcon1024_sign_scratch_len",
+            header::bt_crypto_falcon1024_sign_scratch_len,
+            bittensor_c::crypto::falcon::bt_crypto_falcon1024_sign_scratch_len,
+            bittensor_c::crypto::falcon::SIGN_1024_SCRATCH_BYTES,
         ),
         (
-            "bittensor_metal_crypto_falcon1024_verify_scratch_align",
-            header::bittensor_metal_crypto_falcon1024_verify_scratch_align,
-            c::crypto::falcon::bittensor_metal_crypto_falcon1024_verify_scratch_align,
-            c::crypto::falcon::VERIFY_1024_SCRATCH_ALIGNMENT,
+            "bt_crypto_falcon1024_sign_scratch_align",
+            header::bt_crypto_falcon1024_sign_scratch_align,
+            bittensor_c::crypto::falcon::bt_crypto_falcon1024_sign_scratch_align,
+            bittensor_c::crypto::falcon::SIGN_1024_SCRATCH_ALIGNMENT,
         ),
         (
-            "bittensor_metal_shield_ciphertext_max_bytes",
-            header::bittensor_metal_shield_ciphertext_max_bytes,
-            c::shield::bittensor_metal_shield_ciphertext_max_bytes,
-            shield::ciphertext::MAX_CIPHERTEXT_BYTES,
+            "bt_crypto_falcon1024_verify_scratch_len",
+            header::bt_crypto_falcon1024_verify_scratch_len,
+            bittensor_c::crypto::falcon::bt_crypto_falcon1024_verify_scratch_len,
+            bittensor_c::crypto::falcon::VERIFY_1024_SCRATCH_BYTES,
         ),
         (
-            "bittensor_metal_shield_call_max_bytes",
-            header::bittensor_metal_shield_call_max_bytes,
-            c::shield::bittensor_metal_shield_call_max_bytes,
-            shield::ciphertext::MAX_CALL_BYTES,
+            "bt_crypto_falcon1024_verify_scratch_align",
+            header::bt_crypto_falcon1024_verify_scratch_align,
+            bittensor_c::crypto::falcon::bt_crypto_falcon1024_verify_scratch_align,
+            bittensor_c::crypto::falcon::VERIFY_1024_SCRATCH_ALIGNMENT,
+        ),
+        (
+            "bt_shield_ciphertext_max_bytes",
+            header::bt_shield_ciphertext_max_bytes,
+            bittensor_c::shield::bt_shield_ciphertext_max_bytes,
+            bittensor_shield::ciphertext::MAX_CIPHERTEXT_BYTES,
+        ),
+        (
+            "bt_shield_call_max_bytes",
+            header::bt_shield_call_max_bytes,
+            bittensor_c::shield::bt_shield_call_max_bytes,
+            bittensor_shield::ciphertext::MAX_CALL_BYTES,
         ),
     ];
     for (name, header_fn, rust_fn, expected) in size_queries {
@@ -340,171 +349,239 @@ fn bindgen_ffi_signatures_match_c_exports_across_every_module() {
 
     // Representative ABI signature checks spanning all 10 C modules and every parameter kind.
     assert_abi_matches(
-        "bittensor_metal_version",
-        header::bittensor_metal_version as unsafe extern "C" fn(_) -> _,
-        c::status::bittensor_metal_version as unsafe extern "C" fn(_) -> _,
+        "bt_version",
+        header::bt_version as unsafe extern "C" fn() -> _,
+        bittensor_c::status::bt_version as extern "C" fn() -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_scale_u64_encode",
-        header::bittensor_metal_scale_u64_encode as unsafe extern "C" fn(_, _) -> _,
-        c::scale::bittensor_metal_scale_u64_encode as unsafe extern "C" fn(_, _) -> _,
+        "bt_status_name",
+        header::bt_status_name as unsafe extern "C" fn(_) -> _,
+        bittensor_c::status::bt_status_name as extern "C" fn(_) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_scale_u64_sequence_encode",
-        header::bittensor_metal_scale_u64_sequence_encode as unsafe extern "C" fn(_, _, _) -> _,
-        c::scale::sequences::bittensor_metal_scale_u64_sequence_encode
+        "bt_scale_u64_encode",
+        header::bt_scale_u64_encode as unsafe extern "C" fn(_, _) -> _,
+        bittensor_c::scale::bt_scale_u64_encode as unsafe extern "C" fn(_, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_scale_u64_sequence_encode",
+        header::bt_scale_u64_sequence_encode as unsafe extern "C" fn(_, _, _) -> _,
+        bittensor_c::scale::sequences::bt_scale_u64_sequence_encode
             as unsafe extern "C" fn(_, _, _) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_scale_u64_sequence_decode",
-        header::bittensor_metal_scale_u64_sequence_decode as unsafe extern "C" fn(_, _, _, _) -> _,
-        c::scale::sequences::bittensor_metal_scale_u64_sequence_decode
+        "bt_scale_u64_sequence_decode",
+        header::bt_scale_u64_sequence_decode as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::scale::sequences::bt_scale_u64_sequence_decode
             as unsafe extern "C" fn(_, _, _, _) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_crypto_sr25519_sign",
-        header::bittensor_metal_crypto_sr25519_sign as unsafe extern "C" fn(_, _, _, _) -> _,
-        c::crypto::sr25519::bittensor_metal_crypto_sr25519_sign
+        "bt_crypto_sr25519_sign",
+        header::bt_crypto_sr25519_sign as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::crypto::sr25519::bt_crypto_sr25519_sign
             as unsafe extern "C" fn(_, _, _, _) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_timelock_encrypt",
-        header::bittensor_metal_timelock_encrypt as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
-        c::timelock::encryption::bittensor_metal_timelock_encrypt
+        "bt_crypto_ecdsa_public_key_derive",
+        header::bt_crypto_ecdsa_public_key_derive as unsafe extern "C" fn(_, _) -> _,
+        bittensor_c::crypto::ecdsa::bt_crypto_ecdsa_public_key_derive
+            as unsafe extern "C" fn(_, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_ecdsa_verify",
+        header::bt_crypto_ecdsa_verify as unsafe extern "C" fn(_, _, _) -> _,
+        bittensor_c::crypto::ecdsa::bt_crypto_ecdsa_verify as unsafe extern "C" fn(_, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_timelock_encrypt",
+        header::bt_timelock_encrypt as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+        bittensor_c::timelock::encryption::bt_timelock_encrypt
             as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_timelock_decrypt",
-        header::bittensor_metal_timelock_decrypt as unsafe extern "C" fn(_, _, _, _, _) -> _,
-        c::timelock::encryption::bittensor_metal_timelock_decrypt
+        "bt_timelock_decrypt",
+        header::bt_timelock_decrypt as unsafe extern "C" fn(_, _, _, _, _) -> _,
+        bittensor_c::timelock::encryption::bt_timelock_decrypt
             as unsafe extern "C" fn(_, _, _, _, _) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_shield_encrypt",
-        header::bittensor_metal_shield_encrypt as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
-        c::shield::bittensor_metal_shield_encrypt as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+        "bt_shield_encapsulation_key_validate",
+        header::bt_shield_encapsulation_key_validate as unsafe extern "C" fn(_) -> _,
+        bittensor_c::shield::bt_shield_encapsulation_key_validate as unsafe extern "C" fn(_) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_shield_proof_encode",
-        header::bittensor_metal_shield_proof_encode
-            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
-        c::shield::seal::bittensor_metal_shield_proof_encode
-            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+        "bt_shield_decapsulation_key_validate",
+        header::bt_shield_decapsulation_key_validate as unsafe extern "C" fn(_) -> _,
+        bittensor_c::shield::bt_shield_decapsulation_key_validate as unsafe extern "C" fn(_) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_metadata_proof_transaction_init",
-        header::bittensor_metal_metadata_proof_transaction_init
-            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
-        c::metadata::open::bittensor_metal_metadata_proof_transaction_init
-            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+        "bt_shield_encrypt",
+        header::bt_shield_encrypt as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+        bittensor_c::shield::bt_shield_encrypt as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_metadata_proof_encode",
-        header::bittensor_metal_metadata_proof_encode
-            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
-        c::metadata::generate::bittensor_metal_metadata_proof_encode
-            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+        "bt_shield_transaction_init",
+        header::bt_shield_transaction_init as unsafe extern "C" fn(_, _, _, _, _) -> _,
+        bittensor_c::shield::bind::bt_shield_transaction_init
+            as unsafe extern "C" fn(_, _, _, _, _) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_metadata_proof_value_encode",
-        header::bittensor_metal_metadata_proof_value_encode
-            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
-        c::metadata::generate::bittensor_metal_metadata_proof_value_encode
+        "bt_shield_proof_encode",
+        header::bt_shield_proof_encode as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+        bittensor_c::shield::seal::bt_shield_proof_encode
             as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_metadata_value_cursor_next_many",
-        header::bittensor_metal_metadata_value_cursor_next_many
-            as unsafe extern "C" fn(_, _, _, _) -> _,
-        c::metadata::value::bittensor_metal_metadata_value_cursor_next_many
-            as unsafe extern "C" fn(_, _, _, _) -> _,
-    );
-    assert_abi_matches(
-        "bittensor_metal_runtime_extrinsic_ed25519_sign",
-        header::bittensor_metal_runtime_extrinsic_ed25519_sign
+        "bt_metadata_proof_transaction_init",
+        header::bt_metadata_proof_transaction_init
             as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
-        c::runtime::signers::bittensor_metal_runtime_extrinsic_ed25519_sign
+        bittensor_c::metadata::open::bt_metadata_proof_transaction_init
             as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_runtime_extrinsic_sr25519_sign",
-        header::bittensor_metal_runtime_extrinsic_sr25519_sign
-            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
-        c::runtime::signers::bittensor_metal_runtime_extrinsic_sr25519_sign
-            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+        "bt_metadata_proof_encode",
+        header::bt_metadata_proof_encode as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+        bittensor_c::metadata::generate::bt_metadata_proof_encode
+            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_runtime_signed_extrinsic_sr25519_encode",
-        header::bittensor_metal_runtime_signed_extrinsic_sr25519_encode
-            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
-        c::runtime::construction::bittensor_metal_runtime_signed_extrinsic_sr25519_encode
-            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+        "bt_metadata_proof_value_encode",
+        header::bt_metadata_proof_value_encode as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+        bittensor_c::metadata::generate::bt_metadata_proof_value_encode
+            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_subtensor_signing_transaction_init",
-        header::bittensor_metal_subtensor_signing_transaction_init
-            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
-        c::subtensor::signing_transaction::bittensor_metal_subtensor_signing_transaction_init
-            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+        "bt_value_cursor_next",
+        header::bt_value_cursor_next as unsafe extern "C" fn(_, _, _) -> _,
+        bittensor_c::metadata::value::bt_value_cursor_next as unsafe extern "C" fn(_, _, _) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_evm_eip1559_transaction_sign",
-        header::bittensor_metal_evm_eip1559_transaction_sign
-            as unsafe extern "C" fn(_, _, _, _) -> _,
-        c::evm::transaction::bittensor_metal_evm_eip1559_transaction_sign
+        "bt_value_cursor_next_many",
+        header::bt_value_cursor_next_many as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::metadata::value::bt_value_cursor_next_many
             as unsafe extern "C" fn(_, _, _, _) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_rpc_btauth_payload_sr25519_encode",
-        header::bittensor_metal_rpc_btauth_payload_sr25519_encode
+        "bt_value_cursor_skip",
+        header::bt_value_cursor_skip as unsafe extern "C" fn(_, _) -> _,
+        bittensor_c::metadata::value::bt_value_cursor_skip as unsafe extern "C" fn(_, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_type_path_cursor_next",
+        header::bt_type_path_cursor_next as unsafe extern "C" fn(_, _, _) -> _,
+        bittensor_c::metadata::path::bt_type_path_cursor_next as unsafe extern "C" fn(_, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_runtime_extrinsic_ed25519_sign",
+        header::bt_runtime_extrinsic_ed25519_sign as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+        bittensor_c::runtime::signers::bt_runtime_extrinsic_ed25519_sign
+            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_runtime_extrinsic_sr25519_sign",
+        header::bt_runtime_extrinsic_sr25519_sign as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+        bittensor_c::runtime::signers::bt_runtime_extrinsic_sr25519_sign
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_runtime_signed_extrinsic_sr25519_encode",
+        header::bt_runtime_signed_extrinsic_sr25519_encode
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+        bittensor_c::runtime::construction::bt_runtime_signed_extrinsic_sr25519_encode
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_signing_transaction_init",
+        header::bt_subtensor_signing_transaction_init
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+        bittensor_c::subtensor::signing_transaction::bt_subtensor_signing_transaction_init
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_hashed_message_scratch_len",
+        header::bt_subtensor_hashed_message_scratch_len as unsafe extern "C" fn(_, _) -> _,
+        bittensor_c::subtensor::authorization::message::bt_subtensor_hashed_message_scratch_len
+            as unsafe extern "C" fn(_, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_evm_eip1559_transaction_sign",
+        header::bt_evm_eip1559_transaction_sign as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::evm::transaction::bt_evm_eip1559_transaction_sign
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_rpc_btauth_payload_sr25519_encode",
+        header::bt_rpc_btauth_payload_sr25519_encode as unsafe extern "C" fn(_, _, _) -> _,
+        bittensor_c::rpc::btauth::bt_rpc_btauth_payload_sr25519_encode
             as unsafe extern "C" fn(_, _, _) -> _,
-        c::rpc::btauth::bittensor_metal_rpc_btauth_payload_sr25519_encode
-            as unsafe extern "C" fn(_, _, _) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_rpc_state_query_storage_at_result_decode",
-        header::bittensor_metal_rpc_state_query_storage_at_result_decode
+        "bt_rpc_state_query_storage_at_result_decode",
+        header::bt_rpc_state_query_storage_at_result_decode
             as unsafe extern "C" fn(_, _, _, _, _) -> _,
-        c::rpc::sequences::bittensor_metal_rpc_state_query_storage_at_result_decode
+        bittensor_c::rpc::sequences::bt_rpc_state_query_storage_at_result_decode
             as unsafe extern "C" fn(_, _, _, _, _) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_crypto_mldsa65_sign",
-        header::bittensor_metal_crypto_mldsa65_sign as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
-        c::crypto::mldsa::bittensor_metal_crypto_mldsa65_sign
+        "bt_crypto_mldsa65_sign",
+        header::bt_crypto_mldsa65_sign as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+        bittensor_c::crypto::mldsa::bt_crypto_mldsa65_sign
             as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_crypto_falcon512_sign",
-        header::bittensor_metal_crypto_falcon512_sign as unsafe extern "C" fn(_, _, _, _, _) -> _,
-        c::crypto::falcon::bittensor_metal_crypto_falcon512_sign
+        "bt_crypto_mldsa65_verify",
+        header::bt_crypto_mldsa65_verify as unsafe extern "C" fn(_, _, _, _, _) -> _,
+        bittensor_c::crypto::mldsa::bt_crypto_mldsa65_verify
             as unsafe extern "C" fn(_, _, _, _, _) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_runtime_signed_extrinsic_raw_encode",
-        header::bittensor_metal_runtime_signed_extrinsic_raw_encode
+        "bt_crypto_mldsa65_verify_mu",
+        header::bt_crypto_mldsa65_verify_mu as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::crypto::mldsa::bt_crypto_mldsa65_verify_mu
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_falcon512_sign",
+        header::bt_crypto_falcon512_sign as unsafe extern "C" fn(_, _, _, _, _) -> _,
+        bittensor_c::crypto::falcon::bt_crypto_falcon512_sign
+            as unsafe extern "C" fn(_, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_falcon512_verify",
+        header::bt_crypto_falcon512_verify as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::crypto::falcon::bt_crypto_falcon512_verify
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_falcon1024_verify",
+        header::bt_crypto_falcon1024_verify as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::crypto::falcon::bt_crypto_falcon1024_verify
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_runtime_signed_extrinsic_raw_encode",
+        header::bt_runtime_signed_extrinsic_raw_encode
             as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
-        c::runtime::construction::bittensor_metal_runtime_signed_extrinsic_raw_encode
+        bittensor_c::runtime::construction::bt_runtime_signed_extrinsic_raw_encode
             as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_subtensor_falcon512_sign",
-        header::bittensor_metal_subtensor_falcon512_sign
-            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
-        c::subtensor::authorization::falcon::bittensor_metal_subtensor_falcon512_sign
+        "bt_subtensor_falcon512_sign",
+        header::bt_subtensor_falcon512_sign as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+        bittensor_c::subtensor::authorization::falcon::bt_subtensor_falcon512_sign
             as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode",
-        header::bittensor_metal_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode
+        "bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode",
+        header::bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode
             as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
-        c::subtensor::signing_transaction::mldsa::bittensor_metal_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode
+        bittensor_c::subtensor::signing_transaction::mldsa::bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode
             as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
     );
     assert_abi_matches(
-        "bittensor_metal_rpc_btauth_request_verify",
-        header::bittensor_metal_rpc_btauth_request_verify as unsafe extern "C" fn(_, _, _, _) -> _,
-        c::rpc::btauth::bittensor_metal_rpc_btauth_request_verify
+        "bt_rpc_btauth_request_verify",
+        header::bt_rpc_btauth_request_verify as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::rpc::btauth::bt_rpc_btauth_request_verify
             as unsafe extern "C" fn(_, _, _, _) -> _,
     );
 }

@@ -7,8 +7,8 @@
 #![no_main]
 
 use fuzz::Input;
-use metadata::trie::node::{self, HASH_BYTES};
-use metadata::trie::{ProofIndex, index_workspace_len, verify};
+use bittensor_metadata::trie::node::{self, HASH_BYTES};
+use bittensor_metadata::trie::{ProofIndex, index_workspace_len, verify};
 
 /// Nodes a proof holds at most.
 const MAX_NODES: usize = 16;

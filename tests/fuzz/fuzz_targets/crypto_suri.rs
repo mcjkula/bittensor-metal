@@ -3,9 +3,9 @@
 
 #![no_main]
 
-use crypto::ed25519::Seed;
-use crypto::sr25519::Keypair;
-use crypto::suri;
+use bittensor_crypto::ed25519::Seed;
+use bittensor_crypto::sr25519::Keypair;
+use bittensor_crypto::suri;
 
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {
     let mut keypair = Keypair::ZERO;

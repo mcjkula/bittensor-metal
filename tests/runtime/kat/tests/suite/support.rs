@@ -1,20 +1,22 @@
 //! Shared helpers for the runtime KAT suite: hex decoding, pinned metadata opening,
 //! golden header reading, and synthetic scale-info registries and compiler models.
 
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::fs::File;
+use std::io::Read as _;
+use std::path::Path;
 
-use metadata::decode::open::Metadata;
-use metadata::decode::{QueryError, census};
-use metadata::depth::Depth;
-use metadata::registry::{PortableType, Primitive, TypeDef, TypeId, portable};
-use metadata::value::Resolver;
-use runtime_compiler::header::{self, Target, render};
-use runtime_compiler::model::analysis::{self, MaximumSize};
-use runtime_compiler::model::operation::Operation;
-use runtime_compiler::model::{Identity, Model, PathOwnership, Type, inhabited, paths};
-use runtime_compiler::table::Table;
-use scale::compact;
+use bittensor_c::status::Status;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::decode::{QueryError, census};
+use bittensor_metadata::depth::Depth;
+use bittensor_metadata::registry::{PortableType, Primitive, TypeDef, TypeId, portable};
+use bittensor_metadata::value::Resolver;
+use bittensor_runtime_compiler::header::{self, Target, render};
+use bittensor_runtime_compiler::model::analysis::{self, MaximumSize};
+use bittensor_runtime_compiler::model::operation::Operation;
+use bittensor_runtime_compiler::model::{Identity, Model, PathOwnership, Type, inhabited, paths};
+use bittensor_runtime_compiler::table::Table;
+use bittensor_scale::compact;
 
 /// Sentinel byte that untouched caller outputs retain on failure.
 pub(crate) const UNTOUCHED: u8 = 0xA5;
@@ -60,6 +62,9 @@ const DEF_BIT_SEQUENCE: u8 = 7;
 
 /// Longest SCALE compact encoding of a `u32`.
 const COMPACT_U32_BYTES: usize = 5;
+
+/// Maximum golden header size accepted when reading from disk.
+const MAX_HEADER_BYTES: u64 = 4 * 1024 * 1024;
 
 /// A synthetic composite or variant field specification.
 #[derive(Clone, Copy)]
@@ -176,62 +181,10 @@ impl WireRegistry {
         outer_call: u32,
         operations: Vec<Operation<'wire>>,
     ) -> Model<'wire> {
-        let count = self.wires.len();
-        let mut types = Vec::with_capacity(count);
-        let mut position = vec![None; usize::try_from(self.type_count).unwrap()];
-        for (slot, wire) in self.wires.iter().enumerate() {
-            let (source, rest) = portable::decode_portable_type(wire, self.type_count).unwrap();
-            assert_eq!(rest, &[]);
-            let path: Vec<&'wire [u8]> = source.path.into_iter().map(Result::unwrap).collect();
-            let id_slot = usize::try_from(source.type_id.get()).unwrap();
-            position[id_slot] = Some(u32::try_from(slot).unwrap());
-            types.push(Type {
-                source,
-                path,
-                fixed_size: None,
-                max_size: None,
-                recursive: false,
-                inhabited: true,
-                path_ownership: PathOwnership::Anonymous,
-                reachable_from_input: true,
-            });
-        }
-        let mut children = Vec::with_capacity(count);
-        for ty in &types {
-            let mut edges = Vec::new();
-            analysis::definition_children(&ty.source.type_def, &mut edges).unwrap();
-            let mapped: Vec<u32> = edges
-                .into_iter()
-                .map(|child| position[usize::try_from(child.get()).unwrap()].unwrap())
-                .collect();
-            children.push(mapped);
-        }
-        let mut visited = vec![0_u32; count];
-        let mut work = Vec::with_capacity(count);
-        for (index, ty) in types.iter_mut().enumerate() {
-            ty.recursive = analysis::type_recursive(
-                &children,
-                u32::try_from(index).unwrap(),
-                &mut visited,
-                &mut work,
-            )
-            .unwrap();
-        }
+        let (mut types, position) = self.decode_model_types();
+        populate_recursion_and_inhabitation(&mut types, &position);
         for ty in &mut types {
-            let id = ty.source.type_id;
-            ty.fixed_size = self.compute_fixed_len(id, Depth::ROOT);
-        }
-        {
-            let table = Table { types: &types, position: &position };
-            let mut inhabited_flags = Vec::with_capacity(count);
-            for ty in &types {
-                let flag =
-                    inhabited::has_value(&table, ty.source.type_id, Depth::ROOT).unwrap_or(false);
-                inhabited_flags.push(flag);
-            }
-            for (ty, flag) in types.iter_mut().zip(inhabited_flags) {
-                ty.inhabited = flag;
-            }
+            ty.fixed_size = self.compute_fixed_len(ty.source.type_id, Depth::ROOT);
         }
         paths::classify(&mut types, &position).unwrap();
         let mut model = Model {
@@ -246,24 +199,32 @@ impl WireRegistry {
             position,
             outer_call: TypeId::new(outer_call),
         };
-        let mut memo: Vec<Option<MaximumSize>> = vec![None; count];
-        let mut max_sizes = Vec::with_capacity(count);
-        {
-            let table = Table { types: &model.types, position: &model.position };
-            for ty in &model.types {
-                let maximum =
-                    analysis::max_encoded_size(&table, ty.source.type_id, Depth::ROOT, &mut memo);
-                let value = match maximum {
-                    Ok(size) => size.size,
-                    Err(_) => None,
-                };
-                max_sizes.push(value);
-            }
-        }
-        for (ty, maximum) in model.types.iter_mut().zip(max_sizes) {
-            ty.max_size = maximum;
-        }
+        populate_max_sizes(&mut model);
         model
+    }
+
+    /// Decodes every portable type into initial [`Type`] entries and its id-to-slot table.
+    fn decode_model_types(&self) -> (Vec<Type<'_>>, Vec<Option<u32>>) {
+        let mut types = Vec::with_capacity(self.wires.len());
+        let mut position = vec![None; usize::try_from(self.type_count).unwrap()];
+        for (slot, wire) in self.wires.iter().enumerate() {
+            let (source, rest) = portable::decode_portable_type(wire, self.type_count).unwrap();
+            assert_eq!(rest, &[]);
+            let path: Vec<&[u8]> = source.path.into_iter().map(Result::unwrap).collect();
+            let id_slot = usize::try_from(source.type_id.get()).unwrap();
+            position[id_slot] = Some(u32::try_from(slot).unwrap());
+            types.push(Type {
+                source,
+                path,
+                fixed_size: None,
+                max_size: None,
+                recursive: false,
+                inhabited: true,
+                path_ownership: PathOwnership::Anonymous,
+                reachable_from_input: true,
+            });
+        }
+        (types, position)
     }
 
     /// Computes fixed encoded size if bounded within metadata depth, or `None` if dynamic or deep.
@@ -271,7 +232,7 @@ impl WireRegistry {
         let def = self.type_def(id).ok()?;
         match def {
             TypeDef::Primitive(primitive) => primitive_fixed_len(primitive),
-            TypeDef::Sequence(_) | TypeDef::BitSequence(_) => None,
+            TypeDef::Sequence(_) | TypeDef::BitSequence(_) | TypeDef::Variant(_) => None,
             TypeDef::Compact(inner) => {
                 let next = depth.descend().ok()?;
                 let inner_size = self.compute_fixed_len(inner, next)?;
@@ -306,8 +267,64 @@ impl WireRegistry {
                 }
                 Some(total)
             }
-            TypeDef::Variant(_) => None,
         }
+    }
+}
+
+/// Computes recursion and inhabitation flags for every type in `types`.
+fn populate_recursion_and_inhabitation(types: &mut [Type<'_>], position: &[Option<u32>]) {
+    let count = types.len();
+    let mut children = Vec::with_capacity(count);
+    for ty in types.iter() {
+        let mut edges = Vec::new();
+        analysis::definition_children(&ty.source.type_def, &mut edges).unwrap();
+        let mapped: Vec<u32> = edges
+            .into_iter()
+            .map(|child| position[usize::try_from(child.get()).unwrap()].unwrap())
+            .collect();
+        children.push(mapped);
+    }
+    let mut visited = vec![0_u32; count];
+    let mut work = Vec::with_capacity(count);
+    for (index, ty) in types.iter_mut().enumerate() {
+        ty.recursive = analysis::type_recursive(
+            &children,
+            u32::try_from(index).unwrap(),
+            &mut visited,
+            &mut work,
+        )
+        .unwrap();
+    }
+    let table = Table { types, position };
+    let mut inhabited_flags = Vec::with_capacity(count);
+    for ty in types.iter() {
+        let flag = inhabited::has_value(&table, ty.source.type_id, Depth::ROOT).unwrap_or(false);
+        inhabited_flags.push(flag);
+    }
+    for (ty, flag) in types.iter_mut().zip(inhabited_flags) {
+        ty.inhabited = flag;
+    }
+}
+
+/// Computes bounded maximum encoded sizes for every type in `model`.
+fn populate_max_sizes(model: &mut Model<'_>) {
+    let count = model.types.len();
+    let mut memo: Vec<Option<MaximumSize>> = vec![None; count];
+    let mut max_sizes = Vec::with_capacity(count);
+    {
+        let table = Table { types: &model.types, position: &model.position };
+        for ty in &model.types {
+            let maximum =
+                analysis::max_encoded_size(&table, ty.source.type_id, Depth::ROOT, &mut memo);
+            let value = match maximum {
+                Ok(size) => size.size,
+                Err(_) => None,
+            };
+            max_sizes.push(value);
+        }
+    }
+    for (ty, maximum) in model.types.iter_mut().zip(max_sizes) {
+        ty.max_size = maximum;
     }
 }
 
@@ -433,6 +450,14 @@ fn encode_portable_type(spec: &SpecType<'_>) -> Vec<u8> {
     output
 }
 
+/// Copies every byte of `source` into an equal-length `destination` slice.
+pub(crate) fn write_slice(destination: &mut [u8], source: &[u8]) {
+    assert_eq!(destination.len(), source.len());
+    for (slot, &byte) in destination.iter_mut().zip(source) {
+        *slot = byte;
+    }
+}
+
 /// Decodes an even-length hexadecimal string into bytes.
 pub(crate) fn hex_bytes(text: &str) -> Vec<u8> {
     let (pairs, remainder) = text.as_bytes().as_chunks::<2>();
@@ -450,15 +475,18 @@ pub(crate) fn open_subtensor(workspace: &mut Vec<u8>) -> Metadata<'_> {
     Metadata::init(subtensor_metadata::METADATA, workspace).unwrap()
 }
 
-/// Returns the path of the tracked golden Subtensor C header.
-pub(crate) fn golden_header_path() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../golden/subtensor/bittensor_metal_node_subtensor.h")
-}
-
-/// Reads the tracked golden Subtensor C header as text.
+/// Reads the tracked golden Subtensor C header through a bounded file read.
 pub(crate) fn golden_header_text() -> String {
-    fs::read_to_string(golden_header_path()).unwrap()
+    let relative = Path::new("../golden/subtensor/bittensor_subtensor.h");
+    let workspace = Path::new("tests/runtime/golden/subtensor/bittensor_subtensor.h");
+    let file = match File::open(relative) {
+        Ok(opened) => opened,
+        Err(_) => File::open(workspace).unwrap(),
+    };
+    let mut text = String::new();
+    let read = file.take(MAX_HEADER_BYTES + 1).read_to_string(&mut text).unwrap();
+    assert!(u64::try_from(read).unwrap() <= MAX_HEADER_BYTES);
+    text
 }
 
 /// Renders a C header string from a lowered `Target`.
@@ -475,17 +503,31 @@ pub(crate) fn lower_and_render<'model>(model: &'model Model<'model>) -> (Target<
     (target, text)
 }
 
+/// Maps a generated C support encode result into its public [`Status`] error.
+pub(crate) fn encode_status<T>(
+    result: Result<T, bittensor_node_subtensor_c::support::EncodeError>,
+) -> Result<T, Status> {
+    result.map_err(bittensor_node_subtensor_c::support::EncodeError::to_status)
+}
+
+/// Maps a generated C support decode result into its public [`Status`] error.
+pub(crate) fn decode_status<T>(
+    result: Result<T, bittensor_node_subtensor_c::support::DecodeError>,
+) -> Result<T, Status> {
+    result.map_err(bittensor_node_subtensor_c::support::DecodeError::to_status)
+}
+
 /// Reads a value and asserts the input was consumed completely.
 pub(crate) fn complete_fixed<
     T,
-    F: FnOnce(&[u8]) -> Result<(T, &[u8]), runtime_interface::fixed::DecodeError>,
+    F: FnOnce(&[u8]) -> Result<(T, &[u8]), bittensor_node_subtensor_c::support::DecodeError>,
 >(
     input: &[u8],
     read: F,
-) -> Result<T, runtime_interface::fixed::DecodeError> {
-    let (value, rest) = read(input)?;
+) -> Result<T, Status> {
+    let (value, rest) = decode_status(read(input))?;
     if !rest.is_empty() {
-        return Err(runtime_interface::fixed::DecodeError::UnexpectedTrailingBytes);
+        return Err(Status::RuntimeDecodeMalformed);
     }
     Ok(value)
 }

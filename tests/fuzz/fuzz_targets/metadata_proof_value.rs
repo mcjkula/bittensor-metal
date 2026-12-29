@@ -6,7 +6,7 @@
 #![no_main]
 
 use fuzz::Input;
-use metadata::proof::value::ProofValueCursor;
+use bittensor_metadata::proof::value::ProofValueCursor;
 
 /// Nodes a walk visits at most. The proof states the type, so a few bytes of envelope state
 /// nested arrays of up to `u32::MAX` zero-sized elements each over an empty value, one node per

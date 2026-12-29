@@ -1,12 +1,12 @@
-//! `crypto::secp256k1` against k256 0.13.4 on drawn private keys and message hashes: compressed
+//! `bittensor_crypto::secp256k1` against k256 0.13.4 on drawn private keys and message hashes: compressed
 //! public keys, low-S signatures and recovery ids byte for byte, public-key recovery, and the
 //! RFC 6979 nonce of rfc6979 0.4.0 through the r it commits to. Recovery of a high s is
 //! compared through its low-S twin, since k256 rejects high-S signatures.
 
-use crypto::secp256k1::ecdsa::{self, RecoverError};
-use crypto::secp256k1::group::Point;
-use crypto::secp256k1::scalar::Scalar;
-use crypto::secp256k1::{self, PrivateKey};
+use bittensor_crypto::secp256k1::ecdsa::{self, RecoverError};
+use bittensor_crypto::secp256k1::group::Point;
+use bittensor_crypto::secp256k1::scalar::Scalar;
+use bittensor_crypto::secp256k1::{self, PrivateKey};
 use k256::FieldBytes;
 use k256::ecdsa::{RecoveryId, SigningKey, VerifyingKey};
 use k256::sha2::Sha256;

@@ -1,7 +1,6 @@
-#include "bittensor_metal_node_subtensor.h"
+#include "bittensor_subtensor.h"
 
-BittensorMetalStatus runtime_newtype_mismatch(
-    BittensorMetalSlice encoded,
-    BittensorMetalNodeSubtensorSubtensorRuntimeCommonCurrencyAlphaBalance *out_value) {
-  return bittensor_metal_node_subtensor_storage_balances_total_issuance_decode(encoded, out_value);
+BtStatus runtime_newtype_mismatch(BtSlice encoded,
+                                  BtSubtensorAlphaBalance *out_value) {
+  return bt_subtensor_storage_balances_total_issuance_decode(encoded, out_value);
 }

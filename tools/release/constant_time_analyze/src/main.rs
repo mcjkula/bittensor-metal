@@ -581,7 +581,7 @@ mod tests {
     }
 
     /// One report per row, in the order of ROWS, with the difference of `difference` for each.
-    fn reports(difference: impl Fn(Row) -> i128) -> Vec<RowReport> {
+    fn reports<F: Fn(Row) -> i128>(difference: F) -> Vec<RowReport> {
         row::ROWS.iter().map(|&row| constant(row, difference(row))).collect()
     }
 

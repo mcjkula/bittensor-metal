@@ -181,13 +181,13 @@ fn locate_root(override_root: Option<PathBuf>) -> Result<PathBuf, String> {
     }
     let mut current = env::current_dir().map_err(|err| format!("cannot read cwd: {err}"))?;
     loop {
-        if current.join("include/bittensor_metal.h").is_file()
+        if current.join("include/bittensor.h").is_file()
             && current.join("tests/bench/compare/Cargo.toml").is_file()
         {
             return Ok(current);
         }
         if !current.pop() {
-            return Err("cannot locate repository root containing include/bittensor_metal.h".to_owned());
+            return Err("cannot locate repository root containing include/bittensor.h".to_owned());
         }
     }
 }
@@ -729,7 +729,7 @@ fn json_report(
         "metal_benchmark": file_record(benchmark)?,
         "metal_source": file_record(source)?,
         "inputs": {
-            "header": file_record(&root.join("include/bittensor_metal.h"))?,
+            "header": file_record(&root.join("include/bittensor.h"))?,
             "metadata": file_record(&root.join("metadata/subtensor.scale"))?,
             "core_metadata": file_record(&root.join("tests/vectors/subtensor_spec_419_v15.scale"))?,
             "manifest": file_record(manifest)?,

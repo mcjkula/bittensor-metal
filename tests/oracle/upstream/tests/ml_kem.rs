@@ -1,15 +1,15 @@
-//! `shield::kem` against ml-kem 0.2.3 on keys, ciphertexts and shared secrets from seeded draws,
+//! `bittensor_shield::kem` against ml-kem 0.2.3 on keys, ciphertexts and shared secrets from seeded draws,
 //! and against libcrux-ml-kem 0.0.11 on the FIPS 203 vectors of `vectors::foreign`, on the same
 //! draws, and on the validity of drawn malformed keys.
 
-use libcrux_ml_kem::mlkem768 as libcrux;
-use ml_kem::kem::Decapsulate as _;
-use ml_kem::{B32, EncapsulateDeterministic as _, EncodedSizeUser as _, KemCore as _, MlKem768};
-use shield::kem::{
+use bittensor_shield::kem::{
     self, CIPHERTEXT_BYTES, DECAPSULATION_KEY_BYTES, DecapsulationKeyError,
     EMBEDDED_ENCAPSULATION_KEY_OFFSET, ENCAPSULATION_KEY_BYTES, EncapsulationKeyError, SEED_BYTES,
     SHARED_SECRET_BYTES, Scratch,
 };
+use libcrux_ml_kem::mlkem768 as libcrux;
+use ml_kem::kem::Decapsulate as _;
+use ml_kem::{B32, EncapsulateDeterministic as _, EncodedSizeUser as _, KemCore as _, MlKem768};
 use testing::SplitMix64;
 use vectors::foreign::ML_KEM768;
 use vectors::table::Row;
@@ -216,13 +216,12 @@ fn with_field<const N: usize>(mut key: [u8; N], start: usize, field: usize, valu
 #[test]
 fn drawn_noncanonical_encapsulation_keys_are_rejected_as_libcrux_rejects_them() {
     let mut random = SplitMix64::new(SEED ^ 1);
-    let mut scratch = Scratch::EMPTY;
     for draw in 0..MALFORMED_DRAWS {
         let inputs = draw_inputs(&mut random);
         let valid: [u8; ENCAPSULATION_KEY_BYTES] =
             ours(&inputs).encapsulation_key.try_into().unwrap();
         assert!(libcrux::validate_public_key(&libcrux::MlKem768PublicKey::from(valid)));
-        assert_eq!(kem::validate_encapsulation_key(&valid, &mut scratch), Ok(()));
+        assert_eq!(kem::validate_encapsulation_key(&valid), Ok(&valid));
         let field = (random.draw() % (VECTOR_BYTES as u64 / 3 * 2)) as usize;
         let value = MODULUS + (random.draw() % u64::from(4096 - MODULUS)) as u16;
         let malformed = with_field(valid, 0, field, value);
@@ -231,7 +230,7 @@ fn drawn_noncanonical_encapsulation_keys_are_rejected_as_libcrux_rejects_them() 
             "draw {draw}"
         );
         assert_eq!(
-            kem::validate_encapsulation_key(&malformed, &mut scratch),
+            kem::validate_encapsulation_key(&malformed),
             Err(EncapsulationKeyError::NonCanonical),
             "draw {draw}"
         );
@@ -241,7 +240,6 @@ fn drawn_noncanonical_encapsulation_keys_are_rejected_as_libcrux_rejects_them() 
 #[test]
 fn drawn_hash_mismatches_are_rejected_as_libcrux_rejects_them() {
     let mut random = SplitMix64::new(SEED ^ 2);
-    let mut scratch = Scratch::EMPTY;
     let ciphertext = libcrux::MlKem768Ciphertext::from([0; CIPHERTEXT_BYTES]);
     for draw in 0..MALFORMED_DRAWS {
         let inputs = draw_inputs(&mut random);
@@ -251,7 +249,7 @@ fn drawn_hash_mismatches_are_rejected_as_libcrux_rejects_them() {
             &libcrux::MlKem768PrivateKey::from(valid),
             &ciphertext
         ));
-        assert_eq!(kem::validate_decapsulation_key(&valid, &mut scratch), Ok(()));
+        assert_eq!(kem::validate_decapsulation_key(&valid), Ok(&valid));
         let mut malformed = valid;
         let bit = (random.draw() % 256) as usize;
         malformed[HASH_OFFSET + bit / 8] ^= 1 << (bit % 8);
@@ -263,7 +261,7 @@ fn drawn_hash_mismatches_are_rejected_as_libcrux_rejects_them() {
             "draw {draw}"
         );
         assert_eq!(
-            kem::validate_decapsulation_key(&malformed, &mut scratch),
+            kem::validate_decapsulation_key(&malformed),
             Err(DecapsulationKeyError::HashMismatch),
             "draw {draw}"
         );
@@ -273,7 +271,6 @@ fn drawn_hash_mismatches_are_rejected_as_libcrux_rejects_them() {
 #[test]
 fn drawn_noncanonical_embedded_keys_are_rejected_as_libcrux_rejects_their_public_part() {
     let mut random = SplitMix64::new(SEED ^ 3);
-    let mut scratch = Scratch::EMPTY;
     for draw in 0..MALFORMED_DRAWS {
         let inputs = draw_inputs(&mut random);
         let valid: [u8; DECAPSULATION_KEY_BYTES] =
@@ -285,7 +282,7 @@ fn drawn_noncanonical_embedded_keys_are_rejected_as_libcrux_rejects_their_public
             malformed[EMBEDDED_ENCAPSULATION_KEY_OFFSET..HASH_OFFSET].try_into().unwrap();
         assert!(!libcrux::validate_public_key(&libcrux::MlKem768PublicKey::from(embedded)));
         assert_eq!(
-            kem::validate_decapsulation_key(&malformed, &mut scratch),
+            kem::validate_decapsulation_key(&malformed),
             Err(DecapsulationKeyError::NonCanonicalEncapsulationKey),
             "draw {draw}"
         );

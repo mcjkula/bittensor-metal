@@ -3,11 +3,11 @@
 
 #![no_main]
 
-use metadata::decode::QueryError;
-use metadata::registry::portable::decode_portable_type;
-use metadata::registry::{PortableType, TypeDef, TypeId};
-use metadata::value::Resolver;
-use metadata::value::walk::validate;
+use bittensor_metadata::decode::QueryError;
+use bittensor_metadata::registry::portable::decode_portable_type;
+use bittensor_metadata::registry::{PortableType, TypeDef, TypeId};
+use bittensor_metadata::value::Resolver;
+use bittensor_metadata::value::walk::validate;
 
 /// The portable types of the registry, by type id: a `char`, a bit sequence of store `u8` and
 /// order `Lsb0`, a `u8`, and `bitvec::order::Lsb0`.

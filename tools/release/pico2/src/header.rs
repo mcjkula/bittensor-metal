@@ -11,7 +11,7 @@ use crate::bounded_read::{self, ReadError};
 const MAX_HEADER_BYTES: u64 = 16 * 1024 * 1024;
 
 /// Declaration fragment identifying the Shield scratch length query in the C header.
-const DECLARATION: &str = "bittensor_metal_shield_scratch_len(void);";
+const DECLARATION: &str = "bt_shield_scratch_len(void);";
 
 /// Reasons the C header check fails.
 #[derive(Debug)]
@@ -36,7 +36,7 @@ pub(crate) fn describe<W: io::Write>(failure: &HeaderError, diagnostics: &mut W)
             diagnostics.write_all(b"Shield scratch size does not fit in 128 bits")
         }
         HeaderError::MissingDeclaration => {
-            diagnostics.write_all(b"C header does not declare bittensor_metal_shield_scratch_len")
+            diagnostics.write_all(b"C header does not declare bt_shield_scratch_len")
         }
         HeaderError::Open(source) => write!(diagnostics, "cannot open the C header: {source}"),
         HeaderError::Read(source) => {
@@ -56,7 +56,7 @@ pub(crate) fn shield_scratch_bytes(path: &Path) -> Result<i128, HeaderError> {
     declaration(text)
 }
 
-/// Confirms the header declares `bittensor_metal_shield_scratch_len(void);` and returns the
+/// Confirms the header declares `bt_shield_scratch_len(void);` and returns the
 /// Shield scratch size.
 ///
 /// Properties: totality, for every text the function returns `Ok` or
@@ -65,7 +65,7 @@ fn declaration(text: &str) -> Result<i128, HeaderError> {
     if !text.split('\n').any(|line| line.trim_end_matches('\r').contains(DECLARATION)) {
         return Err(HeaderError::MissingDeclaration);
     }
-    let Ok(size) = i128::try_from(size_of::<shield::ciphertext::Scratch>()) else {
+    let Ok(size) = i128::try_from(size_of::<bittensor_shield::ciphertext::Scratch>()) else {
         return Err(HeaderError::InvalidSize);
     };
     Ok(size)
@@ -78,11 +78,10 @@ mod tests {
 
     #[test]
     fn declaration_accepts_a_header_declaring_the_query() {
-        let text = "BITTENSOR_METAL_NODISCARD BITTENSOR_METAL_API size_t \
-                    bittensor_metal_shield_scratch_len(void);\n";
+        let text = "BT_NODISCARD BT_API size_t bt_shield_scratch_len(void);\n";
         assert_eq!(
             declaration(text).unwrap(),
-            i128::try_from(size_of::<shield::ciphertext::Scratch>()).unwrap(),
+            i128::try_from(size_of::<bittensor_shield::ciphertext::Scratch>()).unwrap(),
         );
     }
 
@@ -94,14 +93,8 @@ mod tests {
 
     #[test]
     fn declaration_returns_for_every_generated_text() {
-        let pieces: [&str; 6] = [
-            "size_t ",
-            "bittensor_metal_shield_scratch_len(void);",
-            "\n",
-            "\r",
-            " ",
-            "BITTENSOR_METAL_API ",
-        ];
+        let pieces: [&str; 6] =
+            ["size_t ", "bt_shield_scratch_len(void);", "\n", "\r", " ", "BT_API "];
         let mut generator = Generator::new(0x4845_4144_4552_0001);
         for _ in 0..tests::DRAWS {
             let bytes = generator.joined(&pieces.map(str::as_bytes), 10);

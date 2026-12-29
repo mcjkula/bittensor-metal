@@ -3,7 +3,7 @@
 
 #![no_main]
 
-use evm::rlp;
+use bittensor_evm::rlp;
 
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {
     let whole = rlp::decode(input);

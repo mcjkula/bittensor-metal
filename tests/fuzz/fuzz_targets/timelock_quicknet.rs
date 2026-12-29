@@ -5,7 +5,7 @@
 #![no_main]
 
 use fuzz::Input;
-use timelock::quicknet::{GENESIS_TIME, PERIOD, round_at, round_time};
+use bittensor_timelock::quicknet::{GENESIS_TIME, PERIOD, round_at, round_time};
 
 /// The largest round and elapsed time drawn.
 const LIMIT: u64 = 1_000_000_000;

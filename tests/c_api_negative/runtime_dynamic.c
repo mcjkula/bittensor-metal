@@ -1,6 +1,6 @@
-#include "bittensor_metal_node_subtensor.h"
+#include "bittensor_subtensor.h"
 
-void runtime_dynamic_mismatch(BittensorMetalNodeSubtensorSubtensorModuleSetWeightsArguments *arguments,
-                              BittensorMetalNodeSubtensorSubtensorModuleSetWeightsDestsInput dests) {
-  arguments->weights = dests;
+void runtime_dynamic_mismatch(BtSubtensorSetWeightsArgs *args,
+                              BtSubtensorNetUidSlice netuids) {
+  args->dests = netuids;
 }

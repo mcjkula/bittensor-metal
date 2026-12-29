@@ -3,10 +3,10 @@
 #![no_main]
 
 use fuzz::Input;
-use subtensor::weights::{
+use bittensor_subtensor::weights::{
     self, Constraint, DERIVE_SCRATCH_BYTES, MAX_MECHANISMS_PER_SUBNET, MAX_SUBNETS, NetUid,
 };
-use weight_types::{Uid, Weight};
+use bittensor_weights::{Uid, Weight};
 
 /// Maximum row length drawn per fuzz input.
 const MAX_LENGTH: usize = 8;

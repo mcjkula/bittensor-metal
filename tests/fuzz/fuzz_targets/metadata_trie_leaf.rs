@@ -4,9 +4,9 @@
 #![no_main]
 
 use fuzz::Input;
-use metadata::trie::node;
-use metadata::trie::{ProofIndex, index_workspace_len, verify};
-use scale::sequence;
+use bittensor_metadata::trie::node;
+use bittensor_metadata::trie::{ProofIndex, index_workspace_len, verify};
+use bittensor_scale::sequence;
 
 /// Bytes of an inline value at most.
 const MAX_VALUE_BYTES: usize = 32;

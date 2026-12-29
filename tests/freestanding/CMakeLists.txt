@@ -70,10 +70,10 @@ else()
   set(PICO_TARGETS bittensor_metal_pico2 bittensor_metal_pico2_c_abi)
 endif()
 file(SHA256 "${CMAKE_CURRENT_LIST_FILE}" PICO_CMAKE_SHA256)
-file(SHA256 "${CMAKE_CURRENT_LIST_DIR}/../../include/bittensor_metal.h" PICO_HEADER_SHA256)
+file(SHA256 "${CMAKE_CURRENT_LIST_DIR}/../../include/bittensor.h" PICO_HEADER_SHA256)
 file(SHA256 "${METAL_ARCHIVE}" PICO_METAL_SHA256)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-  "${CMAKE_CURRENT_LIST_DIR}/../../include/bittensor_metal.h"
+  "${CMAKE_CURRENT_LIST_DIR}/../../include/bittensor.h"
   "${METAL_ARCHIVE}"
   "${BITTENSOR_METAL_C_FIXTURES}/c_fixtures.c"
   "${BITTENSOR_METAL_C_FIXTURES}/c_fixtures.h"
@@ -97,7 +97,7 @@ foreach(target IN LISTS PICO_TARGETS)
   )
   set_source_files_properties(${source} PROPERTIES
     COMPILE_DEFINITIONS
-      "BITTENSOR_METAL_STATIC;PICO_BUILD_ID=\"${PICO_BUILD_ID}\";PICO_SOURCE_SHA256=\"${PICO_SOURCE_SHA256}\""
+      "BT_STATIC;PICO_BUILD_ID=\"${PICO_BUILD_ID}\";PICO_SOURCE_SHA256=\"${PICO_SOURCE_SHA256}\""
     COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Wconversion;-Werror")
   target_link_options(${target} PRIVATE -Wl,-z,noexecstack)
   target_compile_definitions(${target} PRIVATE PICO_STACK_SIZE=65536)

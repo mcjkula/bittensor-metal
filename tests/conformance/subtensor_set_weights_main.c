@@ -1,10 +1,10 @@
-#include "bittensor_metal_node_subtensor.h"
+#include "bittensor.h"
 
 #include <stdlib.h>
 #include <string.h>
 
-BittensorMetalStatus subtensor_set_weights_encode(BittensorMetalMutSlice out,
-                                                  size_t *out_written);
+BtStatus subtensor_set_weights_encode(BtMutSlice out,
+                                      size_t *out_written);
 
 int main(void) {
   static const uint8_t expected[] = {
@@ -12,9 +12,9 @@ int main(void) {
       0u, 200u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u,
   };
   size_t required = 0u;
-  BittensorMetalMutSlice out = {NULL, 0u};
-  BittensorMetalStatus status = subtensor_set_weights_encode(out, &required);
-  if (status != BITTENSOR_METAL_STATUS_OUTPUT_TOO_SMALL ||
+  BtMutSlice out = {NULL, 0u};
+  BtStatus status = subtensor_set_weights_encode(out, &required);
+  if (status != BT_STATUS_OUTPUT_TOO_SMALL ||
       required != sizeof(expected)) {
     return 1;
   }
@@ -26,7 +26,7 @@ int main(void) {
   out.len = required;
   size_t written = 0u;
   status = subtensor_set_weights_encode(out, &written);
-  const int result = status == BITTENSOR_METAL_STATUS_OK &&
+  const int result = status == BT_STATUS_OK &&
                              written == required &&
                              memcmp(encoded, expected, sizeof(expected)) == 0
                          ? 0

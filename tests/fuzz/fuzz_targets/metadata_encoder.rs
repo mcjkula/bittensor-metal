@@ -4,9 +4,9 @@
 #![no_main]
 
 use fuzz::Input;
-use metadata::encoder::cursor::EncoderCursor;
-use metadata::registry::TypeId;
-use metadata::value::{BitSequenceInput, Compact, CompactKind, Scalar};
+use bittensor_metadata::encoder::cursor::EncoderCursor;
+use bittensor_metadata::registry::TypeId;
+use bittensor_metadata::value::{BitSequenceInput, Compact, CompactKind, Scalar};
 
 /// Maximum output buffer allocated per fuzz case.
 const MAX_OUTPUT: usize = 2048;
@@ -149,7 +149,7 @@ fn push_scalar(
     cursor: &mut EncoderCursor<'_>,
     input: &mut Input<'_>,
     output: &mut [u8],
-) -> Result<usize, metadata::encoder::EncodeError> {
+) -> Result<usize, bittensor_metadata::encoder::EncodeError> {
     let raw = input.value();
     let scalar = match input.value_in(0, 14) {
         0 => Scalar::Bool((raw & 1) != 0),

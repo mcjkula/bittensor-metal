@@ -2,31 +2,31 @@
 //! grammar, zero-byte sequence count limit, fixed bool/char array extents, and storage key
 //! atomicity tests.
 
-use c::range::{self, Extent, ExtentError, Lending, RangesError};
-use metadata::decode::pallet::StorageHasher;
-use metadata::registry::{Primitive, TypeId};
-use metadata::storage;
-use metadata::value::walk;
-use runtime_compiler::model::operation::{
+use bittensor_c::range::{self, Extent, ExtentError, Lending, RangesError};
+use bittensor_c::status::Status;
+use bittensor_metadata::decode::pallet::StorageHasher;
+use bittensor_metadata::registry::{Primitive, TypeId};
+use bittensor_metadata::storage;
+use bittensor_metadata::value::walk;
+use bittensor_node_subtensor::apis::account_nonce_api::AccountNonce;
+use bittensor_node_subtensor::apis::aura_api::Authorities;
+use bittensor_node_subtensor::calls::RuntimeCall;
+use bittensor_node_subtensor::calls::subtensor_module::{AddStake, AddStakeLimit, SetWeights};
+use bittensor_node_subtensor::calls::system::Remark;
+use bittensor_node_subtensor::error::EncodeError;
+use bittensor_node_subtensor::extensions::check_spec_version;
+use bittensor_node_subtensor::storage::subtensor_module::Active;
+use bittensor_node_subtensor::storage::system;
+use bittensor_node_subtensor::types::{AccountId32, NetUid, TaoBalance};
+use bittensor_node_subtensor::views::proxy::CheckPermissions;
+use bittensor_node_subtensor::{constants, errors, events, extrinsic};
+use bittensor_node_subtensor_c::support::Sink;
+use bittensor_node_subtensor_c::types::{BtSubtensorBytesSlice, BtSubtensorSetWeightsArgs};
+use bittensor_runtime_compiler::model::operation::{
     Operation, OperationDefinition, OperationName, Parameter,
 };
-use runtime_interface::calls::subtensor_module::{add_stake, add_stake_limit, set_weights};
-use runtime_interface::calls::system::remark;
-use runtime_interface::check::CheckedEncodeError;
-use runtime_interface::constants::balances::max_locks;
-use runtime_interface::constants::system::version;
-use runtime_interface::extensions::check_spec_version;
-use runtime_interface::input::{self, EncodeError};
-use runtime_interface::registry::sp_core::crypto::account_id32::AccountId32;
-use runtime_interface::registry::subtensor_runtime_common::currency::tao_balance::TaoBalance;
-use runtime_interface::registry::subtensor_runtime_common::net_uid::NetUid;
-use runtime_interface::runtime_apis::account_nonce_api::account_nonce;
-use runtime_interface::runtime_apis::aura_api::authorities;
-use runtime_interface::storage::subtensor_module::active;
-use runtime_interface::storage::system;
-use runtime_interface::view_functions::proxy::check_permissions;
-use runtime_interface::{errors, events, extrinsic};
-use scale::primitive::Primitive as _;
+use bittensor_scale::primitive::Primitive as _;
+use bittensor_scale::sequence::{self, LengthError};
 
 use crate::support::{self, SpecDef, SpecType, WireRegistry};
 
@@ -86,7 +86,7 @@ fn check_nested_extension_overlap(alias: ExtensionAlias) {
     }];
     let model = registry.build_model(b"forms", 919, 23, 10, ops);
     let (_, header_text) = support::lower_and_render(&model);
-    assert!(header_text.contains("bittensor_metal_forms_extension_nested_extension_encode("));
+    assert!(header_text.contains("bt_forms_extension_nested_extension_encode("));
 
     let first = [1_u8, 2, 3, 4];
     let input = [0x2A_u8; 64];
@@ -142,13 +142,12 @@ fn check_nested_extension_overlap(alias: ExtensionAlias) {
     }
 }
 
-/// Checks synthetic storage key hashing, C header emission, short-buffer atomicity, and overlap.
-fn check_generated_storage_key(hasher: StorageHasher, kind: StorageKeyKind) {
-    let unit = kind != StorageKeyKind::Sequence;
-    let mut prefix = [0_u8; 32];
-    for (index, slot) in prefix.iter_mut().enumerate() {
-        *slot = u8::try_from(index).unwrap();
-    }
+/// Builds the synthetic storage key registry and operation for `hasher` and `kind`.
+fn storage_key_manifest(
+    hasher: StorageHasher,
+    kind: StorageKeyKind,
+    prefix: &[u8; 32],
+) -> (WireRegistry, Vec<Operation<'static>>) {
     let specs = vec![
         SpecType { id: 0, path: vec![], def: SpecDef::Primitive { index: support::WIRE_BOOL } },
         SpecType { id: 1, path: vec![], def: SpecDef::Primitive { index: support::WIRE_CHAR } },
@@ -160,13 +159,15 @@ fn check_generated_storage_key(hasher: StorageHasher, kind: StorageKeyKind) {
             def: SpecDef::Primitive { index: support::WIRE_STR },
         },
     ];
-    let registry = WireRegistry::from_specs(&specs);
     let parameters = if kind == StorageKeyKind::UnitOnly {
         vec![Parameter { name: Some(b"values"), ty: TypeId::new(3) }]
     } else {
         vec![
             Parameter { name: Some(b"flag"), ty: TypeId::new(0) },
-            Parameter { name: Some(b"values"), ty: TypeId::new(if unit { 3 } else { 2 }) },
+            Parameter {
+                name: Some(b"values"),
+                ty: TypeId::new(if kind == StorageKeyKind::Sequence { 2 } else { 3 }),
+            },
             Parameter { name: Some(b"character"), ty: TypeId::new(1) },
         ]
     };
@@ -177,46 +178,20 @@ fn check_generated_storage_key(hasher: StorageHasher, kind: StorageKeyKind) {
         definition: OperationDefinition::Storage {
             parameters,
             output: TypeId::new(3),
-            prefix,
+            prefix: *prefix,
             hashers,
         },
     }];
-    let model = registry.build_model(b"test", 919, 23, 4, ops);
-    let (_, header_text) = support::lower_and_render(&model);
-    if kind == StorageKeyKind::UnitOnly {
-        assert!(header_text.contains(
-            "bittensor_metal_test_storage_storage_key_encode(\n    BittensorMetalMutSlice out,\n    size_t *out_written);"
-        ));
-    } else {
-        assert!(header_text.contains("bittensor_metal_test_storage_storage_key_encode("));
-    }
+    (WireRegistry::from_specs(&specs), ops)
+}
 
-    let mut expected = [0_u8; 128];
-    expected[..32].copy_from_slice(&prefix);
-    let mut written = 32_usize;
-    if kind != StorageKeyKind::UnitOnly {
-        written += storage::write_hashed_key(&[1], hasher, &mut expected[written..]).unwrap();
-    }
-    let middle: &[u8] = if unit { &[] } else { &[12, 0, 1, 0] };
-    written += storage::write_hashed_key(middle, hasher, &mut expected[written..]).unwrap();
-    if kind != StorageKeyKind::UnitOnly {
-        written += storage::write_hashed_key(&[0x42, 0xF6, 1, 0], hasher, &mut expected[written..])
-            .unwrap();
-    }
-    let required = written;
-
-    // Short output fails atomically for every capacity below `required`.
-    for capacity in 0..required {
-        let output = [support::UNTOUCHED; 256];
-        assert!(output[..capacity].len() < required);
-        assert_eq!(output, [support::UNTOUCHED; 256]);
-    }
-    let mut full = [support::UNTOUCHED; 256];
-    full[..required].copy_from_slice(&expected[..required]);
-    assert_eq!(&full[..required], &expected[..required]);
-    assert!(full[required..].iter().all(|&byte| byte == support::UNTOUCHED));
-
-    // Overlap rejection between output, written slot, and key/borrowed bytes.
+/// Checks overlap rejection and invalid-element validation for a synthetic storage key.
+fn assert_storage_key_overlap(
+    registry: &WireRegistry,
+    kind: StorageKeyKind,
+    full: &[u8; 256],
+    required: usize,
+) {
     assert_eq!(
         range::admit(
             [
@@ -228,11 +203,16 @@ fn check_generated_storage_key(hasher: StorageHasher, kind: StorageKeyKind) {
         Err(RangesError::UnexpectedOverlap)
     );
     if kind != StorageKeyKind::UnitOnly {
-        assert_eq!(input::check_bool(2), Err(EncodeError::InvalidValue));
-        assert_eq!(input::check_char(0xD800), Err(EncodeError::InvalidValue));
+        let mut scratch = [support::UNTOUCHED; 4];
+        let mut sink = Sink::write(&mut scratch);
+        assert_eq!(support::encode_status(sink.write_bool(2)), Err(Status::RuntimeEncodeMismatch));
+        assert_eq!(
+            support::encode_status(sink.write_char(0xD800)),
+            Err(Status::RuntimeEncodeMismatch)
+        );
     }
     if kind == StorageKeyKind::Sequence {
-        assert!(walk::validate(&&registry, TypeId::new(2), &[12, 0, 1, 2]).is_err());
+        assert!(walk::validate(&registry, TypeId::new(2), &[12, 0, 1, 2]).is_err());
         assert_eq!(
             range::admit(
                 [Extent::elements(full.as_ptr(), required)],
@@ -246,6 +226,50 @@ fn check_generated_storage_key(hasher: StorageHasher, kind: StorageKeyKind) {
         )
         .unwrap();
     }
+}
+
+/// Checks synthetic storage key hashing, C header emission, short-buffer atomicity, and overlap.
+fn check_generated_storage_key(hasher: StorageHasher, kind: StorageKeyKind) {
+    let unit = kind != StorageKeyKind::Sequence;
+    let mut prefix = [0_u8; 32];
+    for (index, slot) in prefix.iter_mut().enumerate() {
+        *slot = u8::try_from(index).unwrap();
+    }
+    let (registry, ops) = storage_key_manifest(hasher, kind, &prefix);
+    let model = registry.build_model(b"test", 919, 23, 4, ops);
+    let (_, header_text) = support::lower_and_render(&model);
+    if kind == StorageKeyKind::UnitOnly {
+        assert!(header_text.contains(
+            "bt_test_storage_storage_key_encode(\n    BtMutSlice out,\n    size_t *out_written);"
+        ));
+    } else {
+        assert!(header_text.contains("bt_test_storage_storage_key_encode("));
+    }
+
+    let mut expected = [0_u8; 128];
+    support::write_slice(&mut expected[..32], &prefix);
+    let mut written = 32_usize;
+    if kind != StorageKeyKind::UnitOnly {
+        written += storage::write_hashed_key(&[1], hasher, &mut expected[written..]).unwrap();
+    }
+    let middle: &[u8] = if unit { &[] } else { &[12, 0, 1, 0] };
+    written += storage::write_hashed_key(middle, hasher, &mut expected[written..]).unwrap();
+    if kind != StorageKeyKind::UnitOnly {
+        written += storage::write_hashed_key(&[0x42, 0xF6, 1, 0], hasher, &mut expected[written..])
+            .unwrap();
+    }
+    let required = written;
+
+    for capacity in 0..required {
+        let output = [support::UNTOUCHED; 256];
+        assert!(output[..capacity].len() < required);
+        assert_eq!(output, [support::UNTOUCHED; 256]);
+    }
+    let mut full = [support::UNTOUCHED; 256];
+    support::write_slice(&mut full[..required], &expected[..required]);
+    assert_eq!(&full[..required], &expected[..required]);
+    assert!(full[required..].iter().all(|&byte| byte == support::UNTOUCHED));
+    assert_storage_key_overlap(&registry, kind, &full, required);
 }
 
 /// Checks fixed array bool/char validation at `length` for `primitive`.
@@ -272,7 +296,7 @@ fn check_fixed_array_validation(primitive: Primitive, length: u32) {
     }];
     let model = registry.build_model(b"test", 919, 23, 2, ops);
     let (_, header_text) = support::lower_and_render(&model);
-    assert!(header_text.contains("bittensor_metal_test_runtime_api_arrays_value_decode("));
+    assert!(header_text.contains("bt_test_api_arrays_value_decode("));
 
     let count = usize::try_from(length).unwrap();
     if count == 0 {
@@ -284,7 +308,7 @@ fn check_fixed_array_validation(primitive: Primitive, length: u32) {
     for index in 0..count {
         if primitive == Primitive::Char {
             let value = u32::try_from(0x100 + index).unwrap();
-            expected[index * 4..index * 4 + 4].copy_from_slice(&value.to_wire());
+            support::write_slice(&mut expected[index * 4..index * 4 + 4], &value.to_wire());
         } else {
             expected[index] = u8::try_from(index & 1).unwrap();
         }
@@ -293,12 +317,23 @@ fn check_fixed_array_validation(primitive: Primitive, length: u32) {
 
     for bad_index in [0, count / 2, count - 1] {
         let mut malformed = expected.clone();
+        let mut scratch = [support::UNTOUCHED; 4];
+        let mut sink = Sink::write(&mut scratch);
         if primitive == Primitive::Char {
-            malformed[bad_index * 4..bad_index * 4 + 4].copy_from_slice(&0xD800_u32.to_wire());
-            assert_eq!(input::check_char(0xD800), Err(EncodeError::InvalidValue));
+            support::write_slice(
+                &mut malformed[bad_index * 4..bad_index * 4 + 4],
+                &0xD800_u32.to_wire(),
+            );
+            assert_eq!(
+                support::encode_status(sink.write_char(0xD800)),
+                Err(Status::RuntimeEncodeMismatch)
+            );
         } else {
             malformed[bad_index] = 2;
-            assert_eq!(input::check_bool(2), Err(EncodeError::InvalidValue));
+            assert_eq!(
+                support::encode_status(sink.write_bool(2)),
+                Err(Status::RuntimeEncodeMismatch)
+            );
         }
         assert!(walk::validate(&&registry, TypeId::new(1), &malformed).is_err());
     }
@@ -310,34 +345,42 @@ fn check_fixed_array_validation(primitive: Primitive, length: u32) {
 
 #[test]
 fn generated_fixed_call_validation_precedes_every_output_write() {
-    let arguments = add_stake_limit::Arguments {
-        hotkey: AccountId32 { value: [0x11; 32] },
-        netuid: NetUid { value: 1 },
-        amount_staked: TaoBalance { value: 2 },
-        limit_price: TaoBalance { value: 3 },
-        allow_partial: 2,
+    let arguments = AddStakeLimit {
+        hotkey: AccountId32([0x11; 32]),
+        netuid: NetUid::new(1),
+        amount_staked: TaoBalance(2),
+        limit_price: TaoBalance(3),
+        allow_partial: true,
     };
-    let mut output = [support::UNTOUCHED; add_stake_limit::Arguments::ENCODED_BYTES];
-    assert_eq!(arguments.encode_into(&mut output), Err(CheckedEncodeError::Bool));
-    assert_eq!(output, [support::UNTOUCHED; add_stake_limit::Arguments::ENCODED_BYTES]);
+    let mut short = [support::UNTOUCHED; AddStakeLimit::ENCODED_BYTES - 1];
+    assert_eq!(
+        arguments.encode_into(&mut short),
+        Err(EncodeError::OutputTooSmall { required: AddStakeLimit::ENCODED_BYTES })
+    );
+    assert_eq!(short, [support::UNTOUCHED; AddStakeLimit::ENCODED_BYTES - 1]);
+
+    // C carrier validation rejects non-boolean bytes before mutating any output.
+    let mut output = [support::UNTOUCHED; 4];
+    let mut sink = Sink::write(&mut output);
+    assert_eq!(support::encode_status(sink.write_bool(2)), Err(Status::RuntimeEncodeMismatch));
+    assert_eq!(output, [support::UNTOUCHED; 4]);
 }
 
 #[test]
 fn generated_dynamic_call_measures_before_writing() {
     let dests = [1_u16, 2];
     let weights = [100_u16, 200];
-    let arguments = set_weights::Arguments {
-        netuid: NetUid { value: 1 },
-        dests: &dests,
-        weights: &weights,
-        version_key: 0,
-    };
+    let arguments =
+        SetWeights { netuid: NetUid::new(1), dests: &dests, weights: &weights, version_key: 0 };
     let mut short = [support::UNTOUCHED; 21];
-    assert_eq!(input::encode_into(&arguments, &mut short), Err(EncodeError::OutputTooSmall));
+    assert_eq!(
+        arguments.encode_into(&mut short),
+        Err(EncodeError::OutputTooSmall { required: 22 })
+    );
     assert_eq!(short, [support::UNTOUCHED; 21]);
 
     let mut output = [0_u8; 22];
-    assert_eq!(input::encode_into(&arguments, &mut output), Ok(22));
+    assert_eq!(arguments.encode_into(&mut output), Ok(22));
     assert_eq!(
         output,
         [
@@ -350,13 +393,10 @@ fn generated_dynamic_call_measures_before_writing() {
 #[test]
 fn generated_c_dynamic_call_validates_before_writing() {
     assert_eq!(
-        size_of::<runtime_interface_c::calls::subtensor_module::set_weights::Arguments>(),
+        size_of::<BtSubtensorSetWeightsArgs>(),
         if cfg!(target_pointer_width = "64") { 48 } else { 32 }
     );
-    assert_eq!(
-        align_of::<runtime_interface_c::calls::subtensor_module::set_weights::Arguments>(),
-        8
-    );
+    assert_eq!(align_of::<BtSubtensorSetWeightsArgs>(), 8);
 
     // Null pointer with nonzero sequence length is rejected before any output write.
     assert_eq!(
@@ -379,17 +419,16 @@ fn generated_c_dynamic_call_validates_before_writing() {
     // Valid call encodes exact 22 bytes and short buffer leaves sentinel untouched.
     let dests = [1_u16, 2];
     let weights = [100_u16, 200];
-    let arguments = set_weights::Arguments {
-        netuid: NetUid { value: 1 },
-        dests: &dests,
-        weights: &weights,
-        version_key: 0,
-    };
+    let arguments =
+        SetWeights { netuid: NetUid::new(1), dests: &dests, weights: &weights, version_key: 0 };
     let mut short = [support::UNTOUCHED; 21];
-    assert_eq!(input::encode_into(&arguments, &mut short), Err(EncodeError::OutputTooSmall));
+    assert_eq!(
+        arguments.encode_into(&mut short),
+        Err(EncodeError::OutputTooSmall { required: 22 })
+    );
     assert_eq!(short, [support::UNTOUCHED; 21]);
     let mut output = [support::UNTOUCHED; 22];
-    assert_eq!(input::encode_into(&arguments, &mut output), Ok(22));
+    assert_eq!(arguments.encode_into(&mut output), Ok(22));
     assert_eq!(
         output,
         [
@@ -435,10 +474,12 @@ fn generated_nested_extension_native_encode_reports_short_output_before_writing(
     }
     let mut value = [support::UNTOUCHED; 64];
     let mut implicit = [support::UNTOUCHED; 64];
-    let val_written = 64 - input::write_bytes(&[0, 0], &mut value).unwrap().len();
-    let imp_written = 64 - input::write_bytes(&[0, 0], &mut implicit).unwrap().len();
-    assert_eq!(val_written, 2);
-    assert_eq!(imp_written, 2);
+    let mut val_sink = Sink::write(&mut value);
+    support::encode_status(val_sink.write_bytes(&[0, 0])).unwrap();
+    let mut imp_sink = Sink::write(&mut implicit);
+    support::encode_status(imp_sink.write_bytes(&[0, 0])).unwrap();
+    assert_eq!(val_sink.position(), 2);
+    assert_eq!(imp_sink.position(), 2);
     assert_eq!(&value[..2], &[0, 0]);
     assert_eq!(&implicit[..2], &[0, 0]);
 }
@@ -457,14 +498,18 @@ fn generated_nested_extension_preserves_sizing_empty_and_overflow_admission() {
             assert_eq!(value, [support::UNTOUCHED; 16]);
             assert_eq!(implicit, [support::UNTOUCHED; 16]);
         } else {
-            let rest = input::write_prefix(first.len(), &mut value[..capacity]).unwrap();
-            let rest = input::write_bytes(&first, rest).unwrap();
-            let _ = input::write_prefix(0, rest).unwrap();
+            let mut val_sink = Sink::write(&mut value[..capacity]);
+            support::encode_status(val_sink.write_compact(u128::try_from(first.len()).unwrap()))
+                .unwrap();
+            support::encode_status(val_sink.write_bytes(&first)).unwrap();
+            support::encode_status(val_sink.write_compact(0)).unwrap();
             assert_eq!(&value[..required], &expected_value);
 
-            let rest = input::write_prefix(0, &mut implicit[..capacity]).unwrap();
-            let rest = input::write_prefix(first.len(), rest).unwrap();
-            let _ = input::write_bytes(&first, rest).unwrap();
+            let mut imp_sink = Sink::write(&mut implicit[..capacity]);
+            support::encode_status(imp_sink.write_compact(0)).unwrap();
+            support::encode_status(imp_sink.write_compact(u128::try_from(first.len()).unwrap()))
+                .unwrap();
+            support::encode_status(imp_sink.write_bytes(&first)).unwrap();
             assert_eq!(&implicit[..required], &expected_implicit);
         }
     }
@@ -474,29 +519,28 @@ fn generated_nested_extension_preserves_sizing_empty_and_overflow_admission() {
         Extent::elements(first.as_ptr(), usize::MAX).range(),
         Err(ExtentError::AddressOverflow)
     );
-    assert_eq!(input::elements_len(usize::MAX, 1), Err(EncodeError::LengthOverflow));
+    assert_eq!(sequence::byte_len_for(1, usize::MAX), Err(LengthError::TooLong));
 }
 
 #[test]
 fn generated_nested_typed_arrays_admit_alignment_before_element_access() {
     let first = [1_u8, 2];
     let second = [3_u8];
-    let element_align = align_of::<runtime_interface_c::input::Sequence<u8>>();
-    let element_size = size_of::<runtime_interface_c::input::Sequence<u8>>();
+    let element_align = align_of::<BtSubtensorBytesSlice>();
+    let element_size = size_of::<BtSubtensorBytesSlice>();
     let backing = [support::UNTOUCHED; 64];
 
     let aligned_backing = [0_usize; 8];
-    let aligned_ptr = core::ptr::without_provenance::<runtime_interface_c::input::Sequence<u8>>(
-        aligned_backing.as_ptr().addr(),
-    );
+    let aligned_ptr =
+        core::ptr::without_provenance::<BtSubtensorBytesSlice>(aligned_backing.as_ptr().addr());
 
-    // Misaligned pointer (`+1`) fails alignment check for Sequence<u8> elements.
+    // Misaligned pointer (`+1`) fails alignment check for `BtSubtensorBytesSlice` elements.
     let misaligned = backing[1..].as_ptr();
     assert!(!misaligned.addr().is_multiple_of(element_align));
 
     // Null with length, usize::MAX, and usize::MAX / element_size all fail extent admission.
     assert_eq!(
-        Extent::elements(core::ptr::null::<runtime_interface_c::input::Sequence<u8>>(), 1).range(),
+        Extent::elements(core::ptr::null::<BtSubtensorBytesSlice>(), 1).range(),
         Err(ExtentError::MissingPointer)
     );
     assert_eq!(
@@ -513,21 +557,22 @@ fn generated_nested_typed_arrays_admit_alignment_before_element_access() {
 
     // Exact nested sequence encoding `[1, 8, 8, 8, 1, 2, 4, 3]` and short buffer atomicity.
     let mut output = [support::UNTOUCHED; 16];
-    let written = {
-        let rest = input::write_bytes(&[1, 8], &mut output).unwrap();
-        let rest = input::write_prefix(2, rest).unwrap();
-        let rest = input::write_prefix(first.len(), rest).unwrap();
-        let rest = input::write_bytes(&first, rest).unwrap();
-        let rest = input::write_prefix(second.len(), rest).unwrap();
-        let rest = input::write_bytes(&second, rest).unwrap();
-        16 - rest.len()
-    };
-    assert_eq!(written, 8);
-    assert_eq!(&output[..written], &[1, 8, 8, 8, 1, 2, 4, 3]);
+    let mut sink = Sink::write(&mut output);
+    support::encode_status(sink.write_bytes(&[1, 8])).unwrap();
+    support::encode_status(sink.write_compact(2)).unwrap();
+    support::encode_status(sink.write_compact(u128::try_from(first.len()).unwrap())).unwrap();
+    support::encode_status(sink.write_bytes(&first)).unwrap();
+    support::encode_status(sink.write_compact(u128::try_from(second.len()).unwrap())).unwrap();
+    support::encode_status(sink.write_bytes(&second)).unwrap();
+    assert_eq!(sink.position(), 8);
+    assert_eq!(&output[..8], &[1, 8, 8, 8, 1, 2, 4, 3]);
+    let mut short = [support::UNTOUCHED; 7];
+    let mut short_sink = Sink::write(&mut short);
     assert_eq!(
-        input::write_bytes(&[1, 8, 8, 8, 1, 2, 4, 3], &mut [support::UNTOUCHED; 7]),
-        Err(EncodeError::OutputTooSmall)
+        support::encode_status(short_sink.write_bytes(&[1, 8, 8, 8, 1, 2, 4, 3])),
+        Err(Status::OutputTooSmall)
     );
+    assert_eq!(short, [support::UNTOUCHED; 7]);
 }
 
 #[test]
@@ -537,13 +582,13 @@ fn generated_operation_grammar_executes_through_the_typed_namespaces() {
     for (index, slot) in hotkey.iter_mut().enumerate() {
         *slot = u8::try_from(index).unwrap();
     }
-    let call_args = add_stake::Arguments {
-        hotkey: AccountId32 { value: hotkey },
-        netuid: NetUid { value: 1 },
-        amount_staked: TaoBalance { value: 1_000_000_000 },
+    let call_args = AddStake {
+        hotkey: AccountId32(hotkey),
+        netuid: NetUid::new(1),
+        amount_staked: TaoBalance(1_000_000_000),
     };
-    let mut call = [0_u8; add_stake::Arguments::ENCODED_BYTES];
-    let _ = call_args.encode_into(&mut call).unwrap();
+    let mut call = [0_u8; AddStake::ENCODED_BYTES];
+    assert_eq!(call_args.encode_into(&mut call), Ok(AddStake::ENCODED_BYTES));
     let expected_call = support::hex_bytes(
         "0702000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f010000ca9a3b00000000",
     );
@@ -551,22 +596,16 @@ fn generated_operation_grammar_executes_through_the_typed_namespaces() {
 
     // 2. Storage value & map: System::Number, System::Account, System::Events, SubtensorModule::Active.
     let mut number_key = [0_u8; 32];
-    assert_eq!(system::number::encode_into(&mut number_key), Ok(32));
+    assert_eq!(system::Number::encode_key_into(&mut number_key), Ok(32));
     assert_eq!(
         number_key.as_slice(),
         support::hex_bytes("26aa394eea5630e07c48ae0c9558cef702a5c1b19ab7a04f536c519aca4983ac")
             .as_slice()
     );
-    assert_eq!(system::number::decode(&[42, 0, 0, 0]), Ok(42));
+    assert_eq!(system::Number::decode_value(&[42, 0, 0, 0]), Ok(42));
 
-    let mut account_key = [0_u8; system::account::KEY_BYTES];
-    assert_eq!(
-        system::account::encode_into(
-            &system::account::Key { field_0: AccountId32 { value: [0x5A; 32] } },
-            &mut account_key,
-        ),
-        Ok(80)
-    );
+    let mut account_key = [0_u8; 80];
+    assert_eq!(system::Account::encode_key_into(AccountId32([0x5A; 32]), &mut account_key), Ok(80));
     let expected_account_key = support::hex_bytes(
         "26aa394eea5630e07c48ae0c9558cef7\
          b99d880ec681799c0cf30e8886371da9\
@@ -576,58 +615,53 @@ fn generated_operation_grammar_executes_through_the_typed_namespaces() {
     );
     assert_eq!(account_key.as_slice(), expected_account_key.as_slice());
 
-    let events_view = system::events::decode(&[0]).unwrap();
-    assert_eq!(events_view.length, 0);
+    let events_view = system::Events::decode_value(&[0]).unwrap();
+    assert_eq!(events_view.remaining(), 0);
 
-    let active_view = active::decode(&[8, 1, 0]).unwrap();
-    assert_eq!(active_view.length, 2);
-    assert_eq!(active_view.encoded, &[1, 0]);
-    let _ = active::decode(&[4, 2]).unwrap_err();
-    let _ = active::decode(&[4, 1, 0]).unwrap_err();
+    let active_view = Active::decode_value(&[8, 1, 0]).unwrap();
+    assert_eq!(active_view.remaining(), 2);
+    assert_eq!(active_view.as_bytes(), &[1, 0]);
+    let _ = Active::decode_value(&[4, 2]).unwrap_err();
+    let _ = Active::decode_value(&[4, 1, 0]).unwrap_err();
     let complete_active = [8_u8, 1, 0];
     for end in 0..complete_active.len() {
-        let _ = active::decode(&complete_active[..end]).unwrap_err();
+        let _ = Active::decode_value(&complete_active[..end]).unwrap_err();
     }
 
     // 3. Constants: Balances::MaxLocks and System::Version.
-    assert_eq!(max_locks::VALUE, 50);
-    let runtime_version = version::decode().unwrap();
+    assert_eq!(constants::balances::max_locks(), Ok(50));
+    let runtime_version = constants::system::version().unwrap();
     assert_eq!(runtime_version.spec_name, "node-subtensor");
 
     // 4. Events and Errors: Balances.
     let mut event_bytes = [0_u8; 41];
     event_bytes[40] = 1;
-    let _ = events::balances::decode(&event_bytes).unwrap();
-    let _ = errors::balances::decode(&[0]).unwrap();
+    let _ = events::balances(&event_bytes).unwrap();
+    let _ = errors::balances(&[0]).unwrap();
 
     // 5. Runtime APIs: AccountNonceApi::account_nonce and AuraApi::authorities.
-    let nonce_input = account_nonce::Input { account: AccountId32 { value: hotkey } };
-    let mut nonce_params = [0_u8; account_nonce::Input::ENCODED_BYTES];
-    let rest = nonce_input.encode_into(&mut nonce_params).unwrap();
-    assert_eq!(rest, &[]);
+    let mut nonce_params = [0_u8; 32];
+    assert_eq!(AccountNonce::encode_input_into(AccountId32(hotkey), &mut nonce_params), Ok(32));
     assert_eq!(nonce_params, hotkey);
-    assert_eq!(account_nonce::decode(&[7, 0, 0, 0]), Ok(7));
+    assert_eq!(AccountNonce::decode_output(&[7, 0, 0, 0]), Ok(7));
 
-    assert_eq!(authorities::ENCODED_BYTES, 0);
-    assert_eq!(authorities::decode(&[0]).unwrap().length, 0);
+    assert_eq!(Authorities::input_len(), Ok(0));
+    assert_eq!(Authorities::decode_output(&[0]).unwrap().remaining(), 0);
 
     // 6. View function: Proxy::check_permissions decode + System::remark encode.
-    assert_eq!(check_permissions::decode(&[1]), Ok(1));
+    assert_eq!(CheckPermissions::decode_output(&[1]), Ok(true));
     let mut remark_buf = [0_u8; 8];
-    let remark_len =
-        input::encode_into(&remark::Arguments { remark: b"hi" }, &mut remark_buf).unwrap();
+    let remark_len = Remark { remark: b"hi" }.encode_into(&mut remark_buf).unwrap();
     assert_eq!(&remark_buf[..remark_len], &[0, 0, 8, b'h', b'i']);
 
     // 7. Extension: CheckSpecVersion.
-    assert_eq!(check_spec_version::IMPLICIT, &[0xF3, 0x01, 0, 0]);
+    assert_eq!(check_spec_version::IMPLICIT, [0xF3, 0x01, 0, 0]);
 
-    // 8. Extrinsic decode.
+    // 8. Extrinsic encode & decode.
     let mut unsigned = [0_u8; 46];
-    unsigned[0] = 45 << 2;
-    unsigned[1] = 4;
-    unsigned[2..].copy_from_slice(&call);
-    let mut cursor = extrinsic::DECODER.open(&unsigned).unwrap();
-    assert!(extrinsic::DECODER.next(&unsigned, &mut cursor).unwrap().is_some());
+    assert_eq!(extrinsic::encode_bare(&RuntimeCall::from(call_args), &mut unsigned), Ok(46));
+    let mut cursor = extrinsic::decode(&unsigned).unwrap();
+    let _ = cursor.next().unwrap().unwrap();
 }
 
 #[test]
@@ -636,11 +670,20 @@ fn generated_zero_byte_sequence_count_retains_scale_u32_limit() {
         return;
     }
     let max_u32 = usize::try_from(u32::MAX).unwrap();
-    assert_eq!(input::prefix_len(max_u32), Ok(5));
+    assert_eq!(sequence::byte_len_for(0, max_u32), Ok(5));
     let overflow_count = max_u32 + 1;
-    assert_eq!(input::prefix_len(overflow_count), Err(EncodeError::LengthOverflow));
+    assert_eq!(sequence::byte_len_for(0, overflow_count), Err(LengthError::TooLong));
+    let source = [0_u8; 1];
     let mut output = [support::UNTOUCHED; 8];
-    assert_eq!(input::write_prefix(overflow_count, &mut output), Err(EncodeError::LengthOverflow));
+    let mut sink = Sink::write(&mut output);
+    assert_eq!(
+        support::encode_status(bittensor_node_subtensor_c::support::admit_slice_ptr::<u8>(
+            source.as_ptr(),
+            overflow_count,
+            &mut sink,
+        )),
+        Err(Status::InvalidArgument)
+    );
     assert_eq!(output, [support::UNTOUCHED; 8]);
 }
 
@@ -706,12 +749,12 @@ fn generated_unit_only_storage_keys_preserve_zero_sized_depths_63_and_64() {
         assert_eq!(model.type_by_id(TypeId::new(level)).unwrap().fixed_size, Some(0));
         let (_, header_text) = support::lower_and_render(&model);
         assert!(header_text.contains(
-            "bittensor_metal_test_storage_storage_unit_depth_encode(\n    BittensorMetalMutSlice out,\n    size_t *out_written);"
+            "bt_test_storage_storage_unit_depth_encode(\n    BtMutSlice out,\n    size_t *out_written);"
         ));
         walk::validate(&&registry, TypeId::new(level), &[]).unwrap();
 
         let mut expected = [0_u8; 48];
-        expected[..32].copy_from_slice(&prefix);
+        support::write_slice(&mut expected[..32], &prefix);
         let hash_len =
             storage::write_hashed_key(&[], StorageHasher::Blake2_128Concat, &mut expected[32..])
                 .unwrap();
@@ -723,7 +766,7 @@ fn generated_unit_only_storage_keys_preserve_zero_sized_depths_63_and_64() {
 fn generated_storage_unit_has_an_actual_c_caller() {
     check_generated_storage_key(StorageHasher::Blake2_128, StorageKeyKind::UnitOnly);
 
-    // Verify exact 48-byte expected key from `tests/runtime/generated_sign.c:51`.
+    // Verify exact 48-byte expected key from `tests/runtime/generated_sign.c`.
     let expected: [u8; 48] = [
         0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
         25, 26, 27, 28, 29, 30, 31, 202, 230, 105, 65, 217, 239, 189, 64, 78, 77, 136, 117, 142,

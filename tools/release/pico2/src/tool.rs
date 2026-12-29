@@ -6,7 +6,7 @@ use std::io::{self, BufReader, Read as _};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-use crypto::hash::sha2::{self, Sha256};
+use bittensor_crypto::hash::sha2::{self, Sha256};
 
 use crate::bounded_read::{self, ReadError};
 

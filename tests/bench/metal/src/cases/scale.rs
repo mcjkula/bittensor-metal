@@ -1,6 +1,6 @@
 //! SCALE compact decode and `Vec<u32>` roundtrip benchmark fixtures and operations.
 
-use scale::{compact, sequence};
+use bittensor_scale::{compact, sequence};
 
 use crate::error::BenchError;
 use crate::measure;

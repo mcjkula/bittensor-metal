@@ -1,6 +1,6 @@
-#include "bittensor_metal.h"
+#include "bittensor.h"
 
-BittensorMetalStatus h160_u256_mismatch(const BittensorMetalU256 *word,
-                                        BittensorMetalAccountId32 *out_account_id) {
-  return bittensor_metal_evm_account_id_from_h160(word, out_account_id);
+BtStatus h160_u256_mismatch(const BtU256 *word,
+                            BtAccountId32 *out_account_id) {
+  return bt_evm_account_id_from_h160(word, out_account_id);
 }

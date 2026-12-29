@@ -2,7 +2,7 @@
 
 #![no_main]
 
-use runtime::extrinsic::era::{self, Era};
+use bittensor_runtime::era::{self, Era};
 
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {
     match era::decode(input) {

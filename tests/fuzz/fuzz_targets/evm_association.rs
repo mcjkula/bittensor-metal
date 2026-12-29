@@ -5,7 +5,7 @@
 
 #![no_main]
 
-use evm::association;
+use bittensor_evm::association;
 use fuzz::Input;
 
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {

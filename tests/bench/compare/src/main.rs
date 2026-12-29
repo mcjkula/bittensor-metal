@@ -117,52 +117,52 @@ struct MetalEcdsaPrivateKey {
 }
 
 unsafe extern "C" {
-    fn bittensor_metal_scale_u32_encode(value: u32, output: *mut u8) -> u32;
-    fn bittensor_metal_scale_u32_decode(encoded: *const u8, value: *mut u32) -> u32;
-    fn bittensor_metal_scale_u64_encode(value: u64, output: *mut u8) -> u32;
-    fn bittensor_metal_scale_u64_decode(encoded: *const u8, value: *mut u64) -> u32;
-    fn bittensor_metal_scale_bool_encode(value: u8, output: *mut u8) -> u32;
-    fn bittensor_metal_scale_bool_decode(encoded: *const u8, value: *mut u8) -> u32;
-    fn bittensor_metal_scale_compact_u64_encode(
+    fn bt_scale_u32_encode(value: u32, output: *mut u8) -> u32;
+    fn bt_scale_u32_decode(encoded: *const u8, value: *mut u32) -> u32;
+    fn bt_scale_u64_encode(value: u64, output: *mut u8) -> u32;
+    fn bt_scale_u64_decode(encoded: *const u8, value: *mut u64) -> u32;
+    fn bt_scale_bool_encode(value: u8, output: *mut u8) -> u32;
+    fn bt_scale_bool_decode(encoded: *const u8, value: *mut u8) -> u32;
+    fn bt_scale_compact_u64_encode(
         value: u64,
         output: MutSlice,
         written: *mut usize,
     ) -> u32;
-    fn bittensor_metal_scale_compact_u32_decode(
+    fn bt_scale_compact_u32_decode(
         encoded: Slice,
         value: *mut u32,
         consumed: *mut usize,
     ) -> u32;
-    fn bittensor_metal_scale_string_encode(
+    fn bt_scale_string_encode(
         value: Slice,
         output: MutSlice,
         written: *mut usize,
     ) -> u32;
-    fn bittensor_metal_scale_string_decode(
+    fn bt_scale_string_decode(
         encoded: Slice,
         value: *mut Slice,
         consumed: *mut usize,
     ) -> u32;
-    fn bittensor_metal_scale_array_decode(encoded: Slice, value: MutSlice) -> u32;
-    fn bittensor_metal_scale_array_encode(value: Slice, output: MutSlice) -> u32;
-    fn bittensor_metal_evm_eip1559_transaction_sign(
+    fn bt_scale_array_decode(encoded: Slice, value: MutSlice) -> u32;
+    fn bt_scale_array_encode(value: Slice, output: MutSlice) -> u32;
+    fn bt_evm_eip1559_transaction_sign(
         transaction: *const MetalEip1559Transaction,
         private_key: *const MetalEcdsaPrivateKey,
         output: MutSlice,
         written: *mut usize,
     ) -> u32;
-    fn bittensor_metal_scale_u32_sequence_encode(
+    fn bt_scale_u32_sequence_encode(
         values: U32Slice,
         output: MutSlice,
         written: *mut usize,
     ) -> u32;
-    fn bittensor_metal_scale_u32_sequence_decode(
+    fn bt_scale_u32_sequence_decode(
         encoded: Slice,
         values: U32MutSlice,
         length: *mut usize,
         consumed: *mut usize,
     ) -> u32;
-    fn bittensor_metal_crypto_ss58_encode(
+    fn bt_crypto_ss58_encode(
         account_id: *const MetalAccountId32,
         prefix: u16,
         output: MutSlice,
@@ -1441,14 +1441,14 @@ fn metal_vec_u32_case(case: &'static str, length: usize, operations: usize, out:
             for index in 0..operations {
                 let value = &values[index & 1];
                 let encode_status = unsafe {
-                    bittensor_metal_scale_u32_sequence_encode(
+                    bt_scale_u32_sequence_encode(
                         U32Slice { ptr: value.as_ptr(), len: length },
                         mut_slice(&mut encoded),
                         &mut written,
                     )
                 };
                 let decode_status = unsafe {
-                    bittensor_metal_scale_u32_sequence_decode(
+                    bt_scale_u32_sequence_decode(
                         slice(&encoded[..written]),
                         U32MutSlice { ptr: decoded.as_mut_ptr(), len: decoded.len() },
                         &mut decoded_length,
@@ -1493,7 +1493,7 @@ fn metal_batch_cases(out: &mut Vec<Case>) {
                 let mut written = 0;
                 for _ in 0..count {
                     let status = unsafe {
-                        bittensor_metal_scale_array_decode(
+                        bt_scale_array_decode(
                             slice(&account.bytes),
                             mut_slice(&mut decoded.bytes),
                         )
@@ -1501,7 +1501,7 @@ fn metal_batch_cases(out: &mut Vec<Case>) {
                     assert_eq!(status, 0);
                     assert_eq!(decoded.bytes, account.bytes);
                     let status = unsafe {
-                        bittensor_metal_crypto_ss58_encode(
+                        bt_crypto_ss58_encode(
                             &decoded,
                             42,
                             mut_slice(&mut formatted),
@@ -1544,7 +1544,7 @@ fn metal_batch_cases(out: &mut Vec<Case>) {
                     0 => {
                         let mut decoded = MetalAccountId32 { bytes: [0; 32] };
                         let status = unsafe {
-                            bittensor_metal_scale_array_decode(
+                            bt_scale_array_decode(
                                 slice(&account.bytes),
                                 mut_slice(&mut decoded.bytes),
                             )
@@ -1552,7 +1552,7 @@ fn metal_batch_cases(out: &mut Vec<Case>) {
                         assert_eq!(status, 0);
                         assert_eq!(decoded.bytes, account.bytes);
                         let status = unsafe {
-                            bittensor_metal_crypto_ss58_encode(
+                            bt_crypto_ss58_encode(
                                 &decoded,
                                 42,
                                 mut_slice(&mut formatted),
@@ -1566,7 +1566,7 @@ fn metal_batch_cases(out: &mut Vec<Case>) {
                     }
                     1 => {
                         let status = unsafe {
-                            bittensor_metal_scale_u32_decode(u32_bytes.as_ptr(), &mut decoded_u32)
+                            bt_scale_u32_decode(u32_bytes.as_ptr(), &mut decoded_u32)
                         };
                         assert_eq!(status, 0);
                         assert_eq!(decoded_u32, 7);
@@ -1574,7 +1574,7 @@ fn metal_batch_cases(out: &mut Vec<Case>) {
                     }
                     _ => {
                         let status = unsafe {
-                            bittensor_metal_scale_array_decode(
+                            bt_scale_array_decode(
                                 slice(&u128_bytes),
                                 mut_slice(&mut decoded_u128),
                             )
@@ -1611,10 +1611,10 @@ fn metal_scale_cases(out: &mut Vec<Case>) {
             for index in 0..operations {
                 let mut encoded = [0u8; 4];
                 let encode_status = unsafe {
-                    bittensor_metal_scale_u32_encode(u32_values[index & 1], encoded.as_mut_ptr())
+                    bt_scale_u32_encode(u32_values[index & 1], encoded.as_mut_ptr())
                 };
                 let decode_status =
-                    unsafe { bittensor_metal_scale_u32_decode(encoded.as_ptr(), &mut decoded) };
+                    unsafe { bt_scale_u32_decode(encoded.as_ptr(), &mut decoded) };
                 assert_eq!((encode_status, decode_status, decoded), (0, 0, u32_values[index & 1]));
                 checksum = checksum.wrapping_add(u64::from(decoded));
             }
@@ -1641,13 +1641,13 @@ fn metal_scale_cases(out: &mut Vec<Case>) {
             for index in 0..operations {
                 let mut encoded = [0u8; 32];
                 let encode_status = unsafe {
-                    bittensor_metal_scale_array_encode(
+                    bt_scale_array_encode(
                         slice(&h256[index & 1]),
                         mut_slice(&mut encoded),
                     )
                 };
                 let decode_status = unsafe {
-                    bittensor_metal_scale_array_decode(slice(&encoded), mut_slice(&mut decoded))
+                    bt_scale_array_decode(slice(&encoded), mut_slice(&mut decoded))
                 };
                 assert_eq!((encode_status, decode_status), (0, 0));
                 assert_eq!(decoded, h256[index & 1]);
@@ -1682,10 +1682,10 @@ fn metal_scale_cases(out: &mut Vec<Case>) {
             for index in 0..operations {
                 let mut encoded = [0u8; 8];
                 let encode_status = unsafe {
-                    bittensor_metal_scale_u64_encode(u64_values[index & 1], encoded.as_mut_ptr())
+                    bt_scale_u64_encode(u64_values[index & 1], encoded.as_mut_ptr())
                 };
                 let decode_status =
-                    unsafe { bittensor_metal_scale_u64_decode(encoded.as_ptr(), &mut decoded) };
+                    unsafe { bt_scale_u64_decode(encoded.as_ptr(), &mut decoded) };
                 assert_eq!((encode_status, decode_status, decoded), (0, 0, u64_values[index & 1]));
                 checksum = checksum.wrapping_add(decoded & 0xffff);
             }
@@ -1714,14 +1714,14 @@ fn metal_scale_cases(out: &mut Vec<Case>) {
             for index in 0..operations {
                 let mut encoded = [0u8; 9];
                 let encode_status = unsafe {
-                    bittensor_metal_scale_compact_u64_encode(
+                    bt_scale_compact_u64_encode(
                         compact_values[index & 1],
                         mut_slice(&mut encoded),
                         &mut written,
                     )
                 };
                 let decode_status = unsafe {
-                    bittensor_metal_scale_compact_u32_decode(
+                    bt_scale_compact_u32_decode(
                         slice(&encoded[..written]),
                         &mut decoded,
                         &mut consumed,
@@ -1757,14 +1757,14 @@ fn metal_scale_cases(out: &mut Vec<Case>) {
             let mut checksum = 0u64;
             for index in 0..string_operations {
                 let encode_status = unsafe {
-                    bittensor_metal_scale_string_encode(
+                    bt_scale_string_encode(
                         slice(strings[index & 1]),
                         mut_slice(&mut string_encoded),
                         &mut written,
                     )
                 };
                 let decode_status = unsafe {
-                    bittensor_metal_scale_string_decode(
+                    bt_scale_string_decode(
                         slice(&string_encoded[..written]),
                         &mut decoded,
                         &mut consumed,
@@ -1810,13 +1810,13 @@ fn metal_scale_cases(out: &mut Vec<Case>) {
             for index in 0..account_operations {
                 let mut encoded = [0u8; 32];
                 let encode_status = unsafe {
-                    bittensor_metal_scale_array_encode(
+                    bt_scale_array_encode(
                         slice(&accounts[index & 1].bytes),
                         mut_slice(&mut encoded),
                     )
                 };
                 let decode_status = unsafe {
-                    bittensor_metal_scale_array_decode(
+                    bt_scale_array_decode(
                         slice(&encoded),
                         mut_slice(&mut decoded.bytes),
                     )
@@ -1857,26 +1857,26 @@ fn metal_scale_cases(out: &mut Vec<Case>) {
                 let variation = index & 1;
                 let mut encoded = [0u8; 13];
                 status |= unsafe {
-                    bittensor_metal_scale_u32_encode(7 + variation as u32, encoded.as_mut_ptr())
+                    bt_scale_u32_encode(7 + variation as u32, encoded.as_mut_ptr())
                 };
                 status |= unsafe {
-                    bittensor_metal_scale_u64_encode(
+                    bt_scale_u64_encode(
                         9 + variation as u64,
                         encoded.as_mut_ptr().add(4),
                     )
                 };
                 status |= unsafe {
-                    bittensor_metal_scale_bool_encode(
+                    bt_scale_bool_encode(
                         (variation ^ 1) as u8,
                         encoded.as_mut_ptr().add(12),
                     )
                 };
-                status |= unsafe { bittensor_metal_scale_u32_decode(encoded.as_ptr(), &mut first) };
+                status |= unsafe { bt_scale_u32_decode(encoded.as_ptr(), &mut first) };
                 status |= unsafe {
-                    bittensor_metal_scale_u64_decode(encoded.as_ptr().add(4), &mut second)
+                    bt_scale_u64_decode(encoded.as_ptr().add(4), &mut second)
                 };
                 status |= unsafe {
-                    bittensor_metal_scale_bool_decode(encoded.as_ptr().add(12), &mut third)
+                    bt_scale_bool_decode(encoded.as_ptr().add(12), &mut third)
                 };
                 assert_eq!(
                     (status, first, second, third),
@@ -1922,7 +1922,7 @@ fn metal_scale_cases(out: &mut Vec<Case>) {
             for index in 0..account_operations {
                 let input = black_box(&raw_inputs[index & 255]);
                 let status = unsafe {
-                    bittensor_metal_scale_array_decode(slice(input), mut_slice(&mut decoded.bytes))
+                    bt_scale_array_decode(slice(input), mut_slice(&mut decoded.bytes))
                 };
                 assert_eq!(status, 0);
                 assert_eq!(decoded.bytes, *input);
@@ -1954,7 +1954,7 @@ fn metal_scale_cases(out: &mut Vec<Case>) {
             let mut checksum = 0u64;
             for _ in 0..ss58_operations {
                 let status = unsafe {
-                    bittensor_metal_scale_array_decode(
+                    bt_scale_array_decode(
                         slice(&account.bytes),
                         mut_slice(&mut decoded.bytes),
                     )
@@ -1962,7 +1962,7 @@ fn metal_scale_cases(out: &mut Vec<Case>) {
                 assert_eq!(status, 0);
                 assert_eq!(decoded.bytes, account.bytes);
                 let status = unsafe {
-                    bittensor_metal_crypto_ss58_encode(
+                    bt_crypto_ss58_encode(
                         &decoded,
                         42,
                         mut_slice(&mut formatted),
@@ -2016,7 +2016,7 @@ fn metal_eip1559() -> Vec<u8> {
     let mut output = [0u8; 512];
     let mut written = 0;
     let status = unsafe {
-        bittensor_metal_evm_eip1559_transaction_sign(
+        bt_evm_eip1559_transaction_sign(
             &transaction,
             &private_key,
             mut_slice(&mut output),

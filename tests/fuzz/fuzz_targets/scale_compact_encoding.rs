@@ -4,7 +4,7 @@
 #![no_main]
 
 use fuzz::Input;
-use scale::compact::{self, CompactError};
+use bittensor_scale::compact::{self, CompactError};
 
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {
     let mut input = Input::new(input);

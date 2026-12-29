@@ -12,13 +12,13 @@ pub(crate) mod weights;
 
 use core::num::NonZero;
 
-use ::metadata::cursor::Node;
-use ::metadata::decode::census;
-use ::metadata::decode::open::Metadata;
-use ::metadata::encoder::cursor::EncoderCursor;
-use ::shield::ciphertext;
-use ::timelock::ibe;
-use weight_types::{Uid, Weight};
+use bittensor_metadata::cursor::Node;
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::encoder::cursor::EncoderCursor;
+use bittensor_shield::ciphertext;
+use bittensor_timelock::ibe;
+use bittensor_weights::{Uid, Weight};
 
 use crate::cases::crypto::CryptoFixture;
 use crate::cases::generated::GeneratedBench;
@@ -640,7 +640,7 @@ impl<'meta> Suite<'meta> {
             .with_expected(self.timelock.decrypt_expected_observation()),
             CaseId::SubtensorWeightsDeriveSmall => CaseMeta::base(name, "3 positive UIDs 0..2")
                 .with_ops(crypto::MICRO_ITERATIONS)
-                .with_scratch(::subtensor::weights::DERIVE_SCRATCH_BYTES)
+                .with_scratch(bittensor_subtensor::weights::DERIVE_SCRATCH_BYTES)
                 .with_output(weights::SMALL_COUNT * pair_bytes)
                 .with_expected(WeightsFixture::expected_observation(
                     0,
@@ -650,7 +650,7 @@ impl<'meta> Suite<'meta> {
             CaseId::SubtensorWeightsDeriveHighUid => {
                 CaseMeta::base(name, "3 positive UIDs 65533..65535")
                     .with_ops(crypto::MICRO_ITERATIONS)
-                    .with_scratch(::subtensor::weights::DERIVE_SCRATCH_BYTES)
+                    .with_scratch(bittensor_subtensor::weights::DERIVE_SCRATCH_BYTES)
                     .with_output(weights::SMALL_COUNT * pair_bytes)
                     .with_expected(WeightsFixture::expected_observation(
                         65_533,
@@ -660,7 +660,7 @@ impl<'meta> Suite<'meta> {
             }
             CaseId::SubtensorWeightsDeriveFullDomain => {
                 CaseMeta::base(name, "65536 unique positive UIDs")
-                    .with_scratch(::subtensor::weights::DERIVE_SCRATCH_BYTES)
+                    .with_scratch(bittensor_subtensor::weights::DERIVE_SCRATCH_BYTES)
                     .with_output(weights::FULL_DOMAIN_COUNT * pair_bytes)
                     .with_expected(WeightsFixture::expected_observation(0, 65_536, 1))
             }

@@ -4,7 +4,7 @@
 #![no_main]
 
 use fuzz::Input;
-use shield::ciphertext::{self, MAX_CIPHERTEXT_BYTES, OVERHEAD_BYTES, SizeError};
+use bittensor_shield::ciphertext::{self, MAX_CIPHERTEXT_BYTES, OVERHEAD_BYTES, SizeError};
 
 /// The largest plaintext length drawn.
 const LIMIT: u64 = 64 * 1024;

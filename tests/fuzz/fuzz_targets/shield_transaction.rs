@@ -5,13 +5,13 @@
 
 use std::sync::LazyLock;
 
+use bittensor_metadata::proof::parts::Parts;
+use bittensor_metadata::proof::verify;
+use bittensor_shield::aead::NONCE_BYTES;
+use bittensor_shield::ciphertext::{self, OVERHEAD_BYTES, Scratch};
+use bittensor_shield::kem::{DECAPSULATION_KEY_BYTES, ENCAPSULATION_KEY_BYTES, SEED_BYTES};
+use bittensor_shield::transaction::{self, CallEncoding, Inner, Outer};
 use fuzz::Input;
-use metadata::proof::parts::Parts;
-use metadata::proof::verify;
-use shield::aead::NONCE_BYTES;
-use shield::ciphertext::{self, OVERHEAD_BYTES, Scratch};
-use shield::kem::{self, DECAPSULATION_KEY_BYTES, ENCAPSULATION_KEY_BYTES, SEED_BYTES};
-use shield::transaction::{self, CallEncoding, Inner, Outer};
 use vectors::foreign::ML_KEM768;
 
 /// Maximum plaintext or input slice read per fuzz case.
@@ -41,8 +41,7 @@ libfuzzer_sys::fuzz_target!(|data: &[u8]| {
 
     let encoded_key = input.slice(ENCAPSULATION_KEY_BYTES + 16);
     let encoded_expiry = input.slice(16);
-    let mut kem_scratch = kem::Scratch::EMPTY;
-    let _: Result<_, _> = transaction::decode_next_key(encoded_key, &mut kem_scratch);
+    let _: Result<_, _> = transaction::decode_next_key(encoded_key);
     let _: Result<_, _> = transaction::decode_next_key_expires_at(encoded_expiry);
 
     let call = CallEncoding {
@@ -64,21 +63,32 @@ libfuzzer_sys::fuzz_target!(|data: &[u8]| {
         assert_eq!(sealed[1], call.call_index);
         let ct_start = call_len - ct_len;
         let mut opened = vec![0_u8; plaintext.len()];
-        let opened_len =
-            ciphertext::unshield(&SEQUENTIAL_DK, &sealed[ct_start..call_len], &mut scratch, &mut opened)
-                .unwrap();
+        let opened_len = ciphertext::unshield(
+            &SEQUENTIAL_DK,
+            &sealed[ct_start..call_len],
+            &mut scratch,
+            &mut opened,
+        )
+        .unwrap();
         assert_eq!(&opened[..opened_len], plaintext);
     }
 
     let arbitrary_key = input.array::<ENCAPSULATION_KEY_BYTES>();
-    let _: Result<_, _> =
-        transaction::seal(call, &arbitrary_key, plaintext, &seed, &nonce, &mut scratch, &mut sealed);
+    let _: Result<_, _> = transaction::seal(
+        call,
+        &arbitrary_key,
+        plaintext,
+        &seed,
+        &nonce,
+        &mut scratch,
+        &mut sealed,
+    );
 
-    fuzz_bind(&mut input, &mut kem_scratch);
+    fuzz_bind(&mut input);
 });
 
-/// Exercises `shield::transaction::bind` over arbitrary proofs, headers, and state nodes.
-fn fuzz_bind(input: &mut Input<'_>, kem_scratch: &mut kem::Scratch) {
+/// Exercises `bittensor_shield::transaction::bind` over arbitrary proofs, headers, and state nodes.
+fn fuzz_bind(input: &mut Input<'_>) {
     let proof = input.slice(64 * 1024);
     let inner_ext = input.slice(2048);
     let inner_imp = input.slice(2048);
@@ -111,5 +121,5 @@ fn fuzz_bind(input: &mut Input<'_>, kem_scratch: &mut kem::Scratch) {
     };
     let inner = Inner { parts: &inner_parts, mortal: None, account: &inner_account };
     let outer = Outer { parts: &outer_parts, encoded_header: header, account: &outer_account };
-    let _: Result<_, _> = transaction::bind(&inner, &outer, &nodes[..], kem_scratch);
+    let _: Result<_, _> = transaction::bind(&inner, &outer, &nodes[..]);
 }

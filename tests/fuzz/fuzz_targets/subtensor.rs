@@ -4,12 +4,12 @@
 #![no_main]
 
 use fuzz::Input;
-use metadata::proof::transaction::Transaction;
-use metadata::proof::value::ProofValueCursor;
-use subtensor::call_preimage::{self, RELATION_BYTES, Relation};
-use subtensor::versioned_order::{Order, SigningForm};
-use subtensor::weights::{self, Constraint, DERIVE_SCRATCH_BYTES, NetUid};
-use weight_types::{Uid, Weight};
+use bittensor_metadata::proof::transaction::Transaction;
+use bittensor_metadata::proof::value::ProofValueCursor;
+use bittensor_subtensor::call_preimage::{self, RELATION_BYTES, Relation};
+use bittensor_subtensor::versioned_order::{Order, SigningForm};
+use bittensor_subtensor::weights::{self, Constraint, DERIVE_SCRATCH_BYTES, NetUid};
+use bittensor_weights::{Uid, Weight};
 
 /// Maximum workspace allocated for a proof value or transaction.
 const MAX_WORKSPACE: usize = 1 << 20;

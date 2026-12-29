@@ -1,11 +1,11 @@
 //! The bit-sequence fixtures, with the proofs generated from each bit-sequence metadata patch
 //! set, and the proof-occurrence fixtures.
 
-use metadata::decode::census;
-use metadata::decode::open::Metadata;
-use metadata::proof::generate::{Generator, TransactionParts};
-use metadata::proof::merkle;
-use metadata::registry::TypeId;
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::proof::generate::{Generator, TransactionParts};
+use bittensor_metadata::proof::merkle;
+use bittensor_metadata::registry::TypeId;
 use vectors::table::Row;
 use vectors::{bit_sequence, metadata_proof};
 
@@ -42,16 +42,16 @@ const METADATA_ARRAYS: [&str; 5] =
     ["value_proof", "incomplete_proof", "transaction_proof", "extension", "implicit"];
 
 /// The C declarations of the bit-sequence vector table.
-const SEQUENCE_TYPE: &str = "typedef struct BitSequenceFixture {\nconst char *id;\nBittensorMetalBitSequenceFormat format;\nuint32_t bit_len;\nBittensorMetalSlice encoded, storage, bits;\n} BitSequenceFixture;\n";
+const SEQUENCE_TYPE: &str = "typedef struct BitSequenceFixture {\nconst char *id;\nBtBitSequenceFormat format;\nuint32_t bit_len;\nBtSlice encoded, storage, bits;\n} BitSequenceFixture;\n";
 
 /// The C declarations of the bit-sequence metadata table and its copy function.
-const METADATA_TYPE: &str = "typedef struct BitMetadataFixture {\nuint8_t version;\nBittensorMetalBitSequenceFormat format;\nuint32_t type_id, call_type_id;\nsize_t extension_index, vector_index;\nuint8_t call_prefix[2];\nconst BittensorMetalSlice *metadata_parts;\nsize_t metadata_part_count, metadata_len;\nBittensorMetalSlice value_proof, incomplete_proof, transaction_proof, extension, implicit;\nuint8_t digest[32];\n} BitMetadataFixture;\nvoid bit_metadata_copy(const BitMetadataFixture *fixture, uint8_t *out);\n";
+const METADATA_TYPE: &str = "typedef struct BitMetadataFixture {\nuint8_t version;\nBtBitSequenceFormat format;\nuint32_t type_id, call_type_id;\nsize_t extension_index, vector_index;\nuint8_t call_prefix[2];\nconst BtSlice *metadata_parts;\nsize_t metadata_part_count, metadata_len;\nBtSlice value_proof, incomplete_proof, transaction_proof, extension, implicit;\nuint8_t digest[32];\n} BitMetadataFixture;\nvoid bit_metadata_copy(const BitMetadataFixture *fixture, uint8_t *out);\n";
 
 /// The C function that joins the parts of a patched metadata.
-const METADATA_COPY: &str = "void bit_metadata_copy(const BitMetadataFixture *fixture, uint8_t *out) {\nsize_t offset = 0;\nfor (size_t i = 0; i < fixture->metadata_part_count; ++i) {\nconst BittensorMetalSlice part = fixture->metadata_parts[i];\nmemcpy(out + offset, part.ptr, part.len);\noffset += part.len;\n}\n}\n";
+const METADATA_COPY: &str = "void bit_metadata_copy(const BitMetadataFixture *fixture, uint8_t *out) {\nsize_t offset = 0;\nfor (size_t i = 0; i < fixture->metadata_part_count; ++i) {\nconst BtSlice part = fixture->metadata_parts[i];\nmemcpy(out + offset, part.ptr, part.len);\noffset += part.len;\n}\n}\n";
 
 /// The C declarations of the proof-occurrence table.
-const OCCURRENCE_TYPE: &str = "typedef struct ProofOccurrenceFixture { uint8_t version; const char *pallet, *name; BittensorMetalSlice call; size_t proof_bytes; uint8_t proof_sha256[32]; } ProofOccurrenceFixture;\n";
+const OCCURRENCE_TYPE: &str = "typedef struct ProofOccurrenceFixture { uint8_t version; const char *pallet, *name; BtSlice call; size_t proof_bytes; uint8_t proof_sha256[32]; } ProofOccurrenceFixture;\n";
 
 /// One patch of a metadata patch set: where it starts in the base, how many bytes it replaces,
 /// and what replaces them.
@@ -236,7 +236,7 @@ fn metadata_set(
         let run = base.get(cursor..).ok_or(FixtureError::Mismatch)?;
         parts.push(Part { name: String::from(base_name), offset: cursor, bytes: run });
     }
-    output.source(format_args!("const BittensorMetalSlice bit_metadata_parts_{index}[] = {{\n"))?;
+    output.source(format_args!("const BtSlice bit_metadata_parts_{index}[] = {{\n"))?;
     let mut encoded = Vec::new();
     for part in &parts {
         let (name, offset, len) = (&part.name, part.offset, part.bytes.len());

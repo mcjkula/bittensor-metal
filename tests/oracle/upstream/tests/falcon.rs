@@ -1,9 +1,9 @@
-//! `crypto::falcon` against `fn-dsa 0.3.0` (`fn-dsa-kgen`, `fn-dsa-sign`, `fn-dsa-vrfy`,
+//! `bittensor_crypto::falcon` against `fn-dsa 0.3.0` (`fn-dsa-kgen`, `fn-dsa-sign`, `fn-dsa-vrfy`,
 //! `fn-dsa-comm`, `no_avx2`, `HASH_ID_ORIGINAL_FALCON`): bit-for-bit key generation, public-key
 //! derivation, padded signature generation, bidirectional cross-verification (including streaming
 //! `HashToPoint`), and malformed/tampered rejection for both Falcon-512 and Falcon-1024.
 
-use crypto::falcon::{
+use bittensor_crypto::falcon::{
     self, DEGREE_512, DEGREE_1024, HashToPoint, KeygenScratch512, KeygenScratch1024, NONCE_BYTES,
     PUBLIC_KEY_BYTES_512, PUBLIC_KEY_BYTES_1024, SECRET_KEY_BYTES_512, SECRET_KEY_BYTES_1024,
     SEED_BYTES, SIGNATURE_BYTES_512, SIGNATURE_BYTES_1024, SecretKey512, SecretKey1024,
@@ -60,7 +60,7 @@ impl RngCore for FixedSeedRng {
 
 impl CryptoRng for FixedSeedRng {}
 
-/// Deterministic SHAKE256 stream RNG matching `crypto::falcon::sign_{512,1024}_original`.
+/// Deterministic SHAKE256 stream RNG matching `bittensor_crypto::falcon::sign_{512,1024}_original`.
 struct ShakeStreamRng {
     xof: UpstreamShake256,
 }

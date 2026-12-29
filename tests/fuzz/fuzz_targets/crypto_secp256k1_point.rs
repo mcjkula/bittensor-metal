@@ -5,7 +5,7 @@
 
 #![no_main]
 
-use crypto::secp256k1::group::{COMPRESSED_BYTES, Point, UNCOMPRESSED_BYTES};
+use bittensor_crypto::secp256k1::group::{COMPRESSED_BYTES, Point, UNCOMPRESSED_BYTES};
 use fuzz::Input;
 
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {

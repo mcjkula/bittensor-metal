@@ -1,11 +1,11 @@
-//! `crypto::curve25519` against `curve25519-dalek` 4.1.3: scalar reduction,
+//! `bittensor_crypto::curve25519` against `curve25519-dalek` 4.1.3: scalar reduction,
 //! validation and arithmetic, Edwards decoding, encoding, group operations
 //! and the three multiplications, and ristretto255 decoding, encoding and
 //! fixed-base multiplication, on edge values and on drawn inputs.
 
-use crypto::curve25519::edwards::Edwards25519;
-use crypto::curve25519::ristretto::Ristretto255;
-use crypto::curve25519::scalar::CanonicalScalar;
+use bittensor_crypto::curve25519::edwards::Edwards25519;
+use bittensor_crypto::curve25519::ristretto::Ristretto255;
+use bittensor_crypto::curve25519::scalar::CanonicalScalar;
 use curve25519_dalek::edwards::{CompressedEdwardsY, EdwardsPoint};
 use curve25519_dalek::ristretto::{CompressedRistretto, RistrettoPoint};
 use curve25519_dalek::scalar::{Scalar, clamp_integer};

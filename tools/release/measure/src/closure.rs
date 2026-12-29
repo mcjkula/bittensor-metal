@@ -24,13 +24,13 @@ pub(crate) const SUPPORT: &str = "freestanding.cpp";
 const DISASSEMBLY_NAME: &str = "archive-disassembly.txt";
 
 /// Name of the header of the C interface in the include directory.
-const HEADER_NAME: &str = "bittensor_metal.h";
+const HEADER_NAME: &str = "bittensor.h";
 
 /// Cast that marks a C interface function as a root of a consumer.
 const ROOT_CAST: &str = "(Function)";
 
 /// Prefix of the name of every C interface function.
-const ROOT_PREFIX: &str = "bittensor_metal_";
+const ROOT_PREFIX: &str = "bt_";
 
 /// Name of the object of the support code in the work directory.
 const SUPPORT_OBJECT: &str = "support.o";
@@ -52,7 +52,7 @@ const GENERATION_FLAGS: [&str; 7] = [
     "-fdata-sections",
     "-fno-unwind-tables",
     "-fno-asynchronous-unwind-tables",
-    "-DBITTENSOR_METAL_STATIC",
+    "-DBT_STATIC",
 ];
 
 /// What the report says the measurement covers.
@@ -464,7 +464,7 @@ fn static_storage(sections: &Sections) -> Result<i128, RunError> {
 }
 
 /// The names of the C interface functions that the preprocessed consumer `text` casts to its
-/// `Function` type, in order: the Python pattern `\(Function\)(bittensor_metal_\w+)`.
+/// `Function` type, in order: the Python pattern `\(Function\)(bt_\w+)`.
 fn root_names(text: &str) -> impl Iterator<Item = &str> {
     text.split(ROOT_CAST).skip(1).filter_map(root_name)
 }
@@ -642,9 +642,9 @@ mod tests {
 
     #[test]
     fn root_names_lists_the_cast_interface_functions() {
-        let text = "{(Function)bittensor_metal_a_b, (Function)bittensor_metal_, (Function)other,\n(Function)bittensor_metal_c};";
+        let text = "{(Function)bt_a_b, (Function)bt_, (Function)other,\n(Function)bt_c};";
         let names: Vec<&str> = root_names(text).collect();
-        assert_eq!(names, ["bittensor_metal_a_b", "bittensor_metal_c"]);
+        assert_eq!(names, ["bt_a_b", "bt_c"]);
     }
 
     #[test]

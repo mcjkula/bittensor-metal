@@ -8,19 +8,19 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-c.workspace = true
+bittensor-c.workspace = true
 
 [dev-dependencies]
-crypto.workspace = true
-evm.workspace = true
-metadata.workspace = true
-rpc.workspace = true
-runtime.workspace = true
-scale.workspace = true
-shield.workspace = true
-subtensor.workspace = true
-timelock.workspace = true
-weight_types.workspace = true
+bittensor-crypto.workspace = true
+bittensor-evm.workspace = true
+bittensor-metadata.workspace = true
+bittensor-rpc.workspace = true
+bittensor-runtime.workspace = true
+bittensor-scale.workspace = true
+bittensor-shield.workspace = true
+bittensor-subtensor.workspace = true
+bittensor-timelock.workspace = true
+bittensor-weights.workspace = true
 
 [build-dependencies]
 bindgen.workspace = true

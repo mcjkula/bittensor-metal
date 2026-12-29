@@ -3,7 +3,7 @@
 
 #![no_main]
 
-use crypto::ss58::{self, MAX_ADDRESS_BYTES};
+use bittensor_crypto::ss58::{self, MAX_ADDRESS_BYTES};
 
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {
     let Ok(decoded) = ss58::decode(input) else { return };

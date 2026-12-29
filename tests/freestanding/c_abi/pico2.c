@@ -1,4 +1,4 @@
-#include "bittensor_metal.h"
+#include "bittensor.h"
 
 #include "pico/stdio.h"
 #include "pico/stdio_usb.h"
@@ -15,13 +15,13 @@ static const char firmware_identity[] = PICO_BUILD_ID ":" PICO_SOURCE_SHA256;
 
 static const uint8_t context[] = "substrate";
 static const uint8_t message[] = "bittensor";
-static const BittensorMetalSr25519PublicKey public_expected = {{
+static const BtSr25519PublicKey public_expected = {{
     0x18, 0x9d, 0xac, 0x29, 0x29, 0x6d, 0x31, 0x81,
     0x4d, 0xc8, 0xc5, 0x6c, 0xf3, 0xd3, 0x6a, 0x05,
     0x43, 0x37, 0x2b, 0xba, 0x75, 0x38, 0xfa, 0x32,
     0x2a, 0x4a, 0xeb, 0xfe, 0xbc, 0x39, 0xe0, 0x56,
 }};
-static const BittensorMetalSr25519Signature signature_expected = {{
+static const BtSr25519Signature signature_expected = {{
     0x1e, 0x3b, 0x40, 0x53, 0x6a, 0x43, 0xe1, 0x7a,
     0x82, 0x3b, 0x5d, 0x37, 0x07, 0xde, 0xf7, 0x2c,
     0xfd, 0x7b, 0x7c, 0x9d, 0x9f, 0x87, 0xcc, 0xfd,
@@ -39,45 +39,45 @@ static bool all_zero(const uint8_t *bytes, size_t length) {
 }
 
 static bool verify_sr25519(void) {
-  BittensorMetalSr25519MiniSecret mini_secret = {{
+  BtSr25519MiniSecret mini_secret = {{
       1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
       1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
   }};
-  BittensorMetalSr25519SigningEntropy entropy = {{7}};
-  BittensorMetalSr25519Keypair keypair;
-  BittensorMetalSr25519PublicKey public_key;
-  BittensorMetalSr25519Signature signature;
-  const BittensorMetalSr25519SignInput signing = {
+  BtSr25519SigningEntropy entropy = {{7}};
+  BtSr25519Keypair keypair;
+  BtSr25519PublicKey public_key;
+  BtSr25519Signature signature;
+  const BtSr25519SignInput signing = {
       {context, sizeof(context) - 1u},
       {message, sizeof(message) - 1u},
   };
 
   const bool valid =
-      bittensor_metal_crypto_sr25519_keypair_from_mini_secret(
-          &mini_secret, &keypair) == BITTENSOR_METAL_STATUS_OK &&
-      bittensor_metal_crypto_sr25519_public_key(&keypair, &public_key) ==
-          BITTENSOR_METAL_STATUS_OK &&
+      bt_crypto_sr25519_keypair_from_mini_secret(
+          &mini_secret, &keypair) == BT_STATUS_OK &&
+      bt_crypto_sr25519_public_key(&keypair, &public_key) ==
+          BT_STATUS_OK &&
       memcmp(&public_key, &public_expected, sizeof(public_key)) == 0 &&
-      bittensor_metal_crypto_sr25519_sign(&keypair, &signing, &entropy,
+      bt_crypto_sr25519_sign(&keypair, &signing, &entropy,
                                          &signature) ==
-          BITTENSOR_METAL_STATUS_OK &&
+          BT_STATUS_OK &&
       memcmp(&signature, &signature_expected, sizeof(signature)) == 0 &&
-      bittensor_metal_crypto_sr25519_verify(&signature, &public_key, &signing) ==
-          BITTENSOR_METAL_STATUS_OK;
+      bt_crypto_sr25519_verify(&signature, &public_key, &signing) ==
+          BT_STATUS_OK;
 
-  const BittensorMetalStatus keypair_cleared =
-      bittensor_metal_crypto_zeroize((BittensorMetalMutSlice){
+  const BtStatus keypair_cleared =
+      bt_crypto_zeroize((BtMutSlice){
           (uint8_t *)&keypair, sizeof(keypair)});
-  const BittensorMetalStatus entropy_cleared =
-      bittensor_metal_crypto_zeroize((BittensorMetalMutSlice){
+  const BtStatus entropy_cleared =
+      bt_crypto_zeroize((BtMutSlice){
           (uint8_t *)&entropy, sizeof(entropy)});
-  const BittensorMetalStatus mini_secret_cleared =
-      bittensor_metal_crypto_zeroize((BittensorMetalMutSlice){
+  const BtStatus mini_secret_cleared =
+      bt_crypto_zeroize((BtMutSlice){
           (uint8_t *)&mini_secret, sizeof(mini_secret)});
   const bool cleared =
-      keypair_cleared == BITTENSOR_METAL_STATUS_OK &&
-      entropy_cleared == BITTENSOR_METAL_STATUS_OK &&
-      mini_secret_cleared == BITTENSOR_METAL_STATUS_OK &&
+      keypair_cleared == BT_STATUS_OK &&
+      entropy_cleared == BT_STATUS_OK &&
+      mini_secret_cleared == BT_STATUS_OK &&
       all_zero(keypair.bytes, sizeof(keypair.bytes)) &&
       all_zero(entropy.bytes, sizeof(entropy.bytes)) &&
       all_zero(mini_secret.bytes, sizeof(mini_secret.bytes));

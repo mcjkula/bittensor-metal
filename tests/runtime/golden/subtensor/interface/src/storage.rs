@@ -1,4 +1,4 @@
-//! Storage entries by pallet.
+//! Pallet storage key encoders and value decoders.
 
 pub mod admin_utils;
 pub mod alpha_assets;

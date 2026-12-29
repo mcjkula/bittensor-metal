@@ -1,9 +1,9 @@
 //! Timelock encryption, decryption and weights-payload encoding benchmarks.
 
-use timelock::ibe::{self, DecryptScratch, Entropy, Scratch};
-use timelock::weights_tlock;
+use bittensor_timelock::ibe::{self, DecryptScratch, Entropy, Scratch};
+use bittensor_timelock::weights_tlock;
+use bittensor_weights::{Uid, Weight};
 use vectors::foreign;
-use weight_types::{Uid, Weight};
 use zeroize::Zeroize as _;
 
 use crate::error::BenchError;

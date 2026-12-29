@@ -1,13 +1,13 @@
 //! The `timelock` crate against upstream implementations, one group of tests per component.
 //!
-//! AES-GCM: `timelock::aes_gcm` against the `Aes256Gcm` of aes-gcm 0.10.3 with empty associated
+//! AES-GCM: `bittensor_timelock::aes_gcm` against the `Aes256Gcm` of aes-gcm 0.10.3 with empty associated
 //! data (0.11.1 is in the registry but needs inout 0.2.6, which the workspace's minimum publish
 //! age refuses): every message length from 0 to 300 under drawn keys and nonces, lengths at the
 //! block and pair boundaries up to 4,129 bytes, every changed tag bit and ciphertext byte, and
 //! drawn associated data, which upstream binds into a tag that the timelock crate, which takes
 //! none, rejects.
 //!
-//! Timelock encryption: `timelock::ibe` against `tle` at the git revision that Subtensor pins,
+//! Timelock encryption: `bittensor_timelock::ibe` against `tle` at the git revision that Subtensor pins,
 //! over arkworks 0.4. The crates.io `timelock` 0.3.0 is not the oracle: over arkworks 0.5 it
 //! encodes V and W without the length prefixes that the chain's revision writes. Under drawn
 //! master keys, rounds, scalars, AES keys, nonces and messages, the ciphertext of `ibe::encrypt`
@@ -27,12 +27,12 @@ use ark_serialize::{CanonicalDeserialize as _, CanonicalSerialize};
 use rand_core::{CryptoRng, RngCore};
 use sha2::{Digest as _, Sha256};
 use testing::SplitMix64;
-use timelock::aes_gcm::{self as gcm, KEY_BYTES, NONCE_BYTES, OpenError, Scratch, TAG_BYTES};
-use timelock::bls12_381::fp12::{self, ARK_BYTES};
-use timelock::bls12_381::group::{g1, g2};
-use timelock::bls12_381::pairing;
-use timelock::ibe::{self, DecryptError, DecryptScratch, Entropy, OVERHEAD_BYTES};
-use timelock::quicknet::{self, VerifyError};
+use bittensor_timelock::aes_gcm::{self as gcm, KEY_BYTES, NONCE_BYTES, OpenError, Scratch, TAG_BYTES};
+use bittensor_timelock::bls12_381::fp12::{self, ARK_BYTES};
+use bittensor_timelock::bls12_381::group::{g1, g2};
+use bittensor_timelock::bls12_381::pairing;
+use bittensor_timelock::ibe::{self, DecryptError, DecryptScratch, Entropy, OVERHEAD_BYTES};
+use bittensor_timelock::quicknet::{self, VerifyError};
 use tle::curves::drand::TinyBLS381;
 use tle::ibe::fullident::Identity;
 use tle::stream_ciphers::AESGCMStreamCipherProvider;

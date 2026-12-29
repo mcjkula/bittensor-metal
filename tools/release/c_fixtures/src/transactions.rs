@@ -1,5 +1,5 @@
 //! The EVM transaction vectors: their keys, hashes and signatures as byte arrays, and each
-//! transaction as an initialized `BittensorMetalEvm*Transaction`.
+//! transaction as an initialized `BtEvm*Transaction`.
 
 use vectors::evm;
 use vectors::table::Row;
@@ -52,10 +52,11 @@ fn one(transaction: &Row, output: &mut Emitter) -> Result<(), FixtureError> {
         _ => return Err(FixtureError::MissingItem),
     };
     let legacy_fee = matches!(kind, "legacy" | "eip2930");
-    output
-        .header(format_args!("extern const BittensorMetalEvm{type_name}Transaction {name};\n"))?;
+    output.header(format_args!("extern const BtEvm{type_name}Transaction {name};\n"))?;
     let chain_id: u64 = emit::unsigned(transaction, "chain_id")?;
-    output.source(format_args!("const BittensorMetalEvm{type_name}Transaction {name} = {{\n.chain_id = UINT64_C({chain_id}),\n"))?;
+    output.source(format_args!(
+        "const BtEvm{type_name}Transaction {name} = {{\n.chain_id = UINT64_C({chain_id}),\n"
+    ))?;
     for field in WORD_FIELDS {
         let fee_of_other_kind = if field == "gas_price" {
             !legacy_fee

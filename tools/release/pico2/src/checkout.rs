@@ -8,7 +8,7 @@ use crate::header::{self, HeaderError};
 const TOOLCHAIN: &str = "references/arm-gnu-toolchain/bin";
 
 /// The C header, from the checkout root.
-const HEADER: &str = "include/bittensor_metal.h";
+const HEADER: &str = "include/bittensor.h";
 
 /// The source of the measurement firmware, from the checkout root.
 const MEASUREMENT_SOURCE: &str = "tests/freestanding/pico2.c";
@@ -85,11 +85,7 @@ mod tests {
             .truncate(true)
             .open(root.join(HEADER))
             .unwrap();
-        header
-            .write_all(
-                b"BITTENSOR_METAL_NODISCARD BITTENSOR_METAL_API size_t bittensor_metal_shield_scratch_len(void);\n",
-            )
-            .unwrap();
+        header.write_all(b"BT_NODISCARD BT_API size_t bt_shield_scratch_len(void);\n").unwrap();
         drop(header);
         let checkout = Checkout::read(&root);
         scratch.remove();

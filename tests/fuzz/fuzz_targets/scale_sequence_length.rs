@@ -2,7 +2,7 @@
 
 #![no_main]
 
-use scale::{compact, sequence};
+use bittensor_scale::{compact, sequence};
 
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {
     let decoded = sequence::decode_length(input);

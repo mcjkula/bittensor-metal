@@ -6,7 +6,7 @@
 
 #![no_main]
 
-use crypto::ss58::{self, DecodeError, Decoded, EncodeError, MAX_ADDRESS_BYTES};
+use bittensor_crypto::ss58::{self, DecodeError, Decoded, EncodeError, MAX_ADDRESS_BYTES};
 use fuzz::Input;
 
 /// The characters of an address.

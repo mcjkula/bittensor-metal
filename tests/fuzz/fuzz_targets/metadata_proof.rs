@@ -5,7 +5,7 @@
 
 use std::sync::LazyLock;
 
-use metadata::proof::transaction::Transaction;
+use bittensor_metadata::proof::transaction::Transaction;
 use vectors::metadata_proof::TRANSACTION;
 
 /// The call, extension and implicit values of the transaction vector.

@@ -6,8 +6,8 @@
 
 use std::sync::LazyLock;
 
-use metadata::proof::transaction::Transaction;
-use runtime::extrinsic::cursor::{CursorError, Decoder, ExtrinsicCursor};
+use bittensor_metadata::proof::transaction::Transaction;
+use bittensor_runtime::cursor::{CursorError, Decoder, ExtrinsicCursor};
 use vectors::metadata_proof::TRANSACTION;
 
 /// The proof transaction of the transaction vector, verified once.

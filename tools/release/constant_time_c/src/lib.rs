@@ -13,8 +13,8 @@
 use core::ffi::c_void;
 use core::{ptr, slice};
 
+use bittensor_timing::Choice;
 use constant_time::{Benchmark, Row, TimelockRow, Xoshiro256};
-use timing::Choice;
 use zeroize::Zeroize as _;
 
 /// Status returned when an operation succeeds.
@@ -81,31 +81,31 @@ struct Session {
 
 unsafe extern "C" {
     /// Never defined, so a link that keeps a panic path fails on this name.
-    fn bittensor_metal_ct_panic_path_survived_optimization() -> !;
+    fn bt_ct_panic_path_survived_optimization() -> !;
 }
 
 /// Ends a panic path; the panic handler of `constant_time_link_root` calls it.
 pub fn path_survived() -> ! {
     // SAFETY: the symbol is never defined, so a program in which this call survives optimization
     // does not link and the call never runs.
-    unsafe { bittensor_metal_ct_panic_path_survived_optimization() }
+    unsafe { bt_ct_panic_path_survived_optimization() }
 }
 
 /// Returns the byte length required for one caller-owned constant-time session buffer.
 #[unsafe(no_mangle)]
-pub extern "C" fn bittensor_metal_ct_session_len() -> usize {
+pub extern "C" fn bt_ct_session_len() -> usize {
     size_of::<Session>()
 }
 
 /// Returns the alignment in bytes required for one caller-owned constant-time session buffer.
 #[unsafe(no_mangle)]
-pub extern "C" fn bittensor_metal_ct_session_align() -> usize {
+pub extern "C" fn bt_ct_session_align() -> usize {
     align_of::<Session>()
 }
 
 /// Returns the number of rows in `program`, or zero when `program` is unknown.
 #[unsafe(no_mangle)]
-pub extern "C" fn bittensor_metal_ct_row_count(program: u32) -> usize {
+pub extern "C" fn bt_ct_row_count(program: u32) -> usize {
     program_rows(program).map(<[Row]>::len).unwrap_or(0)
 }
 
@@ -115,7 +115,7 @@ pub extern "C" fn bittensor_metal_ct_row_count(program: u32) -> usize {
 ///
 /// When non-null, `output_name` and `output_len` must be valid, aligned writable pointers.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_ct_row_name(
+pub unsafe extern "C" fn bt_ct_row_name(
     program: u32,
     index: usize,
     output_name: *mut *const u8,
@@ -130,9 +130,9 @@ pub unsafe extern "C" fn bittensor_metal_ct_row_name(
 /// # Safety
 ///
 /// `storage` must point to `storage_len` writable bytes aligned to
-/// [`bittensor_metal_ct_session_align`].
+/// [`bt_ct_session_align`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_ct_session_init(
+pub unsafe extern "C" fn bt_ct_session_init(
     storage: *mut c_void,
     storage_len: usize,
     seed: u64,
@@ -148,10 +148,7 @@ pub unsafe extern "C" fn bittensor_metal_ct_session_init(
 ///
 /// `storage` must point to `storage_len` writable bytes when non-null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_ct_session_wipe(
-    storage: *mut c_void,
-    storage_len: usize,
-) -> u32 {
+pub unsafe extern "C" fn bt_ct_session_wipe(storage: *mut c_void, storage_len: usize) -> u32 {
     // SAFETY: the caller upholds the contract stated above, which is the contract of
     // `session_wipe`.
     status_code(unsafe { session_wipe(storage, storage_len) })
@@ -164,7 +161,7 @@ pub unsafe extern "C" fn bittensor_metal_ct_session_wipe(
 /// `storage` must point to an initialized session of `storage_len` bytes, and `output_class` must
 /// be a valid writable pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_ct_draw_class(
+pub unsafe extern "C" fn bt_ct_draw_class(
     storage: *mut c_void,
     storage_len: usize,
     output_class: *mut u8,
@@ -179,7 +176,7 @@ pub unsafe extern "C" fn bittensor_metal_ct_draw_class(
 ///
 /// `storage` must point to an initialized session of `storage_len` bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_ct_prepare(
+pub unsafe extern "C" fn bt_ct_prepare(
     storage: *mut c_void,
     storage_len: usize,
     program: u32,
@@ -196,7 +193,7 @@ pub unsafe extern "C" fn bittensor_metal_ct_prepare(
 ///
 /// `storage` must point to an initialized session of `storage_len` bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bittensor_metal_ct_run(
+pub unsafe extern "C" fn bt_ct_run(
     storage: *mut c_void,
     storage_len: usize,
     program: u32,
@@ -219,7 +216,7 @@ const fn status_code(result: Result<(), CallError>) -> u32 {
 ///
 /// # Safety
 ///
-/// Arguments must meet the contract of [`bittensor_metal_ct_row_name`].
+/// Arguments must meet the contract of [`bt_ct_row_name`].
 unsafe fn row_name(
     program: u32,
     index: usize,
@@ -248,7 +245,7 @@ unsafe fn row_name(
 ///
 /// # Safety
 ///
-/// Arguments must meet the contract of [`bittensor_metal_ct_session_init`].
+/// Arguments must meet the contract of [`bt_ct_session_init`].
 unsafe fn session_init(
     storage: *mut c_void,
     storage_len: usize,
@@ -278,7 +275,7 @@ unsafe fn session_init(
 ///
 /// # Safety
 ///
-/// Arguments must meet the contract of [`bittensor_metal_ct_session_wipe`].
+/// Arguments must meet the contract of [`bt_ct_session_wipe`].
 unsafe fn session_wipe(storage: *mut c_void, storage_len: usize) -> Result<(), CallError> {
     if storage.is_null() || storage_len < size_of::<Session>() {
         return Err(CallError::InvalidArgument);
@@ -293,7 +290,7 @@ unsafe fn session_wipe(storage: *mut c_void, storage_len: usize) -> Result<(), C
 ///
 /// # Safety
 ///
-/// Arguments must meet the contract of [`bittensor_metal_ct_draw_class`].
+/// Arguments must meet the contract of [`bt_ct_draw_class`].
 unsafe fn draw_class(
     storage: *mut c_void,
     storage_len: usize,
@@ -318,7 +315,7 @@ unsafe fn draw_class(
 ///
 /// # Safety
 ///
-/// Arguments must meet the contract of [`bittensor_metal_ct_prepare`].
+/// Arguments must meet the contract of [`bt_ct_prepare`].
 unsafe fn prepare(
     storage: *mut c_void,
     storage_len: usize,
@@ -343,7 +340,7 @@ unsafe fn prepare(
 ///
 /// # Safety
 ///
-/// Arguments must meet the contract of [`bittensor_metal_ct_run`].
+/// Arguments must meet the contract of [`bt_ct_run`].
 unsafe fn run(
     storage: *mut c_void,
     storage_len: usize,
@@ -423,9 +420,9 @@ mod tests {
     use super::*;
 
     /// Allocates zeroed aligned storage, runs `body`, and releases the allocation.
-    fn with_storage(body: impl FnOnce(*mut c_void, usize)) {
-        let len = bittensor_metal_ct_session_len();
-        let align = bittensor_metal_ct_session_align();
+    fn with_storage<F: FnOnce(*mut c_void, usize)>(body: F) {
+        let len = bt_ct_session_len();
+        let align = bt_ct_session_align();
         let Ok(layout) = Layout::from_size_align(len, align) else {
             panic!("session layout must be valid");
         };
@@ -439,10 +436,10 @@ mod tests {
 
     #[test]
     fn programs_cover_every_row_with_valid_names() {
-        assert_eq!(bittensor_metal_ct_row_count(PROGRAM_TIMELOCK), 14);
-        assert_eq!(bittensor_metal_ct_row_count(PROGRAM_RISTRETTO), 2);
-        assert_eq!(bittensor_metal_ct_row_count(PROGRAM_ML_KEM), 1);
-        assert_eq!(bittensor_metal_ct_row_count(99), 0);
+        assert_eq!(bt_ct_row_count(PROGRAM_TIMELOCK), 14);
+        assert_eq!(bt_ct_row_count(PROGRAM_RISTRETTO), 2);
+        assert_eq!(bt_ct_row_count(PROGRAM_ML_KEM), 1);
+        assert_eq!(bt_ct_row_count(99), 0);
         for (program, expected_count) in
             [(PROGRAM_TIMELOCK, 14_usize), (PROGRAM_RISTRETTO, 2), (PROGRAM_ML_KEM, 1)]
         {
@@ -450,14 +447,8 @@ mod tests {
                 let mut name_ptr = ptr::null();
                 let mut name_len = 0_usize;
                 // SAFETY: `name_ptr` and `name_len` are valid aligned stack slots.
-                let status = unsafe {
-                    bittensor_metal_ct_row_name(
-                        program,
-                        index,
-                        &raw mut name_ptr,
-                        &raw mut name_len,
-                    )
-                };
+                let status =
+                    unsafe { bt_ct_row_name(program, index, &raw mut name_ptr, &raw mut name_len) };
                 assert_eq!(status, STATUS_OK);
                 assert!(!name_ptr.is_null());
                 assert!(name_len > 0);
@@ -474,37 +465,35 @@ mod tests {
         with_storage(|storage, len| {
             let mut class = 0_u8;
             // SAFETY: storage is valid zeroed memory; uninitialized magic must be rejected.
-            let uninit = unsafe { bittensor_metal_ct_draw_class(storage, len, &raw mut class) };
+            let uninit = unsafe { bt_ct_draw_class(storage, len, &raw mut class) };
             assert_eq!(uninit, STATUS_INVALID_ARGUMENT);
             // SAFETY: null pointer must be rejected.
-            let null_init = unsafe { bittensor_metal_ct_session_init(ptr::null_mut(), len, 7) };
+            let null_init = unsafe { bt_ct_session_init(ptr::null_mut(), len, 7) };
             assert_eq!(null_init, STATUS_INVALID_ARGUMENT);
             // SAFETY: short length must be rejected.
-            let short_init = unsafe { bittensor_metal_ct_session_init(storage, len - 1, 7) };
+            let short_init = unsafe { bt_ct_session_init(storage, len - 1, 7) };
             assert_eq!(short_init, STATUS_INVALID_ARGUMENT);
             // SAFETY: storage meets size and alignment queries.
-            let ok_init = unsafe { bittensor_metal_ct_session_init(storage, len, 7) };
+            let ok_init = unsafe { bt_ct_session_init(storage, len, 7) };
             assert_eq!(ok_init, STATUS_OK);
             // SAFETY: initialized session draws a binary class.
-            let drew = unsafe { bittensor_metal_ct_draw_class(storage, len, &raw mut class) };
+            let drew = unsafe { bt_ct_draw_class(storage, len, &raw mut class) };
             assert_eq!(drew, STATUS_OK);
             assert!(class <= 1);
             // SAFETY: invalid class 2 is rejected.
-            let bad_class =
-                unsafe { bittensor_metal_ct_prepare(storage, len, PROGRAM_TIMELOCK, 0, 2) };
+            let bad_class = unsafe { bt_ct_prepare(storage, len, PROGRAM_TIMELOCK, 0, 2) };
             assert_eq!(bad_class, STATUS_INVALID_ARGUMENT);
             // SAFETY: valid prepare on positive control succeeds.
-            let prepared =
-                unsafe { bittensor_metal_ct_prepare(storage, len, PROGRAM_TIMELOCK, 0, class) };
+            let prepared = unsafe { bt_ct_prepare(storage, len, PROGRAM_TIMELOCK, 0, class) };
             assert_eq!(prepared, STATUS_OK);
             // SAFETY: valid run on positive control succeeds.
-            let ran = unsafe { bittensor_metal_ct_run(storage, len, PROGRAM_TIMELOCK, 0, class) };
+            let ran = unsafe { bt_ct_run(storage, len, PROGRAM_TIMELOCK, 0, class) };
             assert_eq!(ran, STATUS_OK);
             // SAFETY: wipe zeroes the session and invalidates its magic tag.
-            let wiped = unsafe { bittensor_metal_ct_session_wipe(storage, len) };
+            let wiped = unsafe { bt_ct_session_wipe(storage, len) };
             assert_eq!(wiped, STATUS_OK);
             // SAFETY: wiped storage is rejected again.
-            let after_wipe = unsafe { bittensor_metal_ct_draw_class(storage, len, &raw mut class) };
+            let after_wipe = unsafe { bt_ct_draw_class(storage, len, &raw mut class) };
             assert_eq!(after_wipe, STATUS_INVALID_ARGUMENT);
         });
     }

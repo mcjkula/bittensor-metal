@@ -1,15 +1,15 @@
 //! Metadata opening, value cursor, encoder cursor, proof generation and extrinsic cursor benchmarks.
 
-use metadata::cursor::{Node, Shape, ValueCursor};
-use metadata::decode::census;
-use metadata::decode::open::Metadata;
-use metadata::encoder::cursor::EncoderCursor;
-use metadata::proof::generate::{Generator, TransactionParts};
-use metadata::proof::merkle;
-use metadata::registry::TypeId;
-use metadata::value::Scalar;
-use runtime::extrinsic::cursor::{Decoder, ExtrinsicCursor, PartKind};
-use runtime::extrinsic::message::{self, Payload};
+use bittensor_metadata::cursor::{Node, Shape, ValueCursor};
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::encoder::cursor::EncoderCursor;
+use bittensor_metadata::proof::generate::{Generator, TransactionParts};
+use bittensor_metadata::proof::merkle;
+use bittensor_metadata::registry::TypeId;
+use bittensor_metadata::value::Scalar;
+use bittensor_runtime::cursor::{Decoder, ExtrinsicCursor, PartKind};
+use bittensor_runtime::message::{self, Payload};
 use vectors::regression;
 
 use crate::cases::crypto;

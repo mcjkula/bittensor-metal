@@ -2,10 +2,10 @@
 //! offsets, the bit-sequence and proof-occurrence fixtures, the proof, state, header, preimage,
 //! Shield and order vectors, and the vectors of the hashes, keys and EVM transactions.
 
-use metadata::decode::census;
-use metadata::decode::extrinsic::ExtensionOrder;
-use metadata::decode::open::Metadata;
-use metadata::registry::{Primitive, TypeDef, TypeId};
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::extrinsic::ExtensionOrder;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::registry::{Primitive, TypeDef, TypeId};
 use vectors::table::{Row, Table};
 use vectors::{
     call_preimage, crypto, evm, foreign, metadata_proof, regression, shield, signing, state_proof,
@@ -32,9 +32,7 @@ const ORDER_FIELDS: [&str; 6] = [
 /// Returns the texts of `c_fixtures.h` and `c_fixtures.c`.
 pub(crate) fn generate() -> Result<Emitter, FixtureError> {
     let mut output = Emitter::EMPTY;
-    output.header_text(
-        "#ifndef C_FIXTURES_H\n#define C_FIXTURES_H\n#include \"bittensor_metal.h\"\n",
-    );
+    output.header_text("#ifndef C_FIXTURES_H\n#define C_FIXTURES_H\n#include \"bittensor.h\"\n");
     output.source_text("#include \"c_fixtures.h\"\n#include <string.h>\n");
     output.bytes("metadata_bytes", subtensor_metadata::METADATA)?;
     output.bytes("metadata_spec452_bytes", vectors::metadata::SUBTENSOR_SPEC452_V16)?;
@@ -145,7 +143,7 @@ fn preimages(output: &mut Emitter) -> Result<(), FixtureError> {
     output.field("preimage_root", &first(call_preimage::ROOTS)?, "call")?;
     let count = call_preimage::ROOTS.rows().count();
     output.header_text(
-        "typedef struct PreimageRootFixture { uint8_t kind; BittensorMetalSlice call; } PreimageRootFixture;\n",
+        "typedef struct PreimageRootFixture { uint8_t kind; BtSlice call; } PreimageRootFixture;\n",
     );
     output.header(format_args!(
         "extern const PreimageRootFixture preimage_root_fixtures[{count}];\n"
@@ -175,7 +173,7 @@ fn preimages(output: &mut Emitter) -> Result<(), FixtureError> {
 fn orders(output: &mut Emitter) -> Result<(), FixtureError> {
     output.header_text("typedef struct OrderFixture {\n");
     for field in ORDER_FIELDS {
-        output.header(format_args!("BittensorMetalSlice {field};\n"))?;
+        output.header(format_args!("BtSlice {field};\n"))?;
     }
     let count = versioned_order::ORDERS.rows().count();
     output.header(format_args!(

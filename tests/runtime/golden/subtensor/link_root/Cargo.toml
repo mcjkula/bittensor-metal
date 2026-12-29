@@ -1,11 +1,13 @@
+[workspace]
+
 [package]
-name = "runtime_interface_link_root"
-version.workspace = true
-description = "The static library root of the runtime node-subtensor, generated from its metadata."
-edition.workspace = true
-rust-version.workspace = true
-license.workspace = true
-publish.workspace = true
+name = "bittensor-node-subtensor-link-root"
+version = "0.1.0"
+description = "Generated static library root for runtime node-subtensor."
+edition = "2024"
+rust-version = "1.100.0"
+license = "MIT"
+publish = false
 
 [lib]
 test = false
@@ -13,8 +15,14 @@ doctest = false
 bench = false
 
 [dependencies]
-c.workspace = true
-runtime_interface_c.workspace = true
+bittensor-c = { path = "../../../../../core/c" }
+bittensor-node-subtensor-c = { path = "../c" }
 
-[lints]
-workspace = true
+[profile.release]
+codegen-units = 1
+debug = "line-tables-only"
+incremental = false
+lto = "fat"
+opt-level = 3
+overflow-checks = true
+panic = "abort"

@@ -7,8 +7,8 @@
 
 #![no_main]
 
-use crypto::secp256k1::scalar::Scalar;
-use crypto::sr25519::{KEYPAIR_BYTES, Keypair, MINI_SECRET_BYTES};
+use bittensor_crypto::secp256k1::scalar::Scalar;
+use bittensor_crypto::sr25519::{KEYPAIR_BYTES, Keypair, MINI_SECRET_BYTES};
 use fuzz::Input;
 
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {

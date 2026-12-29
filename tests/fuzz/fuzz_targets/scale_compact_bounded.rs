@@ -3,7 +3,7 @@
 
 #![no_main]
 
-use scale::compact;
+use bittensor_scale::compact;
 
 /// Decodes one compact `T` from the front of `input` and checks that it encodes to the bytes it
 /// took.

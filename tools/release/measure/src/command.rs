@@ -7,7 +7,7 @@ use std::os::unix::process::ExitStatusExt as _;
 use std::path::Path;
 use std::process::{Command, ExitStatus, Stdio};
 
-use crypto::hash::sha2::{self, Sha256};
+use bittensor_crypto::hash::sha2::{self, Sha256};
 
 use crate::json::{Json, Members};
 use crate::{Location, RunError, text};

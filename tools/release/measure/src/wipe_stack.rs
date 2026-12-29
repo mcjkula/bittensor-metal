@@ -19,11 +19,11 @@ const WORD_BYTES: u32 = 4;
 /// Bytes per double-precision VFP register saved by `vpush` or `vstmdb`.
 const DOUBLE_REG_BYTES: u32 = 8;
 
-/// Prefix of every monomorphized `timing::wipe_stack::<WORDS>` symbol in demangled disassembly.
-const WIPE_STACK_PREFIX: &str = "timing::wipe_stack::<";
+/// Prefix of every monomorphized `bittensor_timing::wipe_stack::<WORDS>` symbol in demangled disassembly.
+const WIPE_STACK_PREFIX: &str = "bittensor_timing::wipe_stack::<";
 
 /// Demangled symbol name of the volatile word-wiping loop called by `timing::wipe_stack`.
-const WIPE_WORDS_SYMBOL: &str = "timing::wipe_words";
+const WIPE_WORDS_SYMBOL: &str = "bittensor_timing::wipe_words";
 
 /// Most bytes read from `objdump` disassembly output, exclusive (512 MiB).
 const MAX_OBJDUMP_BYTES: u64 = 1 << 29;
@@ -34,14 +34,14 @@ const MAX_FUNCTIONS: usize = 1 << 20;
 /// Most distinct direct callees recorded for one function.
 const MAX_CALLS_PER_FUNCTION: usize = 1 << 16;
 
-/// Documented residue depth below `timelock::ibe::encrypt`'s frame (`core/timelock/src/ibe.rs`).
+/// Documented residue depth below `bittensor_timelock::ibe::encrypt`'s frame (`core/timelock/src/ibe.rs`).
 const IBE_ENCRYPT_RESIDUE_BYTES: u32 = 2_472;
 
-/// Documented residue depth below `crypto::suri::derive_seed_path_into`'s frame
+/// Documented residue depth below `bittensor_crypto::suri::derive_seed_path_into`'s frame
 /// (`core/crypto/src/suri.rs`).
 const SURI_SEED_PATH_RESIDUE_BYTES: u32 = 20;
 
-/// Expected word count for `crypto::suri::derive_seed_path_into` when inlined into its C export.
+/// Expected word count for `bittensor_crypto::suri::derive_seed_path_into` when inlined into its C export.
 const SURI_SEED_PATH_WORDS: u32 = 40;
 
 /// Expected word count for `CanonicalScalar::mul_add_into` when inlined into signing functions.
@@ -127,16 +127,16 @@ struct Function {
     tail_branches: BTreeSet<u32>,
 }
 
-/// One monomorphized `timing::wipe_stack::<WORDS>` instantiation found in the ELF.
+/// One monomorphized `bittensor_timing::wipe_stack::<WORDS>` instantiation found in the ELF.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct WipeInstantiation {
     /// Entry address of the instantiation.
     address: u32,
-    /// Whether the instantiation invokes `timing::wipe_words`.
+    /// Whether the instantiation invokes `bittensor_timing::wipe_words`.
     calls_wipe_words: bool,
     /// Stack bytes subtracted by `sub sp` inside `wipe_stack::<WORDS>`.
     sub_sp_bytes: u32,
-    /// Full static stack depth of the instantiation including `timing::wipe_words`.
+    /// Full static stack depth of the instantiation including `bittensor_timing::wipe_words`.
     total_depth: u32,
     /// Byte size requested by the `WORDS` const generic (`words * 4`).
     wipe_bytes: u32,
@@ -144,7 +144,7 @@ struct WipeInstantiation {
     words: u32,
 }
 
-/// Verification report for one `(caller, timing::wipe_stack::<WORDS>)` call site.
+/// Verification report for one `(caller, bittensor_timing::wipe_stack::<WORDS>)` call site.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct SiteReport {
     /// Maximum static callee depth checked against the wipe depth.
@@ -159,7 +159,7 @@ struct SiteReport {
     failures: Vec<String>,
     /// Requested wipe byte extent (`words * 4`).
     wipe_bytes: u32,
-    /// Total stack depth of `timing::wipe_stack::<WORDS>` including `wipe_words`.
+    /// Total stack depth of `bittensor_timing::wipe_stack::<WORDS>` including `wipe_words`.
     wipe_total: u32,
     /// Const generic `WORDS` argument of the invoked `wipe_stack`.
     words: u32,
@@ -170,7 +170,7 @@ struct SiteReport {
 struct VerificationReport {
     /// Failure diagnostics not tied to a single call site (e.g., malformed `wipe_stack` body).
     global_failures: Vec<String>,
-    /// Number of `timing::wipe_stack::<WORDS>` instantiations found in the ELF.
+    /// Number of `bittensor_timing::wipe_stack::<WORDS>` instantiations found in the ELF.
     instantiations: usize,
     /// Per-call-site measurements and verdicts, ordered by caller name then `words`.
     sites: Vec<SiteReport>,
@@ -193,13 +193,13 @@ impl VerificationReport {
 enum CalleeScope {
     /// Every non-`wipe_stack` callee must fit within `wipe_bytes`.
     AllCallees,
-    /// `timelock::ibe::decrypt`: checks `open_verified` (public `verify_pulse` and G2 decode precede it).
+    /// `bittensor_timelock::ibe::decrypt`: checks `open_verified` (public `verify_pulse` and G2 decode precede it).
     IbeDecrypt,
-    /// `timelock::ibe::encrypt`: checks `write_ciphertext`, `finish_header`'s frame, and residue floor.
+    /// `bittensor_timelock::ibe::encrypt`: checks `write_ciphertext`, `finish_header`'s frame, and residue floor.
     IbeEncrypt,
     /// `CanonicalScalar::mul_add_into` inlined into signing: checks `mul_add_reduced_into` against `wipe_total`.
     MulAddInlined,
-    /// `crypto::suri::derive_seed_path_into`: checks the documented 20-byte residue floor.
+    /// `bittensor_crypto::suri::derive_seed_path_into`: checks the documented 20-byte residue floor.
     SuriSeedPath,
 }
 
@@ -496,14 +496,14 @@ fn parse_branch_target(mnemonic: &str, operands: &str) -> Option<(BranchKind, u3
     Some((kind, target))
 }
 
-/// Parses `WORDS` from a demangled `timing::wipe_stack::<WORDS>` symbol name.
+/// Parses `WORDS` from a demangled `bittensor_timing::wipe_stack::<WORDS>` symbol name.
 fn parse_wipe_stack_words(name: &str) -> Option<u32> {
     let rest = name.strip_prefix(WIPE_STACK_PREFIX)?;
     let digits = rest.strip_suffix('>')?;
     digits.parse::<u32>().ok()
 }
 
-/// Collects and validates every `timing::wipe_stack::<WORDS>` instantiation in `functions`.
+/// Collects and validates every `bittensor_timing::wipe_stack::<WORDS>` instantiation in `functions`.
 fn collect_instantiations(
     functions: &BTreeMap<u32, Function>,
     global_failures: &mut Vec<String>,
@@ -553,7 +553,7 @@ fn collect_instantiations(
     Ok(instantiations)
 }
 
-/// Verifies every `timing::wipe_stack::<WORDS>` instantiation and call site in `functions`.
+/// Verifies every `bittensor_timing::wipe_stack::<WORDS>` instantiation and call site in `functions`.
 fn verify_functions(
     functions: &BTreeMap<u32, Function>,
     stack_ceiling: u32,
@@ -744,26 +744,28 @@ fn enqueue_parents(
     }
 }
 
-/// Selects the sufficiency scope for `caller_name` calling `timing::wipe_stack::<words>`.
+/// Selects the sufficiency scope for `caller_name` calling `bittensor_timing::wipe_stack::<words>`.
 fn callee_scope(caller_name: &str, words: u32) -> CalleeScope {
-    if caller_name.starts_with("timelock::ibe::decrypt::")
-        || caller_name.starts_with("timelock::ibe::decrypt_with::")
+    if caller_name.starts_with("bittensor_timelock::ibe::decrypt::")
+        || caller_name.starts_with("bittensor_timelock::ibe::decrypt_with::")
     {
         CalleeScope::IbeDecrypt
-    } else if caller_name.starts_with("timelock::ibe::encrypt::")
-        || caller_name.starts_with("timelock::ibe::encrypt_with::")
+    } else if caller_name.starts_with("bittensor_timelock::ibe::encrypt::")
+        || caller_name.starts_with("bittensor_timelock::ibe::encrypt_with::")
     {
         CalleeScope::IbeEncrypt
     } else if words == MUL_ADD_WORDS
-        && matches!(caller_name, "crypto::ed25519::sign_into" | "<crypto::sr25519::Keypair>::sign")
+        && matches!(
+            caller_name,
+            "bittensor_crypto::ed25519::sign_into" | "<bittensor_crypto::sr25519::Keypair>::sign"
+        )
     {
         CalleeScope::MulAddInlined
-    } else if caller_name == "crypto::suri::derive_seed_path_into"
+    } else if caller_name == "bittensor_crypto::suri::derive_seed_path_into"
         || (words == SURI_SEED_PATH_WORDS
             && matches!(
                 caller_name,
-                "bittensor_metal_crypto_ed25519_path_derive"
-                    | "bittensor_metal_crypto_ed25519_seed_from_uri"
+                "bt_crypto_ed25519_path_derive" | "bt_crypto_ed25519_seed_from_uri"
             ))
     {
         CalleeScope::SuriSeedPath
@@ -874,7 +876,7 @@ fn check_sufficiency(
             functions,
             instantiations,
             callee_memo,
-            "timelock::ibe::open_verified::",
+            "bittensor_timelock::ibe::open_verified::",
             inst.wipe_bytes,
             failures,
         ),
@@ -894,7 +896,7 @@ fn check_sufficiency(
             functions,
             instantiations,
             callee_memo,
-            "<crypto::curve25519::scalar::CanonicalScalar>::mul_add_reduced_into",
+            "<bittensor_crypto::curve25519::scalar::CanonicalScalar>::mul_add_reduced_into",
             inst.total_depth,
             failures,
         ),
@@ -910,7 +912,7 @@ fn check_sufficiency(
     }
 }
 
-/// Checks that `timelock::ibe::encrypt` covers its documented residue, `finish_header`'s frame,
+/// Checks that `bittensor_timelock::ibe::encrypt` covers its documented residue, `finish_header`'s frame,
 /// and `write_ciphertext`.
 fn check_ibe_encrypt_sufficiency(
     caller_address: u32,
@@ -931,7 +933,7 @@ fn check_ibe_encrypt_sufficiency(
         .calls
         .iter()
         .filter_map(|target| functions.get(target))
-        .filter(|callee| callee.name.starts_with("timelock::ibe::finish_header::"))
+        .filter(|callee| callee.name.starts_with("bittensor_timelock::ibe::finish_header::"))
         .map(|callee| callee.frame_bytes)
         .max();
     match finish_frame {
@@ -940,7 +942,11 @@ fn check_ibe_encrypt_sufficiency(
             frame, inst.words, inst.wipe_bytes
         )),
         Some(_) => {}
-        None => failures.push(String::from("missing expected callee timelock::ibe::finish_header")),
+        None => {
+            failures.push(String::from(
+                "missing expected callee bittensor_timelock::ibe::finish_header",
+            ));
+        }
     }
     let write_depth = check_required_callee(
         caller_address,
@@ -949,7 +955,7 @@ fn check_ibe_encrypt_sufficiency(
         functions,
         instantiations,
         callee_memo,
-        "timelock::ibe::write_ciphertext::",
+        "bittensor_timelock::ibe::write_ciphertext::",
         inst.wipe_bytes,
         failures,
     )?;
@@ -1175,20 +1181,20 @@ mod tests {
             "    2000:\tb580      \tpush\t{r7, lr}\n",
             "    2002:\tb088      \tsub\tsp, #32\n",
             "    2004:\tf000 f800 \tbl\t3000 <secret_leaf>\n",
-            "    2008:\tf000 f800 \tbl\t4000 <timing::wipe_stack::<128>>\n",
+            "    2008:\tf000 f800 \tbl\t4000 <bittensor_timing::wipe_stack::<128>>\n",
             "    200c:\tb008      \tadd\tsp, #32\n",
             "    200e:\tbd80      \tpop\t{r7, pc}\n\n",
             "00003000 <secret_leaf>:\n",
             "    3000:\tb5f0      \tpush\t{r4, r5, r6, r7, lr}\n",
             "    3002:\tf5ad 7d80 \tsub.w\tsp, sp, #256\n",
             "    3006:\tbdf0      \tpop\t{r4, r5, r6, r7, pc}\n\n",
-            "00004000 <timing::wipe_stack::<128>>:\n",
+            "00004000 <bittensor_timing::wipe_stack::<128>>:\n",
             "    4000:\tb580      \tpush\t{r7, lr}\n",
             "    4002:\tf5ad 7d00 \tsub.w\tsp, sp, #512\t@ 0x200\n",
-            "    4006:\tf000 f800 \tbl\t5000 <timing::wipe_words>\n",
+            "    4006:\tf000 f800 \tbl\t5000 <bittensor_timing::wipe_words>\n",
             "    400a:\tf50d 7d00 \tadd.w\tsp, sp, #512\n",
             "    400e:\tbd80      \tpop\t{r7, pc}\n\n",
-            "00005000 <timing::wipe_words>:\n",
+            "00005000 <bittensor_timing::wipe_words>:\n",
             "    5000:\tb580      \tpush\t{r7, lr}\n",
             "    5002:\tbd80      \tpop\t{r7, pc}\n",
         );
@@ -1220,19 +1226,19 @@ mod tests {
             "    1000:\tb580      \tpush\t{r7, lr}\n",
             "    1002:\tf000 f800 \tbl\t2000 <secret_leaf>\n",
             "    1006:\te8bd 4080 \tldmia.w\tsp!, {r7, lr}\n",
-            "    100a:\tf000 b800 \tb.w\t3000 <timing::wipe_stack::<64>>\n\n",
+            "    100a:\tf000 b800 \tb.w\t3000 <bittensor_timing::wipe_stack::<64>>\n\n",
             "00002000 <secret_leaf>:\n",
             "    2000:\tb580      \tpush\t{r7, lr}\n",
             "    2002:\tb08e      \tsub\tsp, #56\n",
             "    2004:\tb00e      \tadd\tsp, #56\n",
             "    2006:\te8bd 4080 \tldmia.w\tsp!, {r7, lr}\n",
             "    200a:\tf000 b800 \tb.w\t5000 <tail_helper>\n\n",
-            "00003000 <timing::wipe_stack::<64>>:\n",
+            "00003000 <bittensor_timing::wipe_stack::<64>>:\n",
             "    3000:\tb580      \tpush\t{r7, lr}\n",
             "    3002:\tf5ad 7d80 \tsub.w\tsp, sp, #256\n",
-            "    3006:\tf000 f800 \tbl\t4000 <timing::wipe_words>\n",
+            "    3006:\tf000 f800 \tbl\t4000 <bittensor_timing::wipe_words>\n",
             "    300a:\tbd80      \tpop\t{r7, pc}\n\n",
-            "00004000 <timing::wipe_words>:\n",
+            "00004000 <bittensor_timing::wipe_words>:\n",
             "    4000:\tb580      \tpush\t{r7, lr}\n",
             "    4002:\tbd80      \tpop\t{r7, pc}\n\n",
             "00005000 <tail_helper>:\n",
@@ -1261,18 +1267,18 @@ mod tests {
             "00001000 <secret_op>:\n",
             "    1000:\tb580      \tpush\t{r7, lr}\n",
             "    1002:\tf000 f800 \tbl\t2000 <deep_callee>\n",
-            "    1006:\tf000 f800 \tbl\t3000 <timing::wipe_stack::<64>>\n",
+            "    1006:\tf000 f800 \tbl\t3000 <bittensor_timing::wipe_stack::<64>>\n",
             "    100a:\tbd80      \tpop\t{r7, pc}\n\n",
             "00002000 <deep_callee>:\n",
             "    2000:\tb580      \tpush\t{r7, lr}\n",
             "    2002:\tf5ad 7d80 \tsub.w\tsp, sp, #256\n",
             "    2006:\tbd80      \tpop\t{r7, pc}\n\n",
-            "00003000 <timing::wipe_stack::<64>>:\n",
+            "00003000 <bittensor_timing::wipe_stack::<64>>:\n",
             "    3000:\tb580      \tpush\t{r7, lr}\n",
             "    3002:\tf5ad 7d80 \tsub.w\tsp, sp, #256\n",
-            "    3006:\tf000 f800 \tbl\t4000 <timing::wipe_words>\n",
+            "    3006:\tf000 f800 \tbl\t4000 <bittensor_timing::wipe_words>\n",
             "    300a:\tbd80      \tpop\t{r7, pc}\n\n",
-            "00004000 <timing::wipe_words>:\n",
+            "00004000 <bittensor_timing::wipe_words>:\n",
             "    4000:\tb580      \tpush\t{r7, lr}\n",
             "    4002:\tbd80      \tpop\t{r7, pc}\n",
         );
@@ -1299,14 +1305,14 @@ mod tests {
             "00002000 <secret_op>:\n",
             "    2000:\tb580      \tpush\t{r7, lr}\n",
             "    2002:\tb088      \tsub\tsp, #32\n",
-            "    2004:\tf000 f800 \tbl\t3000 <timing::wipe_stack::<100>>\n",
+            "    2004:\tf000 f800 \tbl\t3000 <bittensor_timing::wipe_stack::<100>>\n",
             "    2008:\tbd80      \tpop\t{r7, pc}\n\n",
-            "00003000 <timing::wipe_stack::<100>>:\n",
+            "00003000 <bittensor_timing::wipe_stack::<100>>:\n",
             "    3000:\tb580      \tpush\t{r7, lr}\n",
             "    3002:\tf5ad 7dc8 \tsub.w\tsp, sp, #400\n",
-            "    3006:\tf000 f800 \tbl\t4000 <timing::wipe_words>\n",
+            "    3006:\tf000 f800 \tbl\t4000 <bittensor_timing::wipe_words>\n",
             "    300a:\tbd80      \tpop\t{r7, pc}\n\n",
-            "00004000 <timing::wipe_words>:\n",
+            "00004000 <bittensor_timing::wipe_words>:\n",
             "    4000:\tb580      \tpush\t{r7, lr}\n",
             "    4002:\tbd80      \tpop\t{r7, pc}\n",
         );
@@ -1331,9 +1337,9 @@ mod tests {
         let sample = concat!(
             "00001000 <secret_op>:\n",
             "    1000:\tb580      \tpush\t{r7, lr}\n",
-            "    1002:\tf000 f800 \tbl\t2000 <timing::wipe_stack::<100>>\n",
+            "    1002:\tf000 f800 \tbl\t2000 <bittensor_timing::wipe_stack::<100>>\n",
             "    1006:\tbd80      \tpop\t{r7, pc}\n\n",
-            "00002000 <timing::wipe_stack::<100>>:\n",
+            "00002000 <bittensor_timing::wipe_stack::<100>>:\n",
             "    2000:\tb580      \tpush\t{r7, lr}\n",
             "    2002:\tb084      \tsub\tsp, #16\n",
             "    2004:\tbd80      \tpop\t{r7, pc}\n",
@@ -1347,26 +1353,26 @@ mod tests {
     #[test]
     fn verify_functions_checks_ibe_decrypt_secret_subtree_and_ignores_public_verify() {
         let sample = concat!(
-            "00001000 <timelock::ibe::decrypt::<timelock::ibe::DecryptScratch>>:\n",
+            "00001000 <bittensor_timelock::ibe::decrypt::<bittensor_timelock::ibe::DecryptScratch>>:\n",
             "    1000:\tb580      \tpush\t{r7, lr}\n",
-            "    1002:\tf000 f800 \tbl\t2000 <timelock::ibe::verify_pulse>\n",
-            "    1006:\tf000 f800 \tbl\t3000 <timelock::ibe::open_verified::<timelock::ibe::DecryptScratch>>\n",
-            "    100a:\tf000 f800 \tbl\t4000 <timing::wipe_stack::<700>>\n",
+            "    1002:\tf000 f800 \tbl\t2000 <bittensor_timelock::ibe::verify_pulse>\n",
+            "    1006:\tf000 f800 \tbl\t3000 <bittensor_timelock::ibe::open_verified::<bittensor_timelock::ibe::DecryptScratch>>\n",
+            "    100a:\tf000 f800 \tbl\t4000 <bittensor_timing::wipe_stack::<700>>\n",
             "    100e:\tbd80      \tpop\t{r7, pc}\n\n",
-            "00002000 <timelock::ibe::verify_pulse>:\n",
+            "00002000 <bittensor_timelock::ibe::verify_pulse>:\n",
             "    2000:\tb580      \tpush\t{r7, lr}\n",
             "    2002:\tf5ad 5d80 \tsub.w\tsp, sp, #4096\n",
             "    2006:\tbd80      \tpop\t{r7, pc}\n\n",
-            "00003000 <timelock::ibe::open_verified::<timelock::ibe::DecryptScratch>>:\n",
+            "00003000 <bittensor_timelock::ibe::open_verified::<bittensor_timelock::ibe::DecryptScratch>>:\n",
             "    3000:\tb580      \tpush\t{r7, lr}\n",
             "    3002:\tf5ad 6d80 \tsub.w\tsp, sp, #2048\n",
             "    3006:\tbd80      \tpop\t{r7, pc}\n\n",
-            "00004000 <timing::wipe_stack::<700>>:\n",
+            "00004000 <bittensor_timing::wipe_stack::<700>>:\n",
             "    4000:\tb580      \tpush\t{r7, lr}\n",
             "    4002:\tf5ad 6daf \tsub.w\tsp, sp, #2800\n",
-            "    4006:\tf000 f800 \tbl\t5000 <timing::wipe_words>\n",
+            "    4006:\tf000 f800 \tbl\t5000 <bittensor_timing::wipe_words>\n",
             "    400a:\tbd80      \tpop\t{r7, pc}\n\n",
-            "00005000 <timing::wipe_words>:\n",
+            "00005000 <bittensor_timing::wipe_words>:\n",
             "    5000:\tb580      \tpush\t{r7, lr}\n",
             "    5002:\tbd80      \tpop\t{r7, pc}\n",
         );
@@ -1394,7 +1400,7 @@ mod tests {
             sites: vec![SiteReport {
                 callee_depth: 728,
                 caller_frame: 40,
-                caller_name: String::from("timelock::aes_gcm::open"),
+                caller_name: String::from("bittensor_timelock::aes_gcm::open"),
                 entry_depth: 120,
                 failures: Vec::new(),
                 wipe_bytes: 1_024,
@@ -1405,7 +1411,7 @@ mod tests {
         let mut sink: Vec<u8> = Vec::new();
         write_report(&report, DEFAULT_STACK_CEILING, &mut sink).unwrap();
         let rendered = String::from_utf8(sink).unwrap();
-        assert!(rendered.contains("timelock::aes_gcm::open -> wipe_stack::<256>"));
+        assert!(rendered.contains("bittensor_timelock::aes_gcm::open -> wipe_stack::<256>"));
         assert!(rendered.contains("[ok]"));
         assert!(rendered.contains("1 call sites checked across 1 instantiations, 0 failures"));
     }

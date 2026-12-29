@@ -2,7 +2,7 @@
 
 #![no_main]
 
-use evm::transaction::sender;
+use bittensor_evm::transaction::sender;
 
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {
     let _: Result<_, _> = sender::recover(input);

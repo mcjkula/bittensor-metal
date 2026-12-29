@@ -1,8 +1,8 @@
-//! `crypto::ed25519` against ed25519-dalek 2.2.0: public keys and signatures byte for byte on
+//! `bittensor_crypto::ed25519` against ed25519-dalek 2.2.0: public keys and signatures byte for byte on
 //! drawn seeds and messages, verification of valid and tampered signatures, and the cases where
 //! the cofactored ZIP-215 equation of the crate and dalek's `verify_strict` part by design.
 
-use crypto::ed25519::{self, PublicKey, Seed, Signature, VerifyError};
+use bittensor_crypto::ed25519::{self, PublicKey, Seed, Signature, VerifyError};
 use ed25519_dalek::{Signer, SigningKey, Verifier, VerifyingKey};
 use testing::SplitMix64;
 

@@ -1,8 +1,8 @@
 //! JSON-RPC parsing and FINNEY storage state-proof verification benchmarks.
 
-use metadata::trie::verify;
-use rpc::request;
-use rpc::response::{self, Response, results};
+use bittensor_metadata::trie::verify;
+use bittensor_rpc::request;
+use bittensor_rpc::response::{self, Response, results};
 use vectors::state_proof;
 
 use crate::cases::crypto;
@@ -130,9 +130,9 @@ impl RpcFixture {
     fn storage_once(&self, slices: &[&[u8]]) -> Result<u64, BenchError> {
         let mut request_buf = [0_u8; REQUEST_BUFFER_BYTES];
         let request = request::state_get_storage(measure::opaque(&self.storage_key), None, 1);
-        let request_plan = request.measure().map_err(|_failed| BenchError::InvalidOperation)?;
-        let request_len =
-            request_plan.write(&mut request_buf).ok_or(BenchError::InvalidOperation)?;
+        let request_len = request
+            .encode_into(&mut request_buf)
+            .map_err(|_failed| BenchError::InvalidOperation)?;
         let result = match response::parse(measure::opaque(&self.storage_response), 1)
             .map_err(|_failed| BenchError::InvalidOperation)?
         {
@@ -140,7 +140,7 @@ impl RpcFixture {
             Response::Error(_) => return Err(BenchError::InvalidOperation),
         };
         let mut decoded = [0_u8; SYSTEM_NUMBER_BYTES];
-        let decoded_len = results::decode_state_get_storage_result(result, Some(&mut decoded))
+        let decoded_len = results::decode_state_get_storage_result(result, &mut decoded)
             .map_err(|_failed| BenchError::InvalidOperation)?
             .ok_or(BenchError::OutputMismatch)?;
         let found = verify::proof_nodes(

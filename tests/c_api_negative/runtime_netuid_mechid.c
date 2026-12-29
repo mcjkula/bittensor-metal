@@ -1,10 +1,9 @@
-#include "bittensor_metal_node_subtensor.h"
+#include "bittensor_subtensor.h"
 
-static void accept_mechid(BittensorMetalNodeSubtensorSubtensorRuntimeCommonMechId value) {
+static void accept_mechid(BtSubtensorMechId value) {
   (void)value;
 }
 
-void runtime_netuid_mechid_mismatch(
-    BittensorMetalNodeSubtensorSubtensorRuntimeCommonNetUid netuid) {
+void runtime_netuid_mechid_mismatch(BtNetUid netuid) {
   accept_mechid(netuid);
 }

@@ -1,19 +1,20 @@
 //! Generated `node-subtensor` runtime interface and Subtensor workflow benchmarks.
 
-use crypto::sr25519::{self, Keypair, SignInput, Signature};
-use metadata::decode::open::Metadata;
-use metadata::encoder::cursor::EncoderCursor;
-use runtime::extrinsic::{self, message, sign, signed};
-use runtime_interface::calls::subtensor_module::{add_stake, set_weights};
-use runtime_interface::events::balances;
-use runtime_interface::input::Encode as _;
-use runtime_interface::registry::sp_core::crypto::account_id32::AccountId32;
-use runtime_interface::registry::subtensor_runtime_common::currency::tao_balance::TaoBalance;
-use runtime_interface::registry::subtensor_runtime_common::net_uid::NetUid;
-use runtime_interface::runtime_apis::account_nonce_api::account_nonce;
-use runtime_interface::storage::subtensor_module::active;
-use runtime_interface::storage::system;
-use scale::primitive;
+use bittensor_crypto::sr25519::{Keypair, Signature};
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::encoder::cursor::EncoderCursor;
+use bittensor_node_subtensor::apis::account_nonce_api::AccountNonce;
+use bittensor_node_subtensor::calls::RuntimeCall;
+use bittensor_node_subtensor::calls::subtensor_module::{AddStake, SetWeights};
+use bittensor_node_subtensor::extensions::TransactionExtensions;
+use bittensor_node_subtensor::storage::subtensor_module::Active;
+use bittensor_node_subtensor::storage::system::Account;
+use bittensor_node_subtensor::types::{
+    self, AccountId32, BalancesEvent, Era, Mode, NetUid, TaoBalance,
+};
+use bittensor_node_subtensor::{events, extrinsic};
+use bittensor_runtime::era::MortalEra;
+use bittensor_runtime::{message, sign};
 
 use crate::error::BenchError;
 use crate::{cases, measure};
@@ -46,11 +47,29 @@ const CALL_BUFFER_BYTES: usize = 128;
 /// Buffer capacity for generated `set_weights` call encoding.
 const SET_WEIGHTS_BUFFER_BYTES: usize = 64;
 
-/// `MultiAddress::Id` variant index in `node-subtensor`.
-const ADDRESS_ID_TAG: u8 = 0;
+/// Encoded length of a `System.Account` storage key (32-byte prefix + 16-byte hash + 32-byte key).
+const SYSTEM_ACCOUNT_KEY_BYTES: usize = 80;
 
-/// `MultiSignature::Sr25519` variant index in `node-subtensor`.
-const SIGNATURE_SR25519_TAG: u8 = 1;
+/// Encoded length of an `AccountNonceApi.account_nonce` input (`AccountId32`).
+const ACCOUNT_ID_BYTES: usize = 32;
+
+/// Mortal era word (`0x0026`: period 128, phase 2) matching [`cases::metadata::BENCH_EXTENSION`].
+const BENCH_MORTAL_ERA_WORD: u16 = 0x0026;
+
+/// Nonce matching [`cases::metadata::BENCH_EXTENSION`].
+const BENCH_NONCE: u32 = 30_765;
+
+/// Transaction extensions matching [`cases::metadata::BENCH_EXTENSION`] and
+/// [`cases::metadata::BENCH_IMPLICIT`].
+const BENCH_TX_EXTENSIONS: TransactionExtensions = TransactionExtensions {
+    check_genesis: types::H256([0_u8; 32]),
+    check_mortality: Era::Mortal(MortalEra::from_encoded(BENCH_MORTAL_ERA_WORD)),
+    check_mortality_implicit: types::H256([0_u8; 32]),
+    check_nonce: BENCH_NONCE,
+    charge_transaction_payment: TaoBalance(0),
+    check_metadata_hash_mode: Mode::Disabled,
+    check_metadata_hash: None,
+};
 
 /// Prepared inputs and buffers for generated Subtensor interface benchmarks.
 pub(crate) struct GeneratedBench<'meta> {
@@ -104,16 +123,16 @@ impl<'meta> GeneratedBench<'meta> {
         if call_buf.get(..add_stake_call_len) != Some(ADD_STAKE_EXPECTED.as_slice()) {
             return Err(BenchError::OutputMismatch);
         }
-        let mut generated_call = [0_u8; add_stake::Arguments::ENCODED_BYTES];
-        let args = add_stake::Arguments {
-            hotkey: AccountId32 { value: hotkey },
-            netuid: NetUid { value: 1 },
-            amount_staked: TaoBalance { value: BASE_STAKE_AMOUNT },
+        let mut generated_call = [0_u8; AddStake::ENCODED_BYTES];
+        let args = AddStake {
+            hotkey: AccountId32(hotkey),
+            netuid: NetUid::new(1),
+            amount_staked: TaoBalance(BASE_STAKE_AMOUNT),
         };
-        let _ = args
+        let written = args
             .encode_into(&mut generated_call)
             .map_err(|_failed| BenchError::InvalidOperation)?;
-        if generated_call != ADD_STAKE_EXPECTED {
+        if written != AddStake::ENCODED_BYTES || generated_call != ADD_STAKE_EXPECTED {
             return Err(BenchError::OutputMismatch);
         }
 
@@ -133,15 +152,11 @@ impl<'meta> GeneratedBench<'meta> {
         let mut ext_buf = [0_u8; EXTRINSIC_BUFFER_BYTES];
         let generated_extrinsic_len = encode_add_stake_extrinsic(signature, &mut ext_buf)?;
         let ext_slice = ext_buf.get(..generated_extrinsic_len).ok_or(BenchError::OutputMismatch)?;
-        let mut cursor = runtime_interface::extrinsic::DECODER
-            .open(ext_slice)
-            .map_err(|_failed| BenchError::InvalidOperation)?;
-        if runtime_interface::extrinsic::DECODER
-            .next(ext_slice, &mut cursor)
-            .map_err(|_failed| BenchError::InvalidOperation)?
-            .is_none()
-        {
-            return Err(BenchError::OutputMismatch);
+        let mut cursor =
+            extrinsic::decode(ext_slice).map_err(|_failed| BenchError::InvalidOperation)?;
+        let first_part = cursor.next().ok_or(BenchError::OutputMismatch)?;
+        if first_part.is_err() {
+            return Err(BenchError::InvalidOperation);
         }
 
         Ok(Self {
@@ -204,15 +219,18 @@ impl<'meta> GeneratedBench<'meta> {
         for index in 0..BATCH_1000 {
             let netuid = u16::try_from(index.wrapping_add(1)).unwrap_or(u16::MAX);
             let amount = BASE_STAKE_AMOUNT.wrapping_add(u64::try_from(index).unwrap_or(0));
-            let args = add_stake::Arguments {
-                hotkey: AccountId32 { value: hotkey },
-                netuid: NetUid { value: netuid },
-                amount_staked: TaoBalance { value: amount },
+            let args = AddStake {
+                hotkey: AccountId32(hotkey),
+                netuid: NetUid::new(netuid),
+                amount_staked: TaoBalance(amount),
             };
-            let mut output = [0_u8; add_stake::Arguments::ENCODED_BYTES];
-            let _ = measure::opaque(&args)
+            let mut output = [0_u8; AddStake::ENCODED_BYTES];
+            let written = measure::opaque(&args)
                 .encode_into(&mut output)
                 .map_err(|_failed| BenchError::InvalidOperation)?;
+            if written != AddStake::ENCODED_BYTES {
+                return Err(BenchError::OutputMismatch);
+            }
             checksum = checksum.wrapping_add(measure::observe_bytes(measure::opaque(&output)));
         }
         Ok(checksum)
@@ -284,7 +302,7 @@ impl<'meta> GeneratedBench<'meta> {
         let mut checksum = measure::SYSTEM_ACCOUNT_CHECKSUM_SEED;
         for encoded in slice {
             let decoded = measure::opaque(
-                system::account::decode(measure::opaque(encoded.as_slice()))
+                Account::decode_value(measure::opaque(encoded.as_slice()))
                     .map_err(|_failed| BenchError::InvalidOperation)?,
             );
             for value in [
@@ -292,10 +310,10 @@ impl<'meta> GeneratedBench<'meta> {
                 u128::from(decoded.consumers),
                 u128::from(decoded.providers),
                 u128::from(decoded.sufficients),
-                u128::from(decoded.data.free.value),
-                u128::from(decoded.data.reserved.value),
-                u128::from(decoded.data.frozen.value),
-                u128::from_le_bytes(decoded.data.flags.value),
+                u128::from(decoded.data.free.0),
+                u128::from(decoded.data.reserved.0),
+                u128::from(decoded.data.frozen.0),
+                decoded.data.flags.0,
             ] {
                 checksum = measure::mix_system_account_leaf(checksum, value);
             }
@@ -307,11 +325,11 @@ impl<'meta> GeneratedBench<'meta> {
     pub(crate) fn system_account_key_generated_1000(&self) -> Result<u64, BenchError> {
         let mut observation: u64 = 0;
         for account in &self.accounts {
-            let mut output = [0_u8; system::account::KEY_BYTES];
-            let key = system::account::Key { field_0: AccountId32 { value: *account } };
-            let written = system::account::encode_into(measure::opaque(&key), &mut output)
+            let mut output = [0_u8; SYSTEM_ACCOUNT_KEY_BYTES];
+            let key = AccountId32(*account);
+            let written = Account::encode_key_into(measure::opaque(key), &mut output)
                 .map_err(|_failed| BenchError::InvalidOperation)?;
-            if written != system::account::KEY_BYTES {
+            if written != SYSTEM_ACCOUNT_KEY_BYTES {
                 return Err(BenchError::OutputMismatch);
             }
             let first = output.first().copied().ok_or(BenchError::OutputMismatch)?;
@@ -326,16 +344,20 @@ impl<'meta> GeneratedBench<'meta> {
         let _ = self;
         let mut observation: u64 = 0;
         for _ in 0..BATCH_1000 {
-            let decoded = active::decode(measure::opaque(&ACTIVE_ENCODED))
+            let mut cursor = Active::decode_value(measure::opaque(&ACTIVE_ENCODED))
                 .map_err(|_failed| BenchError::InvalidOperation)?;
-            if decoded.length != 2 {
+            if cursor.remaining() != 2 {
                 return Err(BenchError::OutputMismatch);
             }
-            let (first, rest) = primitive::decode_bool(decoded.encoded)
+            let first = cursor
+                .next()
+                .ok_or(BenchError::OutputMismatch)?
                 .map_err(|_failed| BenchError::InvalidOperation)?;
-            let (second, tail) =
-                primitive::decode_bool(rest).map_err(|_failed| BenchError::InvalidOperation)?;
-            if !first || second || !tail.is_empty() {
+            let second = cursor
+                .next()
+                .ok_or(BenchError::OutputMismatch)?
+                .map_err(|_failed| BenchError::InvalidOperation)?;
+            if !first || second || cursor.next().is_some() {
                 return Err(BenchError::OutputMismatch);
             }
             observation = observation.wrapping_add(u64::from(u8::from(first) + u8::from(second)));
@@ -347,9 +369,9 @@ impl<'meta> GeneratedBench<'meta> {
     pub(crate) fn balances_events_generated_1000(&self) -> Result<u64, BenchError> {
         let mut observation: u64 = 0;
         for (index, encoded) in self.balances_events.iter().enumerate() {
-            let event = balances::decode(measure::opaque(encoded.as_slice()))
+            let event = events::balances(measure::opaque(encoded.as_slice()))
                 .map_err(|_failed| BenchError::InvalidOperation)?;
-            let balances::Event::Endowed { account, free_balance } = event else {
+            let BalancesEvent::Endowed { account, free_balance } = event else {
                 return Err(BenchError::OutputMismatch);
             };
             let mut expected_account = [0x5A_u8; 32];
@@ -357,12 +379,12 @@ impl<'meta> GeneratedBench<'meta> {
                 *first = u8::try_from(index & usize::from(u8::MAX)).unwrap_or(0);
             }
             let expected_balance = u64::try_from(index.wrapping_add(1)).unwrap_or(u64::MAX);
-            if account.value != expected_account || free_balance.value != expected_balance {
+            if account.0 != expected_account || free_balance.0 != expected_balance {
                 return Err(BenchError::OutputMismatch);
             }
-            let account0 = account.value.first().copied().ok_or(BenchError::OutputMismatch)?;
+            let account0 = account.0.first().copied().ok_or(BenchError::OutputMismatch)?;
             observation =
-                observation.wrapping_add(u64::from(account0)).wrapping_add(free_balance.value);
+                observation.wrapping_add(u64::from(account0)).wrapping_add(free_balance.0);
         }
         Ok(observation)
     }
@@ -374,19 +396,17 @@ impl<'meta> GeneratedBench<'meta> {
             let account = self.accounts.get(index).copied().ok_or(BenchError::InvalidFixture)?;
             let encoded_slot =
                 self.encoded_accounts.get_mut(index).ok_or(BenchError::InvalidFixture)?;
-            let input = account_nonce::Input { account: AccountId32 { value: account } };
-            let rest = measure::opaque(&input)
-                .encode_into(encoded_slot)
-                .map_err(|_failed| BenchError::InvalidOperation)?;
-            let written = account_nonce::Input::ENCODED_BYTES
-                .checked_sub(rest.len())
-                .ok_or(BenchError::OutputMismatch)?;
-            if written != account_nonce::Input::ENCODED_BYTES {
+            let written = AccountNonce::encode_input_into(
+                measure::opaque(AccountId32(account)),
+                encoded_slot,
+            )
+            .map_err(|_failed| BenchError::InvalidOperation)?;
+            if written != ACCOUNT_ID_BYTES {
                 return Err(BenchError::OutputMismatch);
             }
             observation = observation.wrapping_add(u64::try_from(written).unwrap_or(u64::MAX));
             let nonce_bytes = self.nonces.get(index).ok_or(BenchError::InvalidFixture)?;
-            let decoded = account_nonce::decode(measure::opaque(nonce_bytes.as_slice()))
+            let decoded = AccountNonce::decode_output(measure::opaque(nonce_bytes.as_slice()))
                 .map_err(|_failed| BenchError::InvalidOperation)?;
             if let Some(slot) = self.decoded_nonces.get_mut(index) {
                 *slot = decoded;
@@ -479,16 +499,13 @@ fn encode_add_stake_dynamic(
 fn encode_set_weights_once(variation: u16, output: &mut [u8]) -> Result<usize, BenchError> {
     let dests = [1_u16, 2];
     let weights = [100_u16, 200];
-    let args = set_weights::Arguments {
-        netuid: NetUid { value: variation.wrapping_add(1) },
+    let args = SetWeights {
+        netuid: NetUid::new(variation.wrapping_add(1)),
         dests: &dests,
         weights: &weights,
         version_key: u64::from(variation),
     };
-    let total = output.len();
-    let rest_len =
-        measure::opaque(&args).write(output).map_err(|_failed| BenchError::InvalidOperation)?.len();
-    total.checked_sub(rest_len).ok_or(BenchError::OutputMismatch)
+    measure::opaque(&args).encode_into(output).map_err(|_failed| BenchError::InvalidOperation)
 }
 
 /// Builds the sequential hotkey `[0, 1, ..., 31]` used by extrinsic benchmarks.
@@ -500,45 +517,22 @@ fn sequential_hotkey() -> [u8; 32] {
     hotkey
 }
 
-/// Signs `SubtensorModule.add_stake` using the generated call encoding and runtime framing.
+/// Signs `SubtensorModule.add_stake` through the generated extrinsic signer.
 fn sign_add_stake(
     keypair: &Keypair,
     entropy: &[u8; 32],
     output: &mut [u8],
 ) -> Result<usize, BenchError> {
-    let hotkey = sequential_hotkey();
-    let args = add_stake::Arguments {
-        hotkey: AccountId32 { value: hotkey },
-        netuid: NetUid { value: 1 },
-        amount_staked: TaoBalance { value: BASE_STAKE_AMOUNT },
-    };
-    let mut call = [0_u8; add_stake::Arguments::ENCODED_BYTES];
-    let _ = args.encode_into(&mut call).map_err(|_failed| BenchError::InvalidOperation)?;
-    let payload = message::Payload {
-        call: &call,
-        extension: &cases::metadata::BENCH_EXTENSION,
-        implicit: &cases::metadata::BENCH_IMPLICIT,
-    };
-    let mut message_buf = [0_u8; extrinsic::MAX_SIGNING_MESSAGE_BYTES];
-    let message_bytes = message::write_transaction_fixed(&payload, &mut message_buf)
-        .ok_or(BenchError::InvalidOperation)?;
-    let sign_input = SignInput { context: extrinsic::SUBSTRATE, message: message_bytes };
-    let mut signature = [0_u8; sr25519::SIGNATURE_BYTES];
-    keypair
-        .sign(&sign_input, entropy, &mut signature)
-        .map_err(|_failed| BenchError::InvalidOperation)?;
-    let account_id = keypair.public_key().bytes;
-    let signer = signed::Signer {
-        address_tag: ADDRESS_ID_TAG,
-        account_id: &account_id,
-        signature_tag: SIGNATURE_SR25519_TAG,
-        signature: signed::MultiSignature::Sr25519(&signature),
-    };
-    signed::write_parts(&signer, &cases::metadata::BENCH_EXTENSION, &call, output)
+    let call = RuntimeCall::from(AddStake {
+        hotkey: AccountId32(sequential_hotkey()),
+        netuid: NetUid::new(1),
+        amount_staked: TaoBalance(BASE_STAKE_AMOUNT),
+    });
+    extrinsic::sign_sr25519(&BENCH_TX_EXTENSIONS, &call, keypair, entropy, output)
         .map_err(|_failed| BenchError::InvalidOperation)
 }
 
-/// Signs `SubtensorModule.add_stake` through the metadata-validating `runtime::extrinsic::sign`.
+/// Signs `SubtensorModule.add_stake` through the metadata-validating `bittensor_runtime::sign`.
 fn sign_add_stake_any_runtime(
     metadata: &Metadata<'_>,
     keypair: &Keypair,
@@ -546,7 +540,7 @@ fn sign_add_stake_any_runtime(
     output: &mut [u8],
 ) -> Result<usize, BenchError> {
     let hotkey = sequential_hotkey();
-    let mut call = [0_u8; add_stake::Arguments::ENCODED_BYTES];
+    let mut call = [0_u8; AddStake::ENCODED_BYTES];
     let call_len = encode_add_stake_dynamic(metadata, 0, &hotkey, &mut call)?;
     let payload = message::Payload {
         call: call.get(..call_len).ok_or(BenchError::OutputMismatch)?,
@@ -557,25 +551,17 @@ fn sign_add_stake_any_runtime(
         .map_err(|_failed| BenchError::InvalidOperation)
 }
 
-/// Encodes a pre-signed `SubtensorModule.add_stake` extrinsic through generated call + framing.
+/// Encodes a pre-signed `SubtensorModule.add_stake` extrinsic through the generated encoder.
 fn encode_add_stake_extrinsic(
     signature: &Signature,
     output: &mut [u8],
 ) -> Result<usize, BenchError> {
     let hotkey = sequential_hotkey();
-    let args = add_stake::Arguments {
-        hotkey: AccountId32 { value: hotkey },
-        netuid: NetUid { value: 1 },
-        amount_staked: TaoBalance { value: BASE_STAKE_AMOUNT },
-    };
-    let mut call = [0_u8; add_stake::Arguments::ENCODED_BYTES];
-    let _ = args.encode_into(&mut call).map_err(|_failed| BenchError::InvalidOperation)?;
-    let signer = signed::Signer {
-        address_tag: ADDRESS_ID_TAG,
-        account_id: &hotkey,
-        signature_tag: SIGNATURE_SR25519_TAG,
-        signature: signed::MultiSignature::Sr25519(&signature.bytes),
-    };
-    signed::write_parts(&signer, &cases::metadata::BENCH_EXTENSION, &call, output)
+    let call = RuntimeCall::from(AddStake {
+        hotkey: AccountId32(hotkey),
+        netuid: NetUid::new(1),
+        amount_staked: TaoBalance(BASE_STAKE_AMOUNT),
+    });
+    extrinsic::encode_signed_sr25519(&BENCH_TX_EXTENSIONS, &hotkey, &signature.bytes, &call, output)
         .map_err(|_failed| BenchError::InvalidOperation)
 }

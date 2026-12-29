@@ -1,45 +1,80 @@
 //! Nesting-depth boundary tests (63/64/65), recursive call/view depth, compact carrier depth,
 //! fixed decoded field depth, bool canonical validation, and C input child inhabitation.
 
-use metadata::depth::Depth;
-use metadata::registry::TypeId;
-use metadata::value::{WalkError, walk};
-use runtime::extrinsic::cursor::CursorError;
-use runtime_compiler::header;
-use runtime_compiler::model::operation::{
+use bittensor_c::status::Status;
+use bittensor_metadata::depth::Depth;
+use bittensor_metadata::registry::TypeId;
+use bittensor_metadata::value::{WalkError, walk};
+use bittensor_node_subtensor::calls::RuntimeCall;
+use bittensor_node_subtensor::calls::balances::TransferAll;
+use bittensor_node_subtensor::calls::subtensor_module::AddStakeLimit;
+use bittensor_node_subtensor::calls::sudo::Sudo;
+use bittensor_node_subtensor::error::EncodeError;
+use bittensor_node_subtensor::extrinsic::{self, ExtrinsicPart};
+use bittensor_node_subtensor::types::{self, AccountId32, MultiAddress, NetUid, TaoBalance};
+use bittensor_node_subtensor_c::support::Sink;
+use bittensor_runtime_compiler::header;
+use bittensor_runtime_compiler::model::operation::{
     CallIndex, Operation, OperationDefinition, OperationName, Parameter,
 };
-use runtime_compiler::model::{ModelError, inhabited};
-use runtime_compiler::table::Table;
-use runtime_interface::calls::subtensor_module::add_stake_limit;
-use runtime_interface::check::CheckedEncodeError;
-use runtime_interface::extrinsic;
-use runtime_interface::fixed::{self, DecodeError};
-use runtime_interface::input::{self, EncodeError};
-use runtime_interface::registry::sp_core::crypto::account_id32::AccountId32;
-use runtime_interface::registry::subtensor_runtime_common::currency::tao_balance::TaoBalance;
-use runtime_interface::registry::subtensor_runtime_common::net_uid::NetUid;
-use scale::compact;
+use bittensor_runtime_compiler::model::{ModelError, inhabited};
+use bittensor_runtime_compiler::table::Table;
+use bittensor_scale::compact;
 
 use crate::cursor_atomicity;
 use crate::support::{self, SpecDef, SpecField, SpecType, SpecVariant, WireRegistry};
 
+/// Leaf type for fixed-depth nesting tests.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DepthLeaf {
+    /// Four-byte Unicode `char`.
+    Char,
+    /// Zero-byte unit tuple `()`.
+    Unit,
+}
+
+/// Whether the outer array at the target depth is empty (`[T; 0]`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ArrayOccupancy {
+    /// Single-element wrapper (`[T; 1]` or composite).
+    NonEmpty,
+    /// Zero-length array (`[T; 0]`).
+    Empty,
+}
+
+/// Whether fixed-depth validation targets the root type or a sequence wrapping it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DepthTarget {
+    /// Validate the fixed-depth type directly.
+    Direct,
+    /// Validate a `Vec<T>` wrapping the fixed-depth type.
+    Sequence,
+}
+
+/// Enclosing container shape for zero-sized field depth checks.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ContainerKind {
+    /// Composite struct with a dynamic sibling field.
+    Composite,
+    /// Variant enum with a zero-sized payload field.
+    Variant,
+}
+
 /// Builds a synthetic `fixedDepthCase` registry.
-fn fixed_depth_registry(level: u32, zero: bool, empty: bool) -> WireRegistry {
+fn fixed_depth_registry(level: u32, leaf: DepthLeaf, occupancy: ArrayOccupancy) -> WireRegistry {
     let mut specs = Vec::with_capacity(usize::try_from(level + 4).unwrap());
     specs.push(SpecType {
         id: 0,
         path: vec![],
-        def: if zero {
-            SpecDef::Tuple { items: vec![] }
-        } else {
-            SpecDef::Primitive { index: support::WIRE_CHAR }
+        def: match leaf {
+            DepthLeaf::Unit => SpecDef::Tuple { items: vec![] },
+            DepthLeaf::Char => SpecDef::Primitive { index: support::WIRE_CHAR },
         },
     });
     for index in 1..=level {
-        let def = if empty && index == level {
+        let def = if occupancy == ArrayOccupancy::Empty && index == level {
             SpecDef::Array { len: 0, ty: index - 1 }
-        } else if zero {
+        } else if leaf == DepthLeaf::Unit {
             SpecDef::Composite { fields: vec![SpecField { name: Some("value"), ty: index - 1 }] }
         } else {
             SpecDef::Array { len: 1, ty: index - 1 }
@@ -60,42 +95,49 @@ fn fixed_depth_registry(level: u32, zero: bool, empty: bool) -> WireRegistry {
     WireRegistry::from_specs(&specs)
 }
 
-/// Checks one `fixedDepthCase(level, zero, sequence, empty)` boundary case.
-fn check_fixed_depth(level: u32, zero: bool, sequence: bool, empty: bool) {
-    let registry = fixed_depth_registry(level, zero, empty);
-    let target_id = TypeId::new(if sequence { level + 1 } else { level });
-    if sequence {
-        let encoded: &[u8] = if zero || empty { &[4] } else { &[4, 0, 0, 0, 0] };
-        if !empty && level + 1 > 64 {
-            assert_eq!(
-                walk::validate(&&registry, target_id, encoded),
-                Err(WalkError::NestingTooDeep)
-            );
-        } else {
-            walk::validate(&&registry, target_id, encoded).unwrap();
-        }
-    } else {
-        let encoded: &[u8] = if zero || empty { &[] } else { &[0, 0, 0, 0] };
-        if !empty && level > 64 {
-            assert_eq!(
-                walk::validate(&&registry, target_id, encoded),
-                Err(WalkError::NestingTooDeep)
-            );
-        } else {
-            walk::validate(&&registry, target_id, encoded).unwrap();
-            if !zero && !empty {
-                // Invalid UTF-16 surrogate `0xd800` is rejected at depths 63 and 64.
+/// Checks one `fixedDepthCase(level, leaf, target, occupancy)` boundary case.
+fn check_fixed_depth(level: u32, leaf: DepthLeaf, target: DepthTarget, occupancy: ArrayOccupancy) {
+    let registry = fixed_depth_registry(level, leaf, occupancy);
+    let zero_bytes = leaf == DepthLeaf::Unit || occupancy == ArrayOccupancy::Empty;
+    let target_id = TypeId::new(match target {
+        DepthTarget::Sequence => level + 1,
+        DepthTarget::Direct => level,
+    });
+    match target {
+        DepthTarget::Sequence => {
+            let encoded: &[u8] = if zero_bytes { &[4] } else { &[4, 0, 0, 0, 0] };
+            if occupancy != ArrayOccupancy::Empty && level + 1 > 64 {
                 assert_eq!(
-                    walk::validate(&&registry, target_id, &[0, 0xD8, 0, 0]),
-                    Err(WalkError::Malformed)
+                    walk::validate(&&registry, target_id, encoded),
+                    Err(WalkError::NestingTooDeep)
                 );
+            } else {
+                walk::validate(&&registry, target_id, encoded).unwrap();
+            }
+        }
+        DepthTarget::Direct => {
+            let encoded: &[u8] = if zero_bytes { &[] } else { &[0, 0, 0, 0] };
+            if occupancy != ArrayOccupancy::Empty && level > 64 {
+                assert_eq!(
+                    walk::validate(&&registry, target_id, encoded),
+                    Err(WalkError::NestingTooDeep)
+                );
+            } else {
+                walk::validate(&&registry, target_id, encoded).unwrap();
+                if !zero_bytes {
+                    // Invalid UTF-16 surrogate `0xd800` is rejected at depths 63 and 64.
+                    assert_eq!(
+                        walk::validate(&&registry, target_id, &[0, 0xD8, 0, 0]),
+                        Err(WalkError::Malformed)
+                    );
+                }
             }
         }
     }
 }
 
 /// Checks a zero-sized field depth boundary at `level`.
-fn check_zero_field_depth(level: u32, variant: bool) {
+fn check_zero_field_depth(level: u32, container: ContainerKind) {
     let mut specs = Vec::with_capacity(usize::try_from(level + 4).unwrap());
     specs.push(SpecType { id: 0, path: vec![], def: SpecDef::Tuple { items: vec![] } });
     for index in 1..=level {
@@ -117,16 +159,18 @@ fn check_zero_field_depth(level: u32, variant: bool) {
         SpecField { name: Some("zero"), ty: level },
         SpecField { name: Some("text"), ty: level + 1 },
     ];
-    let root_def = if variant {
-        SpecDef::Variant {
+    let root_def = match container {
+        ContainerKind::Variant => SpecDef::Variant {
             variants: vec![SpecVariant { name: "Value", index: 7, fields: &variant_fields }],
-        }
-    } else {
-        SpecDef::Composite { fields: composite_fields }
+        },
+        ContainerKind::Composite => SpecDef::Composite { fields: composite_fields },
     };
     specs.push(SpecType { id: level + 2, path: vec![], def: root_def });
     let registry = WireRegistry::from_specs(&specs);
-    let encoded: &[u8] = if variant { &[7] } else { &[0] };
+    let encoded: &[u8] = match container {
+        ContainerKind::Variant => &[7],
+        ContainerKind::Composite => &[0],
+    };
     if level + 1 > 64 {
         assert_eq!(
             walk::validate(&&registry, TypeId::new(level + 2), encoded),
@@ -164,14 +208,12 @@ fn check_compact_view_boundary(wrappers: u32) {
     let accepted = wrappers + 2 <= 64;
     if accepted {
         walk::validate(&&registry, TypeId::new(wrappers + 2), &[0xFC]).unwrap();
-        assert_eq!(compact::decode(&[0xFC]), Ok((63, &[][..])));
+        assert_eq!(compact::decode(&[0xFC]), Ok((63_u32, &[][..])));
         let mut output = [support::UNTOUCHED; 5];
-        let written = {
-            let rest = input::write_bytes(&[1, 2], &mut output).unwrap();
-            let rest = input::write_compact(0, rest).unwrap();
-            5 - rest.len()
-        };
-        assert_eq!(written, 3);
+        let mut sink = Sink::write(&mut output);
+        support::encode_status(sink.write_bytes(&[1, 2])).unwrap();
+        support::encode_status(sink.write_compact(0)).unwrap();
+        assert_eq!(sink.position(), 3);
         assert_eq!(output, [1, 2, 0, support::UNTOUCHED, support::UNTOUCHED]);
     } else {
         assert_eq!(
@@ -182,15 +224,14 @@ fn check_compact_view_boundary(wrappers: u32) {
 }
 
 /// Checks the fixed decoded field depth boundary for `wrappers` nesting levels.
-fn check_fixed_decoded_boundary(wrappers: u32, zero: bool) {
+fn check_fixed_decoded_boundary(wrappers: u32, leaf: DepthLeaf) {
     let mut specs = Vec::with_capacity(usize::try_from(wrappers + 4).unwrap());
     specs.push(SpecType {
         id: 0,
         path: vec![],
-        def: if zero {
-            SpecDef::Tuple { items: vec![] }
-        } else {
-            SpecDef::Primitive { index: support::WIRE_U32 }
+        def: match leaf {
+            DepthLeaf::Unit => SpecDef::Tuple { items: vec![] },
+            DepthLeaf::Char => SpecDef::Primitive { index: support::WIRE_U32 },
         },
     });
     for index in 1..=wrappers {
@@ -216,7 +257,10 @@ fn check_fixed_decoded_boundary(wrappers: u32, zero: bool) {
         },
     });
     let registry = WireRegistry::from_specs(&specs);
-    let encoded: &[u8] = if zero { &[0] } else { &[63, 0, 0, 0, 0] };
+    let encoded: &[u8] = match leaf {
+        DepthLeaf::Unit => &[0],
+        DepthLeaf::Char => &[63, 0, 0, 0, 0],
+    };
     let accepted = wrappers < 64;
     if accepted {
         walk::validate(&&registry, TypeId::new(wrappers + 2), encoded).unwrap();
@@ -274,12 +318,12 @@ fn generated_recursive_input_accepts_depth_63_and_64_and_rejects_65() {
         extrinsic.extend_from_slice(&prefix[..prefix_len]);
         extrinsic.push(4);
         extrinsic.extend_from_slice(call);
-        let mut cursor = extrinsic::DECODER.open(&extrinsic).unwrap();
-        let result = extrinsic::DECODER.next(&extrinsic, &mut cursor);
+        let mut cursor = extrinsic::decode(&extrinsic).unwrap();
+        let result = cursor.next().unwrap();
         if should_accept {
-            assert_eq!(result.unwrap().unwrap().encoded, call.as_slice());
+            assert_eq!(result, Ok(ExtrinsicPart::Call(call.as_slice())));
         } else {
-            assert_eq!(result, Err(CursorError::InvalidValue(WalkError::NestingTooDeep)));
+            assert_eq!(result, Err(bittensor_node_subtensor::error::DecodeError::NestingTooDeep));
         }
     }
 }
@@ -287,70 +331,80 @@ fn generated_recursive_input_accepts_depth_63_and_64_and_rejects_65() {
 #[test]
 fn generated_fixed_depth_root_63_and_64() {
     for level in [63_u32, 64] {
-        check_fixed_depth(level, false, false, false);
+        check_fixed_depth(level, DepthLeaf::Char, DepthTarget::Direct, ArrayOccupancy::NonEmpty);
     }
 }
 
 #[test]
 fn generated_fixed_depth_zero_sized_root_63_and_64() {
     for level in [63_u32, 64] {
-        check_fixed_depth(level, true, false, false);
+        check_fixed_depth(level, DepthLeaf::Unit, DepthTarget::Direct, ArrayOccupancy::NonEmpty);
     }
 }
 
 #[test]
 fn generated_fixed_depth_nonroot_63_64_and_65() {
     for level in [62_u32, 63, 64] {
-        check_fixed_depth(level, false, true, false);
+        check_fixed_depth(level, DepthLeaf::Char, DepthTarget::Sequence, ArrayOccupancy::NonEmpty);
     }
 }
 
 #[test]
 fn generated_fixed_depth_zero_sized_nonroot_63_64_and_65() {
     for level in [62_u32, 63, 64] {
-        check_fixed_depth(level, true, true, false);
+        check_fixed_depth(level, DepthLeaf::Unit, DepthTarget::Sequence, ArrayOccupancy::NonEmpty);
     }
 }
 
 #[test]
 fn generated_fixed_depth_empty_arrays_have_no_child_edge() {
-    check_fixed_depth(65, true, false, true);
-    check_fixed_depth(65, true, true, true);
+    check_fixed_depth(65, DepthLeaf::Unit, DepthTarget::Direct, ArrayOccupancy::Empty);
+    check_fixed_depth(65, DepthLeaf::Unit, DepthTarget::Sequence, ArrayOccupancy::Empty);
 }
 
 #[test]
 fn generated_fixed_depth_zero_sized_fields_in_dynamic_containers() {
     for level in [62_u32, 63, 64] {
-        check_zero_field_depth(level, false);
-        check_zero_field_depth(level, true);
+        check_zero_field_depth(level, ContainerKind::Composite);
+        check_zero_field_depth(level, ContainerKind::Variant);
     }
 }
 
 #[test]
 fn generated_fixed_depth_bool_canonical_validation() {
-    for value in [0_u8, 1, 2, 255] {
-        let arguments = add_stake_limit::Arguments {
-            hotkey: AccountId32 { value: [0x11; 32] },
-            netuid: NetUid { value: 1 },
-            amount_staked: TaoBalance { value: 2 },
-            limit_price: TaoBalance { value: 3 },
-            allow_partial: value,
+    for flag in [false, true] {
+        let arguments = AddStakeLimit {
+            hotkey: AccountId32([0x11; 32]),
+            netuid: NetUid::new(1),
+            amount_staked: TaoBalance(2),
+            limit_price: TaoBalance(3),
+            allow_partial: flag,
         };
-        let mut output = [support::UNTOUCHED; add_stake_limit::Arguments::ENCODED_BYTES];
+        let mut output = [support::UNTOUCHED; AddStakeLimit::ENCODED_BYTES];
+        assert_eq!(arguments.encode_into(&mut output), Ok(AddStakeLimit::ENCODED_BYTES));
+        assert_eq!(output[output.len() - 1], u8::from(flag));
+    }
+
+    for value in [0_u8, 1, 2, 255] {
+        let mut buffer = [support::UNTOUCHED; 1];
+        let mut sink = Sink::write(&mut buffer);
         if value > 1 {
-            assert_eq!(arguments.encode_into(&mut output), Err(CheckedEncodeError::Bool));
-            assert_eq!(output, [support::UNTOUCHED; add_stake_limit::Arguments::ENCODED_BYTES]);
-            assert_eq!(input::check_bool(value), Err(EncodeError::InvalidValue));
             assert_eq!(
-                support::complete_fixed(&[value], fixed::boolean),
-                Err(DecodeError::InvalidBool)
+                support::encode_status(sink.write_bool(value)),
+                Err(Status::RuntimeEncodeMismatch)
+            );
+            assert_eq!(buffer, [support::UNTOUCHED]);
+            assert_eq!(
+                support::complete_fixed(&[value], bittensor_node_subtensor_c::support::decode_bool),
+                Err(Status::RuntimeDecodeMalformed)
             );
         } else {
-            let rest = arguments.encode_into(&mut output).unwrap();
-            assert_eq!(rest, &[]);
-            assert_eq!(output[output.len() - 1], value);
-            assert_eq!(input::check_bool(value), Ok(value == 1));
-            assert_eq!(support::complete_fixed(&[value], fixed::boolean), Ok(value));
+            support::encode_status(sink.write_bool(value)).unwrap();
+            assert_eq!(buffer, [value]);
+            assert_eq!(
+                support::complete_fixed(&[value], bittensor_node_subtensor_c::support::decode_bool),
+                Ok(value)
+            );
         }
     }
 
@@ -409,10 +463,10 @@ fn generated_compact_carrier_depth_63_64_and_65() {
 
 #[test]
 fn generated_fixed_decoded_fields_preserve_complete_depth() {
-    for zero in [false, true] {
-        check_fixed_decoded_boundary(62, zero);
-        check_fixed_decoded_boundary(63, zero);
-        check_fixed_decoded_boundary(64, zero);
+    for leaf in [DepthLeaf::Char, DepthLeaf::Unit] {
+        check_fixed_decoded_boundary(62, leaf);
+        check_fixed_decoded_boundary(63, leaf);
+        check_fixed_decoded_boundary(64, leaf);
     }
 }
 
@@ -574,4 +628,39 @@ fn c_input_child_inhabitation_bounds_empty_sequences_and_zero_length_arrays() {
             }
         }
     }
+}
+
+/// Wraps `inner` in `layers` nested `Sudo::Sudo` calls and encodes the result into `output`.
+fn encode_nested_sudo(
+    layers: usize,
+    inner: &RuntimeCall<'_>,
+    output: &mut [u8],
+) -> Result<usize, EncodeError> {
+    if layers == 0 {
+        return inner.encode_into(output);
+    }
+    let wrapped = RuntimeCall::from(Sudo { call: inner });
+    encode_nested_sudo(layers - 1, &wrapped, output)
+}
+
+#[test]
+fn generated_omitted_zero_sized_variant_field_enforces_depth_and_u256_orders_numerically() {
+    let mut workspace = Vec::new();
+    let metadata = support::open_subtensor(&mut workspace);
+    let leaf = RuntimeCall::from(TransferAll { dest: MultiAddress::Index, keep_alive: false });
+    let mut output = [0_u8; 256];
+    let ok_len = encode_nested_sudo(30, &leaf, &mut output).unwrap();
+    walk::validate(&metadata, metadata.call_ty(), &output[..ok_len]).unwrap();
+    assert_eq!(encode_nested_sudo(31, &leaf, &mut output), Err(EncodeError::NestingTooDeep));
+
+    let mut one = [0_u8; 32];
+    one[0] = 1;
+    let mut two_fifty_six = [0_u8; 32];
+    two_fifty_six[1] = 1;
+    let mut top = [0_u8; 32];
+    top[31] = 1;
+    let mut below_top = [0xFF_u8; 32];
+    below_top[31] = 0;
+    assert!(types::U256(one) < types::U256(two_fifty_six));
+    assert!(types::U256(below_top) < types::U256(top));
 }

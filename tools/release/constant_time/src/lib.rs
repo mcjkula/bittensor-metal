@@ -12,19 +12,19 @@
 
 use core::hint;
 
-use crypto::curve25519::ristretto::Ristretto255;
-use crypto::curve25519::scalar::{self, CanonicalScalar};
-use crypto::secp256k1;
-use crypto::secp256k1::group::Point;
-use crypto::secp256k1::scalar::Scalar;
-use shield::kem::{self, DecapsulationKey, Scratch};
-use timelock::bls12_381::field::{self, Fr, FrReductionScratch};
-use timelock::bls12_381::fp2::Fp2;
-use timelock::bls12_381::group::{g1, g2};
-use timelock::bls12_381::jacobian::{self, ScalarScratch};
-use timelock::bls12_381::{hash_to_g1, pairing};
-use timelock::{aes_gcm, quicknet};
-use timing::{Choice, DataIndependentTiming};
+use bittensor_crypto::curve25519::ristretto::Ristretto255;
+use bittensor_crypto::curve25519::scalar::{self, CanonicalScalar};
+use bittensor_crypto::secp256k1;
+use bittensor_crypto::secp256k1::group::Point;
+use bittensor_crypto::secp256k1::scalar::Scalar;
+use bittensor_shield::kem::{self, DecapsulationKey, Scratch};
+use bittensor_timelock::bls12_381::field::{self, Fr, FrReductionScratch};
+use bittensor_timelock::bls12_381::fp2::Fp2;
+use bittensor_timelock::bls12_381::group::{g1, g2};
+use bittensor_timelock::bls12_381::jacobian::{self, ScalarScratch};
+use bittensor_timelock::bls12_381::{hash_to_g1, pairing};
+use bittensor_timelock::{aes_gcm, quicknet};
+use bittensor_timing::{Choice, DataIndependentTiming};
 
 /// Rotation of the output of [`Xoshiro256::draw`].
 const DRAW_ROTATION: u32 = 23;
@@ -155,10 +155,10 @@ pub enum Row {
     /// A loop of 8 rounds in class 0 and of 512 in class 1, which a working
     /// measurement tells apart.
     PositiveControl,
-    /// [`timing::eql`] of two 32-byte arrays: equal in class 0, and
+    /// [`bittensor_timing::eql`] of two 32-byte arrays: equal in class 0, and
     /// different at the first byte and random after it in class 1.
     TimingSafeEql,
-    /// [`timing::select`] of two fixed 32-byte arrays, with the class as
+    /// [`bittensor_timing::select`] of two fixed 32-byte arrays, with the class as
     /// the choice.
     TimingSafeSelect,
     /// [`Ristretto255::mul_base`] of the scalar 1 in class 0, and of a
@@ -336,7 +336,7 @@ impl Benchmark {
                 let mut variable = [0_u8; INPUT_BYTES];
                 generator.fill(&mut variable);
                 variable[0] = self.selected[0] ^ 1;
-                self.compared = timing::select(variable, self.selected, class);
+                self.compared = bittensor_timing::select(variable, self.selected, class);
             }
             Row::Ristretto255MulBase => self.scalar = Some(drawn_scalar(&ONE, class, generator)),
             Row::Ristretto255MulBaseSparse => {
@@ -347,7 +347,7 @@ impl Benchmark {
                 generator.fill(&mut bytes);
                 bytes[secp256k1::scalar::ENCODED_BYTES - 1] |= 1;
                 let variable = Scalar::reduce(&bytes).encode();
-                let selected = timing::select(variable, SECP256K1_ONE, class);
+                let selected = bittensor_timing::select(variable, SECP256K1_ONE, class);
                 // reason: both encodings are canonical, so the reduction returns the selected one.
                 self.secp256k1_scalar = Some(Scalar::reduce(&selected));
             }
@@ -361,7 +361,7 @@ impl Benchmark {
                 let (valid_blocks, _) = decapsulation.ciphertext.as_chunks::<INPUT_BYTES>();
                 // reason: the input and the ciphertext have the same length.
                 for (block, valid) in blocks.iter_mut().zip(valid_blocks) {
-                    *block = timing::select(*block, *valid, class);
+                    *block = bittensor_timing::select(*block, *valid, class);
                 }
             }
             Row::Timelock(row) => self.timelock.prepare(row, &self.selected, class, generator),
@@ -384,7 +384,7 @@ impl Benchmark {
                 let _: u64 = hint::black_box(value);
             }
             Row::TimingSafeEql => {
-                let equal = timing::eql(&self.selected, &self.compared);
+                let equal = bittensor_timing::eql(&self.selected, &self.compared);
                 #[expect(
                     clippy::disallowed_methods,
                     reason = "the measured program must keep the optimizer from discarding its result"
@@ -392,7 +392,7 @@ impl Benchmark {
                 let _: bool = hint::black_box(equal);
             }
             Row::TimingSafeSelect => {
-                let value = timing::select(self.selected, self.other, class);
+                let value = bittensor_timing::select(self.selected, self.other, class);
                 #[expect(
                     clippy::disallowed_methods,
                     reason = "the measured program must keep the optimizer from discarding its result"
@@ -466,12 +466,13 @@ impl Timelock {
             TimelockRow::FrReduceBe => {
                 let mut variable = [0_u8; WIDE_INPUT_BYTES];
                 generator.fill(&mut variable);
-                self.fr_input = timing::select(variable, [BLS_FIXED_BYTE; WIDE_INPUT_BYTES], class);
+                self.fr_input =
+                    bittensor_timing::select(variable, [BLS_FIXED_BYTE; WIDE_INPUT_BYTES], class);
             }
             TimelockRow::AesGcmSeal => {
                 let mut variable = [0_u8; INPUT_BYTES];
                 generator.fill(&mut variable);
-                self.aes_key = timing::select(variable, *selected, class);
+                self.aes_key = bittensor_timing::select(variable, *selected, class);
             }
             TimelockRow::G2MulScalar
             | TimelockRow::G2MulScalarComb
@@ -499,7 +500,7 @@ impl Timelock {
             | TimelockRow::AesGcmSeal
             | TimelockRow::G2MulScalarCombAffine => [BLS_FIXED_BYTE; field::FR_BYTES],
         };
-        let selected = timing::select(variable, fixed, class);
+        let selected = bittensor_timing::select(variable, fixed, class);
         if let Ok(scalar) = Fr::decode(&selected) {
             self.g2_input.encode_from(&scalar);
         }
@@ -686,7 +687,7 @@ fn drawn_scalar(
     if variable == [0; scalar::ENCODED_BYTES] {
         variable = ONE;
     }
-    let selected = timing::select(variable, *fixed, class);
+    let selected = bittensor_timing::select(variable, *fixed, class);
     let mut widened = [0_u8; scalar::WIDE_BYTES];
     // reason: a canonical scalar is the low half of its 64-byte form, which reduces to it.
     for (slot, byte) in widened.iter_mut().zip(selected) {
@@ -734,7 +735,7 @@ mod tests {
 
     use alloc::vec::Vec;
 
-    use timelock::bls12_381::fp12;
+    use bittensor_timelock::bls12_381::fp12;
 
     use super::*;
 

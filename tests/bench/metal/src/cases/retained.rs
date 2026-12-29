@@ -1,20 +1,21 @@
 //! Retained signing transaction, Shield transaction and `VersionedOrder` benchmarks.
 
-use crypto::ed25519::{self, Seed, Signature};
-use metadata::decode::census;
-use metadata::decode::open::Metadata;
-use metadata::proof::generate::{CallInput, Generator, TransactionParts};
-use metadata::proof::parts::Parts;
-use metadata::proof::value::ProofValueCursor;
-use metadata::proof::{merkle, transaction, verify, wire};
-use metadata::registry::TypeId;
-use metadata::trie::{self, ProofIndex};
-use runtime::extrinsic::message::{self, Payload};
-use runtime::extrinsic::signed::{self, MultiSignature, Signer};
-use runtime::extrinsic::{self, SigningScheme, sign};
-use shield::{aead, ciphertext, kem, proof};
-use subtensor::signing_transaction::{self, Mortality};
-use subtensor::versioned_order::{Order, SigningForm};
+use bittensor_crypto::ed25519::{self, Seed, Signature};
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::proof::generate::{CallInput, Generator, TransactionParts};
+use bittensor_metadata::proof::parts::Parts;
+use bittensor_metadata::proof::value::ProofValueCursor;
+use bittensor_metadata::proof::{merkle, transaction, verify, wire};
+use bittensor_metadata::registry::TypeId;
+use bittensor_metadata::trie::{self, ProofIndex};
+use bittensor_runtime::extrinsic::{self, SigningScheme};
+use bittensor_runtime::message::{self, Payload};
+use bittensor_runtime::sign;
+use bittensor_runtime::signed::{self, MultiSignature, Signer};
+use bittensor_shield::{aead, ciphertext, kem, proof};
+use bittensor_subtensor::signing_transaction::{self, Mortality};
+use bittensor_subtensor::versioned_order::{Order, SigningForm};
 use vectors::{signing, versioned_order};
 use zeroize::Zeroize as _;
 
@@ -356,20 +357,18 @@ impl RetainedBench {
             Mortality::Immortal => None,
             Mortality::Mortal(header) => Some(header),
         };
-        let inner_input =
-            shield::transaction::Inner { parts: opened.parts(), account: &self.account, mortal };
-        let outer_input = shield::transaction::Outer {
+        let inner_input = bittensor_shield::transaction::Inner {
+            parts: opened.parts(),
+            account: &self.account,
+            mortal,
+        };
+        let outer_input = bittensor_shield::transaction::Outer {
             parts: &outer_parts,
             account: &self.account,
             encoded_header: &self.encoded_header,
         };
-        let binding = shield::transaction::bind(
-            &inner_input,
-            &outer_input,
-            &outer_index,
-            self.shield_scratch.kem(),
-        )
-        .map_err(|_failed| BenchError::InvalidOperation)?;
+        let binding = bittensor_shield::transaction::bind(&inner_input, &outer_input, &outer_index)
+            .map_err(|_failed| BenchError::InvalidOperation)?;
         let call = binding.call;
         let next_key = *binding.next_key;
         self.verify_and_seal_inner(
@@ -385,7 +384,7 @@ impl RetainedBench {
         &mut self,
         address_tag: u8,
         signature_tag: u8,
-        call: shield::transaction::CallEncoding,
+        call: bittensor_shield::transaction::CallEncoding,
         next_key: &[u8; kem::ENCAPSULATION_KEY_BYTES],
     ) -> Result<usize, BenchError> {
         let inner_payload = Payload {
@@ -412,7 +411,7 @@ impl RetainedBench {
         .map_err(|_failed| BenchError::InvalidOperation)?;
         let inner_wire =
             self.inner_extrinsic_buf.get(..inner_len).ok_or(BenchError::OutputMismatch)?;
-        shield::transaction::seal(
+        bittensor_shield::transaction::seal(
             call,
             next_key,
             inner_wire,
@@ -441,7 +440,7 @@ fn build_unsealed(
         .ok_or(BenchError::InvalidOperation)?;
     let outer_trie_len =
         trie::index_workspace_len(proofs.shield_nodes.len()).ok_or(BenchError::InvalidOperation)?;
-    let bounds = shield::transaction::bounds(
+    let bounds = bittensor_shield::transaction::bounds(
         proofs.extension.len(),
         crate::cases::metadata::REMARK_CALL.len(),
         proofs.outer_extension.len(),

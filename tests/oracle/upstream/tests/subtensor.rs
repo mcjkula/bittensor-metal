@@ -28,21 +28,21 @@
 
 use blake2::Digest as _;
 use ed25519_dalek::{Signer as _, SigningKey};
-use metadata::decode::census;
-use metadata::decode::open::Metadata;
-use metadata::proof::generate::{Generator, TransactionParts};
-use metadata::proof::transaction::Transaction;
-use metadata::proof::value::ProofValueCursor;
-use metadata::proof::wire::DigestFields;
-use metadata::registry::TypeId;
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::proof::generate::{Generator, TransactionParts};
+use bittensor_metadata::proof::transaction::Transaction;
+use bittensor_metadata::proof::value::ProofValueCursor;
+use bittensor_metadata::proof::wire::DigestFields;
+use bittensor_metadata::registry::TypeId;
 use parity_scale_codec::{Compact, Encode};
 use schnorrkel::{ExpansionMode, MiniSecretKey};
-use subtensor::call_preimage::{self, RELATION_BYTES, Relation};
-use subtensor::versioned_order::{Order, OrderError, SigningForm};
-use subtensor::weights::{self, NetUid, NetUidStorageIndex};
+use bittensor_subtensor::call_preimage::{self, RELATION_BYTES, Relation};
+use bittensor_subtensor::versioned_order::{Order, OrderError, SigningForm};
+use bittensor_subtensor::weights::{self, NetUid, NetUidStorageIndex};
 use subtensor_metadata::METADATA;
 use testing::SplitMix64;
-use weight_types::{Uid, Weight};
+use bittensor_weights::{Uid, Weight};
 
 /// The seed of the drawn commit hashes; a disagreement replays from it.
 const SEED: u64 = 0x5355_4254_454E_534F;
@@ -390,7 +390,7 @@ fn agrees(
                 let ours = order
                     .multi_signature_ed25519(
                         value,
-                        &crypto::ed25519::Signature { bytes: signature },
+                        &bittensor_crypto::ed25519::Signature { bytes: signature },
                     )
                     .unwrap();
                 assert_eq!(ours.to_vec(), multi, "{form:?}");
@@ -403,7 +403,7 @@ fn agrees(
                 let ours = order
                     .multi_signature_sr25519(
                         value,
-                        &crypto::sr25519::Signature { bytes: signature },
+                        &bittensor_crypto::sr25519::Signature { bytes: signature },
                     )
                     .unwrap();
                 assert_eq!(ours.to_vec(), multi, "{form:?}");

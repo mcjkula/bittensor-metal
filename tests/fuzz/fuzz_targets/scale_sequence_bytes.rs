@@ -3,7 +3,7 @@
 
 #![no_main]
 
-use scale::sequence;
+use bittensor_scale::sequence;
 
 /// Checks that `bytes`, decoded from the front of `input` with `rest` behind it, encodes to the
 /// bytes it took.

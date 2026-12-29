@@ -9,22 +9,114 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
 
 [[package]]
-name = "c"
+name = "bittensor-c"
 version = "0.1.0"
 dependencies = [
- "crypto",
- "evm",
- "metadata",
- "rpc",
- "runtime",
- "scale",
- "shield",
- "subtensor",
- "timelock",
- "timing",
- "weight_types",
+ "bittensor-crypto",
+ "bittensor-evm",
+ "bittensor-metadata",
+ "bittensor-rpc",
+ "bittensor-runtime",
+ "bittensor-scale",
+ "bittensor-shield",
+ "bittensor-subtensor",
+ "bittensor-timelock",
+ "bittensor-timing",
+ "bittensor-weights",
  "zeroize",
 ]
+
+[[package]]
+name = "bittensor-crypto"
+version = "0.1.0"
+dependencies = [
+ "bittensor-scale",
+ "bittensor-timing",
+ "zeroize",
+]
+
+[[package]]
+name = "bittensor-evm"
+version = "0.1.0"
+dependencies = [
+ "bittensor-crypto",
+ "bittensor-timing",
+ "zeroize",
+]
+
+[[package]]
+name = "bittensor-metadata"
+version = "0.1.0"
+dependencies = [
+ "bittensor-crypto",
+ "bittensor-scale",
+]
+
+[[package]]
+name = "bittensor-rpc"
+version = "0.1.0"
+dependencies = [
+ "bittensor-crypto",
+ "bittensor-scale",
+]
+
+[[package]]
+name = "bittensor-runtime"
+version = "0.1.0"
+dependencies = [
+ "bittensor-crypto",
+ "bittensor-metadata",
+ "bittensor-scale",
+ "zeroize",
+]
+
+[[package]]
+name = "bittensor-scale"
+version = "0.1.0"
+
+[[package]]
+name = "bittensor-shield"
+version = "0.1.0"
+dependencies = [
+ "bittensor-crypto",
+ "bittensor-metadata",
+ "bittensor-runtime",
+ "bittensor-scale",
+ "bittensor-subtensor",
+ "bittensor-timing",
+ "zeroize",
+]
+
+[[package]]
+name = "bittensor-subtensor"
+version = "0.1.0"
+dependencies = [
+ "bittensor-crypto",
+ "bittensor-metadata",
+ "bittensor-runtime",
+ "bittensor-scale",
+ "bittensor-weights",
+ "zeroize",
+]
+
+[[package]]
+name = "bittensor-timelock"
+version = "0.1.0"
+dependencies = [
+ "bittensor-crypto",
+ "bittensor-scale",
+ "bittensor-timing",
+ "bittensor-weights",
+ "zeroize",
+]
+
+[[package]]
+name = "bittensor-timing"
+version = "0.1.0"
+
+[[package]]
+name = "bittensor-weights"
+version = "0.1.0"
 
 [[package]]
 name = "cc"
@@ -45,24 +137,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
-name = "crypto"
-version = "0.1.0"
-dependencies = [
- "scale",
- "timing",
- "zeroize",
-]
-
-[[package]]
-name = "evm"
-version = "0.1.0"
-dependencies = [
- "crypto",
- "timing",
- "zeroize",
-]
-
-[[package]]
 name = "find-msvc-tools"
 version = "0.1.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -72,20 +146,20 @@ checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
 name = "fuzz"
 version = "0.1.0"
 dependencies = [
- "c",
- "crypto",
- "evm",
+ "bittensor-c",
+ "bittensor-crypto",
+ "bittensor-evm",
+ "bittensor-metadata",
+ "bittensor-rpc",
+ "bittensor-runtime",
+ "bittensor-scale",
+ "bittensor-shield",
+ "bittensor-subtensor",
+ "bittensor-timelock",
+ "bittensor-weights",
  "libfuzzer-sys",
- "metadata",
- "rpc",
- "runtime",
- "scale",
- "shield",
- "subtensor",
  "subtensor_metadata",
- "timelock",
  "vectors",
- "weight_types",
 ]
 
 [[package]]
@@ -126,52 +200,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "metadata"
-version = "0.1.0"
-dependencies = [
- "crypto",
- "scale",
-]
-
-[[package]]
 name = "r-efi"
 version = "6.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
-
-[[package]]
-name = "rpc"
-version = "0.1.0"
-dependencies = [
- "crypto",
-]
-
-[[package]]
-name = "runtime"
-version = "0.1.0"
-dependencies = [
- "crypto",
- "metadata",
- "scale",
- "zeroize",
-]
-
-[[package]]
-name = "scale"
-version = "0.1.0"
-
-[[package]]
-name = "shield"
-version = "0.1.0"
-dependencies = [
- "crypto",
- "metadata",
- "runtime",
- "scale",
- "subtensor",
- "timing",
- "zeroize",
-]
 
 [[package]]
 name = "shlex"
@@ -180,34 +212,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
-name = "subtensor"
-version = "0.1.0"
-dependencies = [
- "crypto",
- "metadata",
- "runtime",
- "scale",
- "weight_types",
- "zeroize",
-]
-
-[[package]]
 name = "subtensor_metadata"
-version = "0.1.0"
-
-[[package]]
-name = "timelock"
-version = "0.1.0"
-dependencies = [
- "crypto",
- "scale",
- "timing",
- "weight_types",
- "zeroize",
-]
-
-[[package]]
-name = "timing"
 version = "0.1.0"
 
 [[package]]
@@ -216,10 +221,6 @@ version = "0.1.0"
 dependencies = [
  "subtensor_metadata",
 ]
-
-[[package]]
-name = "weight_types"
-version = "0.1.0"
 
 [[package]]
 name = "zeroize"

@@ -5,8 +5,8 @@
 
 #![no_main]
 
-use crypto::sr25519::SignInput;
-use crypto::{ed25519, sr25519};
+use bittensor_crypto::sr25519::SignInput;
+use bittensor_crypto::{ed25519, sr25519};
 use fuzz::Input;
 
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {

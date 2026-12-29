@@ -5,7 +5,7 @@
 
 use std::sync::LazyLock;
 
-use timelock::ibe::{self, DecryptScratch};
+use bittensor_timelock::ibe::{self, DecryptScratch};
 use vectors::foreign::QUICKNET_VERIFY;
 
 /// The round of the pulse.

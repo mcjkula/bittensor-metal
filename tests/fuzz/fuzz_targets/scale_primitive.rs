@@ -3,7 +3,7 @@
 
 #![no_main]
 
-use scale::primitive::{self, Primitive, U128_BYTES, U256_BYTES};
+use bittensor_scale::primitive::{self, Primitive, U128_BYTES, U256_BYTES};
 
 /// Decodes one `T` from the front of `input` and checks that it encodes to the bytes it took.
 fn check<T>(input: &[u8])

@@ -1,4 +1,4 @@
-#include "bittensor_metal.h"
+#include "bittensor.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -10,7 +10,7 @@ extern "C" {
 #include <stdlib.h>
 #include <string.h>
 
-int metadata_value_cursor_next(BittensorMetalValueCursor *cursor, FILE *out);
+int metadata_value_cursor_next(BtValueCursor *cursor, FILE *out);
 
 int main(void) {
   size_t cases = 0u;
@@ -19,23 +19,23 @@ int main(void) {
     uint8_t *metadata_source = (uint8_t *)malloc(fixture->metadata_len);
     if (metadata_source == NULL) return 1;
     bit_metadata_copy(fixture, metadata_source);
-    const BittensorMetalSlice encoded_metadata = {metadata_source, fixture->metadata_len};
+    const BtSlice encoded_metadata = {metadata_source, fixture->metadata_len};
     size_t required = 0u;
-    const BittensorMetalMetadata *metadata = NULL;
-    const BittensorMetalMutSlice empty = {NULL, 0u};
-    if (bittensor_metal_metadata_init(encoded_metadata, empty, &required, &metadata)
-        != BITTENSOR_METAL_STATUS_INSUFFICIENT_WORKSPACE) return 1;
+    const BtMetadata *metadata = NULL;
+    const BtMutSlice empty = {NULL, 0u};
+    if (bt_metadata_init(encoded_metadata, empty, &required, &metadata)
+        != BT_STATUS_INSUFFICIENT_WORKSPACE) return 1;
     uint8_t *workspace_bytes = (uint8_t *)malloc(required);
     if (workspace_bytes == NULL) return 1;
-    const BittensorMetalMutSlice workspace = {workspace_bytes, required};
-    if (bittensor_metal_metadata_init(encoded_metadata, workspace, &required, &metadata)
-        != BITTENSOR_METAL_STATUS_OK) return 1;
+    const BtMutSlice workspace = {workspace_bytes, required};
+    if (bt_metadata_init(encoded_metadata, workspace, &required, &metadata)
+        != BT_STATUS_OK) return 1;
     for (size_t v = 0u; v < sizeof(bit_sequence_fixtures) / sizeof(bit_sequence_fixtures[0]); ++v) {
       const BitSequenceFixture *row = &bit_sequence_fixtures[v];
       if (row->format.store != fixture->format.store || row->format.order != fixture->format.order) continue;
-      BittensorMetalValueCursor cursor;
-      if (bittensor_metal_metadata_value_cursor_type_init(metadata, fixture->type_id, row->encoded, &cursor)
-          != BITTENSOR_METAL_STATUS_OK) return 1;
+      BtValueCursor cursor;
+      if (bt_metadata_value_cursor_type_init(metadata, fixture->type_id, row->encoded, &cursor)
+          != BT_STATUS_OK) return 1;
       FILE *out = tmpfile();
       if (out == NULL || metadata_value_cursor_next(&cursor, out) != 0) return 1;
       if (fseek(out, 0, SEEK_SET) != 0) return 1;

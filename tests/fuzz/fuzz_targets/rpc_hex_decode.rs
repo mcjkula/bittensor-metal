@@ -3,7 +3,7 @@
 
 #![no_main]
 
-use rpc::json::hex;
+use bittensor_rpc::json::hex;
 
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {
     let mut decoded = vec![0xA5_u8; input.len()];

@@ -8,10 +8,10 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-crypto.workspace = true
-shield.workspace = true
-timelock.workspace = true
-timing.workspace = true
+bittensor-crypto.workspace = true
+bittensor-shield.workspace = true
+bittensor-timelock.workspace = true
+bittensor-timing.workspace = true
 
 [lints]
 workspace = true

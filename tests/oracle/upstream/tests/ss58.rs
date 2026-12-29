@@ -1,11 +1,11 @@
-//! `crypto::ss58` against bs58 0.5.1 with the SS58 prefix and checksum written here from the
+//! `bittensor_crypto::ss58` against bs58 0.5.1 with the SS58 prefix and checksum written here from the
 //! Substrate rule over blake2 0.11.0, on every prefix 0..=16383 with a drawn account, and on
-//! mutated addresses; and `crypto::account_ids` against the FRAME tuples written with
+//! mutated addresses; and `bittensor_crypto::account_ids` against the FRAME tuples written with
 //! parity-scale-codec 3.7.5.
 
 use blake2::Digest as _;
-use crypto::account_ids::{self, Location, MultisigError};
-use crypto::ss58::{self, DecodeError, Decoded, EncodeError, MAX_ADDRESS_BYTES};
+use bittensor_crypto::account_ids::{self, Location, MultisigError};
+use bittensor_crypto::ss58::{self, DecodeError, Decoded, EncodeError, MAX_ADDRESS_BYTES};
 use parity_scale_codec::Encode;
 use testing::SplitMix64;
 

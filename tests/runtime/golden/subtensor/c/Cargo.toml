@@ -1,19 +1,28 @@
+[workspace]
+
 [package]
-name = "runtime_interface_c"
-version.workspace = true
-description = "The C exports of the runtime node-subtensor, generated from its metadata."
-edition.workspace = true
-rust-version.workspace = true
-license.workspace = true
-publish.workspace = true
+name = "bittensor-node-subtensor-c"
+version = "0.1.0"
+description = "Generated C exports for runtime node-subtensor from Metadata V16."
+edition = "2024"
+rust-version = "1.100.0"
+license = "MIT"
+publish = false
 
 [dependencies]
-c.workspace = true
-crypto.workspace = true
-runtime.workspace = true
-runtime_interface.workspace = true
-scale.workspace = true
-zeroize.workspace = true
+bittensor-c = { path = "../../../../../core/c" }
+bittensor-crypto = { path = "../../../../../core/crypto" }
+bittensor-metadata = { path = "../../../../../core/metadata" }
+bittensor-runtime = { path = "../../../../../core/runtime" }
+bittensor-scale = { path = "../../../../../core/scale" }
+bittensor-subtensor = { path = "../../../../../core/subtensor" }
+zeroize = { version = "1.9.1", default-features = false }
 
-[lints]
-workspace = true
+[profile.release]
+codegen-units = 1
+debug = "line-tables-only"
+incremental = false
+lto = "fat"
+opt-level = 3
+overflow-checks = true
+panic = "abort"

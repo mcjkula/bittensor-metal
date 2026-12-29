@@ -1,11 +1,11 @@
-//! `shield::aead` against the `XChaCha20Poly1305` of chacha20poly1305 0.10.1 with empty associated
+//! `bittensor_shield::aead` against the `XChaCha20Poly1305` of chacha20poly1305 0.10.1 with empty associated
 //! data: every message length from 0 to 300 under drawn keys and nonces, block-boundary message
 //! lengths, every rejected tag, and drawn associated data, which upstream binds into a tag that
 //! the shield, which takes none, rejects.
 
 use chacha20poly1305::aead::{AeadInPlace as _, KeyInit as _};
 use chacha20poly1305::{Tag, XChaCha20Poly1305, XNonce};
-use shield::aead::{self, DecryptError, KEY_BYTES, NONCE_BYTES, TAG_BYTES};
+use bittensor_shield::aead::{self, DecryptError, KEY_BYTES, NONCE_BYTES, TAG_BYTES};
 use testing::SplitMix64;
 
 /// The seed of the drawn inputs; a disagreement replays from it.

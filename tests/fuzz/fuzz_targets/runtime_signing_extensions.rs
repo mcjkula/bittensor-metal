@@ -5,8 +5,8 @@
 
 #![no_main]
 
+use bittensor_runtime::message::SignedExtensions;
 use fuzz::Input;
-use runtime::extrinsic::message::SignedExtensions;
 
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {
     let mut input = Input::new(input);

@@ -8,6 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dev-dependencies]
+aes-gcm = { version = "=0.10.3", default-features = false, features = ["aes", "alloc"] }
 alloy-consensus = { version = "=2.3.0", default-features = false, features = ["k256"] }
 alloy-eips = { version = "=2.3.0", default-features = false }
 alloy-primitives = { version = "=1.6.1", default-features = false, features = ["k256"] }
@@ -16,17 +17,24 @@ ark-bls12-381 = { version = "=0.4.0", default-features = false, features = ["cur
 ark-ec = { version = "=0.4.2", default-features = false }
 ark-ff = { version = "=0.4.2", default-features = false }
 ark-serialize = { version = "=0.4.2", default-features = false }
-aes-gcm = { version = "=0.10.3", default-features = false, features = ["aes", "alloc"] }
 bip39 = { version = "=3.0.0", default-features = false, features = ["std"] }
-bls12_381 = { version = "=0.8.0", default-features = false, features = ["alloc", "experimental", "pairings"] }
+bittensor-crypto.workspace = true
+bittensor-evm.workspace = true
+bittensor-metadata.workspace = true
+bittensor-rpc.workspace = true
+bittensor-runtime.workspace = true
+bittensor-scale.workspace = true
+bittensor-shield.workspace = true
+bittensor-subtensor.workspace = true
+bittensor-timelock.workspace = true
+bittensor-weights.workspace = true
 blake2 = { version = "=0.11.0", default-features = false }
 blake3 = { version = "=1.8.7", default-features = false }
+bls12_381 = { version = "=0.8.0", default-features = false, features = ["alloc", "experimental", "pairings"] }
 bs58 = { version = "=0.5.1", default-features = false, features = ["alloc"] }
 chacha20poly1305 = { version = "=0.10.1", default-features = false, features = ["alloc"] }
-crypto.workspace = true
-evm.workspace = true
-ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["fast"] }
 curve25519-dalek = { version = "=4.1.3", default-features = false, features = ["alloc", "precomputed-tables"] }
+ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["fast"] }
 fips204 = { path = "../../../references/subtensor/vendor/fips204", default-features = false, features = ["ml-dsa-65"] }
 fn-dsa-comm = { version = "=0.3.0", default-features = false, features = ["no_avx2"] }
 fn-dsa-kgen = { version = "=0.3.0", default-features = false, features = ["no_avx2"] }
@@ -39,17 +47,13 @@ hmac = { version = "=0.13.0", default-features = false }
 k256 = { version = "=0.13.4", default-features = false, features = ["ecdsa", "sha256"] }
 keccak = { version = "=0.2.2", default-features = false }
 libcrux-ml-kem = { version = "=0.0.11", default-features = false, features = ["mlkem768"] }
+merkleized-metadata = { version = "=0.5.1", default-features = false }
 merlin = { version = "=3.0.0", default-features = false }
 ml-kem = { version = "=0.2.3", default-features = false, features = ["deterministic"] }
-merkleized-metadata = { version = "=0.5.1", default-features = false }
-metadata.workspace = true
 parity-scale-codec = { version = "=3.7.5", default-features = false, features = ["std"] }
-rand_core = { version = "=0.6.4", default-features = false }
 pbkdf2 = { version = "=0.13.0", default-features = false, features = ["hmac"] }
+rand_core = { version = "=0.6.4", default-features = false }
 rfc6979 = { version = "=0.4.0", default-features = false }
-rpc.workspace = true
-runtime.workspace = true
-scale.workspace = true
 scale-encode = { version = "=0.10.1", default-features = false }
 scale-info = { version = "=2.11.6", default-features = false }
 scale-type-resolver = { version = "=0.2.0", default-features = false }
@@ -60,14 +64,10 @@ sha2-0-10 = { package = "sha2", version = "=0.10.9", default-features = false }
 sha2-0-9 = { package = "sha2", version = "=0.9.9", default-features = false }
 sha3 = { version = "=0.12.0", default-features = false }
 shake = { version = "=0.1.0", default-features = false }
-shield.workspace = true
-subxt-core = { version = "=0.44.3", default-features = false }
 substrate-bip39 = { version = "=0.6.1", default-features = false }
-subtensor.workspace = true
 subtensor_metadata.workspace = true
+subxt-core = { version = "=0.44.3", default-features = false }
 testing.workspace = true
 tle = { git = "https://github.com/ideal-lab5/timelock", rev = "5416406cfd32799e31e1795393d4916894de4468" }
-timelock.workspace = true
 twox-hash = { version = "=2.1.5", default-features = false, features = ["xxhash64"] }
 vectors.workspace = true
-weight_types.workspace = true

@@ -1,12 +1,12 @@
-//! `crypto::bip39` against bip39 3.0.0: the word list, every prefix of up to two letters and drawn
+//! `bittensor_crypto::bip39` against bip39 3.0.0: the word list, every prefix of up to two letters and drawn
 //! longer ones, entropy to mnemonic and back on drawn and mutated inputs; the mini-secret against
-//! substrate-bip39 0.6.1; and `crypto::suri` junction chain codes against Substrate's rule written
+//! substrate-bip39 0.6.1; and `bittensor_crypto::suri` junction chain codes against Substrate's rule written
 //! with `str::parse`, parity-scale-codec 3.7.5 and blake2 0.11.0.
 
 use bip39::{Language, Mnemonic};
 use blake2::Digest as _;
-use crypto::bip39::{self as ours, MAX_ENTROPY_BYTES, WORD_COUNT, WordRange};
-use crypto::suri;
+use bittensor_crypto::bip39::{self as ours, MAX_ENTROPY_BYTES, WORD_COUNT, WordRange};
+use bittensor_crypto::suri;
 use parity_scale_codec::Encode;
 use testing::SplitMix64;
 

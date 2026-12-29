@@ -4,7 +4,7 @@
 #![no_main]
 
 use fuzz::Input;
-use rpc::json::hex::{self, DecodeError};
+use bittensor_rpc::json::hex::{self, DecodeError};
 
 /// Bytes encoded at most.
 const MAX_BYTES: usize = 64;

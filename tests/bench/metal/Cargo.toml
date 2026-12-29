@@ -8,19 +8,19 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-crypto.workspace = true
-evm.workspace = true
-metadata.workspace = true
-rpc.workspace = true
-runtime.workspace = true
-runtime_interface.workspace = true
-scale.workspace = true
-shield.workspace = true
-subtensor.workspace = true
+bittensor-crypto.workspace = true
+bittensor-evm.workspace = true
+bittensor-metadata.workspace = true
+bittensor-node-subtensor.workspace = true
+bittensor-rpc.workspace = true
+bittensor-runtime.workspace = true
+bittensor-scale.workspace = true
+bittensor-shield.workspace = true
+bittensor-subtensor.workspace = true
+bittensor-timelock.workspace = true
+bittensor-weights.workspace = true
 subtensor_metadata.workspace = true
-timelock.workspace = true
 vectors.workspace = true
-weight_types.workspace = true
 zeroize.workspace = true
 
 [lints]

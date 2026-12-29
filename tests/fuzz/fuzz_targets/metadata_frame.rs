@@ -3,9 +3,9 @@
 
 #![no_main]
 
-use metadata::decode::census;
-use metadata::decode::open::Metadata;
-use metadata::registry::TypeId;
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::open::Metadata;
+use bittensor_metadata::registry::TypeId;
 
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {
     let Ok(size) = census::workspace_len(input) else { return };

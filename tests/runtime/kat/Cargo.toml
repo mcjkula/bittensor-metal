@@ -8,14 +8,15 @@ license.workspace = true
 publish.workspace = true
 
 [dev-dependencies]
-c.workspace = true
-crypto.workspace = true
-metadata.workspace = true
-runtime.workspace = true
-runtime_compiler.workspace = true
-runtime_interface.workspace = true
-runtime_interface_c.workspace = true
-scale.workspace = true
+bittensor-c.workspace = true
+bittensor-crypto.workspace = true
+bittensor-metadata.workspace = true
+bittensor-node-subtensor.workspace = true
+bittensor-node-subtensor-c.workspace = true
+bittensor-runtime.workspace = true
+bittensor-runtime-compiler.workspace = true
+bittensor-scale.workspace = true
+bittensor-subtensor.workspace = true
 subtensor_metadata.workspace = true
 vectors.workspace = true
 

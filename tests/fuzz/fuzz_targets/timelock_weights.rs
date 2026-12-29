@@ -3,8 +3,8 @@
 
 #![no_main]
 
-use timelock::weights_tlock;
-use weight_types::{Uid, Weight};
+use bittensor_timelock::weights_tlock;
+use bittensor_weights::{Uid, Weight};
 
 /// Slots for uids and for values.
 const SLOTS: usize = 256;

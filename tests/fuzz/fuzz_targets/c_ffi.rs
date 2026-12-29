@@ -5,16 +5,16 @@
 
 use core::ptr::{self, NonNull};
 
-use c::crypto::account_ids::AccountId32;
-use c::crypto::ss58::{bittensor_metal_crypto_ss58_decode, bittensor_metal_crypto_ss58_encode};
-use c::crypto::{
-    bittensor_metal_crypto_blake2_256_hash, bittensor_metal_crypto_sha2_256_hash,
-    bittensor_metal_crypto_zeroize,
+use bittensor_c::crypto::account_ids::AccountId32;
+use bittensor_c::crypto::ss58::{bt_crypto_ss58_decode, bt_crypto_ss58_encode};
+use bittensor_c::crypto::{
+    bt_crypto_blake2_256_hash, bt_crypto_sha2_256_hash,
+    bt_crypto_zeroize,
 };
-use c::rpc::hex::{bittensor_metal_rpc_hex_decode, bittensor_metal_rpc_hex_encode};
-use c::scale::{bittensor_metal_scale_compact_u64_decode, bittensor_metal_scale_compact_u64_encode};
-use c::slice::{MutSlice, Slice};
-use c::status::Status;
+use bittensor_c::rpc::hex::{bt_rpc_hex_decode, bt_rpc_hex_encode};
+use bittensor_c::scale::{bt_scale_compact_u64_decode, bt_scale_compact_u64_encode};
+use bittensor_c::slice::{MutSlice, Slice};
+use bittensor_c::status::Status;
 use fuzz::Input;
 
 /// Size of the shared arena used to test arbitrary disjoint and overlapping sub-slices.
@@ -40,7 +40,7 @@ libfuzzer_sys::fuzz_target!(|data: &[u8]| {
     let mut small = [0_u8; 32];
     // SAFETY: null slice with nonzero length is rejected before access; output buffers are live.
     let status = unsafe {
-        bittensor_metal_rpc_hex_encode(
+        bt_rpc_hex_encode(
             null_nonzero,
             MutSlice { ptr: small.as_mut_ptr(), len: small.len() },
             Some(NonNull::from(&mut written)),
@@ -66,7 +66,7 @@ libfuzzer_sys::fuzz_target!(|data: &[u8]| {
     // SAFETY: pointers address live sub-ranges of `arena` or null for empty slices; overlapping
     // ranges are detected and rejected by `separate` before any read/write.
     let hex_status = unsafe {
-        bittensor_metal_rpc_hex_encode(in_slice, out_slice, Some(NonNull::from(&mut hex_written)))
+        bt_rpc_hex_encode(in_slice, out_slice, Some(NonNull::from(&mut hex_written)))
     };
     if overlaps {
         assert_eq!(hex_status, Status::OverlappingRanges);
@@ -76,7 +76,7 @@ libfuzzer_sys::fuzz_target!(|data: &[u8]| {
     let mut dec_written = 0_usize;
     // SAFETY: pointers address live sub-ranges of `arena` or null for empty slices.
     let dec_status = unsafe {
-        bittensor_metal_rpc_hex_decode(in_slice, out_slice, Some(NonNull::from(&mut dec_written)))
+        bt_rpc_hex_decode(in_slice, out_slice, Some(NonNull::from(&mut dec_written)))
     };
     if overlaps {
         assert_eq!(dec_status, Status::OverlappingRanges);
@@ -86,12 +86,12 @@ libfuzzer_sys::fuzz_target!(|data: &[u8]| {
     let mut digest = [0_u8; 32];
     // SAFETY: `in_slice` addresses live `arena` bytes and `digest` is distinct writable storage.
     let blake_status = unsafe {
-        bittensor_metal_crypto_blake2_256_hash(in_slice, Some(NonNull::from(&mut digest)))
+        bt_crypto_blake2_256_hash(in_slice, Some(NonNull::from(&mut digest)))
     };
     assert_eq!(blake_status, Status::Ok);
     // SAFETY: `in_slice` addresses live `arena` bytes and `digest` is distinct writable storage.
     let sha_status =
-        unsafe { bittensor_metal_crypto_sha2_256_hash(in_slice, Some(NonNull::from(&mut digest))) };
+        unsafe { bt_crypto_sha2_256_hash(in_slice, Some(NonNull::from(&mut digest))) };
     assert_eq!(sha_status, Status::Ok);
 
     // Compact u64 encode/decode round-trip and arbitrary decode.
@@ -101,7 +101,7 @@ libfuzzer_sys::fuzz_target!(|data: &[u8]| {
     let out_cap = usize::try_from(input.value_in(0, 9)).unwrap_or(0);
     // SAFETY: `compact_buf` holds `out_cap <= 9` writable bytes; `compact_len` is distinct.
     let enc_status = unsafe {
-        bittensor_metal_scale_compact_u64_encode(
+        bt_scale_compact_u64_encode(
             compact_value,
             MutSlice { ptr: compact_buf.as_mut_ptr(), len: out_cap },
             Some(NonNull::from(&mut compact_len)),
@@ -112,7 +112,7 @@ libfuzzer_sys::fuzz_target!(|data: &[u8]| {
         let mut consumed = 0_usize;
         // SAFETY: `compact_buf[..compact_len]` is readable; out-params are distinct.
         let dec_ok = unsafe {
-            bittensor_metal_scale_compact_u64_decode(
+            bt_scale_compact_u64_decode(
                 Slice { ptr: compact_buf.as_ptr(), len: compact_len },
                 Some(NonNull::from(&mut decoded)),
                 Some(NonNull::from(&mut consumed)),
@@ -126,7 +126,7 @@ libfuzzer_sys::fuzz_target!(|data: &[u8]| {
     let mut consumed_any = 0_usize;
     // SAFETY: `in_slice` is readable and out-params are distinct.
     let _ = unsafe {
-        bittensor_metal_scale_compact_u64_decode(
+        bt_scale_compact_u64_decode(
             in_slice,
             Some(NonNull::from(&mut decoded_any)),
             Some(NonNull::from(&mut consumed_any)),
@@ -138,7 +138,7 @@ libfuzzer_sys::fuzz_target!(|data: &[u8]| {
     let mut prefix = 0_u16;
     // SAFETY: `in_slice` is readable; `account` and `prefix` are distinct writable storage.
     let _ = unsafe {
-        bittensor_metal_crypto_ss58_decode(
+        bt_crypto_ss58_decode(
             in_slice,
             Some(NonNull::from(&mut account)),
             Some(NonNull::from(&mut prefix)),
@@ -149,7 +149,7 @@ libfuzzer_sys::fuzz_target!(|data: &[u8]| {
     let ss58_prefix = u16::try_from(input.value_in(0, u64::from(u16::MAX))).unwrap_or(0);
     // SAFETY: `account`, `ss58_buf`, and `ss58_len` are distinct live buffers.
     let ss58_status = unsafe {
-        bittensor_metal_crypto_ss58_encode(
+        bt_crypto_ss58_encode(
             Some(NonNull::from(&account)),
             ss58_prefix,
             MutSlice { ptr: ss58_buf.as_mut_ptr(), len: ss58_buf.len() },
@@ -161,7 +161,7 @@ libfuzzer_sys::fuzz_target!(|data: &[u8]| {
         let mut rt_prefix = 0_u16;
         // SAFETY: `ss58_buf[..ss58_len]` is readable; outputs are distinct.
         let rt_status = unsafe {
-            bittensor_metal_crypto_ss58_decode(
+            bt_crypto_ss58_decode(
                 Slice { ptr: ss58_buf.as_ptr(), len: ss58_len },
                 Some(NonNull::from(&mut rt_account)),
                 Some(NonNull::from(&mut rt_prefix)),
@@ -174,7 +174,7 @@ libfuzzer_sys::fuzz_target!(|data: &[u8]| {
 
     // Zeroize over fuzzed output slice.
     // SAFETY: `out_slice` addresses live `arena` bytes or null with len 0.
-    let z_status = unsafe { bittensor_metal_crypto_zeroize(out_slice) };
+    let z_status = unsafe { bt_crypto_zeroize(out_slice) };
     assert_eq!(z_status, Status::Ok);
 });
 

@@ -1,15 +1,15 @@
-//! `crypto::hash` against the RustCrypto hashes, `blake3`, `keccak`, `twox-hash`, `hmac` and
+//! `bittensor_crypto::hash` against the RustCrypto hashes, `blake3`, `keccak`, `twox-hash`, `hmac` and
 //! `pbkdf2`: every input of up to two bytes, block-boundary lengths, drawn inputs
 //! across block boundaries, and streaming split at every offset.
 
 use blake2::Digest as _;
-use crypto::hash::blake2b::Blake2b;
-use crypto::hash::blake3::Blake3;
-use crypto::hash::hmac::{HmacSha256, HmacSha512};
-use crypto::hash::keccak::{self, Keccak256, Sha3_256, Sha3_512, Shake128, Shake256};
-use crypto::hash::sha2::{Sha256, Sha512};
-use crypto::hash::xxhash::{self, XxHash64};
-use crypto::hash::{self, pbkdf2 as seed};
+use bittensor_crypto::hash::blake2b::Blake2b;
+use bittensor_crypto::hash::blake3::Blake3;
+use bittensor_crypto::hash::hmac::{HmacSha256, HmacSha512};
+use bittensor_crypto::hash::keccak::{self, Keccak256, Sha3_256, Sha3_512, Shake128, Shake256};
+use bittensor_crypto::hash::sha2::{Sha256, Sha512};
+use bittensor_crypto::hash::xxhash::{self, XxHash64};
+use bittensor_crypto::hash::{self, pbkdf2 as seed};
 use hmac::{KeyInit as _, Mac as _};
 use shake::{ExtendableOutput as _, Update as _, XofReader as _};
 use testing::SplitMix64;
@@ -27,7 +27,7 @@ const MAX_DRAWN: usize = 4 * 1024 + 300;
 const BOUNDARY_LENGTHS: [usize; 16] =
     [0, 1, 31, 32, 63, 64, 127, 128, 135, 136, 137, 1023, 1024, 1025, 2048, 2050];
 
-/// The one-shot hashes of `crypto::hash`, each with upstream's digest of the same input.
+/// The one-shot hashes of `bittensor_crypto::hash`, each with upstream's digest of the same input.
 struct OneShot {
     name: &'static str,
     ours: fn(&[u8]) -> Vec<u8>,

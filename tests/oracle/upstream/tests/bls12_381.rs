@@ -1,4 +1,4 @@
-//! `timelock::bls12_381` against zkcrypto `bls12_381` 0.8.0 (0.9.2 is in the registry but younger
+//! `bittensor_timelock::bls12_381` against zkcrypto `bls12_381` 0.8.0 (0.9.2 is in the registry but younger
 //! than the workspace's minimum publish age), on edge values and on drawn inputs.
 //!
 //! zkcrypto keeps its base field and extension tower private, so Fp is compared through the
@@ -12,14 +12,14 @@ use bls12_381::hash_to_curve::{ExpandMsgXmd, HashToCurve};
 use bls12_381::{G1Affine, G1Projective, G2Affine, G2Projective, Gt, Scalar};
 use sha2_0_9::Sha256;
 use testing::SplitMix64;
-use timelock::bls12_381::field::{FP_BYTES, FR_BYTES, Fp, Fr, InverseError};
-use timelock::bls12_381::fp2::Fp2;
-use timelock::bls12_381::fp6::Fp6;
-use timelock::bls12_381::fp12::{self, Fp12};
-use timelock::bls12_381::group::{g1, g2};
-use timelock::bls12_381::hash_to_g1;
-use timelock::bls12_381::jacobian::{CanonicalScalar, ScalarScratch};
-use timelock::bls12_381::pairing::{self, SecretScratch};
+use bittensor_timelock::bls12_381::field::{FP_BYTES, FR_BYTES, Fp, Fr, InverseError};
+use bittensor_timelock::bls12_381::fp2::Fp2;
+use bittensor_timelock::bls12_381::fp6::Fp6;
+use bittensor_timelock::bls12_381::fp12::{self, Fp12};
+use bittensor_timelock::bls12_381::group::{g1, g2};
+use bittensor_timelock::bls12_381::hash_to_g1;
+use bittensor_timelock::bls12_381::jacobian::{CanonicalScalar, ScalarScratch};
+use bittensor_timelock::bls12_381::pairing::{self, SecretScratch};
 
 /// The seed of the drawn inputs; a disagreement replays from it.
 const SEED: u64 = 0xB15_1238_1000_0001;

@@ -4,8 +4,8 @@
 //! A slice is read as a little-endian `u32` length followed by that many bytes, and a value as
 //! eight little-endian bytes. A part past the end of the input is empty or zero.
 
-use metadata::decode::census;
-use metadata::decode::open::Metadata;
+use bittensor_metadata::decode::census;
+use bittensor_metadata::decode::open::Metadata;
 use vectors::table::{Row, Table};
 
 /// Reads the parts of one fuzz input in order.

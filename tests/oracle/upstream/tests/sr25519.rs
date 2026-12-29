@@ -1,10 +1,10 @@
-//! `crypto::merlin` against merlin 3.0.0 on its test vector and on drawn transcripts, and
-//! `crypto::sr25519` against schnorrkel 0.11.5: public keys, hard and soft child public keys and
+//! `bittensor_crypto::merlin` against merlin 3.0.0 on its test vector and on drawn transcripts, and
+//! `bittensor_crypto::sr25519` against schnorrkel 0.11.5: public keys, hard and soft child public keys and
 //! chain codes, and signature validity in both directions. The nonces of the two differ by design,
 //! so no secret nonce and no signature byte is compared here.
 
-use crypto::merlin::Transcript;
-use crypto::sr25519::{self, CHAIN_CODE_BYTES, Keypair, PublicKey, SignInput, Signature};
+use bittensor_crypto::merlin::Transcript;
+use bittensor_crypto::sr25519::{self, CHAIN_CODE_BYTES, Keypair, PublicKey, SignInput, Signature};
 use rand_core::{CryptoRng, RngCore};
 use schnorrkel::derive::{ChainCode, Derivation};
 use schnorrkel::{ExpansionMode, MiniSecretKey};

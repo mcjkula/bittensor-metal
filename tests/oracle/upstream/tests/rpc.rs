@@ -2,8 +2,8 @@
 //! within the nesting limit parses to what serde_json reads from the same text, one past it is
 //! rejected, and a mutated text the envelope accepts is JSON serde_json accepts too.
 
-use rpc::json::reader::{MAX_JSON_DEPTH, ParseError};
-use rpc::response::{self, Response, ResponseError};
+use bittensor_rpc::json::reader::{MAX_JSON_DEPTH, ParseError};
+use bittensor_rpc::response::{self, Response, ResponseError};
 use serde_json::{Map, Value};
 use testing::SplitMix64;
 

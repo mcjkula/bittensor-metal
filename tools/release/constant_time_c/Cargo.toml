@@ -8,8 +8,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+bittensor-timing = { workspace = true }
 constant_time = { workspace = true }
-timing = { workspace = true }
 zeroize = { workspace = true }
 
 [lints]

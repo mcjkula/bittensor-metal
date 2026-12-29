@@ -1,6 +1,6 @@
 //! ML-KEM-768 and Shield signed-extrinsic encryption benchmarks.
 
-use shield::{aead, ciphertext, kem};
+use bittensor_shield::{aead, ciphertext, kem};
 use zeroize::Zeroize as _;
 
 use crate::error::BenchError;

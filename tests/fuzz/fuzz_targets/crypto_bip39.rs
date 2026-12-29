@@ -4,7 +4,7 @@
 
 #![no_main]
 
-use crypto::bip39::{self, MAX_ENTROPY_BYTES, MAX_MNEMONIC_BYTES};
+use bittensor_crypto::bip39::{self, MAX_ENTROPY_BYTES, MAX_MNEMONIC_BYTES};
 use fuzz::Input;
 
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {

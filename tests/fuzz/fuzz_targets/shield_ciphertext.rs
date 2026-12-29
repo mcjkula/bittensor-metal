@@ -6,8 +6,8 @@
 use std::sync::LazyLock;
 
 use fuzz::Input;
-use shield::ciphertext::{self, OVERHEAD_BYTES, Scratch};
-use shield::kem::DECAPSULATION_KEY_BYTES;
+use bittensor_shield::ciphertext::{self, OVERHEAD_BYTES, Scratch};
+use bittensor_shield::kem::DECAPSULATION_KEY_BYTES;
 use vectors::foreign::ML_KEM768;
 
 /// The longest input read.

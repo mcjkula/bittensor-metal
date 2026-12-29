@@ -1,10 +1,10 @@
 //! Cryptography and EVM transaction signing benchmark fixtures and operations.
 
-use crypto::bip39;
-use crypto::ed25519::{self, Seed};
-use crypto::secp256k1::PrivateKey;
-use crypto::sr25519::{self, Keypair, SignInput, Signature};
-use evm::transaction::{self, Eip1559, Legacy, SignError, Transaction};
+use bittensor_crypto::bip39;
+use bittensor_crypto::ed25519::{self, Seed};
+use bittensor_crypto::secp256k1::PrivateKey;
+use bittensor_crypto::sr25519::{self, Keypair, SignInput, Signature};
+use bittensor_evm::transaction::{self, Eip1559, Legacy, SignError, Transaction};
 use zeroize::Zeroize as _;
 
 use crate::error::BenchError;
@@ -117,7 +117,7 @@ impl CryptoFixture {
             .sign(&sign_input, &sr25519_entropy, &mut sig_bytes)
             .map_err(|_failed| BenchError::InvalidOperation)?;
         let sr25519_signature = Signature { bytes: sig_bytes };
-        let mut key_bytes = [0_u8; crypto::secp256k1::PRIVATE_KEY_BYTES];
+        let mut key_bytes = [0_u8; bittensor_crypto::secp256k1::PRIVATE_KEY_BYTES];
         if let Some(last) = key_bytes.last_mut() {
             *last = 1;
         }
@@ -357,7 +357,7 @@ fn sign_eip1559_once(private_key: &PrivateKey, output: &mut [u8]) -> Result<usiz
         max_priority_fee_per_gas_le: wide_u64(EIP1559_PRIORITY_FEE),
         max_fee_per_gas_le: wide_u64(EIP1559_MAX_FEE),
         gas_limit_le: wide_u64(MAX_TRANSACTION_GAS),
-        to: Some([0x11_u8; evm::h160::ADDRESS_BYTES]),
+        to: Some([0x11_u8; bittensor_evm::h160::ADDRESS_BYTES]),
         value_le: value,
         data: &EIP1559_DATA,
         access_list_rlp: &EMPTY_ACCESS_LIST_RLP,

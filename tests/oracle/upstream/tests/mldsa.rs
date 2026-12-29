@@ -1,10 +1,10 @@
-//! `crypto::mldsa` against vendored Subtensor `fips204` (ML-DSA-65): key generation, deterministic
+//! `bittensor_crypto::mldsa` against vendored Subtensor `fips204` (ML-DSA-65): key generation, deterministic
 //! and hedged pure-mode signing across empty/short/255-byte contexts, bidirectional
 //! cross-verification (including `verify_mu`), tampered-input rejection, and all 20 pinned NIST
 //! ACVP ML-DSA-65 vectors.
 
-use crypto::hash::keccak::Shake256;
-use crypto::mldsa::{
+use bittensor_crypto::hash::keccak::Shake256;
+use bittensor_crypto::mldsa::{
     self, ContextError, KeygenScratch, MU_BYTES, PUBLIC_KEY_BYTES, RND_BYTES, SECRET_KEY_BYTES,
     SEED_BYTES, SIGNATURE_BYTES, SignError, SignScratch, SigningKey, TR_BYTES, VerifyScratch,
     VerifyingKey,

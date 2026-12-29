@@ -1,12 +1,12 @@
-#include "bittensor_metal.h"
+#include "bittensor.h"
 
-BittensorMetalStatus transpose_scratch_and_output(
-    const BittensorMetalShieldEncapsulationKey *key,
-    BittensorMetalSlice plaintext,
-    const BittensorMetalShieldEncryptSeed *seed,
-    BittensorMetalScratch scratch,
-    BittensorMetalMutSlice output,
+BtStatus transpose_scratch_and_output(
+    const BtShieldEncapsulationKey *key,
+    BtSlice plaintext,
+    const BtShieldEncryptSeed *seed,
+    BtScratch scratch,
+    BtMutSlice output,
     size_t *written) {
-  return bittensor_metal_shield_encrypt(
+  return bt_shield_encrypt(
       key, plaintext, seed, output, scratch, written);
 }

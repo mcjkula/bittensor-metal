@@ -1115,14 +1115,8 @@ mod tests {
         let transcript_b = work.join("b.transcript");
         let baseline = work.join("baseline.tsv");
         let candidate = work.join("candidate.tsv");
-        write_fixture(
-            &transcript_a,
-            b"call\t1\tbittensor_metal_version\nreturn\t1\t10\t8\ntotal\t100\n",
-        );
-        write_fixture(
-            &transcript_b,
-            b"call\t1\tbittensor_metal_version\nreturn\t1\t20\t8\ntotal\t120\n",
-        );
+        write_fixture(&transcript_a, b"call\t1\tbt_version\nreturn\t1\t10\t8\ntotal\t100\n");
+        write_fixture(&transcript_b, b"call\t1\tbt_version\nreturn\t1\t20\t8\ntotal\t120\n");
 
         let (result, output) = run_with(
             &["summarize-budget", "--entry", &format!("hard/kat_full={}", transcript_a.display())],

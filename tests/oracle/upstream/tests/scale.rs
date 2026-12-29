@@ -3,7 +3,7 @@
 //! for byte and decodings compared by value and bytes consumed.
 
 use parity_scale_codec::{Compact, Decode, Encode};
-use scale::{compact, primitive, sequence};
+use bittensor_scale::{compact, primitive, sequence};
 use testing::SplitMix64;
 
 /// The seed of the drawn inputs; a disagreement replays from it.
@@ -158,7 +158,7 @@ fn bool_sequences_and_strings() {
             Vec::<bool>::decode(&mut rest).ok().map(|decoded| (decoded, encoded.len() - rest.len()))
         };
         let ours_bools = sequence::decode_bools(&encoded).ok().map(|(elements, rest)| {
-            let decoded = elements.map(|byte| byte == 1).collect::<Vec<bool>>();
+            let decoded = elements.collect::<Vec<bool>>();
             (decoded, encoded.len() - rest.len())
         });
         assert_eq!(ours_bools, upstream_bools, "bools {encoded:02x?}");

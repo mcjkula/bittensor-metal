@@ -1,16 +1,16 @@
 //! Cursor, view, form-boundary, and empty-variant collection failure-atomicity tests.
 
-use c::range::{self, Extent, ExtentError, RangesError};
-use metadata::registry::TypeId;
-use metadata::value::{WalkError, walk};
-use runtime_compiler::model::operation::{
+use bittensor_c::range::{self, Extent, ExtentError, RangesError};
+use bittensor_c::status::Status;
+use bittensor_metadata::registry::TypeId;
+use bittensor_metadata::value::{WalkError, walk};
+use bittensor_node_subtensor::error;
+use bittensor_node_subtensor::storage::subtensor_module::Active;
+use bittensor_node_subtensor_c::support::{SeqCursor, Sink};
+use bittensor_runtime_compiler::model::operation::{
     CallIndex, Operation, OperationDefinition, OperationName, Parameter,
 };
-use runtime_interface::fixed::{self, DecodeError};
-use runtime_interface::input::{self, EncodeError};
-use runtime_interface::sequence::output::SequenceError;
-use runtime_interface::storage::subtensor_module::active;
-use scale::{compact, sequence};
+use bittensor_scale::{compact, sequence};
 
 use crate::support::{self, SpecDef, SpecField, SpecType, SpecVariant, WireRegistry};
 
@@ -32,7 +32,7 @@ fn cursor_manifest() -> (WireRegistry, Vec<Operation<'static>>) {
         SpecType {
             id: 2,
             path: vec![],
-            def: SpecDef::Composite { fields: CURSOR_FIELDS.to_vec() },
+            def: SpecDef::Composite { fields: Vec::from(CURSOR_FIELDS) },
         },
         SpecType { id: 3, path: vec![], def: SpecDef::Sequence { ty: 2 } },
         SpecType {
@@ -168,7 +168,7 @@ fn generated_composite_cursor_preserves_late_malformed_outputs() {
     let (registry, ops) = cursor_manifest();
     let model = registry.build_model(b"test", 919, 23, 10, ops);
     let (_, header_text) = support::lower_and_render(&model);
-    assert!(header_text.contains("bittensor_metal_test_custom_composite_decode("));
+    assert!(header_text.contains("bt_test_custom_composite_decode("));
 
     let valid = [4_u8, 42, 0, 0, 0, 16, b'a', b'b', b'c', b'd'];
     walk::validate(&&registry, TypeId::new(3), &valid).unwrap();
@@ -189,7 +189,7 @@ fn generated_variant_cursor_preserves_late_malformed_outputs() {
     let (registry, ops) = cursor_manifest();
     let model = registry.build_model(b"test", 919, 23, 10, ops);
     let (_, header_text) = support::lower_and_render(&model);
-    assert!(header_text.contains("bittensor_metal_test_custom_variant_decode("));
+    assert!(header_text.contains("bt_test_custom_variant_decode("));
 
     let valid = [4_u8, 0, 42, 0, 0, 0, 16, b'a', b'b', b'c', b'd'];
     walk::validate(&&registry, TypeId::new(5), &valid).unwrap();
@@ -207,13 +207,13 @@ fn generated_cursor_advances_zero_byte_children() {
     let (registry, ops) = cursor_manifest();
     let model = registry.build_model(b"test", 919, 23, 10, ops);
     let (_, header_text) = support::lower_and_render(&model);
-    assert!(header_text.contains("bittensor_metal_test_custom_units_decode("));
+    assert!(header_text.contains("bt_test_custom_units_decode("));
 
     let encoded = [12_u8];
     walk::validate(&&registry, TypeId::new(7), &encoded).unwrap();
     let (count, mut remaining) = sequence::decode_length(&encoded).unwrap();
     assert_eq!(count, 3);
-    for _ in 0..3 {
+    for _ in 0_usize..3 {
         let (item_bytes, rest) = walk::decode(&&registry, TypeId::new(6), remaining).unwrap();
         assert_eq!(item_bytes, &[]);
         remaining = rest;
@@ -226,13 +226,11 @@ fn generated_cursor_producer_preserves_malformed_output() {
     let (registry, ops) = cursor_manifest();
     let model = registry.build_model(b"test", 919, 23, 10, ops);
     let (_, header_text) = support::lower_and_render(&model);
-    assert!(
-        header_text.contains("bittensor_metal_test_runtime_api_cursor_composite_result_decode(")
-    );
+    assert!(header_text.contains("bt_test_api_cursor_composite_result_decode("));
 
     let valid = [4_u8, 42, 0, 0, 0, 16, b'a', b'b', b'c', b'd'];
     assert!(walk::validate(&&registry, TypeId::new(3), &valid[..valid.len() - 3]).is_err());
-    let mut trailing = valid.to_vec();
+    let mut trailing = Vec::from(valid);
     trailing.push(0);
     assert_eq!(walk::validate(&&registry, TypeId::new(3), &trailing), Err(WalkError::Malformed));
     walk::validate(&&registry, TypeId::new(3), &valid).unwrap();
@@ -240,9 +238,13 @@ fn generated_cursor_producer_preserves_malformed_output() {
     assert_eq!(count, 1);
 
     // Generated Subtensor sequence decoder preserves the same truncation and trailing guarantees.
-    assert_eq!(active::decode(&[8, 1]).unwrap_err(), SequenceError::Value(WalkError::Malformed));
-    assert_eq!(active::decode(&[4, 1, 0]).unwrap_err(), SequenceError::Value(WalkError::Malformed));
-    assert_eq!(active::decode(&[8, 1, 0]).unwrap().length, 2);
+    assert_eq!(Active::decode_value(&[8, 1]), Err(error::DecodeError::Malformed));
+    assert_eq!(Active::decode_value(&[4, 1, 0]), Err(error::DecodeError::TrailingBytes));
+    let mut cursor = Active::decode_value(&[8, 1, 0]).unwrap();
+    assert_eq!(cursor.remaining(), 2);
+    assert_eq!(cursor.next(), Some(Ok(true)));
+    assert_eq!(cursor.next(), Some(Ok(false)));
+    assert_eq!(cursor.next(), None);
 }
 
 #[test]
@@ -274,16 +276,16 @@ fn generated_cursor_copies_terminal_borrows_and_invalid_states() {
     assert_eq!(count, 1);
     let (item_slice, rest) = walk::decode(&&registry, TypeId::new(2), payload).unwrap();
     assert_eq!(rest, &[]);
-    let (number, after_number) = scale::primitive::decode::<u32>(item_slice).unwrap();
+    let (number, after_number) = bittensor_scale::primitive::decode::<u32>(item_slice).unwrap();
     assert_eq!(number, 42);
     let (text, after_text) = sequence::decode_str(after_number).unwrap();
     assert_eq!(after_text, &[]);
     assert_eq!(text, "abcd");
     assert_eq!(text.as_ptr().addr(), payload.as_ptr().addr() + 5);
 
-    // C cursor layout is 5 words aligned to usize, and overlapping cursor/item is rejected.
-    assert_eq!(size_of::<runtime_interface_c::sequence::Cursor<446>>(), 5 * size_of::<usize>());
-    assert_eq!(align_of::<runtime_interface_c::sequence::Cursor<446>>(), align_of::<usize>());
+    // C sequence cursor layout is 40 bytes aligned to 8, and overlapping cursor/item is rejected.
+    assert_eq!(size_of::<SeqCursor>(), 40);
+    assert_eq!(align_of::<SeqCursor>(), 8);
     let cursor_words = [0_usize; 5];
     let flag = 0_u8;
     let overlap = range::admit(
@@ -296,14 +298,19 @@ fn generated_cursor_copies_terminal_borrows_and_invalid_states() {
     );
     assert_eq!(overlap, Err(RangesError::UnexpectedOverlap));
 
-    // Copying a decoded Subtensor sequence preserves independent iteration and exact borrow address.
+    // Copying a decoded Subtensor cursor preserves independent iteration and exact borrow address.
     let active_bytes = [8_u8, 1, 0];
-    let decoded = active::decode(&active_bytes).unwrap();
-    let copy = decoded;
-    assert_eq!(decoded.length, 2);
-    assert_eq!(copy.length, 2);
-    assert_eq!(decoded.encoded.as_ptr().addr(), active_bytes.as_ptr().addr() + 1);
-    assert_eq!(copy.encoded, &[1, 0]);
+    let mut decoded = Active::decode_value(&active_bytes).unwrap();
+    let mut copy = decoded;
+    assert_eq!(decoded.remaining(), 2);
+    assert_eq!(copy.remaining(), 2);
+    assert_eq!(decoded.as_bytes().as_ptr().addr(), active_bytes.as_ptr().addr() + 1);
+    assert_eq!(copy.as_bytes(), &[1, 0]);
+    assert_eq!(decoded.next(), Some(Ok(true)));
+    assert_eq!(copy.remaining(), 2);
+    assert_eq!(copy.next(), Some(Ok(true)));
+    assert_eq!(copy.next(), Some(Ok(false)));
+    assert_eq!(copy.next(), None);
 }
 
 #[test]
@@ -333,17 +340,32 @@ fn generated_typed_char_and_bit_sequence_preserve_scale_boundaries() {
     ];
     let model = registry.build_model(b"forms", 919, 23, 10, ops);
     let (_, header_text) = support::lower_and_render(&model);
-    assert!(header_text.contains("bittensor_metal_forms_call_forms_character_encode("));
-    assert!(header_text.contains("bittensor_metal_forms_call_forms_bits_encode("));
+    assert!(header_text.contains("bt_forms_call_character_encode("));
+    assert!(header_text.contains("bt_forms_call_bits_encode("));
 
-    assert_eq!(input::check_char(0x10_FFFF), Ok('\u{10ffff}'));
+    let mut char_buf = [support::UNTOUCHED; 4];
+    let mut sink = Sink::write(&mut char_buf);
+    support::encode_status(sink.write_char(0x10_FFFF)).unwrap();
+    assert_eq!(char_buf, [0xFF, 0xFF, 0x10, 0]);
     for invalid in [0xD800_u32, 0x11_0000] {
-        assert_eq!(input::check_char(invalid), Err(EncodeError::InvalidValue));
+        let mut rejected = [support::UNTOUCHED; 4];
+        let mut err_sink = Sink::write(&mut rejected);
+        assert_eq!(
+            support::encode_status(err_sink.write_char(invalid)),
+            Err(Status::RuntimeEncodeMismatch)
+        );
+        assert_eq!(rejected, [support::UNTOUCHED; 4]);
     }
-    assert_eq!(support::complete_fixed(&[0xFF, 0xFF, 0x10, 0], fixed::character), Ok(0x10_FFFF));
     assert_eq!(
-        support::complete_fixed(&[0, 0xD8, 0, 0], fixed::character),
-        Err(DecodeError::InvalidChar)
+        support::complete_fixed(
+            &[0xFF, 0xFF, 0x10, 0],
+            bittensor_node_subtensor_c::support::decode_char,
+        ),
+        Ok(0x10_FFFF)
+    );
+    assert_eq!(
+        support::complete_fixed(&[0, 0xD8, 0, 0], bittensor_node_subtensor_c::support::decode_char),
+        Err(Status::RuntimeDecodeMalformed)
     );
 
     let valid_bits = [12_u8, 0x05];
@@ -370,7 +392,7 @@ fn generated_array_cursor_rejects_changed_fixed_count() {
     }];
     let model = registry.build_model(b"forms", 919, 23, 10, ops);
     let (_, header_text) = support::lower_and_render(&model);
-    assert!(header_text.contains("BittensorMetalFormsDynamicArrayCursor"));
+    assert!(header_text.contains("BtFormsDynamicArrayCursor"));
 
     // Fixed array length 2 matches `[8, 1, 2, 4, 3]`, while length 3 rejects missing third element.
     walk::validate(&&registry, TypeId::new(6), &[8, 1, 2, 4, 3]).unwrap();
@@ -399,7 +421,7 @@ fn generated_custom_value_uses_public_namespace_and_sequence_cursor() {
     }];
     let model = registry.build_model(b"forms", 919, 23, 10, ops);
     let (_, header_text) = support::lower_and_render(&model);
-    assert!(header_text.contains("bittensor_metal_forms_custom_dynamic_array_decode("));
+    assert!(header_text.contains("bt_forms_custom_dynamic_array_decode("));
 
     let encoded = [8_u8, 1, 2, 4, 3];
     walk::validate(&&registry, TypeId::new(6), &encoded).unwrap();
@@ -432,9 +454,10 @@ fn generated_named_compact_uses_its_metadata_derived_value() {
     assert_eq!(named_compact.max_size, Some(5));
 
     let mut output = [support::UNTOUCHED; 3];
-    let rest = input::write_bytes(&[1, 4], &mut output).unwrap();
-    let rest = input::write_compact(63, rest).unwrap();
-    assert_eq!(rest, &[]);
+    let mut sink = Sink::write(&mut output);
+    support::encode_status(sink.write_bytes(&[1, 4])).unwrap();
+    support::encode_status(sink.write_compact(63)).unwrap();
+    assert_eq!(sink.position(), 3);
     assert_eq!(output, [1, 4, 0xFC]);
     walk::validate(&&registry, TypeId::new(8), &[0xFC]).unwrap();
 }
@@ -444,7 +467,7 @@ fn generated_recursive_view_compact_unit_decodes() {
     let (registry, ops) = recursive_view_manifest();
     let model = registry.build_model(b"test", 919, 23, 3, ops);
     let (_, header_text) = support::lower_and_render(&model);
-    assert!(header_text.contains("bittensor_metal_test_runtime_api_views_recursive_unit_decode("));
+    assert!(header_text.contains("bt_test_api_views_recursive_unit_decode("));
     walk::validate(&&registry, TypeId::new(0), &[0]).unwrap();
 }
 
@@ -458,7 +481,7 @@ fn generated_variant_cursor_publishes_its_active_payload() {
     let (item, rest) = walk::decode(&&registry, TypeId::new(4), payload).unwrap();
     assert_eq!(rest, &[]);
     assert_eq!(item[0], 0);
-    let (number, after_number) = scale::primitive::decode::<u32>(&item[1..]).unwrap();
+    let (number, after_number) = bittensor_scale::primitive::decode::<u32>(&item[1..]).unwrap();
     assert_eq!(number, 42);
     let (text, after_text) = sequence::decode_str(after_number).unwrap();
     assert_eq!(after_text, &[]);
@@ -471,11 +494,12 @@ fn generated_tuple_views_retain_canonical_leaves_ranges_and_atomicity() {
     let (registry, ops) = decoded_view_manifest();
     let model = registry.build_model(b"test", 919, 23, 10, ops);
     let (_, header_text) = support::lower_and_render(&model);
-    assert!(header_text.contains("bittensor_metal_test_runtime_api_views_tuple_decode("));
+    assert!(header_text.contains("bt_test_api_views_tuple_decode("));
 
     let encoded = [0xFF_u8, 0xFF, 0x10, 0, 8, b'a', b'b', 12, 5, 0xFC, 1];
     walk::validate(&&registry, TypeId::new(7), &encoded).unwrap();
-    let (code, rest) = fixed::character(&encoded).unwrap();
+    let (code, rest) =
+        support::decode_status(bittensor_node_subtensor_c::support::decode_char(&encoded)).unwrap();
     assert_eq!(code, 0x10_FFFF);
     let (text, rest) = sequence::decode_str(rest).unwrap();
     assert_eq!(text, "ab");
@@ -486,7 +510,8 @@ fn generated_tuple_views_retain_canonical_leaves_ranges_and_atomicity() {
     assert_eq!(rest[0], 5);
     let (compact_value, rest) = compact::decode::<u32>(&rest[1..]).unwrap();
     assert_eq!(compact_value, 63);
-    let (flag, rest) = fixed::boolean(rest).unwrap();
+    let (flag, rest) =
+        support::decode_status(bittensor_node_subtensor_c::support::decode_bool(rest)).unwrap();
     assert_eq!(flag, 1);
     assert_eq!(rest, &[]);
 
@@ -497,7 +522,7 @@ fn generated_tuple_views_retain_canonical_leaves_ranges_and_atomicity() {
             Err(WalkError::Malformed)
         );
     }
-    let mut suffixed = encoded.to_vec();
+    let mut suffixed = Vec::from(encoded);
     suffixed.push(0);
     assert_eq!(walk::validate(&&registry, TypeId::new(7), &suffixed), Err(WalkError::Malformed));
 
@@ -514,10 +539,10 @@ fn generated_tuple_views_retain_canonical_leaves_ranges_and_atomicity() {
     assert_eq!(walk::validate(&&registry, TypeId::new(7), &bad_utf8), Err(WalkError::Malformed));
 
     let mut bad_char = encoded;
-    bad_char[..4].copy_from_slice(&[0, 0xD8, 0, 0]);
+    support::write_slice(&mut bad_char[..4], &[0, 0xD8, 0, 0]);
     assert_eq!(walk::validate(&&registry, TypeId::new(7), &bad_char), Err(WalkError::Malformed));
 
-    let mut non_canonical_compact = encoded[..9].to_vec();
+    let mut non_canonical_compact = Vec::from(&encoded[..9]);
     non_canonical_compact.extend_from_slice(&[0xFD, 0, 1]);
     assert_eq!(
         walk::validate(&&registry, TypeId::new(7), &non_canonical_compact),
@@ -544,7 +569,7 @@ fn generated_enum_view_preserves_empty_payload_variants() {
     let (registry, ops) = decoded_view_manifest();
     let model = registry.build_model(b"test", 919, 23, 10, ops);
     let (_, header_text) = support::lower_and_render(&model);
-    assert!(header_text.contains("bittensor_metal_test_runtime_api_views_enum_decode("));
+    assert!(header_text.contains("bt_test_api_views_enum_decode("));
 
     for tag in [0_u8, 7] {
         walk::validate(&&registry, TypeId::new(8), &[tag]).unwrap();
@@ -558,29 +583,22 @@ fn generated_enum_view_preserves_empty_payload_variants() {
 fn generated_native_cursor_forged_progress_stays_bounded_and_atomic() {
     // Generated sequence cursor rejects truncated/forged input without advancing or overflowing.
     let active_bytes = [8_u8, 1, 0];
-    let decoded = active::decode(&active_bytes).unwrap();
-    assert_eq!(decoded.length, 2);
-    assert_eq!(decoded.encoded, &[1, 0]);
+    let decoded = Active::decode_value(&active_bytes).unwrap();
+    assert_eq!(decoded.remaining(), 2);
+    assert_eq!(decoded.as_bytes(), &[1, 0]);
 
     // Forged count exceeding available bytes fails atomically.
-    let forged = active::decode(&[12, 1, 0]);
-    assert!(matches!(forged, Err(SequenceError::Value(_))));
+    assert_eq!(Active::decode_value(&[12, 1, 0]), Err(error::DecodeError::Malformed));
 
     // Forged sequence length exceeding `u32::MAX` (`2^32`) is rejected by `decode_length`.
     let _ = sequence::decode_length(&[0x07, 0x00, 0x00, 0x00, 0x00, 0x01]).unwrap_err();
 
-    // Valid Subtensor event byte cursor advances cleanly and returns `None` at exhaustion.
-    let bytes = [8_u8, 1, 2];
-    let mut remaining: &[u8] = &bytes[1..];
-    for expected in [1_u8, 2] {
-        let (value, rest) = scale::primitive::decode::<u8>(remaining).unwrap();
-        assert_eq!(value, expected);
-        remaining = rest;
-    }
-    assert_eq!(remaining, &[]);
-    let before_eof = remaining;
-    let _ = scale::primitive::decode::<u8>(remaining).unwrap_err();
-    assert_eq!(remaining, before_eof);
+    // Valid Subtensor cursor advances cleanly and returns `None` at exhaustion.
+    let mut cursor = decoded;
+    assert_eq!(cursor.next(), Some(Ok(true)));
+    assert_eq!(cursor.next(), Some(Ok(false)));
+    assert!(cursor.is_empty());
+    assert_eq!(cursor.next(), None);
 }
 
 #[test]
@@ -590,7 +608,7 @@ fn generated_empty_variant_collection_rejects_impossible_items() {
     assert!(!model.type_by_id(TypeId::new(8)).unwrap().inhabited);
     assert!(model.type_by_id(TypeId::new(9)).unwrap().inhabited);
     let (_, header_text) = support::lower_and_render(&model);
-    assert!(header_text.contains("bittensor_metal_test_runtime_api_cursor_empty_variant_decode("));
+    assert!(header_text.contains("bt_test_api_cursor_empty_variant_decode("));
 
     // Empty sequence `[0]` is valid with length 0.
     let empty = [0_u8];

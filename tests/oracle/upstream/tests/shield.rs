@@ -1,4 +1,4 @@
-//! `shield::ciphertext` against the envelope Subtensor writes and reads: the `seal` of the
+//! `bittensor_shield::ciphertext` against the envelope Subtensor writes and reads: the `seal` of the
 //! `bittensor-core` SDK and the `unshield` of `pallet-shield`, rebuilt from the crates they call,
 //! ml-kem 0.2.3, chacha20poly1305 0.10.1 and twox-hash 2.1.5. The envelope is the key hash, the
 //! KEM ciphertext's length as a little-endian u16, the KEM ciphertext, the nonce and the AEAD
@@ -19,9 +19,9 @@ use ml_kem::{
     B32, Ciphertext, EncapsulateDeterministic as _, EncodedSizeUser as _, KemCore as _, MlKem768,
     MlKem768Params,
 };
-use shield::aead::NONCE_BYTES;
-use shield::ciphertext::{self, MAX_CIPHERTEXT_BYTES, OVERHEAD_BYTES, Scratch};
-use shield::kem::{DECAPSULATION_KEY_BYTES, ENCAPSULATION_KEY_BYTES, SEED_BYTES};
+use bittensor_shield::aead::NONCE_BYTES;
+use bittensor_shield::ciphertext::{self, MAX_CIPHERTEXT_BYTES, OVERHEAD_BYTES, Scratch};
+use bittensor_shield::kem::{DECAPSULATION_KEY_BYTES, ENCAPSULATION_KEY_BYTES, SEED_BYTES};
 use testing::SplitMix64;
 use twox_hash::XxHash64;
 

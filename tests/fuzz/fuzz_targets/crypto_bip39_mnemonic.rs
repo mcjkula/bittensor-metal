@@ -4,7 +4,7 @@
 
 #![no_main]
 
-use crypto::bip39::{self, MAX_ENTROPY_BYTES, MAX_MNEMONIC_BYTES, WORD_COUNT};
+use bittensor_crypto::bip39::{self, MAX_ENTROPY_BYTES, MAX_MNEMONIC_BYTES, WORD_COUNT};
 
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {
     if let Ok(range) = bip39::prefix_range(input) {

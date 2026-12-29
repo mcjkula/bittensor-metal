@@ -3,7 +3,7 @@
 
 #![no_main]
 
-use metadata::cursor::ValueCursor;
+use bittensor_metadata::cursor::ValueCursor;
 
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {
     let metadata = fuzz::pinned_metadata();

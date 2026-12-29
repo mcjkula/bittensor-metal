@@ -1,26 +1,26 @@
 //! Differential oracles for M6 key derivation and safe account primitives:
-//! - `crypto::bip39::standard_seed` against `bip39 3.0.0` for 12/15/18/21/24-word mnemonics with
+//! - `bittensor_crypto::bip39::standard_seed` against `bip39 3.0.0` for 12/15/18/21/24-word mnemonics with
 //!   empty and UTF-8 passphrases;
-//! - `crypto::hash::hkdf::{HkdfSha256, HkdfSha512}` against `hkdf 0.12.4` + RFC 5869 and upstream
+//! - `bittensor_crypto::hash::hkdf::{HkdfSha256, HkdfSha512}` against `hkdf 0.12.4` + RFC 5869 and upstream
 //!   Subtensor Hashed v1 / ML-DSA v2 derivation vectors;
-//! - `crypto::curve25519::rejects_legacy_public_keys` against `curve25519-dalek` and
+//! - `bittensor_crypto::curve25519::rejects_legacy_public_keys` against `curve25519-dalek` and
 //!   `ed25519-dalek` across 500 drawn 32-byte keys, all 14 small-order encodings, and all 4
 //!   noncanonical ZIP-215 encodings;
-//! - `crypto::account_ids::{ecdsa_account_id, safe_multi_account_id, safe_derivative_account_id,
+//! - `bittensor_crypto::account_ids::{ecdsa_account_id, safe_multi_account_id, safe_derivative_account_id,
 //!   safe_pure_account_id}` against `parity-scale-codec` + `blake2` + `curve25519-dalek` + `k256`.
 
 use bip39::{Language, Mnemonic};
 use blake2::Digest as _;
-use crypto::account_ids::{
+use bittensor_crypto::account_ids::{
     self, EcdsaAccountError, Location, MAX_SAFE_DERIVATION_ATTEMPTS, MAX_SAFE_MULTISIG_SIGNATORIES,
     SafeMultisigError,
 };
-use crypto::bip39::{self as ours_bip39, SEED_BYTES as BIP39_SEED_BYTES};
-use crypto::curve25519;
-use crypto::hash::hkdf::{
+use bittensor_crypto::bip39::{self as ours_bip39, SEED_BYTES as BIP39_SEED_BYTES};
+use bittensor_crypto::curve25519;
+use bittensor_crypto::hash::hkdf::{
     HkdfError, HkdfSha256, HkdfSha512, SHA256_MAX_OUTPUT_BYTES, SHA512_MAX_OUTPUT_BYTES,
 };
-use crypto::sr25519;
+use bittensor_crypto::sr25519;
 use curve25519_dalek::edwards::CompressedEdwardsY;
 use curve25519_dalek::ristretto::{CompressedRistretto, RistrettoPoint};
 use curve25519_dalek::scalar::Scalar;

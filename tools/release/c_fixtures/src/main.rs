@@ -15,10 +15,10 @@ use std::panic::{self, PanicHookInfo};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use metadata::decode::census::SizeError;
-use metadata::decode::header::HeaderError;
-use metadata::decode::{DecodeError, OpenError, QueryError, VariantError};
-use metadata::proof::GenerateError;
+use bittensor_metadata::decode::census::SizeError;
+use bittensor_metadata::decode::header::HeaderError;
+use bittensor_metadata::decode::{DecodeError, OpenError, QueryError, VariantError};
+use bittensor_metadata::proof::GenerateError;
 use vectors::table::{HexError, IntegerError};
 
 use crate::error::FixtureError;

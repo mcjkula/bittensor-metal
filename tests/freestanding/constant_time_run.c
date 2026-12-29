@@ -7,18 +7,18 @@
 extern void metal_ct_row(const char *name, size_t length, size_t count);
 extern void metal_ct_sample(uint8_t sample_class, const uint8_t encoded[8]);
 
-extern size_t bittensor_metal_ct_session_len(void);
-extern size_t bittensor_metal_ct_session_align(void);
-extern size_t bittensor_metal_ct_row_count(uint32_t program);
-extern uint32_t bittensor_metal_ct_row_name(
+extern size_t bt_ct_session_len(void);
+extern size_t bt_ct_session_align(void);
+extern size_t bt_ct_row_count(uint32_t program);
+extern uint32_t bt_ct_row_name(
     uint32_t program, size_t index, const uint8_t **out_name, size_t *out_len);
-extern uint32_t bittensor_metal_ct_session_init(void *storage, size_t storage_len, uint64_t seed);
-extern uint32_t bittensor_metal_ct_session_wipe(void *storage, size_t storage_len);
-extern uint32_t bittensor_metal_ct_draw_class(
+extern uint32_t bt_ct_session_init(void *storage, size_t storage_len, uint64_t seed);
+extern uint32_t bt_ct_session_wipe(void *storage, size_t storage_len);
+extern uint32_t bt_ct_draw_class(
     void *storage, size_t storage_len, uint8_t *out_class);
-extern uint32_t bittensor_metal_ct_prepare(
+extern uint32_t bt_ct_prepare(
     void *storage, size_t storage_len, uint32_t program, size_t index, uint8_t sample_class);
-extern uint32_t bittensor_metal_ct_run(
+extern uint32_t bt_ct_run(
     void *storage, size_t storage_len, uint32_t program, size_t index, uint8_t sample_class);
 
 enum {
@@ -93,30 +93,30 @@ const char *metal_ct_run(uint32_t count, uint64_t seed, uint32_t *checked) {
   const uint32_t program = select_program();
   if (program == UINT32_MAX) return "UnknownProgram";
 
-  const size_t required = bittensor_metal_ct_session_len();
-  const size_t align = bittensor_metal_ct_session_align();
+  const size_t required = bt_ct_session_len();
+  const size_t align = bt_ct_session_align();
   if (required == 0u || required > sizeof(ct_session_storage) || align > 16u) {
     return "SessionStorageTooSmall";
   }
 
-  if (bittensor_metal_ct_session_init(ct_session_storage, sizeof(ct_session_storage), seed) != 0u) {
+  if (bt_ct_session_init(ct_session_storage, sizeof(ct_session_storage), seed) != 0u) {
     return "SessionInitFailed";
   }
 
-  const size_t row_count = bittensor_metal_ct_row_count(program);
+  const size_t row_count = bt_ct_row_count(program);
   const char *failure = NULL;
 
   if (count == 0u) {
     uint32_t cases = 0u;
     for (size_t row = 0; row < row_count && failure == NULL; ++row) {
       for (uint8_t cls = 0u; cls < 2u; ++cls) {
-        if (bittensor_metal_ct_prepare(
+        if (bt_ct_prepare(
                 ct_session_storage, sizeof(ct_session_storage), program, row, cls) != 0u) {
           failure = "PrepareFailed";
           break;
         }
         watchdog_update();
-        if (bittensor_metal_ct_run(
+        if (bt_ct_run(
                 ct_session_storage, sizeof(ct_session_storage), program, row, cls) != 0u) {
           failure = "RunFailed";
           break;
@@ -129,19 +129,19 @@ const char *metal_ct_run(uint32_t count, uint64_t seed, uint32_t *checked) {
     for (size_t row = 0; row < row_count && failure == NULL; ++row) {
       const uint8_t *name = NULL;
       size_t name_len = 0u;
-      if (bittensor_metal_ct_row_name(program, row, &name, &name_len) != 0u) {
+      if (bt_ct_row_name(program, row, &name, &name_len) != 0u) {
         failure = "RowNameFailed";
         break;
       }
       metal_ct_row((const char *)name, name_len, (size_t)count);
       for (uint32_t sample = 0u; sample < count; ++sample) {
         uint8_t cls = 0u;
-        if (bittensor_metal_ct_draw_class(ct_session_storage, sizeof(ct_session_storage), &cls) !=
+        if (bt_ct_draw_class(ct_session_storage, sizeof(ct_session_storage), &cls) !=
             0u) {
           failure = "DrawClassFailed";
           break;
         }
-        if (bittensor_metal_ct_prepare(
+        if (bt_ct_prepare(
                 ct_session_storage, sizeof(ct_session_storage), program, row, cls) != 0u) {
           failure = "PrepareFailed";
           break;
@@ -150,7 +150,7 @@ const char *metal_ct_run(uint32_t count, uint64_t seed, uint32_t *checked) {
         const uint32_t saved = read_primask();
         __asm__ volatile("cpsid i" : : : "memory");
         const uint32_t start = dwt_cyccnt();
-        const uint32_t status = bittensor_metal_ct_run(
+        const uint32_t status = bt_ct_run(
             ct_session_storage, sizeof(ct_session_storage), program, row, cls);
         const uint32_t cycles = dwt_cyccnt() - start;
         write_primask(saved);
@@ -165,6 +165,6 @@ const char *metal_ct_run(uint32_t count, uint64_t seed, uint32_t *checked) {
     }
   }
 
-  (void)bittensor_metal_ct_session_wipe(ct_session_storage, sizeof(ct_session_storage));
+  (void)bt_ct_session_wipe(ct_session_storage, sizeof(ct_session_storage));
   return failure;
 }

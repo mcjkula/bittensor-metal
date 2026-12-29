@@ -12,7 +12,7 @@ use std::process::{Command, Stdio};
 use crate::{ArgumentsError, Location, Process, RunError, path, text};
 
 /// Prefix of every C interface export recorded in transcripts.
-const EXPORT_PREFIX: &str = "bittensor_metal_";
+const EXPORT_PREFIX: &str = "bt_";
 
 /// Name of the lower-bound symbol of the Cortex-M33 stack.
 const STACK_LOW_SYMBOL: &str = "__stack_limit";
@@ -1109,8 +1109,8 @@ mod tests {
         let listing = "\
 Relocation section '.rel.text' at offset 0x100 contains 2 entries:
  Offset     Info    Type                Sym. Value  Symbol's Name
-00001010  0000010a R_ARM_THM_CALL         00002001   bittensor_metal_version
-00001020  0000021e R_ARM_THM_JUMP24       00002001   bittensor_metal_status_name
+00001010  0000010a R_ARM_THM_CALL         00002001   bt_version
+00001020  0000021e R_ARM_THM_JUMP24       00002001   bt_status_name
 00001030  0000030a R_ARM_THM_CALL         00003001   internal_helper
 
 Symbol table '.symtab' contains 6 entries:
@@ -1118,29 +1118,23 @@ Symbol table '.symtab' contains 6 entries:
      0: 00000000     0 NOTYPE  LOCAL  DEFAULT  UND
      1: 20000000     0 NOTYPE  GLOBAL DEFAULT    4 __stack_limit
      2: 20010000     0 NOTYPE  GLOBAL DEFAULT    4 __stack_top
-     3: 00002001    16 FUNC    GLOBAL DEFAULT    1 bittensor_metal_version
-     4: 00002001    16 FUNC    GLOBAL DEFAULT    1 bittensor_metal_status_name
+     3: 00002001    16 FUNC    GLOBAL DEFAULT    1 bt_version
+     4: 00002001    16 FUNC    GLOBAL DEFAULT    1 bt_status_name
      5: 00003001  0x20 FUNC    LOCAL  DEFAULT    1 internal_helper
 ";
         let index = parse_elf_listing(listing).unwrap();
         assert_eq!(index.stack_low, 0x2000_0000);
         assert_eq!(index.stack_top, 0x2001_0000);
         assert_eq!(index.callsites.len(), 2);
-        assert_eq!(index.callsites.get(&0x1010), Some(&String::from("bittensor_metal_version")));
-        assert_eq!(
-            index.callsites.get(&0x1020),
-            Some(&String::from("bittensor_metal_status_name"))
-        );
+        assert_eq!(index.callsites.get(&0x1010), Some(&String::from("bt_version")));
+        assert_eq!(index.callsites.get(&0x1020), Some(&String::from("bt_status_name")));
         assert_eq!(index.ranges.len(), 2);
         assert_eq!(
             index.ranges.first(),
             Some(&SymbolRange {
                 end: 0x2010,
                 exported: true,
-                names: vec![
-                    String::from("bittensor_metal_status_name"),
-                    String::from("bittensor_metal_version"),
-                ],
+                names: vec![String::from("bt_status_name"), String::from("bt_version")],
                 start: 0x2000,
             })
         );
@@ -1158,23 +1152,23 @@ Symbol table '.symtab' contains 6 entries:
     #[test]
     fn parse_elf_listing_rejects_duplicate_callsite_and_missing_stack_bounds() {
         let duplicate = "\
-00001010  0000010a R_ARM_THM_CALL         00002001   bittensor_metal_version
-00001010  0000020a R_ARM_THM_CALL         00002001   bittensor_metal_status_name
+00001010  0000010a R_ARM_THM_CALL         00002001   bt_version
+00001010  0000020a R_ARM_THM_CALL         00002001   bt_status_name
 ";
         assert!(matches!(parse_elf_listing(duplicate), Err(RunError::DuplicateCallsite(0x1010))));
 
-        let no_stack = "1: 00002001 16 FUNC GLOBAL DEFAULT 1 bittensor_metal_version\n";
+        let no_stack = "1: 00002001 16 FUNC GLOBAL DEFAULT 1 bt_version\n";
         assert!(matches!(parse_elf_listing(no_stack), Err(RunError::MissingStackBounds)));
     }
 
     #[test]
     fn parse_transcript_matches_nested_calls_and_total() {
         let raw = "\
-call\t1\tbittensor_metal_outer
-call\t2\tbittensor_metal_inner
+call\t1\tbt_outer
+call\t2\tbt_inner
 return\t2\t40\t16
 return\t1\t100\t32
-executed\tbittensor_metal_outer
+executed\tbt_outer
 total\t500
 ";
         let parsed = parse_transcript(raw).unwrap();
@@ -1184,7 +1178,7 @@ total\t500
             parsed.calls.first(),
             Some(&CallMetric {
                 instructions: 40,
-                operation: String::from("bittensor_metal_inner"),
+                operation: String::from("bt_inner"),
                 peak_stack: 16,
             })
         );
@@ -1192,7 +1186,7 @@ total\t500
             parsed.calls.get(1),
             Some(&CallMetric {
                 instructions: 100,
-                operation: String::from("bittensor_metal_outer"),
+                operation: String::from("bt_outer"),
                 peak_stack: 32,
             })
         );
@@ -1201,11 +1195,11 @@ total\t500
     #[test]
     fn parse_transcript_rejects_unreturned_call_or_missing_total() {
         assert!(matches!(
-            parse_transcript("call\t1\tbittensor_metal_version\ntotal\t10\n"),
+            parse_transcript("call\t1\tbt_version\ntotal\t10\n"),
             Err(RunError::InvalidTranscript { line: 0 })
         ));
         assert!(matches!(
-            parse_transcript("call\t1\tbittensor_metal_version\nreturn\t1\t5\t8\n"),
+            parse_transcript("call\t1\tbt_version\nreturn\t1\t5\t8\n"),
             Err(RunError::InvalidTranscript { line: 0 })
         ));
     }
@@ -1218,7 +1212,7 @@ total\t500
             ProgramBudget {
                 calls: vec![CallMetric {
                     instructions: 20,
-                    operation: String::from("bittensor_metal_version"),
+                    operation: String::from("bt_version"),
                     peak_stack: 8,
                 }],
                 total_instructions: 1000,
@@ -1229,7 +1223,7 @@ total\t500
             ProgramBudget {
                 calls: vec![CallMetric {
                     instructions: 200,
-                    operation: String::from("bittensor_metal_crypto_sr25519_sign"),
+                    operation: String::from("bt_crypto_sr25519_sign"),
                     peak_stack: 256,
                 }],
                 total_instructions: 5000,
@@ -1262,11 +1256,9 @@ total\t500
         assert_eq!(
             failed.excesses,
             vec![
-                String::from("hard/kat_full call 0 bittensor_metal_version: peak stack 16 > 8"),
+                String::from("hard/kat_full call 0 bt_version: peak stack 16 > 8"),
                 String::from("hard/kat_full: total instructions 1048 > 1000"),
-                String::from(
-                    "hard/retained call 0 bittensor_metal_crypto_sr25519_sign: instructions 205 > 200"
-                ),
+                String::from("hard/retained call 0 bt_crypto_sr25519_sign: instructions 205 > 200"),
             ]
         );
     }
@@ -1279,7 +1271,7 @@ total\t500
             ProgramBudget {
                 calls: vec![CallMetric {
                     instructions: 10,
-                    operation: String::from("bittensor_metal_version"),
+                    operation: String::from("bt_version"),
                     peak_stack: 8,
                 }],
                 total_instructions: 100,
@@ -1291,7 +1283,7 @@ total\t500
             ProgramBudget {
                 calls: vec![CallMetric {
                     instructions: 10,
-                    operation: String::from("bittensor_metal_status_name"),
+                    operation: String::from("bt_status_name"),
                     peak_stack: 8,
                 }],
                 total_instructions: 100,
@@ -1302,7 +1294,7 @@ total\t500
             ProgramBudget {
                 calls: vec![CallMetric {
                     instructions: 5,
-                    operation: String::from("bittensor_metal_version"),
+                    operation: String::from("bt_version"),
                     peak_stack: 0,
                 }],
                 total_instructions: 50,
@@ -1317,9 +1309,7 @@ total\t500
                 String::from(
                     "soft/kat_full: call sequence differs (baseline 1 calls, candidate 1 calls)"
                 ),
-                String::from(
-                    "soft/kat_full call 0: expected bittensor_metal_version, found bittensor_metal_status_name"
-                ),
+                String::from("soft/kat_full call 0: expected bt_version, found bt_status_name"),
             ]
         );
     }

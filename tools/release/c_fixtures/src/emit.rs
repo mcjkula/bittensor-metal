@@ -157,8 +157,8 @@ impl Emitter {
             self.hex_fmt(format_args!("{name}_{index}"), item)?;
             count = index.checked_add(1).ok_or(FixtureError::Overflow)?;
         }
-        self.header(format_args!("extern const BittensorMetalSlice {name}[{count}];\n"))?;
-        self.source(format_args!("const BittensorMetalSlice {name}[{count}] = {{\n"))?;
+        self.header(format_args!("extern const BtSlice {name}[{count}];\n"))?;
+        self.source(format_args!("const BtSlice {name}[{count}] = {{\n"))?;
         for index in 0..count {
             self.source(format_args!("{{{name}_{index}, sizeof({name}_{index})}},\n"))?;
         }
@@ -261,7 +261,7 @@ mod tests {
         emitter.slices("nodes", list_cell).unwrap();
         let after = CountingSystem::counts();
         assert!(emitter.header.contains("extern const uint8_t item_1[4];"));
-        assert!(emitter.header.contains("extern const BittensorMetalSlice nodes[2];"));
+        assert!(emitter.header.contains("extern const BtSlice nodes[2];"));
         assert_eq!(after.since(before), AllocationCounts::ZERO);
     }
 

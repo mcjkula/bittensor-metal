@@ -6,8 +6,8 @@
 #![no_main]
 
 use fuzz::Input;
-use timelock::bls12_381::pairing::SecretScratch;
-use timelock::quicknet;
+use bittensor_timelock::bls12_381::pairing::SecretScratch;
+use bittensor_timelock::quicknet;
 
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {
     let mut input = Input::new(input);
