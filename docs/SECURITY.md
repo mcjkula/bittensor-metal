@@ -16,5 +16,5 @@ Include:
 
 ## Supported versions
 
-Before 1.0, fixes apply to `main`. After release, security fixes apply to `main`
-and the latest release.
+Before 1.0, security fixes apply to `main`. From 1.0 onward, security fixes
+apply to `main` and the latest release.

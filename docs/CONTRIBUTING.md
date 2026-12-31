@@ -2,27 +2,22 @@
 
 ## Toolchain
 
-Use Rust 1.100.0 (`rust-toolchain.toml`, components `clippy`, `rust-analyzer`,
-`rust-src`, `rustfmt`, target `thumbv7em-none-eabi`). This project follows
-PlainStyle.
+Use Rust 1.100.0 (`rust-toolchain.toml`). Before opening a change, run:
 
 ```sh
-plainstyle check
-plainstyle laws check
-plainstyle gate
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --release --locked --workspace
 ```
 
-`.clang-format` is editor configuration for `include/bittensor.h`.
+This repository also follows PlainStyle (local `plainstyle check` and
+`plainstyle audit` gates run by maintainers). `.clang-format` configures
+formatting for `include/bittensor.h`.
 
 ## Workspace layout
 
-Ten `no_std`, `#![forbid(unsafe_code)]` protocol crates form the core
-(`bittensor-scale`, `bittensor-crypto`, `bittensor-timelock`,
-`bittensor-shield`, `bittensor-metadata`, `bittensor-runtime`,
-`bittensor-subtensor`, `bittensor-evm`, `bittensor-rpc`, `bittensor-weights`)
-under `core/`, with `zeroize` (no default features) as the sole external
+Ten `#![no_std]`, `#![forbid(unsafe_code)]` crates under `core/` own all
+protocol logic, with `zeroize` (no default features) as the sole external
 dependency.
 
 Only five crates contain `unsafe`:
@@ -54,7 +49,7 @@ no arguments for the full suite):
 | `runtime-golden` / `runtime-kat` / `runtime-artifacts` | Generated Subtensor diff, Rust/C/C++ KATs, and combined archive exports |
 | `docs-examples` | Compiles and runs all examples under `docs/examples/` |
 | `miri` | Runs Miri across every `unsafe` workspace crate |
-| `upstream` | Differential oracles against upstream Rust/JS crates (`fips204`, `fn-dsa`, `schnorrkel`, `subxt`, `alloy`, etc.) |
+| `upstream` | Differential oracles against upstream Rust/JS crates (`fips204`, `fips205`, `p384`, `fn-dsa`, `schnorrkel`, `subxt`, `alloy`, etc.) |
 | `fuzz-canary` / `fuzz` | Verifies fuzzer crash capture and runs `tests/fuzz/` targets |
 | `constant-time` | Five-process Welch t-test constant-time harness |
 | `bench` / `bench-compare` / `budget` | Host benchmarks, comparator suite, and M33 QEMU instruction/stack budget |
@@ -63,7 +58,6 @@ no arguments for the full suite):
 Quick smoke run during development:
 
 ```sh
-plainstyle gate
 tools/verify.sh conformance header-binding header-portability c-api-negative docs-examples
 tools/verify.sh miri
 ```

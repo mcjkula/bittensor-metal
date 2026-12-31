@@ -5,31 +5,27 @@ state, filesystem, network, clock, or RNG.
 
 ## Memory and panic guarantees
 
-- **Zero `unsafe` in protocol crates:** all ten protocol crates
-  (`bittensor-scale`, `bittensor-crypto`, `bittensor-timelock`,
-  `bittensor-shield`, `bittensor-metadata`, `bittensor-runtime`,
-  `bittensor-subtensor`, `bittensor-evm`, `bittensor-rpc`, `bittensor-weights`)
-  and the generated `bittensor-node-subtensor` crate set `#![forbid(unsafe_code)]`.
+- **Zero `unsafe` in protocol crates:** all ten core crates and the generated
+  `bittensor-node-subtensor` crate set `#![forbid(unsafe_code)]`.
 - **Safe C boundary:** `bittensor-c` (`core/c`) validates nullness, alignment,
   checked length arithmetic, and pairwise non-overlap before forming any `&mut`,
-  accepts uninitialized outputs/scratch (`MaybeUninit`-safe), and writes
-  out-parameters with `write_unaligned` only after fallible work succeeds. All
-  workspace `unsafe` crates (`bittensor-timing`, `bittensor-c`,
-  `constant_time_c`, dev-only `allocators`) are verified under Miri
-  (`tools/verify.sh miri`).
+  accepts uninitialized outputs and scratch, and writes out-parameters with
+  `write_unaligned` only after fallible work succeeds. All workspace `unsafe`
+  crates (`bittensor-timing`, `bittensor-c`, `constant_time_c`, dev-only
+  `allocators`) are verified under Miri (`tools/verify.sh miri`).
 - **Link-time panic trap:** both `dev` and `release` enable
   `overflow-checks = true` and `panic = "abort"`. `bittensor-link-root` and
   generated `bittensor-node-subtensor-link-root` define a `#[panic_handler]`
-  referencing the undefined symbol `bt_panic_path_survived_optimization`, so any
-  surviving panic path breaks the link on every target.
-- **Bounded traversal:** SCALE/Metadata nesting caps at depth 64 (root = 0);
-  JSON caps at 8 open containers.
-- **Handle lifetimes & consumption:** keep `BtMetadata` and its backing bytes at
-  a stable address while borrowed. Retained signing transitions transfer
+  referencing the undefined symbol `bt_panic_path_survived_optimization`, so
+  any surviving panic path breaks the link on every target.
+- **Bounded traversal:** SCALE and Metadata nesting caps at depth 64
+  (root = 0); JSON caps at 8 open containers.
+- **Handle lifetimes and consumption:** keep `BtMetadata` and its backing bytes
+  at a stable address while borrowed. Retained signing transitions transfer
   ownership; terminal success marks handles and copied cursors
   `BT_STATUS_CONSUMED`. Reusing or overwriting backing memory ends the prior
-  lifetime—discard all dependent handles and cursors first (Metal does not track
-  generations across reuse).
+  lifetime—discard all dependent handles and cursors first (Metal does not
+  track generations across reuse).
 - **Reentrancy:** calls are reentrant and thread-safe when writable buffers are
   disjoint and borrowed inputs stay immutable.
 
@@ -40,12 +36,12 @@ responsible for storing and wiping their own buffers. Every secret type and
 secret-holding scratch type implements `Zeroize`, `Drop`, and `ZeroizeOnDrop`,
 and redacts `fmt::Debug` (public-input verification scratches implement
 `Zeroize`). Metal also wipes internal secret locals and bounded stack frames
-(`bittensor_timing::wipe_stack`, checked against Cortex-M33 call depths by
+(`bittensor_timing::wipe_stack`, verified against Cortex-M33 call depths by
 `tools/verify.sh freestanding-link`).
 
 | Component | Timing model | Notes |
 |---|---|---|
-| Ed25519 / sr25519 signing | Constant-time | Fixed-base tables, CT scalar ops, ZIP-215 public verification may vary with public inputs. |
+| Ed25519 / sr25519 signing | Constant-time | Fixed-base tables, CT scalar ops; ZIP-215 public verification may vary with public inputs. |
 | secp256k1 / NIST P-384 ECDSA signing | Constant-time | Fixed limb schedule and 4-bit CT generator windows; RFC 6979 retries on invalid `k`/`r`/`s` as specified; canonical low-S enforced. |
 | ML-KEM-768 | Constant-time | Fixed-loop noise and polynomial arithmetic; matrix rejection sampling depends only on public `rho`. Implicit rejection uses branchless selection. |
 | ML-DSA-65 / ML-DSA-44 (FIPS 204) | Constant-time secret ops | Caller-owned scratch wiped on return and `Drop`; verification enforces Subtensor XOF bounds (`<= 894` B `RejNTTPoly`, `<= 221` B `SampleInBall`). |
@@ -55,18 +51,26 @@ and redacts `fmt::Debug` (public-input verification scratches implement
 | BIP-39 mnemonic conversion | **Variable-time** | Word lookup and variable word lengths branch on secret words; pass a pre-derived mini-secret if a CT boundary is needed. |
 | Readable `VersionedOrder` | **Variable-time** | Decimal formatting can leak digit counts before publication. |
 
-- **AArch64 `dit` + `sb`:** `bittensor-timing` selects hardware `DIT` and `SB`
-  at compile time when both target features `+dit` and `+sb` are enabled
-  (default on Apple Silicon, or `-C target-feature=+dit,+sb` on Linux arm64)
-  and selects the portable compiler timing barrier when compiled without them
-  (stock Linux arm64, Graviton2, Raspberry Pi 4/5), on non-AArch64 targets, or
-  under Miri. A binary compiled with `+dit,+sb` executes those instructions
-  unconditionally; when active, it sets `DIT`, emits `SB`, holds an
-  `#[inline(never)]` boundary so result arithmetic cannot migrate past
-  restoration, and restores prior state on return, error, or nesting.
-- **sr25519 soft derivation note:** sibling soft keys share a deterministic
-  nonce seed derived from the parent nonce; signing still binds context,
-  message, public key, and fresh caller entropy.
+### AArch64 `dit` and `sb`
+
+`bittensor-timing` selects hardware `DIT` and `SB` at compile time when both
+target features `+dit` and `+sb` are enabled (default on Apple Silicon) and
+selects the portable compiler timing barrier when compiled without them (stock
+Linux arm64, Graviton2, Raspberry Pi 4/5), on non-AArch64 targets, or under
+Miri. A binary compiled with `+dit,+sb` executes those instructions
+unconditionally. To opt in on Linux arm64 CPUs with `FEAT_DIT`, export:
+
+```sh
+export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS='-C target-feature=+dit,+sb'
+```
+
+When active, the guard sets `DIT`, emits `SB`, holds an `#[inline(never)]`
+boundary so secret arithmetic cannot migrate past restoration, and restores
+prior state on return, error, or nesting.
+
+**sr25519 soft derivation note:** sibling soft keys share a deterministic nonce
+seed derived from the parent nonce; signing still binds context, message,
+public key, and fresh caller entropy.
 
 ## Trust boundary
 
@@ -80,12 +84,13 @@ trust.
   reviewed proof. This does **not** prove chain finality or canonicality before
   signing; compare the proof digest against an application pin if required.
   RFC-0078 does not authenticate `CheckTxVersion`.
-- **Header & storage proofs:** mortal `SigningTransaction` verifies the header
-  hash against the era implicit and checks `System.LastRuntimeUpgrade` against
-  that header's state root. `HashedAccounts::{Accounts,MlDsaAccounts,EvmAliases}`
-  and `MevShield::{NextKey,NextKeyExpiresAt}` use pinned Subtensor Release 499
-  storage keys and byte grammars. Proof verification proves state-root
-  agreement, not finality or unchanged runtime semantics after an upgrade.
+- **Header and storage proofs:** mortal `SigningTransaction` verifies the
+  header hash against the era implicit and checks `System.LastRuntimeUpgrade`
+  against that header's state root.
+  `HashedAccounts::{Accounts,MlDsaAccounts,EvmAliases}` and
+  `MevShield::{NextKey,NextKeyExpiresAt}` use pinned Subtensor storage keys and
+  byte grammars. Proof verification proves state-root agreement, not finality
+  or unchanged runtime semantics after an upgrade.
 - **MEV Shield:** validates `NextKey` (canonical ML-KEM-768 key), exclusive
   expiry against outer header number, `32,768` B / `8,192` B carrier bounds,
   `MAX_SHIELD_ERA_PERIOD = 8`, selected-profile bounds, and same-account
