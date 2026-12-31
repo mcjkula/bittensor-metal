@@ -2,7 +2,7 @@
 
 [package]
 name = "bittensor-node-subtensor-c"
-version = "0.1.0"
+version = "0.2.0"
 description = "Generated C exports for runtime node-subtensor from Metadata V16."
 edition = "2024"
 rust-version = "1.100.0"

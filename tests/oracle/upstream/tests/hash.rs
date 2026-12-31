@@ -5,9 +5,9 @@
 use blake2::Digest as _;
 use bittensor_crypto::hash::blake2b::Blake2b;
 use bittensor_crypto::hash::blake3::Blake3;
-use bittensor_crypto::hash::hmac::{HmacSha256, HmacSha512};
+use bittensor_crypto::hash::hmac::{HmacSha256, HmacSha384, HmacSha512};
 use bittensor_crypto::hash::keccak::{self, Keccak256, Sha3_256, Sha3_512, Shake128, Shake256};
-use bittensor_crypto::hash::sha2::{Sha256, Sha512};
+use bittensor_crypto::hash::sha2::{Sha256, Sha384, Sha512};
 use bittensor_crypto::hash::xxhash::{self, XxHash64};
 use bittensor_crypto::hash::{self, pbkdf2 as seed};
 use hmac::{KeyInit as _, Mac as _};
@@ -39,7 +39,7 @@ fn upstream_twox(input: &[u8], lanes: u64) -> Vec<u8> {
     (0..lanes).flat_map(|seed| twox_hash::XxHash64::oneshot(seed, input).to_le_bytes()).collect()
 }
 
-const ONE_SHOTS: [OneShot; 9] = [
+const ONE_SHOTS: [OneShot; 10] = [
     OneShot {
         name: "blake2_128",
         ours: |input| {
@@ -93,6 +93,15 @@ const ONE_SHOTS: [OneShot; 9] = [
             out.to_vec()
         },
         upstream: |input| sha2::Sha256::digest(input).to_vec(),
+    },
+    OneShot {
+        name: "sha2_384",
+        ours: |input| {
+            let mut out = [0; 48];
+            hash::sha2_384(input, &mut out);
+            out.to_vec()
+        },
+        upstream: |input| sha2::Sha384::digest(input).to_vec(),
     },
     OneShot {
         name: "twox_64",
@@ -262,6 +271,14 @@ fn streaming_hashes_agree_at_every_split() {
             state.finalize(&mut out);
             out.to_vec()
         });
+        assert_every_split(&input, &sha2::Sha384::digest(&input), "sha384", |head, tail| {
+            let mut state = Sha384::EMPTY;
+            state.update(head);
+            state.update(tail);
+            let mut out = [0; 48];
+            state.finalize(&mut out);
+            out.to_vec()
+        });
         assert_every_split(&input, &sha2::Sha512::digest(&input), "sha512", |head, tail| {
             let mut state = Sha512::EMPTY;
             state.update(head);
@@ -380,6 +397,12 @@ fn hmac_agrees_with_hmac() {
         let mut upstream256 = hmac::Hmac::<sha2::Sha256>::new_from_slice(&key).expect("any key");
         hmac::Mac::update(&mut upstream256, &input);
         assert_eq!(tag256, upstream256.finalize().into_bytes().as_slice(), "key {}", key.len());
+
+        let mut tag384 = [0; 48];
+        HmacSha384::mac(&input, &key, &mut tag384);
+        let mut upstream384 = hmac::Hmac::<sha2::Sha384>::new_from_slice(&key).expect("any key");
+        hmac::Mac::update(&mut upstream384, &input);
+        assert_eq!(tag384, upstream384.finalize().into_bytes().as_slice(), "key {}", key.len());
 
         let mut tag512 = [0; 64];
         HmacSha512::with_key(&key, |state| halves(state, &input, &mut tag512));

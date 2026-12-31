@@ -6,6 +6,7 @@
 pub mod authorization;
 pub mod call_preimage;
 pub mod evm_aliases;
+pub mod pq_keys;
 pub mod signing_transaction;
 pub mod versioned_order;
 pub mod weights;

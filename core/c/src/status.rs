@@ -565,7 +565,7 @@ mod tests {
         assert!(!pointer.is_null());
         // SAFETY: `bt_version` returns a static NUL-terminated C string.
         let text = unsafe { CStr::from_ptr(pointer) };
-        assert_eq!(text, c"0.1.0");
+        assert_eq!(text, c"0.2.0");
     }
 
     #[test]

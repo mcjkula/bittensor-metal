@@ -850,13 +850,13 @@ fn print_markdown(rows: &[Map<String, Value>], dynamic: bool) {
                 ("Observation control x100", "storage_dynamic_control", "system_account_100"),
                 ("Observation control x1,000", "storage_dynamic_control", "system_account_1000"),
             ],
-            &["Bittensor Metal 0.1.0", "Bittensor Core 0.1.0"],
+            &["Bittensor Metal 0.2.0", "Bittensor Core 0.1.0"],
         );
         return;
     }
 
     let four_libs = [
-        "Bittensor Metal 0.1.0",
+        "Bittensor Metal 0.2.0",
         "Bittensor Core 0.1.0",
         "Subxt 0.50.2",
         "@polkadot-api/substrate-bindings 0.20.3",
@@ -902,7 +902,7 @@ fn print_markdown(rows: &[Map<String, Value>], dynamic: bool) {
             ("Sign", "crypto", "sr25519_sign"),
             ("Verify", "crypto", "sr25519_verify"),
         ],
-        &["Bittensor Metal 0.1.0", "Bittensor Core 0.1.0"],
+        &["Bittensor Metal 0.2.0", "Bittensor Core 0.1.0"],
     );
     println!();
     print_table(
@@ -918,7 +918,7 @@ fn print_markdown(rows: &[Map<String, Value>], dynamic: bool) {
     print_table(
         rows,
         &[("Encode add_stake dynamically", "calls", "add_stake_dynamic")],
-        &["Bittensor Metal 0.1.0", "Subxt 0.50.2"],
+        &["Bittensor Metal 0.2.0", "Subxt 0.50.2"],
     );
     println!();
     print_table(
@@ -931,18 +931,18 @@ fn print_markdown(rows: &[Map<String, Value>], dynamic: bool) {
             ("Timelock 788 weight pairs", "timelock", "weights_788"),
             ("Shield signed extrinsic", "shield", "signed_extrinsic"),
         ],
-        &["Bittensor Metal 0.1.0"],
+        &["Bittensor Metal 0.2.0"],
     );
     println!();
     print_table(
         rows,
         &[("Sign EIP-1559 transaction", "evm", "eip1559_signed")],
-        &["Bittensor Metal 0.1.0", "Alloy 2.1.1"],
+        &["Bittensor Metal 0.2.0", "Alloy 2.1.1"],
     );
     println!();
     let scale_libs = [
-        "Bittensor Metal 0.1.0",
-        "Bittensor Metal 0.1.0 Rust",
+        "Bittensor Metal 0.2.0",
+        "Bittensor Metal 0.2.0 Rust",
         "@polkadot-api/substrate-bindings 0.20.3",
         "parity-scale-codec 3.7.5",
     ];
@@ -980,7 +980,7 @@ fn print_markdown(rows: &[Map<String, Value>], dynamic: bool) {
             ("Decode + SS58", "account_id", "decode_ss58"),
         ],
         &[
-            "Bittensor Metal 0.1.0",
+            "Bittensor Metal 0.2.0",
             "Bittensor Core 0.1.0",
             "Subxt 0.50.2",
             "@polkadot-api/substrate-bindings 0.20.3",
@@ -997,7 +997,7 @@ fn print_markdown(rows: &[Map<String, Value>], dynamic: bool) {
             ("Mixed x100", "batches", "mixed_100"),
         ],
         &[
-            "Bittensor Metal 0.1.0",
+            "Bittensor Metal 0.2.0",
             "Bittensor Core 0.1.0",
             "@polkadot-api/substrate-bindings 0.20.3",
         ],
@@ -1169,7 +1169,7 @@ mod tests {
         let make_row = |median: u64, samples: &[u64]| -> Map<String, Value> {
             json!({
                 "library": "Bittensor Metal",
-                "version": "0.1.0",
+                "version": "0.2.0",
                 "implementation": null,
                 "group": "scale",
                 "case": "u32_roundtrip",

@@ -16,6 +16,15 @@ use bittensor_c::crypto::mldsa::{
     MlDsa65Mu, MlDsa65PublicKey, MlDsa65Randomness, MlDsa65SecretKey, MlDsa65Seed,
     MlDsa65Signature, MlDsa65Tr,
 };
+use bittensor_c::crypto::mldsa44::{
+    MlDsa44Mu, MlDsa44PublicKey, MlDsa44Randomness, MlDsa44SecretKey, MlDsa44Seed,
+    MlDsa44Signature, MlDsa44Tr,
+};
+use bittensor_c::crypto::p384::{P384Prehash, P384PrivateKey, P384PublicKey, P384Signature};
+use bittensor_c::crypto::slhdsa::{
+    SlhDsaShake128sPublicKey, SlhDsaShake128sRandomness, SlhDsaShake128sSecretKey,
+    SlhDsaShake128sSeed, SlhDsaShake128sSignature,
+};
 use bittensor_c::crypto::sr25519::{
     ChainCode, Sr25519Keypair, Sr25519MiniSecret, Sr25519PublicKey, Sr25519SignInput,
     Sr25519Signature, Sr25519SigningEntropy,
@@ -91,6 +100,8 @@ use bittensor_c::subtensor::call_preimage::{
     CALL_PREIMAGE_CURSOR_BYTES, CallPreimageCursor, CallPreimageRelation, CallPreimageView,
 };
 use bittensor_c::subtensor::evm_aliases::EvmAccountBinding;
+use bittensor_c::subtensor::pq_keys::extrinsic::SubtensorExtrinsicBody;
+use bittensor_c::subtensor::pq_keys::{CKeyCommitment, SubtensorMigratedPayload};
 use bittensor_c::subtensor::signing_transaction::profile::{
     SigningHashedAuthority, SigningPqAuthority,
 };
@@ -390,6 +401,25 @@ fn every_mirror_has_its_header_type_layout() {
         header::BtMlDsa65Signature => MlDsa65Signature;
         header::BtMlDsa65Tr => MlDsa65Tr;
         header::BtMlDsa65Mu => MlDsa65Mu;
+        header::BtMlDsa44Seed => MlDsa44Seed;
+        header::BtMlDsa44Randomness => MlDsa44Randomness;
+        header::BtMlDsa44PublicKey => MlDsa44PublicKey;
+        header::BtMlDsa44SecretKey => MlDsa44SecretKey;
+        header::BtMlDsa44Signature => MlDsa44Signature;
+        header::BtMlDsa44Tr => MlDsa44Tr;
+        header::BtMlDsa44Mu => MlDsa44Mu;
+        header::BtSlhDsaShake128sSeed => SlhDsaShake128sSeed;
+        header::BtSlhDsaShake128sRandomness => SlhDsaShake128sRandomness;
+        header::BtSlhDsaShake128sPublicKey => SlhDsaShake128sPublicKey;
+        header::BtSlhDsaShake128sSecretKey => SlhDsaShake128sSecretKey;
+        header::BtSlhDsaShake128sSignature => SlhDsaShake128sSignature;
+        header::BtP384PrivateKey => P384PrivateKey;
+        header::BtP384PublicKey => P384PublicKey;
+        header::BtP384Signature => P384Signature;
+        header::BtP384Prehash => P384Prehash;
+        header::BtKeyCommitment => CKeyCommitment;
+        header::BtSubtensorMigratedPayload => SubtensorMigratedPayload;
+        header::BtSubtensorExtrinsicBody => SubtensorExtrinsicBody;
         header::BtFalconSeed => FalconSeed;
         header::BtFalcon512PublicKey => Falcon512PublicKey;
         header::BtFalcon512SecretKey => Falcon512SecretKey;
@@ -922,11 +952,42 @@ fn authored_c_header_constants_and_core_structs_match_declarations() {
         offset_of!(header::BtRpcBtauthDecodedHeaders, has_receiver),
         offset_of!(BtauthDecodedHeaders, has_receiver)
     );
+
+    assert_eq!(offset_of!(header::BtKeyCommitment, alg), offset_of!(CKeyCommitment, alg));
+    assert_eq!(offset_of!(header::BtKeyCommitment, hash), offset_of!(CKeyCommitment, hash));
+    assert_eq!(
+        offset_of!(header::BtSubtensorMigratedPayload, call),
+        offset_of!(SubtensorMigratedPayload, call)
+    );
+    assert_eq!(
+        offset_of!(header::BtSubtensorMigratedPayload, extension),
+        offset_of!(SubtensorMigratedPayload, extension)
+    );
+    assert_eq!(
+        offset_of!(header::BtSubtensorMigratedPayload, implicit),
+        offset_of!(SubtensorMigratedPayload, implicit)
+    );
+    assert_eq!(
+        offset_of!(header::BtSubtensorMigratedPayload, account),
+        offset_of!(SubtensorMigratedPayload, account)
+    );
+    assert_eq!(
+        offset_of!(header::BtSubtensorExtrinsicBody, extension),
+        offset_of!(SubtensorExtrinsicBody, extension)
+    );
+    assert_eq!(
+        offset_of!(header::BtSubtensorExtrinsicBody, call),
+        offset_of!(SubtensorExtrinsicBody, call)
+    );
+    assert_eq!(
+        offset_of!(header::BtSubtensorExtrinsicBody, account),
+        offset_of!(SubtensorExtrinsicBody, account)
+    );
 }
 
 #[test]
 fn opaque_c_carriers_and_size_macros_match_actual_storage() {
-    let pairs: [(&str, usize, usize); 65] = [
+    let pairs: [(&str, usize, usize); 91] = [
         ("SCALE_U128_BYTES", header::BT_SCALE_U128_BYTES as usize, U128_BYTES),
         ("SCALE_U256_BYTES", header::BT_SCALE_U256_BYTES as usize, U256_BYTES),
         ("SCALE_COMPACT_MAX_BYTES", header::BT_SCALE_COMPACT_MAX_BYTES as usize, MAX_ENCODED_BYTES),
@@ -936,6 +997,11 @@ fn opaque_c_carriers_and_size_macros_match_actual_storage() {
             ss58::ACCOUNT_ID_BYTES,
         ),
         ("CRYPTO_HASH256_BYTES", header::BT_CRYPTO_HASH256_BYTES as usize, BLAKE2_256_BYTES),
+        (
+            "CRYPTO_HASH384_BYTES",
+            header::BT_CRYPTO_HASH384_BYTES as usize,
+            bittensor_crypto::hash::sha2::SHA384_DIGEST_BYTES,
+        ),
         ("CRYPTO_HASH128_BYTES", header::BT_CRYPTO_HASH128_BYTES as usize, BLAKE2_128_BYTES),
         ("CRYPTO_HASH64_BYTES", header::BT_CRYPTO_HASH64_BYTES as usize, TWOX_64_BYTES),
         (
@@ -1092,6 +1158,106 @@ fn opaque_c_carriers_and_size_macros_match_actual_storage() {
             bittensor_crypto::mldsa::MU_BYTES,
         ),
         (
+            "BT_CRYPTO_MLDSA44_SEED_BYTES",
+            header::BT_CRYPTO_MLDSA44_SEED_BYTES as usize,
+            bittensor_crypto::mldsa::ml44::SEED_BYTES,
+        ),
+        (
+            "BT_CRYPTO_MLDSA44_RANDOMNESS_BYTES",
+            header::BT_CRYPTO_MLDSA44_RANDOMNESS_BYTES as usize,
+            bittensor_crypto::mldsa::ml44::RND_BYTES,
+        ),
+        (
+            "BT_CRYPTO_MLDSA44_PUBLIC_KEY_BYTES",
+            header::BT_CRYPTO_MLDSA44_PUBLIC_KEY_BYTES as usize,
+            bittensor_crypto::mldsa::ml44::PUBLIC_KEY_BYTES,
+        ),
+        (
+            "BT_CRYPTO_MLDSA44_SECRET_KEY_BYTES",
+            header::BT_CRYPTO_MLDSA44_SECRET_KEY_BYTES as usize,
+            bittensor_crypto::mldsa::ml44::SECRET_KEY_BYTES,
+        ),
+        (
+            "BT_CRYPTO_MLDSA44_SIGNATURE_BYTES",
+            header::BT_CRYPTO_MLDSA44_SIGNATURE_BYTES as usize,
+            bittensor_crypto::mldsa::ml44::SIGNATURE_BYTES,
+        ),
+        (
+            "BT_CRYPTO_MLDSA44_TR_BYTES",
+            header::BT_CRYPTO_MLDSA44_TR_BYTES as usize,
+            bittensor_crypto::mldsa::ml44::TR_BYTES,
+        ),
+        (
+            "BT_CRYPTO_MLDSA44_MU_BYTES",
+            header::BT_CRYPTO_MLDSA44_MU_BYTES as usize,
+            bittensor_crypto::mldsa::ml44::MU_BYTES,
+        ),
+        (
+            "BT_CRYPTO_SLHDSA_SHAKE128S_SEED_BYTES",
+            header::BT_CRYPTO_SLHDSA_SHAKE128S_SEED_BYTES as usize,
+            bittensor_crypto::slhdsa::SEED_BYTES,
+        ),
+        (
+            "BT_CRYPTO_SLHDSA_SHAKE128S_RANDOMNESS_BYTES",
+            header::BT_CRYPTO_SLHDSA_SHAKE128S_RANDOMNESS_BYTES as usize,
+            bittensor_crypto::slhdsa::RND_BYTES,
+        ),
+        (
+            "BT_CRYPTO_SLHDSA_SHAKE128S_PUBLIC_KEY_BYTES",
+            header::BT_CRYPTO_SLHDSA_SHAKE128S_PUBLIC_KEY_BYTES as usize,
+            bittensor_crypto::slhdsa::PUBLIC_KEY_BYTES,
+        ),
+        (
+            "BT_CRYPTO_SLHDSA_SHAKE128S_SECRET_KEY_BYTES",
+            header::BT_CRYPTO_SLHDSA_SHAKE128S_SECRET_KEY_BYTES as usize,
+            bittensor_crypto::slhdsa::SECRET_KEY_BYTES,
+        ),
+        (
+            "BT_CRYPTO_SLHDSA_SHAKE128S_SIGNATURE_BYTES",
+            header::BT_CRYPTO_SLHDSA_SHAKE128S_SIGNATURE_BYTES as usize,
+            bittensor_crypto::slhdsa::SIGNATURE_BYTES,
+        ),
+        (
+            "BT_CRYPTO_P384_PRIVATE_KEY_BYTES",
+            header::BT_CRYPTO_P384_PRIVATE_KEY_BYTES as usize,
+            bittensor_crypto::p384::PRIVATE_KEY_BYTES,
+        ),
+        (
+            "BT_CRYPTO_P384_PUBLIC_KEY_BYTES",
+            header::BT_CRYPTO_P384_PUBLIC_KEY_BYTES as usize,
+            bittensor_crypto::p384::PUBLIC_KEY_BYTES,
+        ),
+        (
+            "BT_CRYPTO_P384_SIGNATURE_BYTES",
+            header::BT_CRYPTO_P384_SIGNATURE_BYTES as usize,
+            bittensor_crypto::p384::SIGNATURE_BYTES,
+        ),
+        (
+            "BT_CRYPTO_P384_PREHASH_BYTES",
+            header::BT_CRYPTO_P384_PREHASH_BYTES as usize,
+            bittensor_crypto::p384::PREHASH_BYTES,
+        ),
+        (
+            "BT_SUBTENSOR_PQ_BIND_PAYLOAD_MAX_BYTES",
+            header::BT_SUBTENSOR_PQ_BIND_PAYLOAD_MAX_BYTES as usize,
+            bittensor_subtensor::pq_keys::BIND_PQ_PAYLOAD_MAX_BYTES,
+        ),
+        (
+            "BT_SUBTENSOR_H160_BIND_PQ_PAYLOAD_BYTES",
+            header::BT_SUBTENSOR_H160_BIND_PQ_PAYLOAD_BYTES as usize,
+            bittensor_subtensor::pq_keys::H160_BIND_PQ_PAYLOAD_BYTES,
+        ),
+        (
+            "BT_SUBTENSOR_H160_BIND_MESSAGE_BYTES",
+            header::BT_SUBTENSOR_H160_BIND_MESSAGE_BYTES as usize,
+            bittensor_subtensor::pq_keys::H160_BIND_MESSAGE_BYTES,
+        ),
+        (
+            "BT_SUBTENSOR_H160_COMMITMENT_BIND_MAX_BYTES",
+            header::BT_SUBTENSOR_H160_COMMITMENT_BIND_MAX_BYTES as usize,
+            bittensor_subtensor::pq_keys::H160_COMMITMENT_BIND_MAX_BYTES,
+        ),
+        (
             "BT_CRYPTO_FALCON_SEED_BYTES",
             header::BT_CRYPTO_FALCON_SEED_BYTES as usize,
             bittensor_crypto::falcon::SEED_BYTES,
@@ -1196,10 +1362,39 @@ fn opaque_c_carriers_and_size_macros_match_actual_storage() {
             header::BT_SUBTENSOR_EVM_ALIAS_STORAGE_KEY_BYTES as usize,
             bittensor_subtensor::evm_aliases::STORAGE_KEY_BYTES,
         ),
+        (
+            "BT_SUBTENSOR_PQ_BIND_PAYLOAD_MAX_BYTES",
+            header::BT_SUBTENSOR_PQ_BIND_PAYLOAD_MAX_BYTES as usize,
+            bittensor_subtensor::pq_keys::BIND_PQ_PAYLOAD_MAX_BYTES,
+        ),
+        (
+            "BT_SUBTENSOR_H160_BIND_PQ_PAYLOAD_BYTES",
+            header::BT_SUBTENSOR_H160_BIND_PQ_PAYLOAD_BYTES as usize,
+            bittensor_subtensor::pq_keys::H160_BIND_PQ_PAYLOAD_BYTES,
+        ),
+        (
+            "BT_SUBTENSOR_H160_BIND_MESSAGE_BYTES",
+            header::BT_SUBTENSOR_H160_BIND_MESSAGE_BYTES as usize,
+            bittensor_subtensor::pq_keys::H160_BIND_MESSAGE_BYTES,
+        ),
+        (
+            "BT_SUBTENSOR_H160_COMMITMENT_BIND_MAX_BYTES",
+            header::BT_SUBTENSOR_H160_COMMITMENT_BIND_MAX_BYTES as usize,
+            bittensor_subtensor::pq_keys::H160_COMMITMENT_BIND_MAX_BYTES,
+        ),
+        (
+            "BT_SUBTENSOR_PQ_TRANSACTION_CONTEXT_BYTES",
+            header::BT_SUBTENSOR_PQ_TRANSACTION_CONTEXT_BYTES as usize,
+            bittensor_subtensor::pq_keys::PQ_TRANSACTION_CONTEXT.len(),
+        ),
     ];
     for (name, c_value, rust_value) in pairs {
         assert_eq!(c_value, rust_value, "{name}");
     }
+    assert_eq!(
+        CStr::from_bytes_with_nul(header::BT_SUBTENSOR_PQ_TRANSACTION_CONTEXT).unwrap().to_bytes(),
+        bittensor_subtensor::pq_keys::PQ_TRANSACTION_CONTEXT
+    );
 
     // Verify all 7 unified cursor/relation typedef sizes and alignments (align 8 across 32/64-bit).
     assert_eq!(size_of::<header::BtValueCursor>(), VALUE_CURSOR_BYTES);

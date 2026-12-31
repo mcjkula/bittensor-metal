@@ -7,7 +7,7 @@ use bittensor_timing::DataIndependentTiming;
 
 use crate::hash::blake2b::Blake2b;
 use crate::hash::keccak::{Keccak256, Sha3_256};
-use crate::hash::sha2::Sha256;
+use crate::hash::sha2::{Sha256, Sha384};
 
 pub mod blake2b;
 pub mod blake3;
@@ -141,6 +141,24 @@ pub fn sha2_256(input: &[u8], output: &mut [u8; sha2::SHA256_DIGEST_BYTES]) {
 /// Writes the FIPS 180-4 SHA-256 digest of public `input` without enabling DIT or wiping state.
 pub fn sha2_256_public(input: &[u8], output: &mut [u8; sha2::SHA256_DIGEST_BYTES]) {
     sha2::sha256_public(input, output);
+}
+
+/// Writes the FIPS 180-4 SHA-384 digest of `input`.
+// reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
+// of the timing mode.
+// laws: unverified -- runs under bittensor_timing data-independent timing barrier
+#[inline(never)]
+pub fn sha2_384(input: &[u8], output: &mut [u8; sha2::SHA384_DIGEST_BYTES]) {
+    let _timing_guard = DataIndependentTiming::enable();
+    let mut state = Sha384::EMPTY;
+    state.update_in_timing(input);
+    state.finalize_in_timing(output);
+}
+
+// laws: unverified -- iterates or splits byte slices via core::slice
+/// Writes the FIPS 180-4 SHA-384 digest of public `input` without enabling DIT or wiping state.
+pub fn sha2_384_public(input: &[u8], output: &mut [u8; sha2::SHA384_DIGEST_BYTES]) {
+    Sha384::hash_public(input, output);
 }
 
 // laws: unverified -- iterates or splits byte slices via core::slice

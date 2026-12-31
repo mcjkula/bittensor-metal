@@ -74,12 +74,12 @@ error enum implements `Display` and `core::error::Error` with `source()` and
 | Crate | Scope |
 |---|---|
 | [`bittensor-scale`](core/scale) | SCALE compact integers, primitives, byte strings, and text |
-| [`bittensor-crypto`](core/crypto) | Substrate hashes, HKDF, BIP-39, SURI, ed25519, sr25519, secp256k1/ECDSA, ML-DSA-65, Falcon-512/1024, and derived accounts |
+| [`bittensor-crypto`](core/crypto) | Substrate hashes, SHA-384/HMAC-SHA-384, HKDF, BIP-39, SURI, ed25519, sr25519, secp256k1/ECDSA, NIST P-384/ECDSA, ML-DSA-44/65, SLH-DSA-SHAKE-128s, Falcon-512/1024, and derived accounts |
 | [`bittensor-timelock`](core/timelock) | drand IBE (BLS12-381) and Subtensor timelocked weights |
 | [`bittensor-shield`](core/shield) | MEV Shield ML-KEM-768 and XChaCha20-Poly1305 encryption and transaction binding |
 | [`bittensor-metadata`](core/metadata) | Metadata V15/V16 decoding, cursors, typed encoding, RFC-0078 proofs, and storage proofs |
 | [`bittensor-runtime`](core/runtime) | Substrate extrinsic encoding/decoding, signing payloads, and eras (`era`, `cursor`, `encoding`, `extensions`, `extrinsic`, `message`, `sign`, `signed`) |
-| [`bittensor-subtensor`](core/subtensor) | Weights, signing transactions, authorization profiles, receiving addresses, call preimages, versioned orders, and EVM aliases |
+| [`bittensor-subtensor`](core/subtensor) | Weights, signing transactions, authorization profiles, `pallet-pq-keys` & `SubtensorSignature`, receiving addresses, call preimages, versioned orders, and EVM aliases |
 | [`bittensor-evm`](core/evm) | H160 conversion, account association, and Legacy / EIP-2930 / 1559 / 7702 transactions |
 | [`bittensor-rpc`](core/rpc) | JSON-RPC framing and `btauth/1` request signing |
 | [`bittensor-weights`](core/weight_types) | Shared `Uid` and `Weight` carriers |

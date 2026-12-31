@@ -163,7 +163,7 @@ linked binaries run directly without `LD_LIBRARY_PATH` or `DYLD_LIBRARY_PATH`.
 cmake_minimum_required(VERSION 3.16)
 project(example C)
 
-find_package(BittensorMetal 0.1 REQUIRED)
+find_package(BittensorMetal 0.2 REQUIRED)
 
 add_executable(example main.c)
 target_link_libraries(example PRIVATE BittensorMetal::metal)

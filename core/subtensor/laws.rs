@@ -26,6 +26,8 @@ use bittensor_subtensor::call_preimage::{RELATION_BYTES, Relation, RelationError
 use bittensor_subtensor::evm_aliases::{
     self, ACCOUNT_ID_BYTES, ADDRESS_BYTES, AliasError, EvmAccountBinding,
 };
+use bittensor_subtensor::pq_keys::signature::SubtensorSignature;
+use bittensor_subtensor::pq_keys::{self, KeyAlg, KeyCommitment, PqScheme};
 use bittensor_subtensor::signing_transaction::authority::AuthorityError;
 use bittensor_subtensor::signing_transaction::{BoundHeader, PrepareError};
 use bittensor_subtensor::versioned_order::{
@@ -521,4 +523,38 @@ pub fn local_error_from_impls_preserve_inner(
         PrepareError::from(relation_err),
         PrepareError::InvalidRelations(inner) if inner == relation_err
     ));
+}
+
+/// `pq_keys::{PqScheme, KeyAlg}` indices, protocol bytes, sizes, labels, and `KeyCommitment`
+/// support predicate preserve their exact `v607` bijection and wire invariants.
+pub fn pq_keys_scheme_alg_and_payload_laws(
+    scheme: PqScheme,
+    alg: KeyAlg,
+    raw_byte: u8,
+    hash: [u8; 32],
+    genesis: [u8; 32],
+    address: [u8; 20],
+) {
+    assert_eq!(PqScheme::parse_scale_index(scheme.scale_index()), Some(scheme));
+    assert!(scheme.public_key_bytes() > 0 && scheme.signature_bytes() > 0);
+    assert!(!scheme.binding_domain().is_empty());
+    assert_eq!(KeyAlg::parse_scale_index(alg.scale_index()), Some(alg));
+    assert_eq!(KeyAlg::parse_protocol_byte(alg.protocol_byte()), Some(alg));
+    assert!(!alg.label().is_empty());
+    assert_eq!(KeyAlg::from_pq_scheme(scheme).pq_scheme(), Some(scheme));
+    if let Some(parsed) = KeyAlg::parse_protocol_byte(raw_byte) {
+        assert_eq!(parsed.protocol_byte(), raw_byte);
+    }
+    let commitment = KeyCommitment { alg, hash };
+    assert_eq!(
+        commitment.is_supported(),
+        hash != [0_u8; 32] && matches!(alg, KeyAlg::P384Rolling | KeyAlg::MlDsa65)
+    );
+    let h160_payload = pq_keys::h160_bind_pq_payload(&genesis, &address);
+    assert_eq!(h160_payload[0], genesis[0]);
+    assert_eq!(h160_payload[32], address[0]);
+    assert_eq!(h160_payload[52], pq_keys::H160_BIND_DOMAIN[0]);
+    assert_eq!(SubtensorSignature::Ed25519(&[0; 64]).encoded_len(), 65);
+    assert_eq!(SubtensorSignature::Sr25519(&[0; 64]).encoded_len(), 65);
+    assert_eq!(SubtensorSignature::Ecdsa(&[0; 65]).encoded_len(), 66);
 }

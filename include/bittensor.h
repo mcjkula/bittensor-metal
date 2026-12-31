@@ -97,9 +97,9 @@ extern "C" {
 /* ========================================================================= */
 
 #define BT_VERSION_MAJOR 0u
-#define BT_VERSION_MINOR 1u
+#define BT_VERSION_MINOR 2u
 #define BT_VERSION_PATCH 0u
-#define BT_VERSION_STRING "0.1.0"
+#define BT_VERSION_STRING "0.2.0"
 
 typedef uint8_t BtBool;
 #define BT_BOOL_FALSE 0u
@@ -817,6 +817,7 @@ typedef struct BtH160 {
 } BtH160;
 
 #define BT_CRYPTO_HASH256_BYTES 32u
+#define BT_CRYPTO_HASH384_BYTES 48u
 
 typedef struct BtH256 {
   uint8_t bytes[32];
@@ -963,6 +964,112 @@ typedef struct BtMlDsa65Tr {
 typedef struct BtMlDsa65Mu {
   uint8_t bytes[BT_CRYPTO_MLDSA65_MU_BYTES];
 } BtMlDsa65Mu;
+
+#define BT_CRYPTO_MLDSA44_SEED_BYTES 32u
+
+#define BT_CRYPTO_MLDSA44_RANDOMNESS_BYTES 32u
+
+#define BT_CRYPTO_MLDSA44_PUBLIC_KEY_BYTES 1312u
+
+#define BT_CRYPTO_MLDSA44_SECRET_KEY_BYTES 2560u
+
+#define BT_CRYPTO_MLDSA44_SIGNATURE_BYTES 2420u
+
+#define BT_CRYPTO_MLDSA44_TR_BYTES 64u
+
+#define BT_CRYPTO_MLDSA44_MU_BYTES 64u
+
+/** Secret 32-byte FIPS 204 ML-DSA-44 seed; securely erase it after use. */
+typedef struct BtMlDsa44Seed {
+  uint8_t bytes[BT_CRYPTO_MLDSA44_SEED_BYTES];
+} BtMlDsa44Seed;
+
+/** Secret 32-byte ML-DSA-44 signing randomness; securely erase it after use. */
+typedef struct BtMlDsa44Randomness {
+  uint8_t bytes[BT_CRYPTO_MLDSA44_RANDOMNESS_BYTES];
+} BtMlDsa44Randomness;
+
+typedef struct BtMlDsa44PublicKey {
+  uint8_t bytes[BT_CRYPTO_MLDSA44_PUBLIC_KEY_BYTES];
+} BtMlDsa44PublicKey;
+
+/** Secret 2,560-byte ML-DSA-44 secret key; securely erase it after use. */
+typedef struct BtMlDsa44SecretKey {
+  uint8_t bytes[BT_CRYPTO_MLDSA44_SECRET_KEY_BYTES];
+} BtMlDsa44SecretKey;
+
+typedef struct BtMlDsa44Signature {
+  uint8_t bytes[BT_CRYPTO_MLDSA44_SIGNATURE_BYTES];
+} BtMlDsa44Signature;
+
+typedef struct BtMlDsa44Tr {
+  uint8_t bytes[BT_CRYPTO_MLDSA44_TR_BYTES];
+} BtMlDsa44Tr;
+
+typedef struct BtMlDsa44Mu {
+  uint8_t bytes[BT_CRYPTO_MLDSA44_MU_BYTES];
+} BtMlDsa44Mu;
+
+#define BT_CRYPTO_SLHDSA_SHAKE128S_SEED_BYTES 48u
+
+#define BT_CRYPTO_SLHDSA_SHAKE128S_RANDOMNESS_BYTES 16u
+
+#define BT_CRYPTO_SLHDSA_SHAKE128S_PUBLIC_KEY_BYTES 32u
+
+#define BT_CRYPTO_SLHDSA_SHAKE128S_SECRET_KEY_BYTES 64u
+
+#define BT_CRYPTO_SLHDSA_SHAKE128S_SIGNATURE_BYTES 7856u
+
+/** Secret 48-byte FIPS 205 SLH-DSA-SHAKE-128s seed (`SK.seed || SK.prf || PK.seed`); securely erase it after use. */
+typedef struct BtSlhDsaShake128sSeed {
+  uint8_t bytes[BT_CRYPTO_SLHDSA_SHAKE128S_SEED_BYTES];
+} BtSlhDsaShake128sSeed;
+
+/** Secret 16-byte SLH-DSA-SHAKE-128s hedging randomness `opt_rand`; securely erase it after use. */
+typedef struct BtSlhDsaShake128sRandomness {
+  uint8_t bytes[BT_CRYPTO_SLHDSA_SHAKE128S_RANDOMNESS_BYTES];
+} BtSlhDsaShake128sRandomness;
+
+typedef struct BtSlhDsaShake128sPublicKey {
+  uint8_t bytes[BT_CRYPTO_SLHDSA_SHAKE128S_PUBLIC_KEY_BYTES];
+} BtSlhDsaShake128sPublicKey;
+
+/** Secret 64-byte SLH-DSA-SHAKE-128s secret key; securely erase it after use. */
+typedef struct BtSlhDsaShake128sSecretKey {
+  uint8_t bytes[BT_CRYPTO_SLHDSA_SHAKE128S_SECRET_KEY_BYTES];
+} BtSlhDsaShake128sSecretKey;
+
+typedef struct BtSlhDsaShake128sSignature {
+  uint8_t bytes[BT_CRYPTO_SLHDSA_SHAKE128S_SIGNATURE_BYTES];
+} BtSlhDsaShake128sSignature;
+
+#define BT_CRYPTO_P384_PRIVATE_KEY_BYTES 48u
+
+#define BT_CRYPTO_P384_PUBLIC_KEY_BYTES 49u
+
+#define BT_CRYPTO_P384_SIGNATURE_BYTES 96u
+
+#define BT_CRYPTO_P384_PREHASH_BYTES 48u
+
+/** Secret 48-byte big-endian NIST P-384 private key scalar; securely erase it after use. */
+typedef struct BtP384PrivateKey {
+  uint8_t bytes[BT_CRYPTO_P384_PRIVATE_KEY_BYTES];
+} BtP384PrivateKey;
+
+/** 49-byte compressed SEC1 NIST P-384 public key (`0x02`/`0x03` || 48-byte `x`). */
+typedef struct BtP384PublicKey {
+  uint8_t bytes[BT_CRYPTO_P384_PUBLIC_KEY_BYTES];
+} BtP384PublicKey;
+
+/** 96-byte canonical low-S NIST P-384 ECDSA signature (`r[48] || s[48]`). */
+typedef struct BtP384Signature {
+  uint8_t bytes[BT_CRYPTO_P384_SIGNATURE_BYTES];
+} BtP384Signature;
+
+/** 48-byte SHA-384 prehash digest for NIST P-384 ECDSA. */
+typedef struct BtP384Prehash {
+  uint8_t bytes[BT_CRYPTO_P384_PREHASH_BYTES];
+} BtP384Prehash;
 
 #define BT_CRYPTO_FALCON_SEED_BYTES 32u
 
@@ -1140,6 +1247,12 @@ BT_NODISCARD BT_API BtStatus
 bt_crypto_sha2_256_hash(
     BtSlice input,
     uint8_t out[BT_CRYPTO_HASH256_BYTES]);
+
+/** Compute the 48-byte SHA-384 hash of `input`. */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_sha2_384_hash(
+    BtSlice input,
+    uint8_t out[BT_CRYPTO_HASH384_BYTES]);
 
 /** Compute the 32-byte SHA3-256 hash of `input`. */
 BT_NODISCARD BT_API BtStatus
@@ -1475,6 +1588,152 @@ bt_crypto_mldsa65_verify_mu(const BtMlDsa65Signature *signature,
                             const BtMlDsa65PublicKey *public_key,
                             const BtMlDsa65Mu *mu,
                             BtScratch scratch);
+
+/** Returns the ML-DSA-44 key-generation scratch size in bytes (`5,120`). */
+BT_NODISCARD BT_API size_t
+bt_crypto_mldsa44_keygen_scratch_len(void);
+
+/** Returns the ML-DSA-44 key-generation scratch alignment in bytes (`4`). */
+BT_NODISCARD BT_API size_t
+bt_crypto_mldsa44_keygen_scratch_align(void);
+
+/** Returns the ML-DSA-44 signing scratch size in bytes (`6,144`). */
+BT_NODISCARD BT_API size_t
+bt_crypto_mldsa44_sign_scratch_len(void);
+
+/** Returns the ML-DSA-44 signing scratch alignment in bytes (`4`). */
+BT_NODISCARD BT_API size_t
+bt_crypto_mldsa44_sign_scratch_align(void);
+
+/** Returns the ML-DSA-44 verification scratch size in bytes (`6,144`). */
+BT_NODISCARD BT_API size_t
+bt_crypto_mldsa44_verify_scratch_len(void);
+
+/** Returns the ML-DSA-44 verification scratch alignment in bytes (`4`). */
+BT_NODISCARD BT_API size_t
+bt_crypto_mldsa44_verify_scratch_align(void);
+
+/** Derives an ML-DSA-44 key pair from `*seed`, using `scratch` as working memory, which is
+ *  wiped. Scratch requires `bt_crypto_mldsa44_keygen_scratch_len()` bytes aligned to
+ *  `bt_crypto_mldsa44_keygen_scratch_align()`. */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_mldsa44_keygen(const BtMlDsa44Seed *seed,
+                         BtScratch scratch,
+                         BtMlDsa44PublicKey *out_public_key,
+                         BtMlDsa44SecretKey *out_secret_key);
+
+/** Computes `tr = SHAKE256(public_key, 64)` into `out_tr`. */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_mldsa44_compute_tr(const BtMlDsa44PublicKey *public_key,
+                             BtMlDsa44Tr *out_tr);
+
+/** Computes the FIPS 204 pure-mode message representative `mu` into `out_mu`. */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_mldsa44_compute_mu(const BtMlDsa44Tr *tr,
+                             BtSlice context,
+                             BtSlice message,
+                             BtMlDsa44Mu *out_mu);
+
+/** Signs `message` under pure-mode `context` with `*secret_key` and `*randomness` into
+ *  `out_signature`, using `scratch` as working memory, which is wiped. Scratch requires
+ *  `bt_crypto_mldsa44_sign_scratch_len()` bytes aligned to
+ *  `bt_crypto_mldsa44_sign_scratch_align()`. */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_mldsa44_sign(const BtMlDsa44SecretKey *secret_key,
+                       BtSlice context,
+                       BtSlice message,
+                       const BtMlDsa44Randomness *randomness,
+                       BtScratch scratch,
+                       BtMlDsa44Signature *out_signature);
+
+/** Signs a precomputed 64-byte message representative `*mu` with `*secret_key` and
+ *  `*randomness` into `out_signature`, using `scratch` as working memory, which is wiped.
+ *  Scratch requires `bt_crypto_mldsa44_sign_scratch_len()` bytes aligned to
+ *  `bt_crypto_mldsa44_sign_scratch_align()`. */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_mldsa44_sign_mu(const BtMlDsa44SecretKey *secret_key,
+                          const BtMlDsa44Mu *mu,
+                          const BtMlDsa44Randomness *randomness,
+                          BtScratch scratch,
+                          BtMlDsa44Signature *out_signature);
+
+/** Verify an ML-DSA-44 signature over `context` and `message`.
+ *  Scratch requires `bt_crypto_mldsa44_verify_scratch_len()` bytes aligned to `bt_crypto_mldsa44_verify_scratch_align()`. */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_mldsa44_verify(const BtMlDsa44Signature *signature,
+                         const BtMlDsa44PublicKey *public_key,
+                         BtSlice context,
+                         BtSlice message,
+                         BtScratch scratch);
+
+/** Verify an ML-DSA-44 signature over a precomputed `mu` message representative.
+ *  Scratch requires `bt_crypto_mldsa44_verify_scratch_len()` bytes aligned to `bt_crypto_mldsa44_verify_scratch_align()`. */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_mldsa44_verify_mu(const BtMlDsa44Signature *signature,
+                            const BtMlDsa44PublicKey *public_key,
+                            const BtMlDsa44Mu *mu,
+                            BtScratch scratch);
+
+/** Derives an SLH-DSA-SHAKE-128s key pair from `*seed` (`SK.seed || SK.prf || PK.seed`). */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_slhdsa_shake128s_keygen(const BtSlhDsaShake128sSeed *seed,
+                                  BtSlhDsaShake128sPublicKey *out_public_key,
+                                  BtSlhDsaShake128sSecretKey *out_secret_key);
+
+/** Signs `message` deterministically under FIPS 205 pure-mode `context` with `*secret_key`. */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_slhdsa_shake128s_sign_deterministic(const BtSlhDsaShake128sSecretKey *secret_key,
+                                              BtSlice context,
+                                              BtSlice message,
+                                              BtSlhDsaShake128sSignature *out_signature);
+
+/** Signs `message` under FIPS 205 pure-mode `context` with `*secret_key` and caller `*randomness`. */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_slhdsa_shake128s_sign_hedged(const BtSlhDsaShake128sSecretKey *secret_key,
+                                       BtSlice context,
+                                       BtSlice message,
+                                       const BtSlhDsaShake128sRandomness *randomness,
+                                       BtSlhDsaShake128sSignature *out_signature);
+
+/** Verifies a FIPS 205 pure-mode SLH-DSA-SHAKE-128s signature over `context` and `message`. */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_slhdsa_shake128s_verify(const BtSlhDsaShake128sSignature *signature,
+                                  const BtSlhDsaShake128sPublicKey *public_key,
+                                  BtSlice context,
+                                  BtSlice message);
+
+/** Derives the 49-byte compressed SEC1 NIST P-384 public key of `*private_key`. */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_p384_public_key_derive(const BtP384PrivateKey *private_key,
+                                 BtP384PublicKey *out_public_key);
+
+/** Validates whether `*public_key` is a valid 49-byte compressed SEC1 NIST P-384 curve point. */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_p384_public_key_validate(const BtP384PublicKey *public_key);
+
+/** Signs a 48-byte SHA-384 `*prehash` deterministically (RFC 6979 HMAC-SHA-384, canonical low-S). */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_p384_sign_prehash(const BtP384PrivateKey *private_key,
+                            const BtP384Prehash *prehash,
+                            BtP384Signature *out_signature);
+
+/** Hashes `message` with SHA-384 and signs the digest deterministically (RFC 6979, low-S). */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_p384_sign_message(const BtP384PrivateKey *private_key,
+                            BtSlice message,
+                            BtP384Signature *out_signature);
+
+/** Verifies a canonical low-S NIST P-384 `*signature` over a 48-byte `*prehash`. */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_p384_verify_prehash(const BtP384Signature *signature,
+                              const BtP384PublicKey *public_key,
+                              const BtP384Prehash *prehash);
+
+/** Hashes `message` with SHA-384 and verifies a canonical low-S NIST P-384 `*signature`. */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_p384_verify_message(const BtP384Signature *signature,
+                              const BtP384PublicKey *public_key,
+                              BtSlice message);
 
 /** Returns the Falcon-512 key-generation scratch size in bytes (`26,624`). */
 BT_NODISCARD BT_API size_t
@@ -3792,6 +4051,168 @@ bt_subtensor_signing_transaction_signed_extrinsic_falcon1024_in_place_encode(
     BtScratch scratch,
     BtMutSlice out,
     size_t *out_written);
+
+/* Subtensor v607 `pallet-pq-keys` and `SubtensorSignature` (variants 3..=8). */
+
+typedef uint8_t BtPqScheme;
+#define BT_PQ_SCHEME_ML_DSA_65 0u
+#define BT_PQ_SCHEME_SLH_DSA_SHAKE_128S 1u
+#define BT_PQ_SCHEME_ML_DSA_44 2u
+
+typedef uint8_t BtKeyAlg;
+#define BT_KEY_ALG_P384_ROLLING 0u
+#define BT_KEY_ALG_ML_DSA_65 1u
+#define BT_KEY_ALG_SLH_DSA_SHAKE_128S 2u
+#define BT_KEY_ALG_ML_DSA_44 3u
+
+#define BT_SUBTENSOR_PQ_BIND_PAYLOAD_MAX_BYTES 100u
+#define BT_SUBTENSOR_H160_BIND_PQ_PAYLOAD_BYTES 74u
+#define BT_SUBTENSOR_H160_BIND_MESSAGE_BYTES 243u
+#define BT_SUBTENSOR_H160_COMMITMENT_BIND_MAX_BYTES 264u
+#define BT_SUBTENSOR_PQ_TRANSACTION_CONTEXT "bittensor/pq-keys/v1/transaction"
+#define BT_SUBTENSOR_PQ_TRANSACTION_CONTEXT_BYTES 32u
+
+typedef struct BtKeyCommitment {
+  BtKeyAlg alg;
+  BtH256 hash;
+} BtKeyCommitment;
+
+typedef struct BtSubtensorMigratedPayload {
+  BtSlice call;
+  BtSlice extension;
+  BtSlice implicit;
+  BtAccountId32 account;
+} BtSubtensorMigratedPayload;
+
+typedef struct BtSubtensorExtrinsicBody {
+  BtSlice extension;
+  BtSlice call;
+  BtAccountId32 account;
+} BtSubtensorExtrinsicBody;
+
+/** Computes `pallet-pq-keys::key_commitment(alg, public_key)` into `*out_commitment`. */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_pq_keys_commitment(BtKeyAlg alg,
+                                BtSlice public_key,
+                                BtKeyCommitment *out_commitment);
+
+/** Derives the 32-byte FIPS 204 ML-DSA-65 seed from a 32-byte Substrate `*mini_secret`. */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_pq_keys_derive_mldsa65_seed(const BtSr25519MiniSecret *mini_secret,
+                                         BtMlDsa65Seed *out_seed);
+
+/** Derives the 32-byte FIPS 204 ML-DSA-44 seed from a 32-byte Substrate `*mini_secret`. */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_pq_keys_derive_mldsa44_seed(const BtSr25519MiniSecret *mini_secret,
+                                         BtMlDsa44Seed *out_seed);
+
+/** Derives the 48-byte FIPS 205 SLH-DSA-SHAKE-128s seed from a 32-byte Substrate `*mini_secret`. */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_pq_keys_derive_slhdsa_seed(const BtSr25519MiniSecret *mini_secret,
+                                        BtSlhDsaShake128sSeed *out_seed);
+
+/** Derives the deterministic P-384 rolling private scalar at `index` from `seed`. */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_pq_keys_derive_p384_scalar(BtSlice seed,
+                                        uint32_t index,
+                                        BtP384PrivateKey *out_private_key);
+
+/** Writes the native account PQ binding payload `(genesis, account, domain)` into `out`. */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_pq_keys_bind_payload_encode(BtPqScheme scheme,
+                                         const BtH256 *genesis,
+                                         const BtAccountId32 *account,
+                                         BtMutSlice out,
+                                         size_t *out_written);
+
+/** Writes the 74-byte H160 PQ binding payload `SCALE((genesis, address, H160_BIND_DOMAIN))`. */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_pq_keys_h160_bind_pq_payload_encode(const BtH256 *genesis,
+                                                 const BtH160 *address,
+                                                 uint8_t out_payload[BT_SUBTENSOR_H160_BIND_PQ_PAYLOAD_BYTES]);
+
+/** Writes the 243-byte EIP-191 `personal_sign` statement for H160 ML-DSA-65 binding. */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_pq_keys_h160_bind_message_encode(const BtH256 *genesis,
+                                              const BtH160 *address,
+                                              BtSlice public_key,
+                                              uint8_t out_message[BT_SUBTENSOR_H160_BIND_MESSAGE_BYTES]);
+
+/** Writes the EIP-191 `personal_sign` statement for H160 commitment binding into `out`. */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_pq_keys_h160_commitment_bind_message_encode(const BtH256 *genesis,
+                                                         const BtH160 *address,
+                                                         const BtKeyCommitment *commitment,
+                                                         BtMutSlice out,
+                                                         size_t *out_written);
+
+/** Writes the `v607` migrated transaction payload `(MIGRATED_TX_DOMAIN, account, call, extension, implicit)`.
+ *  Sign the resulting bytes under pure-mode context `BT_SUBTENSOR_PQ_TRANSACTION_CONTEXT`
+ *  (`BT_SUBTENSOR_PQ_TRANSACTION_CONTEXT_BYTES` bytes) for ML-DSA-65, ML-DSA-44, and SLH-DSA. */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_pq_keys_migrated_payload_encode(const BtSubtensorMigratedPayload *payload,
+                                             BtMutSlice out,
+                                             size_t *out_written);
+
+/** Computes the 48-byte SHA-384 prehash for `SubtensorSignature::P384Rolling`. */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_pq_keys_p384_rolling_prehash(const BtSubtensorMigratedPayload *payload,
+                                          const BtH256 *next_hash,
+                                          BtP384Prehash *out_prehash);
+
+/** Computes the 48-byte SHA-384 prehash for `SubtensorSignature::P384RollingTransition`. */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_pq_keys_p384_transition_prehash(const BtSubtensorMigratedPayload *payload,
+                                             BtKeyAlg next_alg,
+                                             const BtH256 *next_hash,
+                                             BtP384Prehash *out_prehash);
+
+/** Encodes a signed v4 extrinsic carrying `MultiAddress::Id` and `SubtensorSignature::PqMlDsa65` (variant `3`). */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_pq_keys_extrinsic_mldsa65_encode(const BtSubtensorExtrinsicBody *body,
+                                              const BtMlDsa65Signature *signature,
+                                              BtMutSlice out,
+                                              size_t *out_written);
+
+/** Encodes a signed v4 extrinsic carrying `MultiAddress::Id` and `SubtensorSignature::P384Rolling` (variant `4`). */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_pq_keys_extrinsic_p384_rolling_encode(const BtSubtensorExtrinsicBody *body,
+                                                   const BtP384PublicKey *public_key,
+                                                   const BtP384Signature *signature,
+                                                   const BtH256 *next_hash,
+                                                   BtMutSlice out,
+                                                   size_t *out_written);
+
+/** Encodes a signed v4 extrinsic carrying `MultiAddress::Id` and `SubtensorSignature::PqMlDsa65Reveal` (variant `5`). */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_pq_keys_extrinsic_mldsa65_reveal_encode(const BtSubtensorExtrinsicBody *body,
+                                                     const BtMlDsa65PublicKey *public_key,
+                                                     const BtMlDsa65Signature *signature,
+                                                     BtMutSlice out,
+                                                     size_t *out_written);
+
+/** Encodes a signed v4 extrinsic carrying `MultiAddress::Id` and `SubtensorSignature::PqSlhDsaShake128s` (variant `6`). */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_pq_keys_extrinsic_slhdsa_encode(const BtSubtensorExtrinsicBody *body,
+                                             const BtSlhDsaShake128sSignature *signature,
+                                             BtMutSlice out,
+                                             size_t *out_written);
+
+/** Encodes a signed v4 extrinsic carrying `MultiAddress::Id` and `SubtensorSignature::P384RollingTransition` (variant `7`). */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_pq_keys_extrinsic_p384_transition_encode(const BtSubtensorExtrinsicBody *body,
+                                                      const BtP384PublicKey *public_key,
+                                                      const BtP384Signature *signature,
+                                                      const BtKeyCommitment *next_commitment,
+                                                      BtMutSlice out,
+                                                      size_t *out_written);
+
+/** Encodes a signed v4 extrinsic carrying `MultiAddress::Id` and `SubtensorSignature::PqMlDsa44` (variant `8`). */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_pq_keys_extrinsic_mldsa44_encode(const BtSubtensorExtrinsicBody *body,
+                                              const BtMlDsa44Signature *signature,
+                                              BtMutSlice out,
+                                              size_t *out_written);
 
 /** Writes the storage index of mechanism `mecid` of subnet `netuid` to `out_index`. */
 BT_NODISCARD BT_API BtStatus

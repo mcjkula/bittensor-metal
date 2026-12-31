@@ -36,7 +36,7 @@ pub(crate) fn manifest(
     writeln!(output, "[workspace]\n")?;
     writeln!(output, "[package]")?;
     writeln!(output, "name = \"{pkg}\"")?;
-    writeln!(output, "version = \"0.1.0\"")?;
+    writeln!(output, "version = \"0.2.0\"")?;
     writeln!(
         output,
         "description = \"Generated Rust interface for runtime {spec_name} from Metadata V16.\""

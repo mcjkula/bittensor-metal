@@ -4,12 +4,13 @@
 //! ACVP ML-DSA-65 vectors.
 
 use bittensor_crypto::hash::keccak::Shake256;
+use bittensor_crypto::mldsa::ml44;
 use bittensor_crypto::mldsa::{
     self, ContextError, KeygenScratch, MU_BYTES, PUBLIC_KEY_BYTES, RND_BYTES, SECRET_KEY_BYTES,
     SEED_BYTES, SIGNATURE_BYTES, SignError, SignScratch, SigningKey, TR_BYTES, VerifyScratch,
     VerifyingKey,
 };
-use fips204::ml_dsa_65;
+use fips204::{ml_dsa_44, ml_dsa_65};
 use fips204::traits::{KeyGen as _, SerDes as _, Signer as _, Verifier as _};
 use serde_json::Value;
 use testing::SplitMix64;
@@ -422,4 +423,77 @@ fn all_20_nist_acvp_vectors_agree_with_fips204() {
     assert_eq!(sigver_count, 15);
     assert!(sigver_positive > 0 && sigver_positive < sigver_count);
     assert_eq!(keygen_count + siggen_count + sigver_count, 20);
+}
+
+#[test]
+fn ml44_keygen_sign_verify_and_tamper_agree_bit_for_bit_with_fips204() {
+    let mut random = SplitMix64::new(SEED ^ 0x44);
+    let mut keygen_scratch = Box::new(ml44::KeygenScratch::EMPTY);
+    let mut sign_scratch = Box::new(ml44::SignScratch::EMPTY);
+    let mut verify_scratch = Box::new(ml44::VerifyScratch::EMPTY);
+
+    let max_ctx = [0x44_u8; 255];
+    let contexts: [&[u8]; 3] = [b"", b"bittensor/pq-keys/v1/transaction", &max_ctx];
+
+    for draw in 0..12_usize {
+        let seed = match draw {
+            0 => [0_u8; ml44::SEED_BYTES],
+            1 => [0xFF_u8; ml44::SEED_BYTES],
+            _ => draw_array::<{ ml44::SEED_BYTES }>(&mut random),
+        };
+        let mut ours_pk = ml44::VerifyingKey::ZERO;
+        let mut ours_sk = ml44::SigningKey::ZERO;
+        ml44::SigningKey::generate_into(&seed, &mut keygen_scratch, &mut ours_pk, &mut ours_sk);
+
+        let (theirs_pk, theirs_sk) = ml_dsa_44::KG::keygen_from_seed(&seed);
+        assert_eq!(*ours_pk.as_bytes(), theirs_pk.clone().into_bytes(), "ml44 pk draw {draw}");
+        assert_eq!(
+            *ours_sk.expose_secret(),
+            theirs_sk.clone().into_bytes(),
+            "ml44 sk draw {draw}"
+        );
+
+        let msg_len = match draw {
+            0 => 0,
+            1 => 1,
+            2 => 136,
+            _ => usize::try_from(random.draw() % 256).unwrap(),
+        };
+        let message = draw_vec(&mut random, msg_len);
+        let ctx = contexts[draw % contexts.len()];
+        let mut tr = [0_u8; ml44::TR_BYTES];
+        ours_pk.tr(&mut tr);
+        let mut mu = [0_u8; ml44::MU_BYTES];
+        ml44::compute_mu(&tr, ctx, &message, &mut mu).unwrap();
+
+        let hedged_rnd = draw_array::<{ ml44::RND_BYTES }>(&mut random);
+        for (is_det, rnd) in [(true, [0_u8; ml44::RND_BYTES]), (false, hedged_rnd)] {
+            let mut ours_sig = [0_u8; ml44::SIGNATURE_BYTES];
+            if is_det {
+                ours_sk
+                    .sign_deterministic(ctx, &message, &mut sign_scratch, &mut ours_sig)
+                    .unwrap();
+            } else {
+                ours_sk
+                    .sign_with_context(ctx, &message, &rnd, &mut sign_scratch, &mut ours_sig)
+                    .unwrap();
+            }
+            let theirs_sig = theirs_sk.try_sign_with_seed(&rnd, &message, ctx).unwrap();
+            assert_eq!(ours_sig, theirs_sig, "ml44 sig draw {draw} det={is_det}");
+
+            assert!(theirs_pk.verify(&message, &ours_sig, ctx));
+            assert!(theirs_pk.verify_mu(&mu, &ours_sig));
+            assert!(ours_pk.verify(ctx, &message, &theirs_sig, &mut verify_scratch));
+            assert!(ours_pk.verify_mu(&mu, &theirs_sig, &mut verify_scratch));
+
+            if draw < 4 && is_det {
+                for offset in [0_usize, 31, 32, 1_200, 2_335, 2_336, 2_419] {
+                    let mut bad_sig = ours_sig;
+                    bad_sig[offset] ^= 0x01;
+                    assert!(!ours_pk.verify(ctx, &message, &bad_sig, &mut verify_scratch));
+                    assert!(!theirs_pk.verify(&message, &bad_sig, ctx));
+                }
+            }
+        }
+    }
 }

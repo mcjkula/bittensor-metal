@@ -42,7 +42,7 @@ package name `bittensor-node-subtensor`:
   `542,765` B, `994` types, `32` pallets, `588` storage entries, `14`
   extensions, RFC-0078 digest
   `916027197bbc2040c9c723a2eac651e4899d59a8860f5f99659a6871a3cad752`), producing
-  **2,278** generated C exports (**2,742** combined with the **464** base
+  **2,278** generated C exports (**2,784** combined with the **506** base
   exports) and all **439** pallet calls in `bittensor-node-subtensor`.
 - **C prefixes:** functions `bt_<stem>_*`, types `Bt<Stem>*`, macros
   `BT_<STEM>_*` (for `node-subtensor`: `bt_subtensor_*`, `BtSubtensor*`,
@@ -86,7 +86,7 @@ tools/verify.sh runtime-artifacts --host-only --prefix dist
 ```
 
 (Omit `--host-only` to also install Cortex-M33 soft- and hard-float static
-archives.) Then link via CMake (`find_package(BittensorSubtensor 0.1 REQUIRED)`
+archives.) Then link via CMake (`find_package(BittensorSubtensor 0.2 REQUIRED)`
 and `BittensorSubtensor::subtensor`, `::subtensor_static`, or
 `::subtensor_shared`) or pkg-config (`pkg-config --cflags --libs
 bittensor-subtensor`):

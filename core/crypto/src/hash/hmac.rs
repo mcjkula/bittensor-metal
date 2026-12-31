@@ -1,11 +1,11 @@
-//! HMAC of RFC 2104 over SHA-256 and SHA-512.
+//! HMAC of RFC 2104 over SHA-256, SHA-384, and SHA-512.
 
 use core::fmt;
 
 use bittensor_timing::DataIndependentTiming;
 use zeroize::{Zeroize, Zeroizing};
 
-use crate::hash::sha2::{self, Sha256, Sha512};
+use crate::hash::sha2::{self, Sha256, Sha384, Sha512};
 
 /// The byte that masks each key byte for the inner hash.
 const INNER_PAD: u8 = 0x36;
@@ -15,6 +15,9 @@ const OUTER_PAD: u8 = 0x5C;
 
 /// HMAC-SHA-256.
 pub type HmacSha256 = Hmac<Sha256>;
+
+/// HMAC-SHA-384.
+pub type HmacSha384 = Hmac<Sha384>;
 
 /// HMAC-SHA-512.
 pub type HmacSha512 = Hmac<Sha512>;
@@ -61,6 +64,29 @@ impl BlockHash for Sha256 {
     const EMPTY: Self = Self::EMPTY;
     const ZERO_BLOCK: Self::Block = [0; sha2::SHA256_BLOCK_BYTES];
     const ZERO_DIGEST: Self::Digest = [0; sha2::SHA256_DIGEST_BYTES];
+
+    // laws: unverified -- iterates or splits byte slices via core::slice
+    fn absorb(&mut self, input: &[u8]) {
+        self.update_in_timing(input);
+    }
+
+    // laws: unverified -- iterates or splits byte slices via core::slice
+    fn finish(&mut self, output: &mut Self::Digest) {
+        self.finalize_in_timing(output);
+    }
+
+    fn assign(&mut self, source: &Self) {
+        self.assign_state(source);
+    }
+}
+
+impl BlockHash for Sha384 {
+    type Block = [u8; sha2::SHA384_BLOCK_BYTES];
+    type Digest = [u8; sha2::SHA384_DIGEST_BYTES];
+
+    const EMPTY: Self = Self::EMPTY;
+    const ZERO_BLOCK: Self::Block = [0; sha2::SHA384_BLOCK_BYTES];
+    const ZERO_DIGEST: Self::Digest = [0; sha2::SHA384_DIGEST_BYTES];
 
     // laws: unverified -- iterates or splits byte slices via core::slice
     fn absorb(&mut self, input: &[u8]) {
@@ -308,5 +334,30 @@ mod tests {
         state.zeroize();
         assert_eq!(*state.inner.chaining_value(), [0; 8]);
         assert_eq!(*state.outer.chaining_value(), [0; 8]);
+    }
+
+    #[test]
+    fn hmac_sha384_matches_rfc_4231_test_cases() {
+        let mut tag = [0; sha2::SHA384_DIGEST_BYTES];
+        HmacSha384::mac(b"Hi There", &[0x0B; 20], &mut tag);
+        assert_eq!(
+            tag,
+            [
+                0xAF, 0xD0, 0x39, 0x44, 0xD8, 0x48, 0x95, 0x62, 0x6B, 0x08, 0x25, 0xF4, 0xAB, 0x46,
+                0x90, 0x7F, 0x15, 0xF9, 0xDA, 0xDB, 0xE4, 0x10, 0x1E, 0xC6, 0x82, 0xAA, 0x03, 0x4C,
+                0x7C, 0xEB, 0xC5, 0x9C, 0xFA, 0xEA, 0x9E, 0xA9, 0x07, 0x6E, 0xDE, 0x7F, 0x4A, 0xF1,
+                0x52, 0xE8, 0xB2, 0xFA, 0x9C, 0xB6,
+            ]
+        );
+        HmacSha384::mac(b"what do ya want for nothing?", b"Jefe", &mut tag);
+        assert_eq!(
+            tag,
+            [
+                0xAF, 0x45, 0xD2, 0xE3, 0x76, 0x48, 0x40, 0x31, 0x61, 0x7F, 0x78, 0xD2, 0xB5, 0x8A,
+                0x6B, 0x1B, 0x9C, 0x7E, 0xF4, 0x64, 0xF5, 0xA0, 0x1B, 0x47, 0xE4, 0x2E, 0xC3, 0x73,
+                0x63, 0x22, 0x44, 0x5E, 0x8E, 0x22, 0x40, 0xCA, 0x5E, 0x69, 0xE2, 0xC7, 0x8B, 0x32,
+                0x39, 0xEC, 0xFA, 0xB2, 0x16, 0x49,
+            ]
+        );
     }
 }

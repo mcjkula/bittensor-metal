@@ -46,9 +46,10 @@ and redacts `fmt::Debug` (public-input verification scratches implement
 | Component | Timing model | Notes |
 |---|---|---|
 | Ed25519 / sr25519 signing | Constant-time | Fixed-base tables, CT scalar ops, ZIP-215 public verification may vary with public inputs. |
-| secp256k1 ECDSA signing | Constant-time | Fixed limb schedule; RFC 6979 retries on invalid `k`/`r`/`s` as specified. |
+| secp256k1 / NIST P-384 ECDSA signing | Constant-time | Fixed limb schedule and 4-bit CT generator windows; RFC 6979 retries on invalid `k`/`r`/`s` as specified; canonical low-S enforced. |
 | ML-KEM-768 | Constant-time | Fixed-loop noise and polynomial arithmetic; matrix rejection sampling depends only on public `rho`. Implicit rejection uses branchless selection. |
-| ML-DSA-65 (FIPS 204) | Constant-time secret ops | Caller-owned scratch wiped on return and `Drop`; verification enforces Subtensor XOF bounds (`<= 894` B `RejNTTPoly`, `<= 221` B `SampleInBall`). |
+| ML-DSA-65 / ML-DSA-44 (FIPS 204) | Constant-time secret ops | Caller-owned scratch wiped on return and `Drop`; verification enforces Subtensor XOF bounds (`<= 894` B `RejNTTPoly`, `<= 221` B `SampleInBall`). |
+| SLH-DSA-SHAKE-128s (FIPS 205) | Constant-time secret ops | Fixed-step 15-hash WOTS+ signing with branchless digit capture, secret Keccak permutations, iterative zero-recursion treehash, dead-stack wipe. |
 | Falcon-512 / 1024 | Constant-time pure integer | Pure-integer CT IEEE-754 `fpr` (`0` FPU instructions, no `libm`); caller scratch wiped on return and `Drop`; mandatory post-sign verify self-check. |
 | XChaCha20-Poly1305 / AES-GCM / BLS12-381 | Constant-time secret ops | Tag verified with `bittensor_timing::eql` before writing plaintext. |
 | BIP-39 mnemonic conversion | **Variable-time** | Word lookup and variable word lengths branch on secret words; pass a pre-derived mini-secret if a CT boundary is needed. |

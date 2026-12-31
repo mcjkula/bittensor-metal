@@ -26,10 +26,10 @@ pub(crate) const SAMPLE_IN_BALL_MAX_BYTES: usize = 221;
 pub(crate) const SAMPLE_IN_BALL_MAX_INDEX_BYTES: usize = SAMPLE_IN_BALL_MAX_BYTES - SIGN_BYTES;
 
 /// Bytes of a public matrix seed `rho`.
-const RHO_BYTES: usize = 32;
+pub(crate) const RHO_BYTES: usize = 32;
 
 /// Bytes of a secret expansion seed `rho_prime` or `rho_prime_prime`.
-const SEED_64_BYTES: usize = 64;
+pub(crate) const SEED_64_BYTES: usize = 64;
 
 /// Bytes per candidate in `CoeffFromThreeBytes`.
 const THREE_BYTES: usize = 3;
@@ -38,7 +38,7 @@ const THREE_BYTES: usize = 3;
 const SIGN_BYTES: usize = 8;
 
 /// Bytes in one 64-bit Keccak lane.
-const LANE_BYTES: usize = size_of::<u64>();
+pub(crate) const LANE_BYTES: usize = size_of::<u64>();
 
 /// Rate of SHAKE128 in 64-bit lanes (`168 / 8 = 21`).
 pub(crate) const SHAKE128_RATE_LANES: usize = keccak::RATE_SHAKE128 / LANE_BYTES;
@@ -47,10 +47,10 @@ pub(crate) const SHAKE128_RATE_LANES: usize = keccak::RATE_SHAKE128 / LANE_BYTES
 pub(crate) const SHAKE256_RATE_LANES: usize = keccak::RATE_256 / LANE_BYTES;
 
 /// FIPS 202 SHAKE domain-separation suffix byte (`0x1F`).
-const SHAKE_SUFFIX: u8 = 0x1F;
+pub(crate) const SHAKE_SUFFIX: u8 = 0x1F;
 
 /// Final Keccak padding bit (`0x80` in the top byte of the last rate lane).
-const KECCAK_FINAL_LANE_BIT: u64 = 1_u64 << 63_u32;
+pub(crate) const KECCAK_FINAL_LANE_BIT: u64 = 1_u64 << 63_u32;
 
 /// Bit mask for a 23-bit `CoeffFromThreeBytes` candidate.
 const MASK_23: u64 = 0x007F_FFFF;
@@ -59,13 +59,13 @@ const MASK_23: u64 = 0x007F_FFFF;
 const MASK_20: u64 = 0x000F_FFFF;
 
 /// Bits in one 64-bit Keccak lane.
-const LANE_BITS: u32 = u64::BITS;
+pub(crate) const LANE_BITS: u32 = u64::BITS;
 
 /// Bytes in one 64-bit Keccak lane as `u32` for shift calculations.
 const LANE_BYTES_U32: u32 = 8;
 
 /// Nibbles in one 64-bit Keccak lane (`64 / 4 = 16`).
-const LANE_NIBBLES: u32 = LANE_BITS / 4;
+pub(crate) const LANE_NIBBLES: u32 = LANE_BITS / 4;
 
 /// Bits per `ExpandMask` coefficient (`gamma1 = 2^19`, range `[-2^19 + 1, 2^19]`).
 const MASK_COEFF_BITS: u32 = 20;
@@ -83,7 +83,7 @@ const NTT_OCT_COEFFS: usize = 8;
 const MAX_ETA4_EXCLUSIVE: u8 = 9;
 
 /// Mask for the low nibble of a byte.
-const LOW_NIBBLE_MASK: u8 = 0x0F;
+pub(crate) const LOW_NIBBLE_MASK: u8 = 0x0F;
 
 const _: () = assert!(
     REJ_NTT_MAX_BYTES == REJ_NTT_MAX_DRAWS * THREE_BYTES
@@ -113,14 +113,24 @@ pub(crate) trait BlockSource {
 }
 
 /// Secret 25-lane Keccak state wiped through [`wipe::u64s`] when wrapped in [`Zeroizing`].
-struct SecretLanes {
+pub(crate) struct SecretLanes {
     /// The 25 little-endian 64-bit Keccak lanes.
     lanes: [u64; keccak::LANES],
 }
 
 impl SecretLanes {
     /// An all-zero Keccak state.
-    const ZERO: Self = Self { lanes: [0_u64; keccak::LANES] };
+    pub(crate) const ZERO: Self = Self { lanes: [0_u64; keccak::LANES] };
+
+    /// Borrows the 25 Keccak lanes.
+    pub(crate) const fn lanes(&self) -> &[u64; keccak::LANES] {
+        &self.lanes
+    }
+
+    /// Borrows the 25 Keccak lanes mutably.
+    pub(crate) const fn lanes_mut(&mut self) -> &mut [u64; keccak::LANES] {
+        &mut self.lanes
+    }
 }
 
 impl Zeroize for SecretLanes {
@@ -230,7 +240,7 @@ fn load_c_tilde_lanes(c_tilde: &[u8; field::C_TILDE_BYTES], lanes: &mut [u64; ke
 
 /// Loads `seed || nonce.to_le_bytes()` (`66` bytes `< 136`) and SHAKE256 padding into zeroed
 /// `lanes`.
-fn load_seed64_nonce_lanes(
+pub(crate) fn load_seed64_nonce_lanes(
     seed: &[u8; SEED_64_BYTES],
     nonce: u16,
     lanes: &mut [u64; keccak::LANES],
@@ -550,9 +560,19 @@ pub(crate) fn in_ball_bounded(c_tilde: &[u8; field::C_TILDE_BYTES], output: &mut
 }
 
 /// Unified `SampleInBall` reading 8 sign bytes from lane 0 of the first block and at most
-/// `max_index_bytes` subsequent index bytes from `source`.
+/// `max_index_bytes` subsequent index bytes from `source`, using `field::TAU` (`49`).
 pub(crate) fn in_ball_from_source<S: BlockSource>(
     source: &mut S,
+    max_index_bytes: usize,
+    output: &mut Poly,
+) -> bool {
+    in_ball_tau_from_source(source, field::TAU, max_index_bytes, output)
+}
+
+/// Unified `SampleInBall` for any FIPS 204 challenge weight `tau`.
+pub(crate) fn in_ball_tau_from_source<S: BlockSource>(
+    source: &mut S,
+    tau: usize,
     max_index_bytes: usize,
     output: &mut Poly,
 ) -> bool {
@@ -562,7 +582,7 @@ pub(crate) fn in_ball_from_source<S: BlockSource>(
     let mut lane_index: usize = 1;
     let mut byte_in_lane: u32 = 0;
     let mut remaining_bytes = max_index_bytes;
-    let start = field::N.saturating_sub(field::TAU);
+    let start = field::N.saturating_sub(tau);
     for target in start..field::N {
         let Some(pick) = next_ball_pick(
             source,

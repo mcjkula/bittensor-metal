@@ -1,7 +1,7 @@
 # C interface
 
 [`include/bittensor.h`](../include/bittensor.h) declares the base C11/C++17 API
-(464 exports, 206 types, 77 grouped `BT_STATUS_*` codes).
+(506 exports, 227 types, 77 grouped `BT_STATUS_*` codes).
 
 - Functions use `bt_*`, types `Bt*`, macros `BT_*`.
 - Version macros: `BT_VERSION_{MAJOR,MINOR,PATCH}` and `BT_VERSION_STRING`;
@@ -201,10 +201,13 @@ remains application policy.
 
 | Family | Exports | Notes |
 |---|---|---|
-| ML-DSA-65 (FIPS 204) | `bt_crypto_mldsa65_*` | Caller scratch (`_len`/`_align`), consensus bounded rejection sampling (`<= 894` B `RejNTTPoly`, `<= 221` B `SampleInBall`), `verify_mu`. |
+| ML-DSA-65 / ML-DSA-44 (FIPS 204) | `bt_crypto_mldsa65_*`, `bt_crypto_mldsa44_*` | Caller scratch (`_len`/`_align`), consensus bounded rejection sampling (`<= 894` B `RejNTTPoly`, `<= 221` B `SampleInBall`), `verify_mu`. |
+| SLH-DSA-SHAKE-128s (FIPS 205) | `bt_crypto_slhdsa_shake128s_*` | Pure-mode deterministic and hedged signing (`7,856` B sig), iterative zero-recursion treehash, zero caller scratch. |
+| NIST P-384 (`secp384r1`) | `bt_crypto_p384_*` | Constant-time 6-limb Montgomery arithmetic, 49-byte compressed SEC1 public keys, RFC 6979 HMAC-SHA-384 low-S ECDSA (`96` B sig), zero caller scratch. |
 | Falcon-512 / 1024 | `bt_crypto_falcon{512,1024}_*` | Original padded (`HASH_ID_ORIGINAL_FALCON`), pure-integer CT IEEE-754 (0 FPU / no `libm`), mandatory post-sign verify self-check. |
+| `pallet-pq-keys` & `SubtensorSignature` | `bt_subtensor_pq_keys_*` | Spec `607` commitments (`KeyAlg` `0..=3`, `MlDsa44` protocol byte `5`), seed/scalar derivation, native/H160 binding payloads, migrated payloads (sign PQ payloads with context `BT_SUBTENSOR_PQ_TRANSACTION_CONTEXT`), P-384 rolling/transition prehashes, and `SubtensorSignature` (`3..=8`) signed v4 extrinsic encoders. |
 | Authorization profiles | `bt_subtensor_*` | All 8 rotating/fixed profiles (`hashed_v1`, `mldsa65`, `falcon512`, `falcon1024`), one-shot stateless fixed-account derivation (`bt_subtensor_{mldsa65,falcon512,falcon1024}_derive_fixed_account`), `tao_`/`bth2_` receiving addresses, `138 B` `BTHMSG01` envelopes (`bt_subtensor_hashed_message_scratch_{len,align}`), `HashedAccounts::EvmAliases` key/proof verification. |
-| Supporting crypto | `bt_crypto_*` | HKDF-SHA256/512, 24-word `bt_crypto_bip39_standard_seed`, `bt_crypto_ecdsa_{public_key_derive,sign,verify,account_id}`, 14-encoding `bt_crypto_ed25519_is_small_order_encoding`, `bt_crypto_curve25519_rejects_legacy_public_keys`, `bt_crypto_safe_{multi,derivative,pure}_account_id` (max 64 attempts / 100 signatories). |
+| Supporting crypto | `bt_crypto_*` | SHA-384 (`bt_crypto_sha2_384_hash`), HKDF-SHA256/512, 24-word `bt_crypto_bip39_standard_seed`, `bt_crypto_ecdsa_{public_key_derive,sign,verify,account_id}`, 14-encoding `bt_crypto_ed25519_is_small_order_encoding`, `bt_crypto_curve25519_rejects_legacy_public_keys`, `bt_crypto_safe_{multi,derivative,pure}_account_id` (max 64 attempts / 100 signatories). |
 | `btauth/1` | `bt_rpc_btauth_*` | Supports `ed25519`, `sr25519`, `hashed`, and `hashed-ed25519` (`138 B` `BTHMSG01`, `X-Bittensor-Crypto`); rejects PQ profiles. Applies Unicode 16.0.0 full uppercase to UTF-8 HTTP methods without CR/LF. |
 
 ## Protocol details

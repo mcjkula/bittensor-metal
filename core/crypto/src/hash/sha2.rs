@@ -1,4 +1,4 @@
-//! SHA-256 and SHA-512 of FIPS 180-4.
+//! SHA-256, SHA-384, and SHA-512 of FIPS 180-4.
 
 use core::fmt;
 
@@ -17,6 +17,12 @@ pub const SHA256_BLOCK_BYTES: usize = 64;
 
 /// Bytes of a SHA-256 digest.
 pub const SHA256_DIGEST_BYTES: usize = 32;
+
+/// Bytes of a SHA-384 block.
+pub const SHA384_BLOCK_BYTES: usize = SHA512_BLOCK_BYTES;
+
+/// Bytes of a SHA-384 digest.
+pub const SHA384_DIGEST_BYTES: usize = 48;
 
 /// Bytes of a SHA-512 block.
 pub const SHA512_BLOCK_BYTES: usize = 128;
@@ -167,6 +173,18 @@ const SHA256_ROUND_CONSTANTS: [u32; 64] = [
     0xC671_78F2,
 ];
 
+/// The SHA-384 chaining value before any block (FIPS 180-4 Section 5.3.4).
+const SHA384_INITIAL: [u64; CHAINING_WORDS] = [
+    0xCBBB_9D5D_C105_9ED8,
+    0x629A_292A_367C_D507,
+    0x9159_015A_3070_DD17,
+    0x152F_ECD8_F70E_5939,
+    0x6733_2667_FFC0_0B31,
+    0x8EB4_4A87_6858_1511,
+    0xDB0C_2E0D_64F9_8FA7,
+    0x47B5_481D_BEFA_4FA4,
+];
+
 /// The SHA-512 chaining value before any block, also shared with `BLAKE2b`.
 pub(crate) const SHA512_INITIAL: [u64; CHAINING_WORDS] = [
     0x6A09_E667_F3BC_C908,
@@ -302,6 +320,12 @@ pub struct Sha256 {
     message_len: u64,
 }
 
+/// The SHA-384 state of a message being hashed; `finalize` wipes it.
+pub struct Sha384 {
+    /// Shared SHA-512 compression state initialized with the SHA-384 IV.
+    inner: Sha512,
+}
+
 /// The SHA-512 state of a message being hashed; `finalize` wipes it.
 pub struct Sha512 {
     /// The chaining value.
@@ -414,6 +438,101 @@ impl fmt::Debug for Sha256 {
     // laws: unverified -- writes text through a trait object
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Sha256(<redacted>)")
+    }
+}
+
+impl Sha384 {
+    /// The hash of no input yet.
+    pub const EMPTY: Self = Self { inner: Sha512::from_prefix(&SHA384_INITIAL, 0) };
+
+    /// Writes the digest of `input`.
+    // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
+    // of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
+    #[inline(never)]
+    pub fn hash(input: &[u8], output: &mut [u8; SHA384_DIGEST_BYTES]) {
+        let _timing_guard = DataIndependentTiming::enable();
+        let mut digest = Self::EMPTY;
+        digest.update_in_timing(input);
+        digest.finalize_in_timing(output);
+    }
+
+    // laws: unverified -- iterates or splits byte slices via core::slice
+    /// Writes the digest of public `input` without enabling DIT or wiping state.
+    pub fn hash_public(input: &[u8], output: &mut [u8; SHA384_DIGEST_BYTES]) {
+        let mut digest = Self::EMPTY;
+        digest.update_public(input);
+        digest.finalize_public(output);
+    }
+
+    /// Absorbs `input`; nothing of it is kept borrowed.
+    // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
+    // of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
+    #[inline(never)]
+    pub fn update(&mut self, input: &[u8]) {
+        let _timing_guard = DataIndependentTiming::enable();
+        self.update_in_timing(input);
+    }
+
+    // laws: unverified -- iterates or splits byte slices via core::slice
+    /// Absorbs public `input` without changing processor timing mode.
+    pub fn update_public(&mut self, input: &[u8]) {
+        self.inner.update_public(input);
+    }
+
+    /// Writes the digest and wipes the state.
+    // reason: timing barrier keeping secret arithmetic of the caller from moving past the restoring
+    // of the timing mode.
+    // laws: unverified -- runs under bittensor_timing data-independent timing barrier
+    #[inline(never)]
+    pub fn finalize(&mut self, output: &mut [u8; SHA384_DIGEST_BYTES]) {
+        let _timing_guard = DataIndependentTiming::enable();
+        self.finalize_in_timing(output);
+    }
+
+    // laws: unverified -- iterates or splits byte slices via core::slice
+    /// Writes the digest of public input without changing processor timing mode or wiping.
+    pub fn finalize_public(&mut self, output: &mut [u8; SHA384_DIGEST_BYTES]) {
+        self.inner.finalize_state(Scrub::Keep);
+        write_sha384_digest(self.inner.chaining_value(), output);
+    }
+
+    /// Copies the state of `source` into this one, in place.
+    pub(crate) const fn assign_state(&mut self, source: &Self) {
+        self.inner.assign_state(&source.inner);
+    }
+
+    /// [`Sha384::update`] for a caller that holds the timing mode.
+    pub(crate) fn update_in_timing(&mut self, input: &[u8]) {
+        self.inner.update_in_timing(input);
+    }
+
+    /// [`Sha384::finalize`] for a caller that holds the timing mode.
+    pub(crate) fn finalize_in_timing(&mut self, output: &mut [u8; SHA384_DIGEST_BYTES]) {
+        self.inner.finalize_state(Scrub::Wipe);
+        write_sha384_digest(self.inner.chaining_value(), output);
+        self.zeroize();
+    }
+}
+
+impl Default for Sha384 {
+    fn default() -> Self {
+        Self::EMPTY
+    }
+}
+
+impl Zeroize for Sha384 {
+    // laws: unverified -- wipes secret state through foreign zeroize crate
+    fn zeroize(&mut self) {
+        self.inner.zeroize();
+    }
+}
+
+impl fmt::Debug for Sha384 {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Sha384(<redacted>)")
     }
 }
 
@@ -918,6 +1037,17 @@ fn ring_word(words: &[u64; SCHEDULE_WORDS], position: usize) -> u64 {
     block::wrapped(words, position)
 }
 
+/// Writes the leading 6 words of the SHA-384 chaining value as the 48-byte digest.
+// reason: one out-of-line copy serves every 48-byte SHA-384 digest caller, keeping callers small.
+#[inline(never)]
+fn write_sha384_digest(state: &[u64; CHAINING_WORDS], output: &mut [u8; SHA384_DIGEST_BYTES]) {
+    let (words, _) = output.as_chunks_mut::<{ size_of::<u64>() }>();
+    // reason: 48 bytes hold 6 big-endian 64-bit words, the leading 6 of 8 chaining words.
+    for (word, value) in words.iter_mut().zip(state) {
+        *word = value.to_be_bytes();
+    }
+}
+
 /// Writes the SHA-512 chaining value as the digest.
 // reason: one out-of-line copy serves every 64-byte SHA-512 digest caller, keeping callers small.
 #[inline(never)]
@@ -947,12 +1077,60 @@ mod tests {
         assert_eq!(sha256.pending.input(), []);
         assert_eq!(sha256.message_len, 0);
 
+        let mut sha384 = Sha384::EMPTY;
+        sha384.update(b"secret");
+        sha384.finalize(&mut [0; SHA384_DIGEST_BYTES]);
+        assert_eq!(sha384.inner.state, [0; CHAINING_WORDS]);
+        assert_eq!(sha384.inner.pending.input(), []);
+        assert_eq!(sha384.inner.message_len, 0);
+
         let mut sha512 = Sha512::EMPTY;
         sha512.update(b"secret");
         sha512.finalize(&mut [0; SHA512_DIGEST_BYTES]);
         assert_eq!(sha512.state, [0; CHAINING_WORDS]);
         assert_eq!(sha512.pending.input(), []);
         assert_eq!(sha512.message_len, 0);
+    }
+
+    #[test]
+    fn sha384_matches_fips_180_4_known_answers() {
+        let vectors: [(&[u8], [u8; SHA384_DIGEST_BYTES]); 3] = [
+            (
+                b"",
+                [
+                    0x38, 0xB0, 0x60, 0xA7, 0x51, 0xAC, 0x96, 0x38, 0x4C, 0xD9, 0x32, 0x7E, 0xB1,
+                    0xB1, 0xE3, 0x6A, 0x21, 0xFD, 0xB7, 0x11, 0x14, 0xBE, 0x07, 0x43, 0x4C, 0x0C,
+                    0xC7, 0xBF, 0x63, 0xF6, 0xE1, 0xDA, 0x27, 0x4E, 0xDE, 0xBF, 0xE7, 0x6F, 0x65,
+                    0xFB, 0xD5, 0x1A, 0xD2, 0xF1, 0x48, 0x98, 0xB9, 0x5B,
+                ],
+            ),
+            (
+                b"abc",
+                [
+                    0xCB, 0x00, 0x75, 0x3F, 0x45, 0xA3, 0x5E, 0x8B, 0xB5, 0xA0, 0x3D, 0x69, 0x9A,
+                    0xC6, 0x50, 0x07, 0x27, 0x2C, 0x32, 0xAB, 0x0E, 0xDE, 0xD1, 0x63, 0x1A, 0x8B,
+                    0x60, 0x5A, 0x43, 0xFF, 0x5B, 0xED, 0x80, 0x86, 0x07, 0x2B, 0xA1, 0xE7, 0xCC,
+                    0x23, 0x58, 0xBA, 0xEC, 0xA1, 0x34, 0xC8, 0x25, 0xA7,
+                ],
+            ),
+            (
+                b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu",
+                [
+                    0x09, 0x33, 0x0C, 0x33, 0xF7, 0x11, 0x47, 0xE8, 0x3D, 0x19, 0x2F, 0xC7, 0x82,
+                    0xCD, 0x1B, 0x47, 0x53, 0x11, 0x1B, 0x17, 0x3B, 0x3B, 0x05, 0xD2, 0x2F, 0xA0,
+                    0x80, 0x86, 0xE3, 0xB0, 0xF7, 0x12, 0xFC, 0xC7, 0xC7, 0x1A, 0x55, 0x7E, 0x2D,
+                    0xB9, 0x66, 0xC3, 0xE9, 0xFA, 0x91, 0x74, 0x60, 0x39,
+                ],
+            ),
+        ];
+        for (input, expected) in vectors {
+            let mut digest = [0; SHA384_DIGEST_BYTES];
+            Sha384::hash(input, &mut digest);
+            assert_eq!(digest, expected);
+            let mut public = [0; SHA384_DIGEST_BYTES];
+            Sha384::hash_public(input, &mut public);
+            assert_eq!(public, expected);
+        }
     }
 
     #[test]

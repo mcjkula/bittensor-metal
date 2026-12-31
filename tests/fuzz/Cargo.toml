@@ -1,6 +1,6 @@
 [package]
 name = "fuzz"
-version = "0.1.0"
+version = "0.2.0"
 description = "Fuzz targets over the parsers of external input, and the canary."
 edition = "2024"
 rust-version = "1.100.0"

@@ -13,7 +13,7 @@ pub(crate) const MODULUS: i32 = 8_380_417;
 const Q_WIDE: i64 = 8_380_417;
 
 /// `(q - 1) / 2`, the upper bound of centered residues modulo `q`.
-const HALF_Q: i32 = (MODULUS - 1) / 2;
+pub(crate) const HALF_Q: i32 = (MODULUS - 1) / 2;
 
 /// Coefficients per polynomial in `R_q = Z_q[X] / (X^256 + 1)`.
 pub(crate) const N: usize = 256;
@@ -102,7 +102,7 @@ const REDUCE32_ROUND: i32 = 1 << 22;
 const REDUCE32_SHIFT: u32 = 23;
 
 /// Shift extracting the sign bit of an `i32` as a bitmask (`0` or `-1`).
-const SIGN_SHIFT: u32 = 31;
+pub(crate) const SIGN_SHIFT: u32 = 31;
 
 /// Low-bit rounding offset for ML-DSA-65 [`decompose`].
 const DECOMPOSE_ROUND_LOW: i32 = 127;

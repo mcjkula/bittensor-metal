@@ -17,6 +17,9 @@ pub mod ed25519;
 pub mod falcon;
 pub mod hkdf;
 pub mod mldsa;
+pub mod mldsa44;
+pub mod p384;
+pub mod slhdsa;
 pub mod sr25519;
 pub mod ss58;
 pub mod words;
@@ -43,6 +46,7 @@ hash_exports! {
     bt_crypto_blake2_128_hash, hash::blake2_128, hash::BLAKE2_128_BYTES;
     bt_crypto_keccak_256_hash, hash::keccak_256, hash::keccak::DIGEST_256_BYTES;
     bt_crypto_sha2_256_hash, hash::sha2_256, hash::sha2::SHA256_DIGEST_BYTES;
+    bt_crypto_sha2_384_hash, hash::sha2_384, hash::sha2::SHA384_DIGEST_BYTES;
     bt_crypto_sha3_256_hash, hash::sha3_256, hash::keccak::DIGEST_256_BYTES;
     bt_crypto_twox_128_hash, hash::twox_128, hash::TWOX_128_BYTES;
     bt_crypto_twox_64_hash, hash::twox_64, hash::TWOX_64_BYTES;
@@ -225,6 +229,14 @@ mod tests {
             assert_eq!(unsafe { export(input16, Some(out16)) }, Status::OverlappingRanges);
         }
         assert_eq!(bytes16, [MARKER; 16]);
+
+        let mut bytes48 = [MARKER; 48];
+        let input48 = lent(&bytes48);
+        let out48 = NonNull::from(&mut bytes48);
+        // SAFETY: both arguments address `bytes48`; the overlap is rejected before any write.
+        let status_48 = unsafe { bt_crypto_sha2_384_hash(input48, Some(out48)) };
+        assert_eq!(status_48, Status::OverlappingRanges);
+        assert_eq!(bytes48, [MARKER; 48]);
 
         let mut bytes8 = [MARKER; 8];
         let input8 = lent(&bytes8);

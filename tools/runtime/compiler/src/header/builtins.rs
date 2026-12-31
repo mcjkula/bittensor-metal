@@ -103,7 +103,7 @@ pub(crate) struct UnwrappedExtension<'metadata> {
 }
 
 /// `BtSubtensor*` typedef and struct names defined in `include/bittensor.h`.
-pub(crate) const RESERVED_SUBTENSOR_TYPES: [&str; 34] = [
+pub(crate) const RESERVED_SUBTENSOR_TYPES: [&str; 36] = [
     "BtSubtensorCallPreimageCursor",
     "BtSubtensorCallPreimageInput",
     "BtSubtensorCallPreimageInputSlice",
@@ -112,6 +112,7 @@ pub(crate) const RESERVED_SUBTENSOR_TYPES: [&str; 34] = [
     "BtSubtensorDerivedSeed",
     "BtSubtensorEvmAccountBinding",
     "BtSubtensorEvmBindingKind",
+    "BtSubtensorExtrinsicBody",
     "BtSubtensorFalcon1024SignerAddress",
     "BtSubtensorFalcon512SignerAddress",
     "BtSubtensorFalconRandomness",
@@ -122,6 +123,7 @@ pub(crate) const RESERVED_SUBTENSOR_TYPES: [&str; 34] = [
     "BtSubtensorHashedSigningAuthority",
     "BtSubtensorHashedVerifyAuthority",
     "BtSubtensorMasterSeed",
+    "BtSubtensorMigratedPayload",
     "BtSubtensorMlDsa65SignerAddress",
     "BtSubtensorMlDsa65SigningInput",
     "BtSubtensorPqAuthority",
@@ -141,7 +143,7 @@ pub(crate) const RESERVED_SUBTENSOR_TYPES: [&str; 34] = [
 ];
 
 /// `BT_SUBTENSOR_*` macros defined in `include/bittensor.h`.
-pub(crate) const RESERVED_SUBTENSOR_MACROS: [&str; 39] = [
+pub(crate) const RESERVED_SUBTENSOR_MACROS: [&str; 45] = [
     "BT_SUBTENSOR_CALL_PREIMAGE_RELATION_ALIGNMENT",
     "BT_SUBTENSOR_CALL_PREIMAGE_RELATION_BYTES",
     "BT_SUBTENSOR_DERIVATION_ROLE_TRANSACTION",
@@ -152,6 +154,9 @@ pub(crate) const RESERVED_SUBTENSOR_MACROS: [&str; 39] = [
     "BT_SUBTENSOR_FALCON1024_SIGNER_ADDRESS_BYTES",
     "BT_SUBTENSOR_FALCON512_SIGNER_ADDRESS_BYTES",
     "BT_SUBTENSOR_FALCON_RANDOMNESS_BYTES",
+    "BT_SUBTENSOR_H160_BIND_MESSAGE_BYTES",
+    "BT_SUBTENSOR_H160_BIND_PQ_PAYLOAD_BYTES",
+    "BT_SUBTENSOR_H160_COMMITMENT_BIND_MAX_BYTES",
     "BT_SUBTENSOR_HASHED_COMMITMENT_BYTES",
     "BT_SUBTENSOR_HASHED_DESCRIPTOR_BYTES",
     "BT_SUBTENSOR_HASHED_MESSAGE_ENVELOPE_BYTES",
@@ -159,9 +164,12 @@ pub(crate) const RESERVED_SUBTENSOR_MACROS: [&str; 39] = [
     "BT_SUBTENSOR_HASHED_SIGNER_ADDRESS_BYTES",
     "BT_SUBTENSOR_MASTER_SEED_BYTES",
     "BT_SUBTENSOR_MLDSA65_SIGNER_ADDRESS_BYTES",
+    "BT_SUBTENSOR_PQ_BIND_PAYLOAD_MAX_BYTES",
     "BT_SUBTENSOR_PQ_COMMITMENT_BYTES",
     "BT_SUBTENSOR_PQ_DESCRIPTOR_BYTES",
     "BT_SUBTENSOR_PQ_RECEIVING_ADDRESS_BYTES",
+    "BT_SUBTENSOR_PQ_TRANSACTION_CONTEXT",
+    "BT_SUBTENSOR_PQ_TRANSACTION_CONTEXT_BYTES",
     "BT_SUBTENSOR_PROFILE_FALCON1024_FIXED",
     "BT_SUBTENSOR_PROFILE_FALCON1024_ROTATING",
     "BT_SUBTENSOR_PROFILE_FALCON512_FIXED",
@@ -184,7 +192,7 @@ pub(crate) const RESERVED_SUBTENSOR_MACROS: [&str; 39] = [
 ];
 
 /// `bt_subtensor_*` function names defined in `include/bittensor.h`.
-pub(crate) const RESERVED_SUBTENSOR_FUNCTIONS: [&str; 74] = [
+pub(crate) const RESERVED_SUBTENSOR_FUNCTIONS: [&str; 92] = [
     "bt_subtensor_call_preimage_cursor_next",
     "bt_subtensor_call_preimage_relation_containing_call_type_path_cursor_type_init",
     "bt_subtensor_call_preimage_relation_containing_call_value_cursor_init",
@@ -226,6 +234,24 @@ pub(crate) const RESERVED_SUBTENSOR_FUNCTIONS: [&str; 74] = [
     "bt_subtensor_mldsa65_derive_seed",
     "bt_subtensor_mldsa65_sign",
     "bt_subtensor_mldsa65_verify",
+    "bt_subtensor_pq_keys_bind_payload_encode",
+    "bt_subtensor_pq_keys_commitment",
+    "bt_subtensor_pq_keys_derive_mldsa44_seed",
+    "bt_subtensor_pq_keys_derive_mldsa65_seed",
+    "bt_subtensor_pq_keys_derive_p384_scalar",
+    "bt_subtensor_pq_keys_derive_slhdsa_seed",
+    "bt_subtensor_pq_keys_extrinsic_mldsa44_encode",
+    "bt_subtensor_pq_keys_extrinsic_mldsa65_encode",
+    "bt_subtensor_pq_keys_extrinsic_mldsa65_reveal_encode",
+    "bt_subtensor_pq_keys_extrinsic_p384_rolling_encode",
+    "bt_subtensor_pq_keys_extrinsic_p384_transition_encode",
+    "bt_subtensor_pq_keys_extrinsic_slhdsa_encode",
+    "bt_subtensor_pq_keys_h160_bind_message_encode",
+    "bt_subtensor_pq_keys_h160_bind_pq_payload_encode",
+    "bt_subtensor_pq_keys_h160_commitment_bind_message_encode",
+    "bt_subtensor_pq_keys_migrated_payload_encode",
+    "bt_subtensor_pq_keys_p384_rolling_prehash",
+    "bt_subtensor_pq_keys_p384_transition_prehash",
     "bt_subtensor_receiving_address_decode_hashed",
     "bt_subtensor_receiving_address_decode_pq",
     "bt_subtensor_receiving_address_encode_hashed",

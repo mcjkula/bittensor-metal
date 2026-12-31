@@ -122,7 +122,7 @@ fn every_declared_function_links_against_c_exports() {
 fn bindgen_ffi_signatures_match_c_exports_across_every_module() {
     // Pure constant-query exports (return usize and match the Rust size/align constants).
     let size_queries: [(&str, unsafe extern "C" fn() -> usize, extern "C" fn() -> usize, usize);
-        36] = [
+        42] = [
         (
             "bt_timelock_scratch_len",
             header::bt_timelock_scratch_len,
@@ -254,6 +254,42 @@ fn bindgen_ffi_signatures_match_c_exports_across_every_module() {
             header::bt_crypto_mldsa65_verify_scratch_align,
             bittensor_c::crypto::mldsa::bt_crypto_mldsa65_verify_scratch_align,
             bittensor_c::crypto::mldsa::VERIFY_SCRATCH_ALIGNMENT,
+        ),
+        (
+            "bt_crypto_mldsa44_keygen_scratch_len",
+            header::bt_crypto_mldsa44_keygen_scratch_len,
+            bittensor_c::crypto::mldsa44::bt_crypto_mldsa44_keygen_scratch_len,
+            bittensor_c::crypto::mldsa44::KEYGEN_SCRATCH_BYTES,
+        ),
+        (
+            "bt_crypto_mldsa44_keygen_scratch_align",
+            header::bt_crypto_mldsa44_keygen_scratch_align,
+            bittensor_c::crypto::mldsa44::bt_crypto_mldsa44_keygen_scratch_align,
+            bittensor_c::crypto::mldsa44::KEYGEN_SCRATCH_ALIGNMENT,
+        ),
+        (
+            "bt_crypto_mldsa44_sign_scratch_len",
+            header::bt_crypto_mldsa44_sign_scratch_len,
+            bittensor_c::crypto::mldsa44::bt_crypto_mldsa44_sign_scratch_len,
+            bittensor_c::crypto::mldsa44::SIGN_SCRATCH_BYTES,
+        ),
+        (
+            "bt_crypto_mldsa44_sign_scratch_align",
+            header::bt_crypto_mldsa44_sign_scratch_align,
+            bittensor_c::crypto::mldsa44::bt_crypto_mldsa44_sign_scratch_align,
+            bittensor_c::crypto::mldsa44::SIGN_SCRATCH_ALIGNMENT,
+        ),
+        (
+            "bt_crypto_mldsa44_verify_scratch_len",
+            header::bt_crypto_mldsa44_verify_scratch_len,
+            bittensor_c::crypto::mldsa44::bt_crypto_mldsa44_verify_scratch_len,
+            bittensor_c::crypto::mldsa44::VERIFY_SCRATCH_BYTES,
+        ),
+        (
+            "bt_crypto_mldsa44_verify_scratch_align",
+            header::bt_crypto_mldsa44_verify_scratch_align,
+            bittensor_c::crypto::mldsa44::bt_crypto_mldsa44_verify_scratch_align,
+            bittensor_c::crypto::mldsa44::VERIFY_SCRATCH_ALIGNMENT,
         ),
         (
             "bt_crypto_falcon512_keygen_scratch_len",
@@ -673,6 +709,271 @@ fn bindgen_ffi_signatures_match_c_exports_across_every_module() {
         "bt_rpc_btauth_request_verify",
         header::bt_rpc_btauth_request_verify as unsafe extern "C" fn(_, _, _, _) -> _,
         bittensor_c::rpc::btauth::bt_rpc_btauth_request_verify
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_sha2_384_hash",
+        header::bt_crypto_sha2_384_hash as unsafe extern "C" fn(_, _) -> _,
+        bittensor_c::crypto::bt_crypto_sha2_384_hash as unsafe extern "C" fn(_, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_mldsa44_keygen_scratch_len",
+        header::bt_crypto_mldsa44_keygen_scratch_len as unsafe extern "C" fn() -> _,
+        bittensor_c::crypto::mldsa44::bt_crypto_mldsa44_keygen_scratch_len
+            as extern "C" fn() -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_mldsa44_keygen_scratch_align",
+        header::bt_crypto_mldsa44_keygen_scratch_align as unsafe extern "C" fn() -> _,
+        bittensor_c::crypto::mldsa44::bt_crypto_mldsa44_keygen_scratch_align
+            as extern "C" fn() -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_mldsa44_sign_scratch_len",
+        header::bt_crypto_mldsa44_sign_scratch_len as unsafe extern "C" fn() -> _,
+        bittensor_c::crypto::mldsa44::bt_crypto_mldsa44_sign_scratch_len as extern "C" fn() -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_mldsa44_sign_scratch_align",
+        header::bt_crypto_mldsa44_sign_scratch_align as unsafe extern "C" fn() -> _,
+        bittensor_c::crypto::mldsa44::bt_crypto_mldsa44_sign_scratch_align
+            as extern "C" fn() -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_mldsa44_verify_scratch_len",
+        header::bt_crypto_mldsa44_verify_scratch_len as unsafe extern "C" fn() -> _,
+        bittensor_c::crypto::mldsa44::bt_crypto_mldsa44_verify_scratch_len
+            as extern "C" fn() -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_mldsa44_verify_scratch_align",
+        header::bt_crypto_mldsa44_verify_scratch_align as unsafe extern "C" fn() -> _,
+        bittensor_c::crypto::mldsa44::bt_crypto_mldsa44_verify_scratch_align
+            as extern "C" fn() -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_mldsa44_keygen",
+        header::bt_crypto_mldsa44_keygen as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::crypto::mldsa44::bt_crypto_mldsa44_keygen
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_mldsa44_compute_tr",
+        header::bt_crypto_mldsa44_compute_tr as unsafe extern "C" fn(_, _) -> _,
+        bittensor_c::crypto::mldsa44::bt_crypto_mldsa44_compute_tr
+            as unsafe extern "C" fn(_, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_mldsa44_compute_mu",
+        header::bt_crypto_mldsa44_compute_mu as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::crypto::mldsa44::bt_crypto_mldsa44_compute_mu
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_mldsa44_sign",
+        header::bt_crypto_mldsa44_sign as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+        bittensor_c::crypto::mldsa44::bt_crypto_mldsa44_sign
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_mldsa44_sign_mu",
+        header::bt_crypto_mldsa44_sign_mu as unsafe extern "C" fn(_, _, _, _, _) -> _,
+        bittensor_c::crypto::mldsa44::bt_crypto_mldsa44_sign_mu
+            as unsafe extern "C" fn(_, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_mldsa44_verify",
+        header::bt_crypto_mldsa44_verify as unsafe extern "C" fn(_, _, _, _, _) -> _,
+        bittensor_c::crypto::mldsa44::bt_crypto_mldsa44_verify
+            as unsafe extern "C" fn(_, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_mldsa44_verify_mu",
+        header::bt_crypto_mldsa44_verify_mu as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::crypto::mldsa44::bt_crypto_mldsa44_verify_mu
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_slhdsa_shake128s_keygen",
+        header::bt_crypto_slhdsa_shake128s_keygen as unsafe extern "C" fn(_, _, _) -> _,
+        bittensor_c::crypto::slhdsa::bt_crypto_slhdsa_shake128s_keygen
+            as unsafe extern "C" fn(_, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_slhdsa_shake128s_sign_deterministic",
+        header::bt_crypto_slhdsa_shake128s_sign_deterministic
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::crypto::slhdsa::bt_crypto_slhdsa_shake128s_sign_deterministic
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_slhdsa_shake128s_sign_hedged",
+        header::bt_crypto_slhdsa_shake128s_sign_hedged
+            as unsafe extern "C" fn(_, _, _, _, _) -> _,
+        bittensor_c::crypto::slhdsa::bt_crypto_slhdsa_shake128s_sign_hedged
+            as unsafe extern "C" fn(_, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_slhdsa_shake128s_verify",
+        header::bt_crypto_slhdsa_shake128s_verify as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::crypto::slhdsa::bt_crypto_slhdsa_shake128s_verify
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_p384_public_key_derive",
+        header::bt_crypto_p384_public_key_derive as unsafe extern "C" fn(_, _) -> _,
+        bittensor_c::crypto::p384::bt_crypto_p384_public_key_derive
+            as unsafe extern "C" fn(_, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_p384_public_key_validate",
+        header::bt_crypto_p384_public_key_validate as unsafe extern "C" fn(_) -> _,
+        bittensor_c::crypto::p384::bt_crypto_p384_public_key_validate
+            as unsafe extern "C" fn(_) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_p384_sign_prehash",
+        header::bt_crypto_p384_sign_prehash as unsafe extern "C" fn(_, _, _) -> _,
+        bittensor_c::crypto::p384::bt_crypto_p384_sign_prehash
+            as unsafe extern "C" fn(_, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_p384_sign_message",
+        header::bt_crypto_p384_sign_message as unsafe extern "C" fn(_, _, _) -> _,
+        bittensor_c::crypto::p384::bt_crypto_p384_sign_message
+            as unsafe extern "C" fn(_, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_p384_verify_prehash",
+        header::bt_crypto_p384_verify_prehash as unsafe extern "C" fn(_, _, _) -> _,
+        bittensor_c::crypto::p384::bt_crypto_p384_verify_prehash
+            as unsafe extern "C" fn(_, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_p384_verify_message",
+        header::bt_crypto_p384_verify_message as unsafe extern "C" fn(_, _, _) -> _,
+        bittensor_c::crypto::p384::bt_crypto_p384_verify_message
+            as unsafe extern "C" fn(_, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_pq_keys_commitment",
+        header::bt_subtensor_pq_keys_commitment as unsafe extern "C" fn(_, _, _) -> _,
+        bittensor_c::subtensor::pq_keys::bt_subtensor_pq_keys_commitment
+            as unsafe extern "C" fn(_, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_pq_keys_derive_mldsa65_seed",
+        header::bt_subtensor_pq_keys_derive_mldsa65_seed as unsafe extern "C" fn(_, _) -> _,
+        bittensor_c::subtensor::pq_keys::bt_subtensor_pq_keys_derive_mldsa65_seed
+            as unsafe extern "C" fn(_, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_pq_keys_derive_mldsa44_seed",
+        header::bt_subtensor_pq_keys_derive_mldsa44_seed as unsafe extern "C" fn(_, _) -> _,
+        bittensor_c::subtensor::pq_keys::bt_subtensor_pq_keys_derive_mldsa44_seed
+            as unsafe extern "C" fn(_, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_pq_keys_derive_slhdsa_seed",
+        header::bt_subtensor_pq_keys_derive_slhdsa_seed as unsafe extern "C" fn(_, _) -> _,
+        bittensor_c::subtensor::pq_keys::bt_subtensor_pq_keys_derive_slhdsa_seed
+            as unsafe extern "C" fn(_, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_pq_keys_derive_p384_scalar",
+        header::bt_subtensor_pq_keys_derive_p384_scalar as unsafe extern "C" fn(_, _, _) -> _,
+        bittensor_c::subtensor::pq_keys::bt_subtensor_pq_keys_derive_p384_scalar
+            as unsafe extern "C" fn(_, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_pq_keys_bind_payload_encode",
+        header::bt_subtensor_pq_keys_bind_payload_encode
+            as unsafe extern "C" fn(_, _, _, _, _) -> _,
+        bittensor_c::subtensor::pq_keys::bind::bt_subtensor_pq_keys_bind_payload_encode
+            as unsafe extern "C" fn(_, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_pq_keys_h160_bind_pq_payload_encode",
+        header::bt_subtensor_pq_keys_h160_bind_pq_payload_encode
+            as unsafe extern "C" fn(_, _, _) -> _,
+        bittensor_c::subtensor::pq_keys::bind::bt_subtensor_pq_keys_h160_bind_pq_payload_encode
+            as unsafe extern "C" fn(_, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_pq_keys_h160_bind_message_encode",
+        header::bt_subtensor_pq_keys_h160_bind_message_encode
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::subtensor::pq_keys::bind::bt_subtensor_pq_keys_h160_bind_message_encode
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_pq_keys_h160_commitment_bind_message_encode",
+        header::bt_subtensor_pq_keys_h160_commitment_bind_message_encode
+            as unsafe extern "C" fn(_, _, _, _, _) -> _,
+        bittensor_c::subtensor::pq_keys::bind::bt_subtensor_pq_keys_h160_commitment_bind_message_encode
+            as unsafe extern "C" fn(_, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_pq_keys_migrated_payload_encode",
+        header::bt_subtensor_pq_keys_migrated_payload_encode
+            as unsafe extern "C" fn(_, _, _) -> _,
+        bittensor_c::subtensor::pq_keys::bt_subtensor_pq_keys_migrated_payload_encode
+            as unsafe extern "C" fn(_, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_pq_keys_p384_rolling_prehash",
+        header::bt_subtensor_pq_keys_p384_rolling_prehash
+            as unsafe extern "C" fn(_, _, _) -> _,
+        bittensor_c::subtensor::pq_keys::bt_subtensor_pq_keys_p384_rolling_prehash
+            as unsafe extern "C" fn(_, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_pq_keys_p384_transition_prehash",
+        header::bt_subtensor_pq_keys_p384_transition_prehash
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::subtensor::pq_keys::bt_subtensor_pq_keys_p384_transition_prehash
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_pq_keys_extrinsic_mldsa65_encode",
+        header::bt_subtensor_pq_keys_extrinsic_mldsa65_encode
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::subtensor::pq_keys::extrinsic::bt_subtensor_pq_keys_extrinsic_mldsa65_encode
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_pq_keys_extrinsic_p384_rolling_encode",
+        header::bt_subtensor_pq_keys_extrinsic_p384_rolling_encode
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+        bittensor_c::subtensor::pq_keys::extrinsic::bt_subtensor_pq_keys_extrinsic_p384_rolling_encode
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_pq_keys_extrinsic_mldsa65_reveal_encode",
+        header::bt_subtensor_pq_keys_extrinsic_mldsa65_reveal_encode
+            as unsafe extern "C" fn(_, _, _, _, _) -> _,
+        bittensor_c::subtensor::pq_keys::extrinsic::bt_subtensor_pq_keys_extrinsic_mldsa65_reveal_encode
+            as unsafe extern "C" fn(_, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_pq_keys_extrinsic_p384_transition_encode",
+        header::bt_subtensor_pq_keys_extrinsic_p384_transition_encode
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+        bittensor_c::subtensor::pq_keys::extrinsic::bt_subtensor_pq_keys_extrinsic_p384_transition_encode
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_pq_keys_extrinsic_mldsa44_encode",
+        header::bt_subtensor_pq_keys_extrinsic_mldsa44_encode
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::subtensor::pq_keys::extrinsic::bt_subtensor_pq_keys_extrinsic_mldsa44_encode
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_pq_keys_extrinsic_slhdsa_encode",
+        header::bt_subtensor_pq_keys_extrinsic_slhdsa_encode
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::subtensor::pq_keys::extrinsic::bt_subtensor_pq_keys_extrinsic_slhdsa_encode
             as unsafe extern "C" fn(_, _, _, _) -> _,
     );
 }

@@ -26,7 +26,7 @@ int crypto_kat(void) {
       }
     }
     CHECK(valid_statuses == 77u);
-    CHECK(version != NULL && strcmp(version, BT_VERSION_STRING) == 0 && strcmp(version, "0.1.0") == 0);
+    CHECK(version != NULL && strcmp(version, BT_VERSION_STRING) == 0 && strcmp(version, "0.2.0") == 0);
   }
 
   OK(bt_crypto_blake2_256_hash(INPUT(blake2b_input), digest));
