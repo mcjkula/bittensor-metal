@@ -16,7 +16,7 @@ use bittensor_subtensor::versioned_order::{
 use vectors::table::Row;
 
 /// The type id of `pallet_limit_orders::VersionedOrder` in the pinned metadata.
-const VERSIONED_ORDER: u32 = 394;
+const VERSIONED_ORDER: u32 = 423;
 
 /// Rows of the table.
 const ROWS: usize = 3;

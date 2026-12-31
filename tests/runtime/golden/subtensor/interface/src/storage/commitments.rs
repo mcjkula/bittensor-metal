@@ -34,7 +34,7 @@ impl TimelockedIndex {
         crate::cursor::Cursor<'a, (crate::types::NetUid, crate::types::AccountId32)>,
         crate::error::DecodeError,
     > {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_588)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_625)
     }
 }
 
@@ -59,14 +59,14 @@ impl ChannelMechanismTargetsOf {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
                 )
             })?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_79(
+                crate::codec::encode::encode_type_80(
                     &key_1,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -101,14 +101,14 @@ impl ChannelMechanismTargetsOf {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
                 )
             })?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_79(
+                crate::codec::encode::encode_type_80(
                     &key_1,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -134,7 +134,7 @@ impl ChannelMechanismTargetsOf {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value(encoded: &[u8]) -> Result<(), crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_48)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_49)
     }
 }
 
@@ -158,7 +158,7 @@ impl ChannelTimelockedIndex {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_44(
+                crate::codec::encode::encode_type_45(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -192,7 +192,7 @@ impl ChannelTimelockedIndex {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_44(
+                crate::codec::encode::encode_type_45(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -218,7 +218,7 @@ impl ChannelTimelockedIndex {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value(encoded: &[u8]) -> Result<(), crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_48)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_49)
     }
 }
 
@@ -243,7 +243,7 @@ impl ChannelTargetsOf {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -257,7 +257,7 @@ impl ChannelTargetsOf {
                 )
             })?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_79(
+                crate::codec::encode::encode_type_80(
                     &key_2,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -285,7 +285,7 @@ impl ChannelTargetsOf {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -299,7 +299,7 @@ impl ChannelTargetsOf {
                 )
             })?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_79(
+                crate::codec::encode::encode_type_80(
                     &key_2,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -318,7 +318,7 @@ impl ChannelTargetsOf {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value(encoded: &[u8]) -> Result<(), crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_48)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_49)
     }
 }
 
@@ -342,7 +342,7 @@ impl ChannelCommitmentOf {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_44(
+                crate::codec::encode::encode_type_45(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -376,7 +376,7 @@ impl ChannelCommitmentOf {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_44(
+                crate::codec::encode::encode_type_45(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -404,7 +404,7 @@ impl ChannelCommitmentOf {
     pub fn decode_value<'a>(
         encoded: &'a [u8],
     ) -> Result<crate::types::Registration<'a>, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_594)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_631)
     }
 }
 
@@ -428,7 +428,7 @@ impl ChannelRevealedCommitments {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_44(
+                crate::codec::encode::encode_type_45(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -462,7 +462,7 @@ impl ChannelRevealedCommitments {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_44(
+                crate::codec::encode::encode_type_45(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -490,7 +490,7 @@ impl ChannelRevealedCommitments {
     pub fn decode_value<'a>(
         encoded: &'a [u8],
     ) -> Result<crate::cursor::Cursor<'a, (&'a [u8], u64)>, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_595)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_632)
     }
 }
 
@@ -514,7 +514,7 @@ impl ChannelUsedSpaceOf {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_44(
+                crate::codec::encode::encode_type_45(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -548,7 +548,7 @@ impl ChannelUsedSpaceOf {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_44(
+                crate::codec::encode::encode_type_45(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -576,7 +576,7 @@ impl ChannelUsedSpaceOf {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::UsageTracker, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_597)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_634)
     }
 }
 
@@ -600,7 +600,7 @@ impl ChannelLastCommitment {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_44(
+                crate::codec::encode::encode_type_45(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -634,7 +634,7 @@ impl ChannelLastCommitment {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_44(
+                crate::codec::encode::encode_type_45(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -684,7 +684,7 @@ impl ChannelReservePayerOf {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_44(
+                crate::codec::encode::encode_type_45(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -718,7 +718,7 @@ impl ChannelReservePayerOf {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_44(
+                crate::codec::encode::encode_type_45(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -769,7 +769,7 @@ impl ChannelSwapPendingHotkeys {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -795,7 +795,7 @@ impl ChannelSwapPendingHotkeys {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -840,7 +840,7 @@ impl ChannelSwapOrigins {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -874,7 +874,7 @@ impl ChannelSwapOrigins {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -900,7 +900,7 @@ impl ChannelSwapOrigins {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value(encoded: &[u8]) -> Result<(), crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_48)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_49)
     }
 }
 
@@ -955,7 +955,7 @@ impl CommitBurnConfig {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_598(
+                crate::codec::encode::encode_type_635(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -973,7 +973,7 @@ impl CommitBurnConfig {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_598(
+                crate::codec::encode::encode_type_635(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -987,7 +987,7 @@ impl CommitBurnConfig {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::CommitBurnParameters, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_599)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_636)
     }
 }
 
@@ -1009,7 +1009,7 @@ impl CommitBurnSequence {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_598(
+                crate::codec::encode::encode_type_635(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1027,7 +1027,7 @@ impl CommitBurnSequence {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_598(
+                crate::codec::encode::encode_type_635(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1059,7 +1059,7 @@ impl ChannelPurgePending {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1077,7 +1077,7 @@ impl ChannelPurgePending {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1112,14 +1112,14 @@ impl ChannelMechanismPurgeQueue {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
                 )
             })?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_79(
+                crate::codec::encode::encode_type_80(
                     &key_1,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1138,14 +1138,14 @@ impl ChannelMechanismPurgeQueue {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
                 )
             })?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_79(
+                crate::codec::encode::encode_type_80(
                     &key_1,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1157,7 +1157,7 @@ impl ChannelMechanismPurgeQueue {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value(encoded: &[u8]) -> Result<(), crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_48)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_49)
     }
 }
 
@@ -1179,7 +1179,7 @@ impl ChannelMechanismRowsDrained {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_545(
+                crate::codec::encode::encode_type_582(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1197,7 +1197,7 @@ impl ChannelMechanismRowsDrained {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_545(
+                crate::codec::encode::encode_type_582(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1231,7 +1231,7 @@ impl ChannelMechanismConfigPurgeCursor {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_545(
+                crate::codec::encode::encode_type_582(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1249,7 +1249,7 @@ impl ChannelMechanismConfigPurgeCursor {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_545(
+                crate::codec::encode::encode_type_582(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1261,7 +1261,7 @@ impl ChannelMechanismConfigPurgeCursor {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value(encoded: &[u8]) -> Result<u16, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_42)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_43)
     }
 }
 
@@ -1281,7 +1281,7 @@ impl ChannelNetuidPurgeMechanism {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1299,7 +1299,7 @@ impl ChannelNetuidPurgeMechanism {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1311,7 +1311,7 @@ impl ChannelNetuidPurgeMechanism {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value(encoded: &[u8]) -> Result<crate::types::MechId, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_79)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_80)
     }
 }
 
@@ -1334,7 +1334,7 @@ impl ChannelNeuronPurgeQueue {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1360,7 +1360,7 @@ impl ChannelNeuronPurgeQueue {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1379,7 +1379,7 @@ impl ChannelNeuronPurgeQueue {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value(encoded: &[u8]) -> Result<(), crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_48)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_49)
     }
 }
 
@@ -1414,7 +1414,7 @@ impl TimelockRevealCursor {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<(crate::types::NetUid, crate::types::AccountId32), crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_465)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_497)
     }
 }
 
@@ -1437,7 +1437,7 @@ impl CommitmentOf {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1463,7 +1463,7 @@ impl CommitmentOf {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1484,7 +1484,7 @@ impl CommitmentOf {
     pub fn decode_value<'a>(
         encoded: &'a [u8],
     ) -> Result<crate::types::Registration<'a>, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_594)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_631)
     }
 }
 
@@ -1507,7 +1507,7 @@ impl LastCommitment {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1533,7 +1533,7 @@ impl LastCommitment {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1575,7 +1575,7 @@ impl LastBondsReset {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1601,7 +1601,7 @@ impl LastBondsReset {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1643,7 +1643,7 @@ impl RevealedCommitments {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1669,7 +1669,7 @@ impl RevealedCommitments {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1690,7 +1690,7 @@ impl RevealedCommitments {
     pub fn decode_value<'a>(
         encoded: &'a [u8],
     ) -> Result<crate::cursor::Cursor<'a, (&'a [u8], u64)>, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_595)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_632)
     }
 }
 
@@ -1713,7 +1713,7 @@ impl UsedSpaceOf {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1739,7 +1739,7 @@ impl UsedSpaceOf {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -1760,7 +1760,7 @@ impl UsedSpaceOf {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::UsageTracker, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_597)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_634)
     }
 }
 

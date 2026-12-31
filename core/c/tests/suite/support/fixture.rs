@@ -50,10 +50,10 @@ pub(crate) const DECIMALS: u8 = 9;
 pub(crate) const TOKEN_SYMBOL: &[u8] = b"TAO";
 
 /// The type id of `pallet_limit_orders::VersionedOrder` in the pinned metadata.
-const VERSIONED_ORDER_TYPE: u32 = 394;
+const VERSIONED_ORDER_TYPE: u32 = 423;
 
 /// The type id of the outer call in the pinned metadata.
-pub(crate) const CALL_TYPE: u32 = 149;
+pub(crate) const CALL_TYPE: u32 = 162;
 
 /// The type id of `u32` in the pinned metadata.
 pub(crate) const U32_TYPE: u32 = 4;

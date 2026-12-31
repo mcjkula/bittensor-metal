@@ -19,7 +19,7 @@ impl Register {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_407(&self.descriptor, child, sink)?;
+        crate::codec::encode::encode_type_435(&self.descriptor, child, sink)?;
         Ok(())
     }
 
@@ -69,7 +69,7 @@ impl CheckRegistered {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_407(&self.descriptor, child, sink)?;
+        crate::codec::encode::encode_type_435(&self.descriptor, child, sink)?;
         Ok(())
     }
 
@@ -119,7 +119,7 @@ impl<'a> RegisterDerived<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_411(&self.descriptor, child, sink)?;
+        crate::codec::encode::encode_type_438(&self.descriptor, child, sink)?;
         Ok(())
     }
 
@@ -170,7 +170,7 @@ impl<'a> RegisterDerivedSponsored<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_411(&self.descriptor, child, sink)?;
+        crate::codec::encode::encode_type_438(&self.descriptor, child, sink)?;
         crate::codec::encode::encode_type_0(&self.deposit_payer, child, sink)?;
         Ok(())
     }
@@ -221,7 +221,7 @@ impl<'a> CheckDerived<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_411(&self.descriptor, child, sink)?;
+        crate::codec::encode::encode_type_438(&self.descriptor, child, sink)?;
         Ok(())
     }
 

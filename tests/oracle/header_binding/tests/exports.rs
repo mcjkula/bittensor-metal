@@ -572,10 +572,101 @@ fn bindgen_ffi_signatures_match_c_exports_across_every_module() {
             as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
     );
     assert_abi_matches(
-        "bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode",
-        header::bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode
+        "bt_subtensor_mldsa65_derive_fixed_account",
+        header::bt_subtensor_mldsa65_derive_fixed_account
+            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+        bittensor_c::subtensor::authorization::mldsa::bt_subtensor_mldsa65_derive_fixed_account
+            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_falcon512_derive_fixed_account",
+        header::bt_subtensor_falcon512_derive_fixed_account
+            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+        bittensor_c::subtensor::authorization::falcon::bt_subtensor_falcon512_derive_fixed_account
+            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_falcon1024_derive_fixed_account",
+        header::bt_subtensor_falcon1024_derive_fixed_account
+            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+        bittensor_c::subtensor::authorization::falcon::bt_subtensor_falcon1024_derive_fixed_account
+            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_signing_transaction_mldsa65_sign",
+        header::bt_subtensor_signing_transaction_mldsa65_sign
+            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+        bittensor_c::subtensor::signing_transaction::mldsa::bt_subtensor_signing_transaction_mldsa65_sign
+            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_in_place_encode",
+        header::bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_in_place_encode
             as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
-        bittensor_c::subtensor::signing_transaction::mldsa::bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode
+        bittensor_c::subtensor::signing_transaction::hashed::bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_in_place_encode
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_in_place_encode",
+        header::bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_in_place_encode
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+        bittensor_c::subtensor::signing_transaction::hashed::bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_in_place_encode
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_in_place_encode",
+        header::bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_in_place_encode
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+        bittensor_c::subtensor::signing_transaction::mldsa::bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_in_place_encode
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_signing_transaction_signed_extrinsic_falcon512_in_place_encode",
+        header::bt_subtensor_signing_transaction_signed_extrinsic_falcon512_in_place_encode
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+        bittensor_c::subtensor::signing_transaction::falcon::bt_subtensor_signing_transaction_signed_extrinsic_falcon512_in_place_encode
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_signing_transaction_signed_extrinsic_falcon1024_in_place_encode",
+        header::bt_subtensor_signing_transaction_signed_extrinsic_falcon1024_in_place_encode
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+        bittensor_c::subtensor::signing_transaction::falcon::bt_subtensor_signing_transaction_signed_extrinsic_falcon1024_in_place_encode
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_shield_transaction_init_for",
+        header::bt_shield_transaction_init_for
+            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+        bittensor_c::shield::bind::bt_shield_transaction_init_for
+            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_shield_transaction_inner_mldsa65_sign",
+        header::bt_shield_transaction_inner_mldsa65_sign
+            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+        bittensor_c::shield::mldsa::bt_shield_transaction_inner_mldsa65_sign
+            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_shield_transaction_mldsa65_encrypt",
+        header::bt_shield_transaction_mldsa65_encrypt
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+        bittensor_c::shield::mldsa::bt_shield_transaction_mldsa65_encrypt
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_shield_encrypted_transaction_outer_mldsa65_sign",
+        header::bt_shield_encrypted_transaction_outer_mldsa65_sign
+            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+        bittensor_c::shield::mldsa::bt_shield_encrypted_transaction_outer_mldsa65_sign
+            as unsafe extern "C" fn(_, _, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_shield_encrypted_transaction_mldsa65_in_place_encode",
+        header::bt_shield_encrypted_transaction_mldsa65_in_place_encode
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+        bittensor_c::shield::mldsa::bt_shield_encrypted_transaction_mldsa65_in_place_encode
             as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
     );
     assert_abi_matches(

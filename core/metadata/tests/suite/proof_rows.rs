@@ -32,34 +32,34 @@ const VOID_OFFSET: u32 = 21;
 /// tuple and an array ladder each.
 const LADDER_ENVELOPES: [Envelope; 6] = [
     Envelope {
-        size: 772,
-        sha: "8e0c12957db86e218a2e496c39628a537d2ffee3dccc2d0d673a57582d53adf9",
-        digest: "aca9b64b5b83492986095932b3813f7155ca3ef10b37c1de91e78276b76180c8",
+        size: 886,
+        sha: "5d6a4ec10555c1f213ffdd6b50b1847c7f523a792539684bc8019ed8c4f78137",
+        digest: "76f5642ed33f9afd6a4e9d20c2123118d2a610e5a64224542c42684bb6759488",
     },
     Envelope {
-        size: 774,
-        sha: "a79e547550c4a4758f7e9cacb4793b895e4da58821d857f2c588c91b13b2be03",
-        digest: "2b9bcbbaae79b20c1bdf80bbb8b1874074719ec553d1bcbdca470bd89a5a45cb",
+        size: 888,
+        sha: "b2d465091f36f809b380940b02453c5896c38333c0360d57dfc25d32cf3723a1",
+        digest: "bdc2b8ad2a72d79c127bc69f5e37dbcb5c3ca552a61c76cd5817054d91c22da5",
     },
     Envelope {
-        size: 856,
-        sha: "b9a52b07ba2129f38dd434f23aff16e256bbaae5f41468d770976f8649ea0057",
-        digest: "3d1160a08a98e5dbdae2567e160c2e0449276570e3a786ff17472f454df324cd",
+        size: 938,
+        sha: "9af927a8dd571038799ec5ff5bd0ebf9e8ad6ad74443844caba18d192b8e4a79",
+        digest: "5a3d0a94815af9fd99311d11f6d8bf402cfd1e3194f7dd7ab255bbecb841ddf7",
     },
     Envelope {
-        size: 858,
-        sha: "436c2bbdbb704992609e3a383c7b9efbcec78b837c686b136406b6d71b558965",
-        digest: "7cbaf9f0d92baf36bae62a209457cea726341a5140212b1d83c28421bb017f2c",
+        size: 940,
+        sha: "f177532c3e103f50bd4a5c7367765f96f8d7b1f68999b06bb6944421238f3686",
+        digest: "f6bc044e5583d7e468a27654948d20663aadd5a2499a119790a71130e6337d82",
     },
     Envelope {
-        size: 908,
-        sha: "95f83920f7be17ba83710a5acbb656b06a2dd951eeebb84748670d7d7ce15694",
-        digest: "ea1a821f4f3ea5278d7d04ca71b0e53229448371c144e2a372dba56fa89a4a09",
+        size: 894,
+        sha: "ebc37299ab852b73279dcff86d27e84282a21c70ffb28fa40e53750f9f525beb",
+        digest: "b52bddecf5aee893c3d35e5ef9ece4cb7abea9af93481d723e632dc38b8c3699",
     },
     Envelope {
-        size: 910,
-        sha: "f92b301863437bac37021e40f19e134af324c3f033bb1f5e42ca456d1ed3dc9d",
-        digest: "041363261a512f9ceb0ce0bc4ee974f18199a78b6f548a31cea344630402f737",
+        size: 896,
+        sha: "e4e9803c2beedcb9c0b9e364b7f0a2cf4696b7cf5a42db4ab08a848c68087805",
+        digest: "0f13a3d2b753b2e0aaf8308bfbfdf47c875b912dd6eb735dc3862a2157b71c2d",
     },
 ];
 

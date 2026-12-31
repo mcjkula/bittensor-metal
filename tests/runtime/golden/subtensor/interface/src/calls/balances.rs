@@ -20,8 +20,8 @@ impl<'a> TransferAllowDeath<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.dest, child, sink)?;
-        crate::codec::encode::encode_type_166(&self.value, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.dest, child, sink)?;
+        crate::codec::encode::encode_type_182(&self.value, child, sink)?;
         Ok(())
     }
 
@@ -73,9 +73,9 @@ impl<'a> ForceTransfer<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.source, child, sink)?;
-        crate::codec::encode::encode_type_164(&self.dest, child, sink)?;
-        crate::codec::encode::encode_type_166(&self.value, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.source, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.dest, child, sink)?;
+        crate::codec::encode::encode_type_182(&self.value, child, sink)?;
         Ok(())
     }
 
@@ -126,8 +126,8 @@ impl<'a> TransferKeepAlive<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.dest, child, sink)?;
-        crate::codec::encode::encode_type_166(&self.value, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.dest, child, sink)?;
+        crate::codec::encode::encode_type_182(&self.value, child, sink)?;
         Ok(())
     }
 
@@ -178,7 +178,7 @@ impl<'a> TransferAll<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.dest, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.dest, child, sink)?;
         crate::codec::encode::encode_type_10(&self.keep_alive, child, sink)?;
         Ok(())
     }
@@ -230,7 +230,7 @@ impl<'a> ForceUnreserve<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.who, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.who, child, sink)?;
         crate::codec::encode::encode_type_6(&self.amount, child, sink)?;
         Ok(())
     }
@@ -281,7 +281,7 @@ impl<'a> UpgradeAccounts<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_167(&self.who, child, sink)?;
+        crate::codec::encode::encode_type_183(&self.who, child, sink)?;
         Ok(())
     }
 
@@ -332,8 +332,8 @@ impl<'a> ForceSetBalance<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.who, child, sink)?;
-        crate::codec::encode::encode_type_166(&self.new_free, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.who, child, sink)?;
+        crate::codec::encode::encode_type_182(&self.new_free, child, sink)?;
         Ok(())
     }
 
@@ -384,8 +384,8 @@ impl ForceAdjustTotalIssuance {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_168(&self.direction, child, sink)?;
-        crate::codec::encode::encode_type_166(&self.delta, child, sink)?;
+        crate::codec::encode::encode_type_184(&self.direction, child, sink)?;
+        crate::codec::encode::encode_type_182(&self.delta, child, sink)?;
         Ok(())
     }
 
@@ -436,7 +436,7 @@ impl Burn {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_166(&self.value, child, sink)?;
+        crate::codec::encode::encode_type_182(&self.value, child, sink)?;
         crate::codec::encode::encode_type_10(&self.keep_alive, child, sink)?;
         Ok(())
     }

@@ -11,9 +11,11 @@ pub mod ethereum;
 pub mod evm;
 pub mod grandpa;
 pub mod hashed_accounts;
+pub mod lending;
 pub mod limit_orders;
 pub mod mev_shield;
 pub mod multisig;
+pub mod pq_keys;
 pub mod preimage;
 pub mod proxy;
 pub mod safe_mode;
@@ -33,7 +35,7 @@ pub enum RuntimeCall<'a> {
     /// Calls of pallet `Timestamp` (index 2).
     Timestamp(timestamp::Call),
     /// Calls of pallet `Grandpa` (index 4).
-    Grandpa(grandpa::Call),
+    Grandpa(grandpa::Call<'a>),
     /// Calls of pallet `Balances` (index 5).
     Balances(balances::Call<'a>),
     /// Calls of pallet `SubtensorModule` (index 7).
@@ -76,13 +78,17 @@ pub enum RuntimeCall<'a> {
     LimitOrders(limit_orders::Call<'a>),
     /// Calls of pallet `HashedAccounts` (index 33).
     HashedAccounts(hashed_accounts::Call<'a>),
+    /// Calls of pallet `PqKeys` (index 34).
+    PqKeys(pq_keys::Call<'a>),
+    /// Calls of pallet `Lending` (index 35).
+    Lending(lending::Call),
 }
 
 impl<'a> RuntimeCall<'a> {
     /// Returns the SCALE-encoded byte length of this call.
     pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
         crate::codec::measure(|sink| {
-            crate::codec::encode::encode_type_149(
+            crate::codec::encode::encode_type_162(
                 self,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -93,7 +99,7 @@ impl<'a> RuntimeCall<'a> {
     /// Encodes this call into `out` and returns the number of bytes written.
     pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
         crate::codec::publish(out, |sink| {
-            crate::codec::encode::encode_type_149(
+            crate::codec::encode::encode_type_162(
                 self,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,

@@ -2,12 +2,12 @@
 
 /// Call `Grandpa::ReportEquivocation` (pallet 4, call 0).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ReportEquivocation {
-    pub equivocation_proof: crate::types::SpConsensusGrandpaEquivocationProof,
+pub struct ReportEquivocation<'a> {
+    pub equivocation_proof: crate::types::SpConsensusGrandpaEquivocationProof<'a>,
     pub key_owner_proof: crate::types::Void,
 }
 
-impl ReportEquivocation {
+impl<'a> ReportEquivocation<'a> {
     /// Pallet index on the wire.
     pub const PALLET_INDEX: u8 = 4;
 
@@ -20,8 +20,8 @@ impl ReportEquivocation {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_152(&self.equivocation_proof, child, sink)?;
-        crate::codec::encode::encode_type_162(&self.key_owner_proof, child, sink)?;
+        crate::codec::encode::encode_type_165(&self.equivocation_proof, child, sink)?;
+        crate::codec::encode::encode_type_178(&self.key_owner_proof, child, sink)?;
         Ok(())
     }
 
@@ -40,26 +40,26 @@ impl ReportEquivocation {
     }
 }
 
-impl From<ReportEquivocation> for Call {
-    fn from(value: ReportEquivocation) -> Self {
+impl<'a> From<ReportEquivocation<'a>> for Call<'a> {
+    fn from(value: ReportEquivocation<'a>) -> Self {
         Self::ReportEquivocation(value)
     }
 }
 
-impl<'a> From<ReportEquivocation> for crate::calls::RuntimeCall<'a> {
-    fn from(value: ReportEquivocation) -> Self {
+impl<'a> From<ReportEquivocation<'a>> for crate::calls::RuntimeCall<'a> {
+    fn from(value: ReportEquivocation<'a>) -> Self {
         Self::Grandpa(Call::ReportEquivocation(value))
     }
 }
 
 /// Call `Grandpa::ReportEquivocationUnsigned` (pallet 4, call 1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ReportEquivocationUnsigned {
-    pub equivocation_proof: crate::types::SpConsensusGrandpaEquivocationProof,
+pub struct ReportEquivocationUnsigned<'a> {
+    pub equivocation_proof: crate::types::SpConsensusGrandpaEquivocationProof<'a>,
     pub key_owner_proof: crate::types::Void,
 }
 
-impl ReportEquivocationUnsigned {
+impl<'a> ReportEquivocationUnsigned<'a> {
     /// Pallet index on the wire.
     pub const PALLET_INDEX: u8 = 4;
 
@@ -72,8 +72,8 @@ impl ReportEquivocationUnsigned {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_152(&self.equivocation_proof, child, sink)?;
-        crate::codec::encode::encode_type_162(&self.key_owner_proof, child, sink)?;
+        crate::codec::encode::encode_type_165(&self.equivocation_proof, child, sink)?;
+        crate::codec::encode::encode_type_178(&self.key_owner_proof, child, sink)?;
         Ok(())
     }
 
@@ -92,14 +92,14 @@ impl ReportEquivocationUnsigned {
     }
 }
 
-impl From<ReportEquivocationUnsigned> for Call {
-    fn from(value: ReportEquivocationUnsigned) -> Self {
+impl<'a> From<ReportEquivocationUnsigned<'a>> for Call<'a> {
+    fn from(value: ReportEquivocationUnsigned<'a>) -> Self {
         Self::ReportEquivocationUnsigned(value)
     }
 }
 
-impl<'a> From<ReportEquivocationUnsigned> for crate::calls::RuntimeCall<'a> {
-    fn from(value: ReportEquivocationUnsigned) -> Self {
+impl<'a> From<ReportEquivocationUnsigned<'a>> for crate::calls::RuntimeCall<'a> {
+    fn from(value: ReportEquivocationUnsigned<'a>) -> Self {
         Self::Grandpa(Call::ReportEquivocationUnsigned(value))
     }
 }
@@ -147,7 +147,7 @@ impl NoteStalled {
     }
 }
 
-impl From<NoteStalled> for Call {
+impl<'a> From<NoteStalled> for Call<'a> {
     fn from(value: NoteStalled) -> Self {
         Self::NoteStalled(value)
     }
@@ -161,14 +161,14 @@ impl<'a> From<NoteStalled> for crate::calls::RuntimeCall<'a> {
 
 /// All calls of pallet `Grandpa`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Call {
-    ReportEquivocation(ReportEquivocation),
-    ReportEquivocationUnsigned(ReportEquivocationUnsigned),
+pub enum Call<'a> {
+    ReportEquivocation(ReportEquivocation<'a>),
+    ReportEquivocationUnsigned(ReportEquivocationUnsigned<'a>),
     NoteStalled(NoteStalled),
 }
 
-impl<'a> From<Call> for crate::calls::RuntimeCall<'a> {
-    fn from(value: Call) -> Self {
+impl<'a> From<Call<'a>> for crate::calls::RuntimeCall<'a> {
+    fn from(value: Call<'a>) -> Self {
         Self::Grandpa(value)
     }
 }

@@ -19,7 +19,7 @@ impl<'a> Transact<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_344(&self.transaction, child, sink)?;
+        crate::codec::encode::encode_type_370(&self.transaction, child, sink)?;
         Ok(())
     }
 

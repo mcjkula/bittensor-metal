@@ -19,20 +19,21 @@ const MALFORMED: OpenError = OpenError::MalformedMetadata(DecodeError::Malformed
 const HEADER_BYTES: usize = 5;
 
 /// The pinned metadata's transaction extensions, in the order a signed v4 extrinsic encodes them.
-const EXTENSIONS: [(&[u8], u32); 13] = [
-    (b"CheckNonZeroSender", 419),
-    (b"CheckSpecVersion", 420),
-    (b"CheckTxVersion", 421),
-    (b"CheckGenesis", 422),
-    (b"CheckMortality", 423),
-    (b"CheckNonce", 425),
-    (b"CheckWeight", 426),
-    (b"ChargeTransactionPayment", 429),
-    (b"SudoTransactionExtension", 430),
-    (b"CheckShieldedTxValidity", 431),
-    (b"SubtensorTransactionExtension", 432),
-    (b"DrandPriority", 433),
-    (b"CheckMetadataHash", 434),
+const EXTENSIONS: [(&[u8], u32); 14] = [
+    (b"CheckNonZeroSender", 451),
+    (b"CheckSpecVersion", 452),
+    (b"CheckTxVersion", 453),
+    (b"CheckGenesis", 454),
+    (b"CheckMortality", 455),
+    (b"CheckNonce", 457),
+    (b"CheckWeight", 458),
+    (b"ChargeTransactionPayment", 461),
+    (b"SudoTransactionExtension", 462),
+    (b"CheckShieldedTxValidity", 463),
+    (b"SubtensorTransactionExtension", 464),
+    (b"DrandPriority", 465),
+    (b"CheckPqBinding", 466),
+    (b"CheckMetadataHash", 467),
 ];
 
 fn workspace(bytes: &[u8]) -> Vec<u8> {
@@ -144,11 +145,11 @@ fn the_pinned_metadata_is_borrowed_and_reports_its_runtime_version() {
     assert_eq!(metadata.bytes().as_ptr(), subtensor_metadata::METADATA.as_ptr());
     assert_eq!(metadata.bytes().len(), subtensor_metadata::METADATA.len());
     assert_eq!(metadata.spec_name(), b"node-subtensor");
-    assert_eq!(metadata.spec_version(), 499);
-    assert_eq!(metadata.transaction_version(), 2);
+    assert_eq!(metadata.spec_version(), 607);
+    assert_eq!(metadata.transaction_version(), 3);
     assert_eq!(metadata.ss58_prefix(), 42);
-    assert_eq!(metadata.type_count(), 887);
-    assert!((0..887).any(|index| metadata.extrinsic_type_accessible(index)));
+    assert_eq!(metadata.type_count(), 994);
+    assert!((0..994).any(|index| metadata.extrinsic_type_accessible(index)));
 }
 
 #[test]
@@ -431,7 +432,7 @@ fn directory_only_metadata_exceeds_type_dense_staging_with_exact_workspace() {
 
     let counts = census::count_workspace(&changed, &mut []).unwrap();
     assert_eq!(counts.type_count, type_count_usize);
-    assert_eq!(counts.pallets, 203);
+    assert_eq!(counts.pallets, 206);
     assert_eq!(counts.storage, 0);
     assert!(counts.pallets * 24 > type_count_usize * size_of::<u32>());
 

@@ -7,12 +7,15 @@ use core::slice;
 
 use bittensor_crypto::{hash, ss58};
 use bittensor_metadata::proof::parts;
+use bittensor_runtime::message::Payload;
 use bittensor_shield::kem;
 use bittensor_shield::transaction::{BindError, CallEncoding, NonceError};
+use bittensor_subtensor::authorization::pq_descriptor;
 use bittensor_subtensor::signing_transaction::{HeaderError, MortalHeader, MortalityError};
 
 use crate::admission;
 use crate::range::{Extent, Range, Separated, SingleCheck};
+use crate::shield::bounds;
 use crate::slice::Slice;
 use crate::status::Status;
 use crate::subtensor::signing_transaction::{self, AdmittedSigning, status};
@@ -29,6 +32,17 @@ pub(crate) const ENCRYPTED: u8 = 1;
 /// A transaction whose outer extrinsic has been written.
 pub(crate) const CONSUMED: u8 = 2;
 
+/// Bytes reserved after `staging` for verified inner ML-DSA-65 authority (`generation: u64` LE,
+/// 64-byte `current_commitment`, 64-byte `next_commitment`) used for same-account successor
+/// validation at outer finalization.
+pub(crate) const INNER_AUTHORITY_BYTES: usize =
+    size_of::<u64>() + 2 * pq_descriptor::COMMITMENT_BYTES;
+
+/// Returns the inner-authority reservation bytes needed after extension staging for `inner_mode`.
+pub(crate) fn inner_authority_bytes(inner_mode: u8) -> usize {
+    if bounds::is_mldsa65_stored_mode(inner_mode) { INNER_AUTHORITY_BYTES } else { 0 }
+}
+
 /// Bytes of the handle's fields up to the next key.
 const KEY_FIELDS: usize = 15 * size_of::<usize>()
     + 3 * size_of::<u64>()
@@ -36,7 +50,7 @@ const KEY_FIELDS: usize = 15 * size_of::<usize>()
     + ss58::ACCOUNT_ID_BYTES;
 
 /// Bytes of the handle's fields.
-const HANDLE_FIELDS: usize = KEY_FIELDS + kem::ENCAPSULATION_KEY_BYTES + 3;
+const HANDLE_FIELDS: usize = KEY_FIELDS + kem::ENCAPSULATION_KEY_BYTES + 4;
 
 /// Bytes of the handle after its fields, up to the alignment of a `u64`.
 const HANDLE_TAIL: usize = match HANDLE_FIELDS.checked_next_multiple_of(align_of::<u64>()) {
@@ -95,6 +109,9 @@ pub(crate) struct ShieldHandle {
     call: [u8; 2],
     /// [`INITIAL`], [`ENCRYPTED`] or [`CONSUMED`].
     state: u8,
+    /// Packed inner (low nibble) and outer (high nibble) `BT_SHIELD_AUTHORIZATION_*` modes (or
+    /// [`bounds::MODE_CLASSICAL_ANY`]).
+    modes: u8,
     /// The bytes up to the alignment, kept zero.
     tail: [u8; HANDLE_TAIL],
 }
@@ -151,6 +168,10 @@ pub(crate) struct Record<'call> {
     pub next_key_expires_at: u32,
     /// The indexes of the outer call.
     pub call: CallEncoding,
+    /// Bound inner mode byte (`BT_SHIELD_AUTHORIZATION_*` or [`bounds::MODE_CLASSICAL_ANY`]).
+    pub inner_mode: u8,
+    /// Bound outer mode byte (`BT_SHIELD_AUTHORIZATION_*` or [`bounds::MODE_CLASSICAL_ANY`]).
+    pub outer_mode: u8,
 }
 
 /// A Shield transaction a call has admitted, with the signing transaction it holds. The handle
@@ -311,6 +332,9 @@ impl ShieldHandle {
         unsafe { write_shield_field(address, offset_of!(Self, call), call) };
         // SAFETY: as above.
         unsafe { write_shield_field(address, offset_of!(Self, state), INITIAL) };
+        let packed = bounds::pack_modes(record.inner_mode, record.outer_mode);
+        // SAFETY: as above.
+        unsafe { write_shield_field(address, offset_of!(Self, modes), packed) };
     }
 
     /// Whether the handle's buffers fit its workspace and its state is one init writes.
@@ -320,15 +344,22 @@ impl ShieldHandle {
         let header = Range::try_new(self.encoded_header.addr(), self.encoded_header_len).is_ok()
             && self.digest_offset <= self.encoded_header_len;
         let borrowed = values && header;
-        let transition_end = self
-            .inner_extrinsic_max
-            .max(self.staging_len)
-            .checked_add(self.outer_call_max)
+        let inner_mode = self.modes & 0x0F_u8;
+        let outer_mode = self.modes >> 4_u8;
+        let post_outer = self
+            .staging_len
+            .checked_add(inner_authority_bytes(inner_mode))
+            .map(|tail| self.inner_extrinsic_max.max(tail));
+        let transition_end = post_outer
+            .and_then(|bytes| bytes.checked_add(self.outer_call_max))
             .and_then(|bytes| bytes.checked_add(self.temporary_offset));
         let buffers = self.temporary_offset >= TRANSACTION_END
             && transition_end.is_some_and(|end| end <= self.workspace_len)
             && self.outer_call_len <= self.outer_call_max;
-        borrowed && buffers && self.state <= CONSUMED
+        let modes_ok = self.state <= CONSUMED
+            && bounds::is_valid_stored_mode(inner_mode)
+            && bounds::is_valid_stored_mode(outer_mode);
+        borrowed && buffers && modes_ok
     }
 }
 
@@ -430,6 +461,43 @@ impl AdmittedShield {
         self.handle().state
     }
 
+    /// Returns the bound inner authorization mode byte.
+    pub(crate) const fn inner_mode(&self) -> u8 {
+        self.handle().modes & 0x0F
+    }
+
+    /// Returns the bound outer authorization mode byte.
+    pub(crate) const fn outer_mode(&self) -> u8 {
+        self.handle().modes >> 4
+    }
+
+    /// Reconstructs the authenticated outer [`MortalHeader`] stored at init.
+    pub(crate) const fn outer_mortal_header(&self) -> MortalHeader {
+        let handle = self.handle();
+        MortalHeader {
+            block_hash: handle.block_hash,
+            number: handle.number,
+            period: handle.period,
+            digest_offset: handle.digest_offset,
+        }
+    }
+
+    /// The outer transaction's unshortened payload: the sealed outer call and the outer
+    /// extension and implicit values.
+    ///
+    /// # Safety
+    ///
+    /// The transaction's buffers and the outer values stay as init and encrypt left them.
+    pub(crate) unsafe fn outer_payload<'call>(&self) -> Result<Payload<'call>, Status> {
+        // SAFETY: the caller's guarantee passes on.
+        let call = unsafe { self.outer_call() };
+        // SAFETY: as above.
+        let extension = unsafe { self.extension().bytes() }.map_err(Status::extent)?;
+        // SAFETY: as above.
+        let implicit = unsafe { self.implicit().bytes() }.map_err(Status::extent)?;
+        Ok(Payload { call, extension, implicit })
+    }
+
     /// Returns the number of outer extensions, matching the inner proof transaction.
     pub(crate) fn outer_extension_count(&self) -> Result<usize, Status> {
         usize::try_from(self.signing().extension_count())
@@ -489,6 +557,52 @@ impl AdmittedShield {
         // SAFETY: `locate` found the staging bytes inside the workspace after the outer call
         // buffer; the caller guarantees they are writable and unborrowed.
         unsafe { slice::from_raw_parts_mut(start, self.handle().staging_len) }
+    }
+
+    /// The stored inner ML-DSA-65 authority slot after extension staging, when `inner_mode` is
+    /// ML-DSA-65.
+    ///
+    /// # Safety
+    ///
+    /// The workspace stays readable and no mutable reference to this slot is live.
+    pub(crate) unsafe fn inner_authority<'call>(
+        &self,
+    ) -> Option<&'call [u8; INNER_AUTHORITY_BYTES]> {
+        if !bounds::is_mldsa65_stored_mode(self.inner_mode()) {
+            return None;
+        }
+        let offset = self
+            .handle()
+            .temporary_offset
+            .saturating_add(self.handle().outer_call_max)
+            .saturating_add(self.handle().staging_len);
+        let start = self.address.as_ptr().cast_const().wrapping_add(offset);
+        // SAFETY: `fits` verified `offset + INNER_AUTHORITY_BYTES <= workspace_len` whenever
+        // `inner_mode` is ML-DSA-65; alignment of `[u8; INNER_AUTHORITY_BYTES]` is 1.
+        Some(unsafe { &*start.cast::<[u8; INNER_AUTHORITY_BYTES]>() })
+    }
+
+    /// Mutable access to the stored inner ML-DSA-65 authority slot after extension staging, when
+    /// `inner_mode` is ML-DSA-65.
+    ///
+    /// # Safety
+    ///
+    /// As [`Self::buffers`]; no reference to this slot or `buffers()` is live.
+    pub(crate) unsafe fn inner_authority_mut<'call>(
+        &self,
+    ) -> Option<&'call mut [u8; INNER_AUTHORITY_BYTES]> {
+        if !bounds::is_mldsa65_stored_mode(self.inner_mode()) {
+            return None;
+        }
+        let offset = self
+            .handle()
+            .temporary_offset
+            .saturating_add(self.handle().outer_call_max)
+            .saturating_add(self.handle().staging_len);
+        let start = self.address.as_ptr().wrapping_add(offset);
+        // SAFETY: `fits` verified `offset + INNER_AUTHORITY_BYTES <= workspace_len` whenever
+        // `inner_mode` is ML-DSA-65; alignment of `[u8; INNER_AUTHORITY_BYTES]` is 1.
+        Some(unsafe { &mut *start.cast::<[u8; INNER_AUTHORITY_BYTES]>() })
     }
 
     /// Bytes of the written outer call.

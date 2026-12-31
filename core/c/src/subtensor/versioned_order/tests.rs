@@ -29,7 +29,7 @@ const MARKER_WORD: u64 = u64::from_le_bytes([MARKER; 8]);
 const UNTOUCHED: usize = 0xA5;
 
 /// The type id of `pallet_limit_orders::VersionedOrder` in the pinned metadata.
-const VERSIONED_ORDER_TYPE: u32 = 394;
+const VERSIONED_ORDER_TYPE: u32 = 423;
 
 /// Rows of the order vectors.
 const ROWS: usize = 3;

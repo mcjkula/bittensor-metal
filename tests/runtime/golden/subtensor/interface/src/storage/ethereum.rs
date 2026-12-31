@@ -52,7 +52,7 @@ impl Pending {
         ),
         crate::error::DecodeError,
     > {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_604)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_651)
     }
 }
 
@@ -120,7 +120,7 @@ impl CurrentBlock {
     pub fn decode_value<'a>(
         encoded: &'a [u8],
     ) -> Result<crate::types::EthereumBlock<'a>, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_612)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_659)
     }
 }
 
@@ -156,7 +156,7 @@ impl CurrentReceipts {
         encoded: &'a [u8],
     ) -> Result<crate::cursor::Cursor<'a, crate::types::ReceiptV4<'a>>, crate::error::DecodeError>
     {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_617)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_664)
     }
 }
 
@@ -194,7 +194,7 @@ impl CurrentTransactionStatuses {
         crate::cursor::Cursor<'a, crate::types::TransactionStatus<'a>>,
         crate::error::DecodeError,
     > {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_618)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_665)
     }
 }
 
@@ -214,7 +214,7 @@ impl BlockHash {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_111(
+                crate::codec::encode::encode_type_114(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -232,7 +232,7 @@ impl BlockHash {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_111(
+                crate::codec::encode::encode_type_114(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,

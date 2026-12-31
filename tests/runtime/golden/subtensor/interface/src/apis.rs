@@ -32,7 +32,7 @@ pub mod core {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<crate::types::RuntimeVersion<'a>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_143)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_156)
         }
     }
 
@@ -51,7 +51,7 @@ pub mod core {
             block: crate::types::SpRuntimeBlock<'_>,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_414(
+                crate::codec::encode::encode_type_446(
                     &block,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -66,7 +66,7 @@ pub mod core {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_414(
+                crate::codec::encode::encode_type_446(
                     &block,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -77,7 +77,7 @@ pub mod core {
 
         /// Decodes the result from SCALE wire bytes.
         pub fn decode_output(encoded: &[u8]) -> Result<(), crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_48)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_49)
         }
     }
 
@@ -96,7 +96,7 @@ pub mod core {
             header: crate::types::SpRuntimeHeader<'_>,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_415(
+                crate::codec::encode::encode_type_447(
                     &header,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -111,7 +111,7 @@ pub mod core {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_415(
+                crate::codec::encode::encode_type_447(
                     &header,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -124,7 +124,7 @@ pub mod core {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<crate::types::ExtrinsicInclusionMode, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_667)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_738)
         }
     }
 }
@@ -161,7 +161,7 @@ pub mod metadata {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<crate::types::OpaqueMetadata<'a>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_668)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_739)
         }
     }
 
@@ -206,7 +206,7 @@ pub mod metadata {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<Option<crate::types::OpaqueMetadata<'a>>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_669)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_740)
         }
     }
 
@@ -240,7 +240,7 @@ pub mod metadata {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<crate::cursor::Cursor<'a, u32>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_670)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_741)
         }
     }
 }
@@ -262,7 +262,7 @@ pub mod block_builder {
             extrinsic: crate::types::FpSelfContainedUncheckedExtrinsic<'_>,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_416(
+                crate::codec::encode::encode_type_448(
                     &extrinsic,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -277,7 +277,7 @@ pub mod block_builder {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_416(
+                crate::codec::encode::encode_type_448(
                     &extrinsic,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -293,7 +293,7 @@ pub mod block_builder {
             Result<Result<(), crate::types::DispatchError>, crate::types::TransactionValidityError>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_671)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_742)
         }
     }
 
@@ -327,7 +327,7 @@ pub mod block_builder {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<crate::types::SpRuntimeHeaderView<'a>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_415)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_447)
         }
     }
 
@@ -346,7 +346,7 @@ pub mod block_builder {
             inherent: crate::types::InherentData<'_>,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_675(
+                crate::codec::encode::encode_type_746(
                     &inherent,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -361,7 +361,7 @@ pub mod block_builder {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_675(
+                crate::codec::encode::encode_type_746(
                     &inherent,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -377,7 +377,7 @@ pub mod block_builder {
             crate::cursor::Cursor<'a, crate::types::FpSelfContainedUncheckedExtrinsic<'a>>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_437)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_470)
         }
     }
 
@@ -397,12 +397,12 @@ pub mod block_builder {
             data: crate::types::InherentData<'_>,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_414(
+                crate::codec::encode::encode_type_446(
                     &block,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_675(
+                crate::codec::encode::encode_type_746(
                     &data,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -418,12 +418,12 @@ pub mod block_builder {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_414(
+                crate::codec::encode::encode_type_446(
                     &block,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_675(
+                crate::codec::encode::encode_type_746(
                     &data,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -436,7 +436,7 @@ pub mod block_builder {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<crate::types::CheckInherentsResult<'a>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_679)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_750)
         }
     }
 }
@@ -484,7 +484,7 @@ pub mod genesis_builder {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<Result<(), &'a str>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_680)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_751)
         }
     }
 
@@ -501,7 +501,7 @@ pub mod genesis_builder {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(id: Option<&str>) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_681(
+                crate::codec::encode::encode_type_752(
                     &id,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -516,7 +516,7 @@ pub mod genesis_builder {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_681(
+                crate::codec::encode::encode_type_752(
                     &id,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -529,7 +529,7 @@ pub mod genesis_builder {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<Option<&'a [u8]>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_484)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_516)
         }
     }
 
@@ -563,7 +563,7 @@ pub mod genesis_builder {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<crate::cursor::Cursor<'a, &'a str>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_682)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_753)
         }
     }
 }
@@ -587,12 +587,12 @@ pub mod tagged_transaction_queue {
             block_hash: crate::types::H256,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_683(
+                crate::codec::encode::encode_type_754(
                     &source,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_416(
+                crate::codec::encode::encode_type_448(
                     &tx,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -614,12 +614,12 @@ pub mod tagged_transaction_queue {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_683(
+                crate::codec::encode::encode_type_754(
                     &source,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_416(
+                crate::codec::encode::encode_type_448(
                     &tx,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -640,7 +640,7 @@ pub mod tagged_transaction_queue {
             Result<crate::types::ValidTransaction<'a>, crate::types::TransactionValidityError>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_684)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_755)
         }
     }
 }
@@ -662,7 +662,7 @@ pub mod offchain_worker_api {
             header: crate::types::SpRuntimeHeader<'_>,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_415(
+                crate::codec::encode::encode_type_447(
                     &header,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -677,7 +677,7 @@ pub mod offchain_worker_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_415(
+                crate::codec::encode::encode_type_447(
                     &header,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -688,7 +688,7 @@ pub mod offchain_worker_api {
 
         /// Decodes the result from SCALE wire bytes.
         pub fn decode_output(encoded: &[u8]) -> Result<(), crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_48)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_49)
         }
     }
 }
@@ -725,7 +725,7 @@ pub mod aura_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<crate::types::SlotDuration, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_686)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_757)
         }
     }
 
@@ -762,7 +762,219 @@ pub mod aura_api {
             crate::cursor::Cursor<'a, crate::types::AppSr25519Public>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_332)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_758)
+        }
+    }
+}
+
+/// Runtime API `PqConsensusApi`.
+pub mod pq_consensus_api {
+    /// `PqConsensusApi::pq_aura_from_slot`.
+    pub struct PqAuraFromSlot;
+
+    impl PqAuraFromSlot {
+        /// Runtime API trait name.
+        pub const API: &str = "PqConsensusApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "pq_aura_from_slot";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len() -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<Option<crate::types::Slot>, crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_642)
+        }
+    }
+
+    /// `PqConsensusApi::pending_aura_authorities`.
+    pub struct PendingAuraAuthorities;
+
+    impl PendingAuraAuthorities {
+        /// Runtime API trait name.
+        pub const API: &str = "PqConsensusApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "pending_aura_authorities";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len() -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output<'a>(
+            encoded: &'a [u8],
+        ) -> Result<
+            Option<(crate::types::Slot, crate::cursor::Cursor<'a, &'a [u8]>)>,
+            crate::error::DecodeError,
+        > {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_760)
+        }
+    }
+
+    /// `PqConsensusApi::aura_authorities`.
+    pub struct AuraAuthorities;
+
+    impl AuraAuthorities {
+        /// Runtime API trait name.
+        pub const API: &str = "PqConsensusApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "aura_authorities";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len() -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output<'a>(
+            encoded: &'a [u8],
+        ) -> Result<crate::cursor::Cursor<'a, &'a [u8]>, crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_148)
+        }
+    }
+}
+
+/// Runtime API `PqGrandpaConsensusApi`.
+pub mod pq_grandpa_consensus_api {
+    /// `PqGrandpaConsensusApi::pq_aura_from_slot`.
+    pub struct PqAuraFromSlot;
+
+    impl PqAuraFromSlot {
+        /// Runtime API trait name.
+        pub const API: &str = "PqGrandpaConsensusApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "pq_aura_from_slot";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len() -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(encoded: &[u8]) -> Result<Option<u64>, crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_202)
+        }
+    }
+
+    /// `PqGrandpaConsensusApi::pq_grandpa_from_set_id`.
+    pub struct PqGrandpaFromSetId;
+
+    impl PqGrandpaFromSetId {
+        /// Runtime API trait name.
+        pub const API: &str = "PqGrandpaConsensusApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "pq_grandpa_from_set_id";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len() -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(encoded: &[u8]) -> Result<Option<u64>, crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_202)
+        }
+    }
+
+    /// `PqGrandpaConsensusApi::pq_grandpa_authorities`.
+    pub struct PqGrandpaAuthorities;
+
+    impl PqGrandpaAuthorities {
+        /// Runtime API trait name.
+        pub const API: &str = "PqGrandpaConsensusApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "pq_grandpa_authorities";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len() -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output<'a>(
+            encoded: &'a [u8],
+        ) -> Result<
+            crate::cursor::Cursor<'a, (crate::types::PqAuthorityId<'a>, u64)>,
+            crate::error::DecodeError,
+        > {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_34)
         }
     }
 }
@@ -782,7 +994,7 @@ pub mod session_keys {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(seed: Option<&[u8]>) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_484(
+                crate::codec::encode::encode_type_516(
                     &seed,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -797,7 +1009,7 @@ pub mod session_keys {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_484(
+                crate::codec::encode::encode_type_516(
                     &seed,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -856,7 +1068,7 @@ pub mod session_keys {
             Option<crate::cursor::Cursor<'a, (&'a [u8], crate::types::KeyTypeId)>>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_687)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_762)
         }
     }
 }
@@ -896,7 +1108,7 @@ pub mod grandpa_api {
             crate::cursor::Cursor<'a, (crate::types::SpConsensusGrandpaPublic, u64)>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_34)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_349)
         }
     }
 
@@ -912,16 +1124,16 @@ pub mod grandpa_api {
 
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(
-            equivocation_proof: crate::types::SpConsensusGrandpaEquivocationProof,
+            equivocation_proof: crate::types::SpConsensusGrandpaEquivocationProof<'_>,
             key_owner_proof: crate::types::OpaqueValue<'_>,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_152(
+                crate::codec::encode::encode_type_165(
                     &equivocation_proof,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_691(
+                crate::codec::encode::encode_type_766(
                     &key_owner_proof,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -932,17 +1144,17 @@ pub mod grandpa_api {
 
         /// Encodes the input arguments into `out`.
         pub fn encode_input_into(
-            equivocation_proof: crate::types::SpConsensusGrandpaEquivocationProof,
+            equivocation_proof: crate::types::SpConsensusGrandpaEquivocationProof<'_>,
             key_owner_proof: crate::types::OpaqueValue<'_>,
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_152(
+                crate::codec::encode::encode_type_165(
                     &equivocation_proof,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_691(
+                crate::codec::encode::encode_type_766(
                     &key_owner_proof,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -953,7 +1165,7 @@ pub mod grandpa_api {
 
         /// Decodes the result from SCALE wire bytes.
         pub fn decode_output(encoded: &[u8]) -> Result<Option<()>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_692)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_767)
         }
     }
 
@@ -970,7 +1182,7 @@ pub mod grandpa_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(
             set_id: u64,
-            authority_id: crate::types::SpConsensusGrandpaPublic,
+            authority_id: crate::types::PqAuthorityId<'_>,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
                 crate::codec::encode::encode_type_7(
@@ -990,7 +1202,7 @@ pub mod grandpa_api {
         /// Encodes the input arguments into `out`.
         pub fn encode_input_into(
             set_id: u64,
-            authority_id: crate::types::SpConsensusGrandpaPublic,
+            authority_id: crate::types::PqAuthorityId<'_>,
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
@@ -1012,7 +1224,7 @@ pub mod grandpa_api {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<Option<crate::types::OpaqueValue<'a>>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_693)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_768)
         }
     }
 
@@ -1115,7 +1327,7 @@ pub mod transaction_payment_api {
             len: u32,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_416(
+                crate::codec::encode::encode_type_448(
                     &uxt,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1136,7 +1348,7 @@ pub mod transaction_payment_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_416(
+                crate::codec::encode::encode_type_448(
                     &uxt,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1154,7 +1366,7 @@ pub mod transaction_payment_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<crate::types::RuntimeDispatchInfo, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_694)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_769)
         }
     }
 
@@ -1174,7 +1386,7 @@ pub mod transaction_payment_api {
             len: u32,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_416(
+                crate::codec::encode::encode_type_448(
                     &uxt,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1195,7 +1407,7 @@ pub mod transaction_payment_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_416(
+                crate::codec::encode::encode_type_448(
                     &uxt,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1213,7 +1425,7 @@ pub mod transaction_payment_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<crate::types::FeeDetails, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_695)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_770)
         }
     }
 
@@ -1326,7 +1538,7 @@ pub mod transaction_payment_call_api {
             len: u32,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_149(
+                crate::codec::encode::encode_type_162(
                     call,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1347,7 +1559,7 @@ pub mod transaction_payment_call_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_149(
+                crate::codec::encode::encode_type_162(
                     call,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1365,7 +1577,7 @@ pub mod transaction_payment_call_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<crate::types::RuntimeDispatchInfo, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_694)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_769)
         }
     }
 
@@ -1385,7 +1597,7 @@ pub mod transaction_payment_call_api {
             len: u32,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_149(
+                crate::codec::encode::encode_type_162(
                     call,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1406,7 +1618,7 @@ pub mod transaction_payment_call_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_149(
+                crate::codec::encode::encode_type_162(
                     call,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1424,7 +1636,7 @@ pub mod transaction_payment_call_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<crate::types::FeeDetails, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_695)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_770)
         }
     }
 
@@ -1566,7 +1778,7 @@ pub mod ethereum_runtime_rpc_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(address: crate::types::H160) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_54(
+                crate::codec::encode::encode_type_55(
                     &address,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1581,7 +1793,7 @@ pub mod ethereum_runtime_rpc_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_54(
+                crate::codec::encode::encode_type_55(
                     &address,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1594,7 +1806,7 @@ pub mod ethereum_runtime_rpc_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<crate::types::Basic, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_698)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_773)
         }
     }
 
@@ -1628,7 +1840,7 @@ pub mod ethereum_runtime_rpc_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<crate::types::U256, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_111)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_114)
         }
     }
 
@@ -1645,7 +1857,7 @@ pub mod ethereum_runtime_rpc_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(address: crate::types::H160) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_54(
+                crate::codec::encode::encode_type_55(
                     &address,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1660,7 +1872,7 @@ pub mod ethereum_runtime_rpc_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_54(
+                crate::codec::encode::encode_type_55(
                     &address,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1705,7 +1917,7 @@ pub mod ethereum_runtime_rpc_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<crate::types::H160, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_54)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_55)
         }
     }
 
@@ -1725,12 +1937,12 @@ pub mod ethereum_runtime_rpc_api {
             index: crate::types::U256,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_54(
+                crate::codec::encode::encode_type_55(
                     &address,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_111(
+                crate::codec::encode::encode_type_114(
                     &index,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1746,12 +1958,12 @@ pub mod ethereum_runtime_rpc_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_54(
+                crate::codec::encode::encode_type_55(
                     &address,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_111(
+                crate::codec::encode::encode_type_114(
                     &index,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1793,12 +2005,12 @@ pub mod ethereum_runtime_rpc_api {
             authorization_list: Option<&[crate::types::AuthorizationListItem]>,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_54(
+                crate::codec::encode::encode_type_55(
                     &from,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_54(
+                crate::codec::encode::encode_type_55(
                     &to,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1808,27 +2020,27 @@ pub mod ethereum_runtime_rpc_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_111(
+                crate::codec::encode::encode_type_114(
                     &value,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_111(
+                crate::codec::encode::encode_type_114(
                     &gas_limit,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_359(
+                crate::codec::encode::encode_type_385(
                     &max_fee_per_gas,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_359(
+                crate::codec::encode::encode_type_385(
                     &max_priority_fee_per_gas,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_359(
+                crate::codec::encode::encode_type_385(
                     &nonce,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1838,12 +2050,12 @@ pub mod ethereum_runtime_rpc_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_699(
+                crate::codec::encode::encode_type_774(
                     &access_list,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_700(
+                crate::codec::encode::encode_type_775(
                     &authorization_list,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1868,12 +2080,12 @@ pub mod ethereum_runtime_rpc_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_54(
+                crate::codec::encode::encode_type_55(
                     &from,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_54(
+                crate::codec::encode::encode_type_55(
                     &to,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1883,27 +2095,27 @@ pub mod ethereum_runtime_rpc_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_111(
+                crate::codec::encode::encode_type_114(
                     &value,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_111(
+                crate::codec::encode::encode_type_114(
                     &gas_limit,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_359(
+                crate::codec::encode::encode_type_385(
                     &max_fee_per_gas,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_359(
+                crate::codec::encode::encode_type_385(
                     &max_priority_fee_per_gas,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_359(
+                crate::codec::encode::encode_type_385(
                     &nonce,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1913,12 +2125,12 @@ pub mod ethereum_runtime_rpc_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_699(
+                crate::codec::encode::encode_type_774(
                     &access_list,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_700(
+                crate::codec::encode::encode_type_775(
                     &authorization_list,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1934,7 +2146,7 @@ pub mod ethereum_runtime_rpc_api {
             Result<crate::types::ExecutionInfoV2Bytes<'a>, crate::types::DispatchError>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_701)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_776)
         }
     }
 
@@ -1962,7 +2174,7 @@ pub mod ethereum_runtime_rpc_api {
             authorization_list: Option<&[crate::types::AuthorizationListItem]>,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_54(
+                crate::codec::encode::encode_type_55(
                     &from,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -1972,27 +2184,27 @@ pub mod ethereum_runtime_rpc_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_111(
+                crate::codec::encode::encode_type_114(
                     &value,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_111(
+                crate::codec::encode::encode_type_114(
                     &gas_limit,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_359(
+                crate::codec::encode::encode_type_385(
                     &max_fee_per_gas,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_359(
+                crate::codec::encode::encode_type_385(
                     &max_priority_fee_per_gas,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_359(
+                crate::codec::encode::encode_type_385(
                     &nonce,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -2002,12 +2214,12 @@ pub mod ethereum_runtime_rpc_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_699(
+                crate::codec::encode::encode_type_774(
                     &access_list,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_700(
+                crate::codec::encode::encode_type_775(
                     &authorization_list,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -2031,7 +2243,7 @@ pub mod ethereum_runtime_rpc_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_54(
+                crate::codec::encode::encode_type_55(
                     &from,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -2041,27 +2253,27 @@ pub mod ethereum_runtime_rpc_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_111(
+                crate::codec::encode::encode_type_114(
                     &value,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_111(
+                crate::codec::encode::encode_type_114(
                     &gas_limit,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_359(
+                crate::codec::encode::encode_type_385(
                     &max_fee_per_gas,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_359(
+                crate::codec::encode::encode_type_385(
                     &max_priority_fee_per_gas,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_359(
+                crate::codec::encode::encode_type_385(
                     &nonce,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -2071,12 +2283,12 @@ pub mod ethereum_runtime_rpc_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_699(
+                crate::codec::encode::encode_type_774(
                     &access_list,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_700(
+                crate::codec::encode::encode_type_775(
                     &authorization_list,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -2092,7 +2304,7 @@ pub mod ethereum_runtime_rpc_api {
             Result<crate::types::ExecutionInfoV2H160<'a>, crate::types::DispatchError>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_706)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_781)
         }
     }
 
@@ -2126,7 +2338,7 @@ pub mod ethereum_runtime_rpc_api {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<Option<crate::types::EthereumBlock<'a>>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_708)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_783)
         }
     }
 
@@ -2163,7 +2375,7 @@ pub mod ethereum_runtime_rpc_api {
             Option<crate::cursor::Cursor<'a, crate::types::ReceiptV4<'a>>>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_709)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_784)
         }
     }
 
@@ -2200,7 +2412,7 @@ pub mod ethereum_runtime_rpc_api {
             Option<crate::cursor::Cursor<'a, crate::types::TransactionStatus<'a>>>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_710)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_785)
         }
     }
 
@@ -2241,7 +2453,7 @@ pub mod ethereum_runtime_rpc_api {
             ),
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_711)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_786)
         }
     }
 
@@ -2260,7 +2472,7 @@ pub mod ethereum_runtime_rpc_api {
             xts: &[crate::types::FpSelfContainedUncheckedExtrinsic<'_>],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_437(
+                crate::codec::encode::encode_type_470(
                     &xts,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -2275,7 +2487,7 @@ pub mod ethereum_runtime_rpc_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_437(
+                crate::codec::encode::encode_type_470(
                     &xts,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -2291,7 +2503,7 @@ pub mod ethereum_runtime_rpc_api {
             crate::cursor::Cursor<'a, crate::types::TransactionV3View<'a>>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_615)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_662)
         }
     }
 
@@ -2325,7 +2537,7 @@ pub mod ethereum_runtime_rpc_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<Option<crate::types::Permill>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_712)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_787)
         }
     }
 
@@ -2357,7 +2569,7 @@ pub mod ethereum_runtime_rpc_api {
 
         /// Decodes the result from SCALE wire bytes.
         pub fn decode_output(encoded: &[u8]) -> Result<(), crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_48)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_49)
         }
     }
 
@@ -2376,7 +2588,7 @@ pub mod ethereum_runtime_rpc_api {
             xts: &[crate::types::FpSelfContainedUncheckedExtrinsic<'_>],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_437(
+                crate::codec::encode::encode_type_470(
                     &xts,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -2391,7 +2603,7 @@ pub mod ethereum_runtime_rpc_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_437(
+                crate::codec::encode::encode_type_470(
                     &xts,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -2410,7 +2622,7 @@ pub mod ethereum_runtime_rpc_api {
             ),
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_713)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_788)
         }
     }
 
@@ -2429,7 +2641,7 @@ pub mod ethereum_runtime_rpc_api {
             header: crate::types::SpRuntimeHeader<'_>,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_415(
+                crate::codec::encode::encode_type_447(
                     &header,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -2444,7 +2656,7 @@ pub mod ethereum_runtime_rpc_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_415(
+                crate::codec::encode::encode_type_447(
                     &header,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -2455,7 +2667,7 @@ pub mod ethereum_runtime_rpc_api {
 
         /// Decodes the result from SCALE wire bytes.
         pub fn decode_output(encoded: &[u8]) -> Result<(), crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_48)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_49)
         }
     }
 }
@@ -2477,7 +2689,7 @@ pub mod convert_transaction_runtime_api {
             transaction: crate::types::TransactionV3<'_>,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_344(
+                crate::codec::encode::encode_type_370(
                     &transaction,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -2492,7 +2704,7 @@ pub mod convert_transaction_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_344(
+                crate::codec::encode::encode_type_370(
                     &transaction,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -2506,7 +2718,7 @@ pub mod convert_transaction_runtime_api {
             encoded: &'a [u8],
         ) -> Result<crate::types::FpSelfContainedUncheckedExtrinsic<'a>, crate::error::DecodeError>
         {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_416)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_448)
         }
     }
 }
@@ -2548,12 +2760,12 @@ pub mod contracts_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_139(
+                crate::codec::encode::encode_type_152(
                     &gas_limit,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_116(
+                crate::codec::encode::encode_type_119(
                     &storage_deposit_limit,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -2593,12 +2805,12 @@ pub mod contracts_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_139(
+                crate::codec::encode::encode_type_152(
                     &gas_limit,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_116(
+                crate::codec::encode::encode_type_119(
                     &storage_deposit_limit,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -2617,7 +2829,7 @@ pub mod contracts_api {
             encoded: &'a [u8],
         ) -> Result<crate::types::ContractResultExecReturnValue<'a>, crate::error::DecodeError>
         {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_714)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_789)
         }
     }
 
@@ -2652,17 +2864,17 @@ pub mod contracts_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_139(
+                crate::codec::encode::encode_type_152(
                     &gas_limit,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_116(
+                crate::codec::encode::encode_type_119(
                     &storage_deposit_limit,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_721(
+                crate::codec::encode::encode_type_796(
                     &code,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -2703,17 +2915,17 @@ pub mod contracts_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_139(
+                crate::codec::encode::encode_type_152(
                     &gas_limit,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_116(
+                crate::codec::encode::encode_type_119(
                     &storage_deposit_limit,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_721(
+                crate::codec::encode::encode_type_796(
                     &code,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -2737,7 +2949,7 @@ pub mod contracts_api {
             encoded: &'a [u8],
         ) -> Result<crate::types::ContractResultInstantiateReturnValue<'a>, crate::error::DecodeError>
         {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_722)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_797)
         }
     }
 
@@ -2769,12 +2981,12 @@ pub mod contracts_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_116(
+                crate::codec::encode::encode_type_119(
                     &storage_deposit_limit,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_386(
+                crate::codec::encode::encode_type_415(
                     &determinism,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -2802,12 +3014,12 @@ pub mod contracts_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_116(
+                crate::codec::encode::encode_type_119(
                     &storage_deposit_limit,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_386(
+                crate::codec::encode::encode_type_415(
                     &determinism,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -2823,7 +3035,7 @@ pub mod contracts_api {
             Result<crate::types::CodeUploadReturnValue, crate::types::DispatchError>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_725)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_800)
         }
     }
 
@@ -2885,7 +3097,7 @@ pub mod contracts_api {
             Result<Option<&'a [u8]>, crate::types::ContractAccessError>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_727)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_802)
         }
     }
 }
@@ -2925,7 +3137,7 @@ pub mod delegate_info_runtime_api {
             crate::cursor::Cursor<'a, crate::types::DelegateInfo<'a>>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_729)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_804)
         }
     }
 
@@ -2972,7 +3184,7 @@ pub mod delegate_info_runtime_api {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<Option<crate::types::DelegateInfo<'a>>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_736)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_811)
         }
     }
 
@@ -3028,7 +3240,7 @@ pub mod delegate_info_runtime_api {
             >,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_737)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_812)
         }
     }
 }
@@ -3048,7 +3260,7 @@ pub mod neuron_info_runtime_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(netuid: crate::types::NetUid) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3063,7 +3275,7 @@ pub mod neuron_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3079,7 +3291,7 @@ pub mod neuron_info_runtime_api {
             crate::cursor::Cursor<'a, crate::types::NeuronInfo<'a>>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_741)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_816)
         }
     }
 
@@ -3099,12 +3311,12 @@ pub mod neuron_info_runtime_api {
             uid: u16,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_42(
+                crate::codec::encode::encode_type_43(
                     &uid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3120,12 +3332,12 @@ pub mod neuron_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_42(
+                crate::codec::encode::encode_type_43(
                     &uid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3138,7 +3350,7 @@ pub mod neuron_info_runtime_api {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<Option<crate::types::NeuronInfo<'a>>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_745)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_820)
         }
     }
 
@@ -3155,7 +3367,7 @@ pub mod neuron_info_runtime_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(netuid: crate::types::NetUid) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3170,7 +3382,7 @@ pub mod neuron_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3186,7 +3398,7 @@ pub mod neuron_info_runtime_api {
             crate::cursor::Cursor<'a, crate::types::NeuronInfoLite<'a>>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_746)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_821)
         }
     }
 
@@ -3206,12 +3418,12 @@ pub mod neuron_info_runtime_api {
             uid: u16,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_42(
+                crate::codec::encode::encode_type_43(
                     &uid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3227,12 +3439,12 @@ pub mod neuron_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_42(
+                crate::codec::encode::encode_type_43(
                     &uid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3245,7 +3457,7 @@ pub mod neuron_info_runtime_api {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<Option<crate::types::NeuronInfoLite<'a>>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_748)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_823)
         }
     }
 }
@@ -3265,7 +3477,7 @@ pub mod subnet_info_runtime_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(netuid: crate::types::NetUid) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3280,7 +3492,7 @@ pub mod subnet_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3293,7 +3505,7 @@ pub mod subnet_info_runtime_api {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<Option<crate::types::SubnetInfo<'a>>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_749)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_824)
         }
     }
 
@@ -3330,7 +3542,7 @@ pub mod subnet_info_runtime_api {
             crate::cursor::Cursor<'a, Option<crate::types::SubnetInfo<'a>>>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_753)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_828)
         }
     }
 
@@ -3347,7 +3559,7 @@ pub mod subnet_info_runtime_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(netuid: crate::types::NetUid) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3362,7 +3574,7 @@ pub mod subnet_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3375,7 +3587,7 @@ pub mod subnet_info_runtime_api {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<Option<crate::types::SubnetInfov2<'a>>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_754)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_829)
         }
     }
 
@@ -3412,7 +3624,7 @@ pub mod subnet_info_runtime_api {
             crate::cursor::Cursor<'a, Option<crate::types::SubnetInfov2<'a>>>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_756)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_831)
         }
     }
 
@@ -3429,7 +3641,7 @@ pub mod subnet_info_runtime_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(netuid: crate::types::NetUid) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3444,7 +3656,7 @@ pub mod subnet_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3457,7 +3669,7 @@ pub mod subnet_info_runtime_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<Option<crate::types::SubnetHyperparams>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_757)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_832)
         }
     }
 
@@ -3474,7 +3686,7 @@ pub mod subnet_info_runtime_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(netuid: crate::types::NetUid) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3489,7 +3701,7 @@ pub mod subnet_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3502,7 +3714,7 @@ pub mod subnet_info_runtime_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<Option<crate::types::SubnetHyperparamsV2>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_759)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_834)
         }
     }
 
@@ -3539,7 +3751,7 @@ pub mod subnet_info_runtime_api {
             crate::cursor::Cursor<'a, Option<crate::types::DynamicInfo<'a>>>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_762)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_837)
         }
     }
 
@@ -3576,7 +3788,7 @@ pub mod subnet_info_runtime_api {
             crate::cursor::Cursor<'a, Option<crate::types::Metagraph<'a>>>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_768)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_843)
         }
     }
 
@@ -3593,7 +3805,7 @@ pub mod subnet_info_runtime_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(netuid: crate::types::NetUid) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3608,7 +3820,7 @@ pub mod subnet_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3621,7 +3833,7 @@ pub mod subnet_info_runtime_api {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<Option<crate::types::Metagraph<'a>>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_769)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_844)
         }
     }
 
@@ -3658,7 +3870,7 @@ pub mod subnet_info_runtime_api {
             crate::cursor::Cursor<'a, Option<crate::types::Metagraph<'a>>>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_768)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_843)
         }
     }
 
@@ -3678,12 +3890,12 @@ pub mod subnet_info_runtime_api {
             mecid: crate::types::MechId,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_79(
+                crate::codec::encode::encode_type_80(
                     &mecid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3699,12 +3911,12 @@ pub mod subnet_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_79(
+                crate::codec::encode::encode_type_80(
                     &mecid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3717,7 +3929,7 @@ pub mod subnet_info_runtime_api {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<Option<crate::types::Metagraph<'a>>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_769)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_844)
         }
     }
 
@@ -3734,7 +3946,7 @@ pub mod subnet_info_runtime_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(netuid: crate::types::NetUid) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3749,7 +3961,7 @@ pub mod subnet_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3762,7 +3974,7 @@ pub mod subnet_info_runtime_api {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<Option<crate::types::DynamicInfo<'a>>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_763)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_838)
         }
     }
 
@@ -3779,7 +3991,7 @@ pub mod subnet_info_runtime_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(netuid: crate::types::NetUid) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3794,7 +4006,7 @@ pub mod subnet_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3807,7 +4019,7 @@ pub mod subnet_info_runtime_api {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<Option<crate::types::SubnetState<'a>>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_780)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_855)
         }
     }
 
@@ -3827,12 +4039,12 @@ pub mod subnet_info_runtime_api {
             metagraph_indexes: &[u16],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_170(
+                crate::codec::encode::encode_type_186(
                     &metagraph_indexes,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3848,12 +4060,12 @@ pub mod subnet_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_170(
+                crate::codec::encode::encode_type_186(
                     &metagraph_indexes,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3867,7 +4079,7 @@ pub mod subnet_info_runtime_api {
             encoded: &'a [u8],
         ) -> Result<Option<crate::types::SelectiveMetagraph<'a>>, crate::error::DecodeError>
         {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_783)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_858)
         }
     }
 
@@ -3892,7 +4104,7 @@ pub mod subnet_info_runtime_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3913,7 +4125,7 @@ pub mod subnet_info_runtime_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3926,7 +4138,7 @@ pub mod subnet_info_runtime_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<Option<crate::types::AccountId32>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_80)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_81)
         }
     }
 
@@ -3947,17 +4159,17 @@ pub mod subnet_info_runtime_api {
             metagraph_indexes: &[u16],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_79(
+                crate::codec::encode::encode_type_80(
                     &subid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_170(
+                crate::codec::encode::encode_type_186(
                     &metagraph_indexes,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3974,17 +4186,17 @@ pub mod subnet_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_79(
+                crate::codec::encode::encode_type_80(
                     &subid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_170(
+                crate::codec::encode::encode_type_186(
                     &metagraph_indexes,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -3998,7 +4210,7 @@ pub mod subnet_info_runtime_api {
             encoded: &'a [u8],
         ) -> Result<Option<crate::types::SelectiveMetagraph<'a>>, crate::error::DecodeError>
         {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_783)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_858)
         }
     }
 
@@ -4032,7 +4244,7 @@ pub mod subnet_info_runtime_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<Option<crate::types::NetUid>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_178)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_194)
         }
     }
 
@@ -4049,7 +4261,7 @@ pub mod subnet_info_runtime_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(netuid: crate::types::NetUid) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4064,7 +4276,7 @@ pub mod subnet_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4077,7 +4289,7 @@ pub mod subnet_info_runtime_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<Option<crate::types::AccountId32>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_80)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_81)
         }
     }
 
@@ -4094,7 +4306,7 @@ pub mod subnet_info_runtime_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(netuid: crate::types::NetUid) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4109,7 +4321,7 @@ pub mod subnet_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4120,7 +4332,7 @@ pub mod subnet_info_runtime_api {
 
         /// Decodes the result from SCALE wire bytes.
         pub fn decode_output(encoded: &[u8]) -> Result<Option<u64>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_404)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_202)
         }
     }
 
@@ -4171,7 +4383,7 @@ pub mod subnet_info_runtime_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(netuid: crate::types::NetUid) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4186,7 +4398,7 @@ pub mod subnet_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4202,7 +4414,7 @@ pub mod subnet_info_runtime_api {
             Option<crate::cursor::Cursor<'a, crate::types::HyperparamEntry<'a>>>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_807)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_882)
         }
     }
 
@@ -4219,7 +4431,7 @@ pub mod subnet_info_runtime_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(netuid: crate::types::NetUid) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4234,7 +4446,7 @@ pub mod subnet_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4248,7 +4460,7 @@ pub mod subnet_info_runtime_api {
             encoded: &'a [u8],
         ) -> Result<Option<crate::types::SubnetEmissionWeightsInfo<'a>>, crate::error::DecodeError>
         {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_811)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_886)
         }
     }
 
@@ -4265,7 +4477,7 @@ pub mod subnet_info_runtime_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(netuid: crate::types::NetUid) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4280,7 +4492,7 @@ pub mod subnet_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4294,7 +4506,205 @@ pub mod subnet_info_runtime_api {
             encoded: &'a [u8],
         ) -> Result<Option<crate::types::SubnetEmissionWeightsInfoV2<'a>>, crate::error::DecodeError>
         {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_813)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_888)
+        }
+    }
+
+    /// `SubnetInfoRuntimeApi::get_credited_flow`.
+    pub struct GetCreditedFlow;
+
+    impl GetCreditedFlow {
+        /// Runtime API trait name.
+        pub const API: &str = "SubnetInfoRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "get_credited_flow";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len(netuid: crate::types::NetUid) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(
+            netuid: crate::types::NetUid,
+            out: &mut [u8],
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<(Option<u64>, bool, i128, u128, i128), crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_890)
+        }
+    }
+
+    /// `SubnetInfoRuntimeApi::get_all_credited_flow`.
+    pub struct GetAllCreditedFlow;
+
+    impl GetAllCreditedFlow {
+        /// Runtime API trait name.
+        pub const API: &str = "SubnetInfoRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "get_all_credited_flow";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len() -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output<'a>(
+            encoded: &'a [u8],
+        ) -> Result<
+            crate::cursor::Cursor<'a, (crate::types::NetUid, i128, u128, i128, u16)>,
+            crate::error::DecodeError,
+        > {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_891)
+        }
+    }
+
+    /// `SubnetInfoRuntimeApi::get_emission_gate_info`.
+    pub struct GetEmissionGateInfo;
+
+    impl GetEmissionGateInfo {
+        /// Runtime API trait name.
+        pub const API: &str = "SubnetInfoRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "get_emission_gate_info";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len(netuid: crate::types::NetUid) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(
+            netuid: crate::types::NetUid,
+            out: &mut [u8],
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<Option<crate::types::EmissionGateInfo>, crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_893)
+        }
+    }
+
+    /// `SubnetInfoRuntimeApi::get_all_emission_gate_info`.
+    pub struct GetAllEmissionGateInfo;
+
+    impl GetAllEmissionGateInfo {
+        /// Runtime API trait name.
+        pub const API: &str = "SubnetInfoRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "get_all_emission_gate_info";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len() -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output<'a>(
+            encoded: &'a [u8],
+        ) -> Result<
+            crate::cursor::Cursor<'a, crate::types::EmissionGateInfo>,
+            crate::error::DecodeError,
+        > {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_895)
+        }
+    }
+
+    /// `SubnetInfoRuntimeApi::get_flow_params`.
+    pub struct GetFlowParams;
+
+    impl GetFlowParams {
+        /// Runtime API trait name.
+        pub const API: &str = "SubnetInfoRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "get_flow_params";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len() -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<crate::types::FlowParams, crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_896)
         }
     }
 }
@@ -4345,7 +4755,7 @@ pub mod stake_info_runtime_api {
             encoded: &'a [u8],
         ) -> Result<crate::cursor::Cursor<'a, crate::types::StakeInfo>, crate::error::DecodeError>
         {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_815)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_897)
         }
     }
 
@@ -4364,7 +4774,7 @@ pub mod stake_info_runtime_api {
             coldkey_accounts: &[crate::types::AccountId32],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_167(
+                crate::codec::encode::encode_type_183(
                     &coldkey_accounts,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4379,7 +4789,7 @@ pub mod stake_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_167(
+                crate::codec::encode::encode_type_183(
                     &coldkey_accounts,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4398,7 +4808,7 @@ pub mod stake_info_runtime_api {
             >,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_817)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_899)
         }
     }
 
@@ -4429,7 +4839,7 @@ pub mod stake_info_runtime_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4456,7 +4866,7 @@ pub mod stake_info_runtime_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4469,7 +4879,7 @@ pub mod stake_info_runtime_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<Option<crate::types::StakeInfo>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_819)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_901)
         }
     }
 
@@ -4489,12 +4899,12 @@ pub mod stake_info_runtime_api {
             netuids: Option<&[crate::types::NetUid]>,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_167(
+                crate::codec::encode::encode_type_183(
                     &coldkey_accounts,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_820(
+                crate::codec::encode::encode_type_902(
                     &netuids,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4510,12 +4920,12 @@ pub mod stake_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_167(
+                crate::codec::encode::encode_type_183(
                     &coldkey_accounts,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_820(
+                crate::codec::encode::encode_type_902(
                     &netuids,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4540,7 +4950,7 @@ pub mod stake_info_runtime_api {
             >,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_821)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_903)
         }
     }
 
@@ -4563,7 +4973,7 @@ pub mod stake_info_runtime_api {
             amount: u64,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_828(
+                crate::codec::encode::encode_type_910(
                     &origin,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4573,7 +4983,7 @@ pub mod stake_info_runtime_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_828(
+                crate::codec::encode::encode_type_910(
                     &destination,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4602,7 +5012,7 @@ pub mod stake_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_828(
+                crate::codec::encode::encode_type_910(
                     &origin,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4612,7 +5022,7 @@ pub mod stake_info_runtime_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_828(
+                crate::codec::encode::encode_type_910(
                     &destination,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4658,7 +5068,7 @@ pub mod stake_info_runtime_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4679,7 +5089,7 @@ pub mod stake_info_runtime_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4692,7 +5102,7 @@ pub mod stake_info_runtime_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<Option<crate::types::LockState>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_829)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_911)
         }
     }
 
@@ -4717,7 +5127,7 @@ pub mod stake_info_runtime_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4738,7 +5148,7 @@ pub mod stake_info_runtime_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4751,7 +5161,7 @@ pub mod stake_info_runtime_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<crate::types::SubstrateFixedU128, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_58)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_59)
         }
     }
 
@@ -4768,7 +5178,7 @@ pub mod stake_info_runtime_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(netuid: crate::types::NetUid) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4783,7 +5193,7 @@ pub mod stake_info_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4796,7 +5206,7 @@ pub mod stake_info_runtime_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<Option<crate::types::AccountId32>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_80)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_81)
         }
     }
 }
@@ -4854,12 +5264,12 @@ pub mod subnet_registration_runtime_api {
             channel: u8,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_79(
+                crate::codec::encode::encode_type_80(
                     &mecid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4881,12 +5291,12 @@ pub mod subnet_registration_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_79(
+                crate::codec::encode::encode_type_80(
                     &mecid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4904,7 +5314,7 @@ pub mod subnet_registration_runtime_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<Option<crate::types::CommitBurnParameters>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_830)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_912)
         }
     }
 
@@ -4926,12 +5336,12 @@ pub mod subnet_registration_runtime_api {
             hotkey: crate::types::AccountId32,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_79(
+                crate::codec::encode::encode_type_80(
                     &mecid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4959,12 +5369,12 @@ pub mod subnet_registration_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_79(
+                crate::codec::encode::encode_type_80(
                     &mecid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -4987,7 +5397,7 @@ pub mod subnet_registration_runtime_api {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<Option<&'a [u8]>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_484)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_516)
         }
     }
 
@@ -5008,12 +5418,12 @@ pub mod subnet_registration_runtime_api {
             hotkey: crate::types::AccountId32,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_79(
+                crate::codec::encode::encode_type_80(
                     &mecid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -5035,12 +5445,12 @@ pub mod subnet_registration_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_79(
+                crate::codec::encode::encode_type_80(
                     &mecid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -5058,7 +5468,7 @@ pub mod subnet_registration_runtime_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<Option<crate::types::AccountId32>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_80)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_81)
         }
     }
 }
@@ -5267,7 +5677,7 @@ pub mod beta_basket_runtime_api {
             >,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_831)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_913)
         }
     }
 
@@ -5348,7 +5758,7 @@ pub mod beta_basket_runtime_api {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<crate::types::BasketSummary<'a>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_833)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_915)
         }
     }
 
@@ -5385,7 +5795,7 @@ pub mod beta_basket_runtime_api {
             crate::cursor::Cursor<'a, crate::types::BasketSummary<'a>>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_836)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_918)
         }
     }
 
@@ -5435,7 +5845,7 @@ pub mod beta_basket_runtime_api {
             crate::cursor::Cursor<'a, (crate::types::AccountId32, u64, crate::types::TaoBalance)>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_837)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_919)
         }
     }
 
@@ -5494,7 +5904,7 @@ pub mod beta_basket_runtime_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<Option<crate::types::BasketPosition>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_839)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_921)
         }
     }
 
@@ -5544,7 +5954,7 @@ pub mod beta_basket_runtime_api {
             crate::cursor::Cursor<'a, crate::types::BasketPosition>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_841)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_923)
         }
     }
 
@@ -5591,7 +6001,7 @@ pub mod beta_basket_runtime_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<Option<crate::types::BetaPricing>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_842)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_924)
         }
     }
 
@@ -5611,7 +6021,7 @@ pub mod beta_basket_runtime_api {
             limit: u32,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_80(
+                crate::codec::encode::encode_type_81(
                     &start_after,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -5632,7 +6042,7 @@ pub mod beta_basket_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_80(
+                crate::codec::encode::encode_type_81(
                     &start_after,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -5650,7 +6060,7 @@ pub mod beta_basket_runtime_api {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<crate::types::BetaPricingPage<'a>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_844)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_926)
         }
     }
 
@@ -5687,7 +6097,7 @@ pub mod beta_basket_runtime_api {
             (crate::types::SubstrateFixedU128, crate::types::SubstrateFixedU128),
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_846)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_520)
         }
     }
 
@@ -5746,7 +6156,7 @@ pub mod beta_basket_runtime_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<Option<crate::types::BetaPosition>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_847)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_928)
         }
     }
 
@@ -5794,7 +6204,7 @@ pub mod beta_basket_runtime_api {
             encoded: &'a [u8],
         ) -> Result<crate::cursor::Cursor<'a, crate::types::BetaPosition>, crate::error::DecodeError>
         {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_849)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_930)
         }
     }
 
@@ -5841,7 +6251,7 @@ pub mod beta_basket_runtime_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<crate::types::BasketTradingStatus, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_850)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_931)
         }
     }
 
@@ -5900,7 +6310,7 @@ pub mod beta_basket_runtime_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<Option<crate::types::BasketClaimPreview>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_851)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_932)
         }
     }
 
@@ -5950,7 +6360,78 @@ pub mod beta_basket_runtime_api {
             crate::cursor::Cursor<'a, crate::types::BasketClaimPreview>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_853)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_934)
+        }
+    }
+
+    /// `BetaBasketRuntimeApi::get_basket_redeem_preview`.
+    pub struct GetBasketRedeemPreview;
+
+    impl GetBasketRedeemPreview {
+        /// Runtime API trait name.
+        pub const API: &str = "BetaBasketRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "get_basket_redeem_preview";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len(
+            hotkey: crate::types::AccountId32,
+            coldkey: crate::types::AccountId32,
+            shares: Option<u64>,
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                crate::codec::encode::encode_type_0(
+                    &hotkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_0(
+                    &coldkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_202(
+                    &shares,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(
+            hotkey: crate::types::AccountId32,
+            coldkey: crate::types::AccountId32,
+            shares: Option<u64>,
+            out: &mut [u8],
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                crate::codec::encode::encode_type_0(
+                    &hotkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_0(
+                    &coldkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_202(
+                    &shares,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<Option<crate::types::BasketRedeemPreview>, crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_935)
         }
     }
 }
@@ -5973,7 +6454,7 @@ pub mod gamma_runtime_api {
             hotkey: crate::types::AccountId32,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -5994,7 +6475,7 @@ pub mod gamma_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6012,7 +6493,7 @@ pub mod gamma_runtime_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<Option<crate::types::GammaDepositInfo>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_854)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_937)
         }
     }
 
@@ -6062,7 +6543,7 @@ pub mod gamma_runtime_api {
             crate::cursor::Cursor<'a, crate::types::GammaDepositInfo>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_856)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_939)
         }
     }
 
@@ -6082,7 +6563,7 @@ pub mod gamma_runtime_api {
             amount: crate::types::TaoBalance,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6103,7 +6584,7 @@ pub mod gamma_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6127,7 +6608,7 @@ pub mod gamma_runtime_api {
             >,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_857)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_940)
         }
     }
 
@@ -6147,12 +6628,12 @@ pub mod gamma_runtime_api {
             alpha_amount: crate::types::AlphaBalance,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_43(
+                crate::codec::encode::encode_type_44(
                     &alpha_amount,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6168,12 +6649,12 @@ pub mod gamma_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_43(
+                crate::codec::encode::encode_type_44(
                     &alpha_amount,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6192,7 +6673,7 @@ pub mod gamma_runtime_api {
             >,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_857)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_940)
         }
     }
 
@@ -6242,7 +6723,7 @@ pub mod gamma_runtime_api {
             crate::cursor::Cursor<'a, (crate::types::NetUid, crate::types::GammaBalance)>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_859)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_942)
         }
     }
 }
@@ -6282,7 +6763,7 @@ pub mod proxy_filter_runtime_api {
             crate::cursor::Cursor<'a, crate::types::ProxyTypeInfo<'a>>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_861)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_944)
         }
     }
 
@@ -6299,7 +6780,7 @@ pub mod proxy_filter_runtime_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(proxy_types: Option<&[u8]>) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_484(
+                crate::codec::encode::encode_type_516(
                     &proxy_types,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6314,7 +6795,7 @@ pub mod proxy_filter_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_484(
+                crate::codec::encode::encode_type_516(
                     &proxy_types,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6330,7 +6811,178 @@ pub mod proxy_filter_runtime_api {
             crate::cursor::Cursor<'a, crate::types::ProxyFilterInfo<'a>>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_863)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_946)
+        }
+    }
+}
+
+/// Runtime API `TaoRemovalRuntimeApi`.
+pub mod tao_removal_runtime_api {
+    /// `TaoRemovalRuntimeApi::get_total_tao_burned`.
+    pub struct GetTotalTaoBurned;
+
+    impl GetTotalTaoBurned {
+        /// Runtime API trait name.
+        pub const API: &str = "TaoRemovalRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "get_total_tao_burned";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len() -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<crate::types::TaoBalance, crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_6)
+        }
+    }
+
+    /// `TaoRemovalRuntimeApi::get_total_tao_recycled`.
+    pub struct GetTotalTaoRecycled;
+
+    impl GetTotalTaoRecycled {
+        /// Runtime API trait name.
+        pub const API: &str = "TaoRemovalRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "get_total_tao_recycled";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len() -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<crate::types::TaoBalance, crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_6)
+        }
+    }
+
+    /// `TaoRemovalRuntimeApi::get_tao_burned_last_block`.
+    pub struct GetTaoBurnedLastBlock;
+
+    impl GetTaoBurnedLastBlock {
+        /// Runtime API trait name.
+        pub const API: &str = "TaoRemovalRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "get_tao_burned_last_block";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len() -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<crate::types::TaoBalance, crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_6)
+        }
+    }
+
+    /// `TaoRemovalRuntimeApi::get_tao_recycled_last_block`.
+    pub struct GetTaoRecycledLastBlock;
+
+    impl GetTaoRecycledLastBlock {
+        /// Runtime API trait name.
+        pub const API: &str = "TaoRemovalRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "get_tao_recycled_last_block";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len() -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<crate::types::TaoBalance, crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_6)
+        }
+    }
+
+    /// `TaoRemovalRuntimeApi::get_tao_removal_mode`.
+    pub struct GetTaoRemovalMode;
+
+    impl GetTaoRemovalMode {
+        /// Runtime API trait name.
+        pub const API: &str = "TaoRemovalRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "get_tao_removal_mode";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len() -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(encoded: &[u8]) -> Result<u8, crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_2)
         }
     }
 }
@@ -6367,7 +7019,7 @@ pub mod babe_api {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<crate::types::BabeConfiguration<'a>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_870)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_953)
         }
     }
 
@@ -6401,7 +7053,7 @@ pub mod babe_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<crate::types::Slot, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_439)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_99)
         }
     }
 
@@ -6435,7 +7087,7 @@ pub mod babe_api {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<crate::types::Epoch<'a>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_875)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_958)
         }
     }
 
@@ -6469,7 +7121,7 @@ pub mod babe_api {
         pub fn decode_output<'a>(
             encoded: &'a [u8],
         ) -> Result<crate::types::Epoch<'a>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_875)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_958)
         }
     }
 
@@ -6489,12 +7141,12 @@ pub mod babe_api {
             authority_id: crate::types::SpConsensusBabePublic,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_439(
+                crate::codec::encode::encode_type_99(
                     &slot,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_873(
+                crate::codec::encode::encode_type_956(
                     &authority_id,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6510,12 +7162,12 @@ pub mod babe_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_439(
+                crate::codec::encode::encode_type_99(
                     &slot,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_873(
+                crate::codec::encode::encode_type_956(
                     &authority_id,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6529,7 +7181,7 @@ pub mod babe_api {
             encoded: &'a [u8],
         ) -> Result<Option<crate::types::OpaqueKeyOwnershipProof<'a>>, crate::error::DecodeError>
         {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_877)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_960)
         }
     }
 
@@ -6549,12 +7201,12 @@ pub mod babe_api {
             key_owner_proof: crate::types::OpaqueKeyOwnershipProof<'_>,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_879(
+                crate::codec::encode::encode_type_962(
                     &equivocation_proof,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_878(
+                crate::codec::encode::encode_type_961(
                     &key_owner_proof,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6570,12 +7222,12 @@ pub mod babe_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_879(
+                crate::codec::encode::encode_type_962(
                     &equivocation_proof,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_878(
+                crate::codec::encode::encode_type_961(
                     &key_owner_proof,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6586,7 +7238,889 @@ pub mod babe_api {
 
         /// Decodes the result from SCALE wire bytes.
         pub fn decode_output(encoded: &[u8]) -> Result<Option<()>, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_692)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_767)
+        }
+    }
+}
+
+/// Runtime API `LendingRuntimeApi`.
+pub mod lending_runtime_api {
+    /// `LendingRuntimeApi::params`.
+    pub struct Params;
+
+    impl Params {
+        /// Runtime API trait name.
+        pub const API: &str = "LendingRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "params";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len() -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<crate::types::ParamsView, crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_963)
+        }
+    }
+
+    /// `LendingRuntimeApi::market`.
+    pub struct Market;
+
+    impl Market {
+        /// Runtime API trait name.
+        pub const API: &str = "LendingRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "market";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len(netuid: crate::types::NetUid) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(
+            netuid: crate::types::NetUid,
+            out: &mut [u8],
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<Option<crate::types::MarketViewV1>, crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_964)
+        }
+    }
+
+    /// `LendingRuntimeApi::market_v2`.
+    pub struct MarketV2;
+
+    impl MarketV2 {
+        /// Runtime API trait name.
+        pub const API: &str = "LendingRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "market_v2";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len(netuid: crate::types::NetUid) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(
+            netuid: crate::types::NetUid,
+            out: &mut [u8],
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<Option<crate::types::MarketView>, crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_966)
+        }
+    }
+
+    /// `LendingRuntimeApi::position`.
+    pub struct Position;
+
+    impl Position {
+        /// Runtime API trait name.
+        pub const API: &str = "LendingRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "position";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len(
+            coldkey: crate::types::AccountId32,
+            netuid: crate::types::NetUid,
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                crate::codec::encode::encode_type_0(
+                    &coldkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(
+            coldkey: crate::types::AccountId32,
+            netuid: crate::types::NetUid,
+            out: &mut [u8],
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                crate::codec::encode::encode_type_0(
+                    &coldkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<Option<crate::types::PositionView>, crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_968)
+        }
+    }
+
+    /// `LendingRuntimeApi::positions_of`.
+    pub struct PositionsOf;
+
+    impl PositionsOf {
+        /// Runtime API trait name.
+        pub const API: &str = "LendingRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "positions_of";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len(
+            coldkey: crate::types::AccountId32,
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                crate::codec::encode::encode_type_0(
+                    &coldkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(
+            coldkey: crate::types::AccountId32,
+            out: &mut [u8],
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                crate::codec::encode::encode_type_0(
+                    &coldkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output<'a>(
+            encoded: &'a [u8],
+        ) -> Result<crate::cursor::Cursor<'a, crate::types::PositionView>, crate::error::DecodeError>
+        {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_970)
+        }
+    }
+
+    /// `LendingRuntimeApi::quote_open_short`.
+    pub struct QuoteOpenShort;
+
+    impl QuoteOpenShort {
+        /// Runtime API trait name.
+        pub const API: &str = "LendingRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "quote_open_short";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len(
+            netuid: crate::types::NetUid,
+            q: u64,
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_7(
+                    &q,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(
+            netuid: crate::types::NetUid,
+            q: u64,
+            out: &mut [u8],
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_7(
+                    &q,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<
+            Result<crate::types::OpenQuote, crate::types::DispatchError>,
+            crate::error::DecodeError,
+        > {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_971)
+        }
+    }
+
+    /// `LendingRuntimeApi::quote_close_short`.
+    pub struct QuoteCloseShort;
+
+    impl QuoteCloseShort {
+        /// Runtime API trait name.
+        pub const API: &str = "LendingRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "quote_close_short";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len(
+            coldkey: crate::types::AccountId32,
+            netuid: crate::types::NetUid,
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                crate::codec::encode::encode_type_0(
+                    &coldkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(
+            coldkey: crate::types::AccountId32,
+            netuid: crate::types::NetUid,
+            out: &mut [u8],
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                crate::codec::encode::encode_type_0(
+                    &coldkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<
+            Result<crate::types::CloseQuote, crate::types::DispatchError>,
+            crate::error::DecodeError,
+        > {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_973)
+        }
+    }
+
+    /// `LendingRuntimeApi::long_params`.
+    pub struct LongParams;
+
+    impl LongParams {
+        /// Runtime API trait name.
+        pub const API: &str = "LendingRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "long_params";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len() -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                let _ = sink;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<crate::types::LongParamsView, crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_975)
+        }
+    }
+
+    /// `LendingRuntimeApi::long_position`.
+    pub struct LongPosition;
+
+    impl LongPosition {
+        /// Runtime API trait name.
+        pub const API: &str = "LendingRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "long_position";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len(
+            coldkey: crate::types::AccountId32,
+            netuid: crate::types::NetUid,
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                crate::codec::encode::encode_type_0(
+                    &coldkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(
+            coldkey: crate::types::AccountId32,
+            netuid: crate::types::NetUid,
+            out: &mut [u8],
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                crate::codec::encode::encode_type_0(
+                    &coldkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<Option<crate::types::LongPositionView>, crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_976)
+        }
+    }
+
+    /// `LendingRuntimeApi::longs_of`.
+    pub struct LongsOf;
+
+    impl LongsOf {
+        /// Runtime API trait name.
+        pub const API: &str = "LendingRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "longs_of";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len(
+            coldkey: crate::types::AccountId32,
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                crate::codec::encode::encode_type_0(
+                    &coldkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(
+            coldkey: crate::types::AccountId32,
+            out: &mut [u8],
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                crate::codec::encode::encode_type_0(
+                    &coldkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output<'a>(
+            encoded: &'a [u8],
+        ) -> Result<
+            crate::cursor::Cursor<'a, crate::types::LongPositionView>,
+            crate::error::DecodeError,
+        > {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_978)
+        }
+    }
+
+    /// `LendingRuntimeApi::quote_open_long`.
+    pub struct QuoteOpenLong;
+
+    impl QuoteOpenLong {
+        /// Runtime API trait name.
+        pub const API: &str = "LendingRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "quote_open_long";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len(
+            netuid: crate::types::NetUid,
+            lifted_tao: u64,
+            collateral_alpha: u64,
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_7(
+                    &lifted_tao,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_7(
+                    &collateral_alpha,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(
+            netuid: crate::types::NetUid,
+            lifted_tao: u64,
+            collateral_alpha: u64,
+            out: &mut [u8],
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_7(
+                    &lifted_tao,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_7(
+                    &collateral_alpha,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<
+            Result<crate::types::LongOpenQuote, crate::types::DispatchError>,
+            crate::error::DecodeError,
+        > {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_979)
+        }
+    }
+
+    /// `LendingRuntimeApi::quote_close_long`.
+    pub struct QuoteCloseLong;
+
+    impl QuoteCloseLong {
+        /// Runtime API trait name.
+        pub const API: &str = "LendingRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "quote_close_long";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len(
+            coldkey: crate::types::AccountId32,
+            netuid: crate::types::NetUid,
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                crate::codec::encode::encode_type_0(
+                    &coldkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(
+            coldkey: crate::types::AccountId32,
+            netuid: crate::types::NetUid,
+            out: &mut [u8],
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                crate::codec::encode::encode_type_0(
+                    &coldkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<
+            Result<crate::types::LongCloseQuote, crate::types::DispatchError>,
+            crate::error::DecodeError,
+        > {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_981)
+        }
+    }
+
+    /// `LendingRuntimeApi::buy_long_position`.
+    pub struct BuyLongPosition;
+
+    impl BuyLongPosition {
+        /// Runtime API trait name.
+        pub const API: &str = "LendingRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "buy_long_position";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len(
+            coldkey: crate::types::AccountId32,
+            netuid: crate::types::NetUid,
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                crate::codec::encode::encode_type_0(
+                    &coldkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(
+            coldkey: crate::types::AccountId32,
+            netuid: crate::types::NetUid,
+            out: &mut [u8],
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                crate::codec::encode::encode_type_0(
+                    &coldkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<Option<crate::types::LongPositionView>, crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_976)
+        }
+    }
+
+    /// `LendingRuntimeApi::buy_longs_of`.
+    pub struct BuyLongsOf;
+
+    impl BuyLongsOf {
+        /// Runtime API trait name.
+        pub const API: &str = "LendingRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "buy_longs_of";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len(
+            coldkey: crate::types::AccountId32,
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                crate::codec::encode::encode_type_0(
+                    &coldkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(
+            coldkey: crate::types::AccountId32,
+            out: &mut [u8],
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                crate::codec::encode::encode_type_0(
+                    &coldkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output<'a>(
+            encoded: &'a [u8],
+        ) -> Result<
+            crate::cursor::Cursor<'a, crate::types::LongPositionView>,
+            crate::error::DecodeError,
+        > {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_978)
+        }
+    }
+
+    /// `LendingRuntimeApi::quote_open_buy_long`.
+    pub struct QuoteOpenBuyLong;
+
+    impl QuoteOpenBuyLong {
+        /// Runtime API trait name.
+        pub const API: &str = "LendingRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "quote_open_buy_long";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len(
+            netuid: crate::types::NetUid,
+            lifted_tao: u64,
+            collateral_alpha: u64,
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_7(
+                    &lifted_tao,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_7(
+                    &collateral_alpha,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(
+            netuid: crate::types::NetUid,
+            lifted_tao: u64,
+            collateral_alpha: u64,
+            out: &mut [u8],
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_7(
+                    &lifted_tao,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_7(
+                    &collateral_alpha,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<
+            Result<crate::types::BuyLongOpenQuote, crate::types::DispatchError>,
+            crate::error::DecodeError,
+        > {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_983)
+        }
+    }
+
+    /// `LendingRuntimeApi::quote_close_buy_long`.
+    pub struct QuoteCloseBuyLong;
+
+    impl QuoteCloseBuyLong {
+        /// Runtime API trait name.
+        pub const API: &str = "LendingRuntimeApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "quote_close_buy_long";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len(
+            coldkey: crate::types::AccountId32,
+            netuid: crate::types::NetUid,
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                crate::codec::encode::encode_type_0(
+                    &coldkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(
+            coldkey: crate::types::AccountId32,
+            netuid: crate::types::NetUid,
+            out: &mut [u8],
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                crate::codec::encode::encode_type_0(
+                    &coldkey,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                crate::codec::encode::encode_type_42(
+                    &netuid,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(
+            encoded: &[u8],
+        ) -> Result<
+            Result<crate::types::BuyLongCloseQuote, crate::types::DispatchError>,
+            crate::error::DecodeError,
+        > {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_985)
         }
     }
 }
@@ -6606,7 +8140,7 @@ pub mod swap_runtime_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(netuid: crate::types::NetUid) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6621,7 +8155,7 @@ pub mod swap_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6667,7 +8201,7 @@ pub mod swap_runtime_api {
             encoded: &'a [u8],
         ) -> Result<crate::cursor::Cursor<'a, crate::types::SubnetPrice>, crate::error::DecodeError>
         {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_880)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_987)
         }
     }
 
@@ -6687,7 +8221,7 @@ pub mod swap_runtime_api {
             tao: crate::types::TaoBalance,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6708,7 +8242,7 @@ pub mod swap_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6726,7 +8260,7 @@ pub mod swap_runtime_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<crate::types::SimSwapResult, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_882)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_989)
         }
     }
 
@@ -6746,12 +8280,12 @@ pub mod swap_runtime_api {
             alpha: crate::types::AlphaBalance,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_43(
+                crate::codec::encode::encode_type_44(
                     &alpha,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6767,12 +8301,12 @@ pub mod swap_runtime_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &netuid,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_43(
+                crate::codec::encode::encode_type_44(
                     &alpha,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6785,7 +8319,7 @@ pub mod swap_runtime_api {
         pub fn decode_output(
             encoded: &[u8],
         ) -> Result<crate::types::SimSwapResult, crate::error::DecodeError> {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_882)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_989)
         }
     }
 }
@@ -6807,7 +8341,7 @@ pub mod shield_api {
             uxt: crate::types::FpSelfContainedUncheckedExtrinsic<'_>,
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_416(
+                crate::codec::encode::encode_type_448(
                     &uxt,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6822,7 +8356,7 @@ pub mod shield_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_416(
+                crate::codec::encode::encode_type_448(
                     &uxt,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6836,7 +8370,7 @@ pub mod shield_api {
             encoded: &'a [u8],
         ) -> Result<Option<crate::types::ShieldedTransaction<'a>>, crate::error::DecodeError>
         {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_883)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_990)
         }
     }
 
@@ -6853,7 +8387,7 @@ pub mod shield_api {
         /// Returns the SCALE-encoded input byte length.
         pub fn input_len(key_hash: [u8; 16]) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
-                crate::codec::encode::encode_type_217(
+                crate::codec::encode::encode_type_234(
                     &key_hash,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6868,7 +8402,7 @@ pub mod shield_api {
             out: &mut [u8],
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
-                crate::codec::encode::encode_type_217(
+                crate::codec::encode::encode_type_234(
                     &key_hash,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6904,7 +8438,7 @@ pub mod shield_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_884(
+                crate::codec::encode::encode_type_991(
                     &shielded_tx,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6925,7 +8459,7 @@ pub mod shield_api {
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_884(
+                crate::codec::encode::encode_type_991(
                     &shielded_tx,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -6941,7 +8475,52 @@ pub mod shield_api {
             Option<crate::types::FpSelfContainedUncheckedExtrinsic<'a>>,
             crate::error::DecodeError,
         > {
-            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_885)
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_992)
+        }
+    }
+
+    /// `ShieldApi::carrier_dispatched`.
+    pub struct CarrierDispatched;
+
+    impl CarrierDispatched {
+        /// Runtime API trait name.
+        pub const API: &str = "ShieldApi";
+
+        /// Runtime API method name.
+        pub const METHOD: &str = "carrier_dispatched";
+
+        /// Returns the SCALE-encoded input byte length.
+        pub fn input_len(
+            uxt: crate::types::FpSelfContainedUncheckedExtrinsic<'_>,
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::measure(|sink| {
+                crate::codec::encode::encode_type_448(
+                    &uxt,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Encodes the input arguments into `out`.
+        pub fn encode_input_into(
+            uxt: crate::types::FpSelfContainedUncheckedExtrinsic<'_>,
+            out: &mut [u8],
+        ) -> Result<usize, crate::error::EncodeError> {
+            crate::codec::publish(out, |sink| {
+                crate::codec::encode::encode_type_448(
+                    &uxt,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    sink,
+                )?;
+                Ok(())
+            })
+        }
+
+        /// Decodes the result from SCALE wire bytes.
+        pub fn decode_output(encoded: &[u8]) -> Result<bool, crate::error::DecodeError> {
+            crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_10)
         }
     }
 }

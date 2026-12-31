@@ -20,8 +20,8 @@ impl<'a> SetCommitment<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_200(&self.info, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_217(&self.info, child, sink)?;
         Ok(())
     }
 
@@ -129,11 +129,11 @@ impl<'a> SetCommitmentTo<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_79(&self.mecid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_80(&self.mecid, child, sink)?;
         crate::codec::encode::encode_type_2(&self.channel, child, sink)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_200(&self.info, child, sink)?;
+        crate::codec::encode::encode_type_217(&self.info, child, sink)?;
         crate::codec::encode::encode_type_6(&self.max_burn, child, sink)?;
         Ok(())
     }

@@ -93,7 +93,7 @@ pub unsafe extern "C" fn bt_subtensor_call_system_set_storage_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_133(&raw const (*ptr).items, field_depth, sink)?;
+            crate::encode::encode_type_146(&raw const (*ptr).items, field_depth, sink)?;
             Ok(())
         })
     })
@@ -113,7 +113,7 @@ pub unsafe extern "C" fn bt_subtensor_call_system_kill_storage_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_135(&raw const (*ptr).keys, field_depth, sink)?;
+            crate::encode::encode_type_148(&raw const (*ptr).keys, field_depth, sink)?;
             Ok(())
         })
     })
@@ -254,12 +254,12 @@ pub unsafe extern "C" fn bt_subtensor_call_grandpa_report_equivocation_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_152(
+            crate::encode::encode_type_165(
                 &raw const (*ptr).equivocation_proof,
                 field_depth,
                 sink,
             )?;
-            crate::encode::encode_type_162(&raw const (*ptr).key_owner_proof, field_depth, sink)?;
+            crate::encode::encode_type_178(&raw const (*ptr).key_owner_proof, field_depth, sink)?;
             Ok(())
         })
     })
@@ -281,12 +281,12 @@ pub unsafe extern "C" fn bt_subtensor_call_grandpa_report_equivocation_unsigned_
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_152(
+            crate::encode::encode_type_165(
                 &raw const (*ptr).equivocation_proof,
                 field_depth,
                 sink,
             )?;
-            crate::encode::encode_type_162(&raw const (*ptr).key_owner_proof, field_depth, sink)?;
+            crate::encode::encode_type_178(&raw const (*ptr).key_owner_proof, field_depth, sink)?;
             Ok(())
         })
     })
@@ -330,8 +330,8 @@ pub unsafe extern "C" fn bt_subtensor_call_balances_transfer_allow_death_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).dest, field_depth, sink)?;
-            crate::encode::encode_type_166(&raw const (*ptr).value, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).dest, field_depth, sink)?;
+            crate::encode::encode_type_182(&raw const (*ptr).value, field_depth, sink)?;
             Ok(())
         })
     })
@@ -351,9 +351,9 @@ pub unsafe extern "C" fn bt_subtensor_call_balances_force_transfer_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).source, field_depth, sink)?;
-            crate::encode::encode_type_164(&raw const (*ptr).dest, field_depth, sink)?;
-            crate::encode::encode_type_166(&raw const (*ptr).value, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).source, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).dest, field_depth, sink)?;
+            crate::encode::encode_type_182(&raw const (*ptr).value, field_depth, sink)?;
             Ok(())
         })
     })
@@ -373,8 +373,8 @@ pub unsafe extern "C" fn bt_subtensor_call_balances_transfer_keep_alive_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).dest, field_depth, sink)?;
-            crate::encode::encode_type_166(&raw const (*ptr).value, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).dest, field_depth, sink)?;
+            crate::encode::encode_type_182(&raw const (*ptr).value, field_depth, sink)?;
             Ok(())
         })
     })
@@ -394,7 +394,7 @@ pub unsafe extern "C" fn bt_subtensor_call_balances_transfer_all_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).dest, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).dest, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).keep_alive, field_depth, sink)?;
             Ok(())
         })
@@ -415,7 +415,7 @@ pub unsafe extern "C" fn bt_subtensor_call_balances_force_unreserve_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).who, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).who, field_depth, sink)?;
             crate::encode::encode_type_6(&raw const (*ptr).amount, field_depth, sink)?;
             Ok(())
         })
@@ -436,7 +436,7 @@ pub unsafe extern "C" fn bt_subtensor_call_balances_upgrade_accounts_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_167(&raw const (*ptr).who, field_depth, sink)?;
+            crate::encode::encode_type_183(&raw const (*ptr).who, field_depth, sink)?;
             Ok(())
         })
     })
@@ -456,8 +456,8 @@ pub unsafe extern "C" fn bt_subtensor_call_balances_force_set_balance_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).who, field_depth, sink)?;
-            crate::encode::encode_type_166(&raw const (*ptr).new_free, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).who, field_depth, sink)?;
+            crate::encode::encode_type_182(&raw const (*ptr).new_free, field_depth, sink)?;
             Ok(())
         })
     })
@@ -477,8 +477,8 @@ pub unsafe extern "C" fn bt_subtensor_call_balances_force_adjust_total_issuance_
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_168(&raw const (*ptr).direction, field_depth, sink)?;
-            crate::encode::encode_type_166(&raw const (*ptr).delta, field_depth, sink)?;
+            crate::encode::encode_type_184(&raw const (*ptr).direction, field_depth, sink)?;
+            crate::encode::encode_type_182(&raw const (*ptr).delta, field_depth, sink)?;
             Ok(())
         })
     })
@@ -498,7 +498,7 @@ pub unsafe extern "C" fn bt_subtensor_call_balances_burn_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_166(&raw const (*ptr).value, field_depth, sink)?;
+            crate::encode::encode_type_182(&raw const (*ptr).value, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).keep_alive, field_depth, sink)?;
             Ok(())
         })
@@ -519,9 +519,9 @@ pub unsafe extern "C" fn bt_subtensor_call_set_weights_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_170(&raw const (*ptr).dests, field_depth, sink)?;
-            crate::encode::encode_type_170(&raw const (*ptr).weights, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_186(&raw const (*ptr).dests, field_depth, sink)?;
+            crate::encode::encode_type_186(&raw const (*ptr).weights, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).version_key, field_depth, sink)?;
             Ok(())
         })
@@ -542,10 +542,10 @@ pub unsafe extern "C" fn bt_subtensor_call_set_mechanism_weights_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_79(&raw const (*ptr).mecid, field_depth, sink)?;
-            crate::encode::encode_type_170(&raw const (*ptr).dests, field_depth, sink)?;
-            crate::encode::encode_type_170(&raw const (*ptr).weights, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_80(&raw const (*ptr).mecid, field_depth, sink)?;
+            crate::encode::encode_type_186(&raw const (*ptr).dests, field_depth, sink)?;
+            crate::encode::encode_type_186(&raw const (*ptr).weights, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).version_key, field_depth, sink)?;
             Ok(())
         })
@@ -566,9 +566,9 @@ pub unsafe extern "C" fn bt_subtensor_call_batch_set_weights_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_52(&raw const (*ptr).netuids, field_depth, sink)?;
-            crate::encode::encode_type_171(&raw const (*ptr).weights, field_depth, sink)?;
-            crate::encode::encode_type_175(&raw const (*ptr).version_keys, field_depth, sink)?;
+            crate::encode::encode_type_53(&raw const (*ptr).netuids, field_depth, sink)?;
+            crate::encode::encode_type_187(&raw const (*ptr).weights, field_depth, sink)?;
+            crate::encode::encode_type_191(&raw const (*ptr).version_keys, field_depth, sink)?;
             Ok(())
         })
     })
@@ -587,7 +587,7 @@ pub unsafe extern "C" fn bt_subtensor_call_commit_weights_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_14(&raw const (*ptr).commit_hash, field_depth, sink)?;
             Ok(())
         })
@@ -607,8 +607,8 @@ pub unsafe extern "C" fn bt_subtensor_call_commit_mechanism_weights_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_79(&raw const (*ptr).mecid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_80(&raw const (*ptr).mecid, field_depth, sink)?;
             crate::encode::encode_type_14(&raw const (*ptr).commit_hash, field_depth, sink)?;
             Ok(())
         })
@@ -629,8 +629,8 @@ pub unsafe extern "C" fn bt_subtensor_call_batch_commit_weights_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_52(&raw const (*ptr).netuids, field_depth, sink)?;
-            crate::encode::encode_type_51(&raw const (*ptr).commit_hashes, field_depth, sink)?;
+            crate::encode::encode_type_53(&raw const (*ptr).netuids, field_depth, sink)?;
+            crate::encode::encode_type_52(&raw const (*ptr).commit_hashes, field_depth, sink)?;
             Ok(())
         })
     })
@@ -650,10 +650,10 @@ pub unsafe extern "C" fn bt_subtensor_call_reveal_weights_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_170(&raw const (*ptr).uids, field_depth, sink)?;
-            crate::encode::encode_type_170(&raw const (*ptr).values, field_depth, sink)?;
-            crate::encode::encode_type_170(&raw const (*ptr).salt, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_186(&raw const (*ptr).uids, field_depth, sink)?;
+            crate::encode::encode_type_186(&raw const (*ptr).values, field_depth, sink)?;
+            crate::encode::encode_type_186(&raw const (*ptr).salt, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).version_key, field_depth, sink)?;
             Ok(())
         })
@@ -674,11 +674,11 @@ pub unsafe extern "C" fn bt_subtensor_call_reveal_mechanism_weights_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_79(&raw const (*ptr).mecid, field_depth, sink)?;
-            crate::encode::encode_type_170(&raw const (*ptr).uids, field_depth, sink)?;
-            crate::encode::encode_type_170(&raw const (*ptr).values, field_depth, sink)?;
-            crate::encode::encode_type_170(&raw const (*ptr).salt, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_80(&raw const (*ptr).mecid, field_depth, sink)?;
+            crate::encode::encode_type_186(&raw const (*ptr).uids, field_depth, sink)?;
+            crate::encode::encode_type_186(&raw const (*ptr).values, field_depth, sink)?;
+            crate::encode::encode_type_186(&raw const (*ptr).salt, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).version_key, field_depth, sink)?;
             Ok(())
         })
@@ -699,9 +699,9 @@ pub unsafe extern "C" fn bt_subtensor_call_commit_crv3_mechanism_weights_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_79(&raw const (*ptr).mecid, field_depth, sink)?;
-            crate::encode::encode_type_176(&raw const (*ptr).commit, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_80(&raw const (*ptr).mecid, field_depth, sink)?;
+            crate::encode::encode_type_192(&raw const (*ptr).commit, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).reveal_round, field_depth, sink)?;
             Ok(())
         })
@@ -722,11 +722,11 @@ pub unsafe extern "C" fn bt_subtensor_call_batch_reveal_weights_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_177(&raw const (*ptr).uids_list, field_depth, sink)?;
-            crate::encode::encode_type_177(&raw const (*ptr).values_list, field_depth, sink)?;
-            crate::encode::encode_type_177(&raw const (*ptr).salts_list, field_depth, sink)?;
-            crate::encode::encode_type_73(&raw const (*ptr).version_keys, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_193(&raw const (*ptr).uids_list, field_depth, sink)?;
+            crate::encode::encode_type_193(&raw const (*ptr).values_list, field_depth, sink)?;
+            crate::encode::encode_type_193(&raw const (*ptr).salts_list, field_depth, sink)?;
+            crate::encode::encode_type_74(&raw const (*ptr).version_keys, field_depth, sink)?;
             Ok(())
         })
     })
@@ -746,7 +746,7 @@ pub unsafe extern "C" fn bt_subtensor_call_decrease_take_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_46(&raw const (*ptr).take, field_depth, sink)?;
+            crate::encode::encode_type_47(&raw const (*ptr).take, field_depth, sink)?;
             Ok(())
         })
     })
@@ -766,7 +766,7 @@ pub unsafe extern "C" fn bt_subtensor_call_increase_take_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_46(&raw const (*ptr).take, field_depth, sink)?;
+            crate::encode::encode_type_47(&raw const (*ptr).take, field_depth, sink)?;
             Ok(())
         })
     })
@@ -786,7 +786,7 @@ pub unsafe extern "C" fn bt_subtensor_call_add_stake_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_6(&raw const (*ptr).amount_staked, field_depth, sink)?;
             Ok(())
         })
@@ -807,8 +807,8 @@ pub unsafe extern "C" fn bt_subtensor_call_remove_stake_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_43(&raw const (*ptr).amount_unstaked, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_44(&raw const (*ptr).amount_unstaked, field_depth, sink)?;
             Ok(())
         })
     })
@@ -827,10 +827,10 @@ pub unsafe extern "C" fn bt_subtensor_call_serve_axon_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_4(&raw const (*ptr).version, field_depth, sink)?;
             crate::encode::encode_type_9(&raw const (*ptr).ip, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).port, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).port, field_depth, sink)?;
             crate::encode::encode_type_2(&raw const (*ptr).ip_type, field_depth, sink)?;
             crate::encode::encode_type_2(&raw const (*ptr).protocol, field_depth, sink)?;
             crate::encode::encode_type_2(&raw const (*ptr).placeholder1, field_depth, sink)?;
@@ -854,10 +854,10 @@ pub unsafe extern "C" fn bt_subtensor_call_serve_axon_tls_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_4(&raw const (*ptr).version, field_depth, sink)?;
             crate::encode::encode_type_9(&raw const (*ptr).ip, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).port, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).port, field_depth, sink)?;
             crate::encode::encode_type_2(&raw const (*ptr).ip_type, field_depth, sink)?;
             crate::encode::encode_type_2(&raw const (*ptr).protocol, field_depth, sink)?;
             crate::encode::encode_type_2(&raw const (*ptr).placeholder1, field_depth, sink)?;
@@ -881,10 +881,10 @@ pub unsafe extern "C" fn bt_subtensor_call_serve_prometheus_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_4(&raw const (*ptr).version, field_depth, sink)?;
             crate::encode::encode_type_9(&raw const (*ptr).ip, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).port, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).port, field_depth, sink)?;
             crate::encode::encode_type_2(&raw const (*ptr).ip_type, field_depth, sink)?;
             Ok(())
         })
@@ -905,7 +905,7 @@ pub unsafe extern "C" fn bt_subtensor_call_register_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).block_number, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).nonce, field_depth, sink)?;
             crate::encode::encode_type_15(&raw const (*ptr).work, field_depth, sink)?;
@@ -948,7 +948,7 @@ pub unsafe extern "C" fn bt_subtensor_call_burned_register_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
             Ok(())
         })
@@ -968,7 +968,7 @@ pub unsafe extern "C" fn bt_subtensor_call_pow_register_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).work_block, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).nonce, field_depth, sink)?;
             crate::encode::encode_type_1(&raw const (*ptr).work, field_depth, sink)?;
@@ -994,7 +994,7 @@ pub unsafe extern "C" fn bt_subtensor_call_swap_hotkey_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).new_hotkey, field_depth, sink)?;
-            crate::encode::encode_type_178(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_194(&raw const (*ptr).netuid, field_depth, sink)?;
             Ok(())
         })
     })
@@ -1016,7 +1016,7 @@ pub unsafe extern "C" fn bt_subtensor_call_swap_hotkey_v2_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).new_hotkey, field_depth, sink)?;
-            crate::encode::encode_type_178(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_194(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).keep_stake, field_depth, sink)?;
             Ok(())
         })
@@ -1029,16 +1029,14 @@ pub unsafe extern "C" fn bt_subtensor_call_swap_coldkey_encode(
     out: Option<core::ptr::NonNull<u8>>,
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
-        crate::support::publish_fixed::<74, _, _>(args, out, |ptr, sink| {
-            sink.write_bytes(&[7, 71])?;
+        crate::support::publish_fixed::<34, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[7, 200])?;
             let field_depth = bittensor_metadata::depth::Depth::ROOT
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_0(&raw const (*ptr).old_coldkey, field_depth, sink)?;
-            crate::encode::encode_type_0(&raw const (*ptr).new_coldkey, field_depth, sink)?;
-            crate::encode::encode_type_6(&raw const (*ptr).swap_cost, field_depth, sink)?;
+            crate::encode::encode_type_0(&raw const (*ptr).destination_coldkey, field_depth, sink)?;
             Ok(())
         })
     })
@@ -1058,8 +1056,8 @@ pub unsafe extern "C" fn bt_subtensor_call_set_childkey_take_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_46(&raw const (*ptr).take, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_47(&raw const (*ptr).take, field_depth, sink)?;
             Ok(())
         })
     })
@@ -1097,7 +1095,7 @@ pub unsafe extern "C" fn bt_subtensor_call_sudo_set_min_childkey_take_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_46(&raw const (*ptr).take, field_depth, sink)?;
+            crate::encode::encode_type_47(&raw const (*ptr).take, field_depth, sink)?;
             Ok(())
         })
     })
@@ -1116,7 +1114,7 @@ pub unsafe extern "C" fn bt_subtensor_call_sudo_set_max_childkey_take_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_46(&raw const (*ptr).take, field_depth, sink)?;
+            crate::encode::encode_type_47(&raw const (*ptr).take, field_depth, sink)?;
             Ok(())
         })
     })
@@ -1155,7 +1153,7 @@ pub unsafe extern "C" fn bt_subtensor_call_dissolve_network_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).coldkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             Ok(())
         })
     })
@@ -1176,8 +1174,8 @@ pub unsafe extern "C" fn bt_subtensor_call_set_children_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_49(&raw const (*ptr).children, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_50(&raw const (*ptr).children, field_depth, sink)?;
             Ok(())
         })
     })
@@ -1242,7 +1240,7 @@ pub unsafe extern "C" fn bt_subtensor_call_set_subnet_identity_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_15(&raw const (*ptr).subnet_name, field_depth, sink)?;
             crate::encode::encode_type_15(&raw const (*ptr).github_repo, field_depth, sink)?;
             crate::encode::encode_type_15(&raw const (*ptr).subnet_contact, field_depth, sink)?;
@@ -1271,7 +1269,7 @@ pub unsafe extern "C" fn bt_subtensor_call_register_network_with_identity_encode
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_69(&raw const (*ptr).identity, field_depth, sink)?;
+            crate::encode::encode_type_70(&raw const (*ptr).identity, field_depth, sink)?;
             Ok(())
         })
     })
@@ -1330,9 +1328,9 @@ pub unsafe extern "C" fn bt_subtensor_call_move_stake_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).origin_hotkey, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).destination_hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).origin_netuid, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).destination_netuid, field_depth, sink)?;
-            crate::encode::encode_type_43(&raw const (*ptr).alpha_amount, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).origin_netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).destination_netuid, field_depth, sink)?;
+            crate::encode::encode_type_44(&raw const (*ptr).alpha_amount, field_depth, sink)?;
             Ok(())
         })
     })
@@ -1353,9 +1351,9 @@ pub unsafe extern "C" fn bt_subtensor_call_transfer_stake_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).destination_coldkey, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).origin_netuid, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).destination_netuid, field_depth, sink)?;
-            crate::encode::encode_type_43(&raw const (*ptr).alpha_amount, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).origin_netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).destination_netuid, field_depth, sink)?;
+            crate::encode::encode_type_44(&raw const (*ptr).alpha_amount, field_depth, sink)?;
             Ok(())
         })
     })
@@ -1375,9 +1373,9 @@ pub unsafe extern "C" fn bt_subtensor_call_swap_stake_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).origin_netuid, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).destination_netuid, field_depth, sink)?;
-            crate::encode::encode_type_43(&raw const (*ptr).alpha_amount, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).origin_netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).destination_netuid, field_depth, sink)?;
+            crate::encode::encode_type_44(&raw const (*ptr).alpha_amount, field_depth, sink)?;
             Ok(())
         })
     })
@@ -1397,7 +1395,7 @@ pub unsafe extern "C" fn bt_subtensor_call_add_stake_limit_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_6(&raw const (*ptr).amount_staked, field_depth, sink)?;
             crate::encode::encode_type_6(&raw const (*ptr).limit_price, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).allow_partial, field_depth, sink)?;
@@ -1420,8 +1418,8 @@ pub unsafe extern "C" fn bt_subtensor_call_remove_stake_limit_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_43(&raw const (*ptr).amount_unstaked, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_44(&raw const (*ptr).amount_unstaked, field_depth, sink)?;
             crate::encode::encode_type_6(&raw const (*ptr).limit_price, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).allow_partial, field_depth, sink)?;
             Ok(())
@@ -1443,9 +1441,9 @@ pub unsafe extern "C" fn bt_subtensor_call_swap_stake_limit_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).origin_netuid, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).destination_netuid, field_depth, sink)?;
-            crate::encode::encode_type_43(&raw const (*ptr).alpha_amount, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).origin_netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).destination_netuid, field_depth, sink)?;
+            crate::encode::encode_type_44(&raw const (*ptr).alpha_amount, field_depth, sink)?;
             crate::encode::encode_type_6(&raw const (*ptr).limit_price, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).allow_partial, field_depth, sink)?;
             Ok(())
@@ -1468,9 +1466,9 @@ pub unsafe extern "C" fn bt_subtensor_call_move_stake_limit_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).origin_hotkey, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).destination_hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).origin_netuid, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).destination_netuid, field_depth, sink)?;
-            crate::encode::encode_type_43(&raw const (*ptr).alpha_amount, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).origin_netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).destination_netuid, field_depth, sink)?;
+            crate::encode::encode_type_44(&raw const (*ptr).alpha_amount, field_depth, sink)?;
             crate::encode::encode_type_6(&raw const (*ptr).limit_price, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).allow_partial, field_depth, sink)?;
             Ok(())
@@ -1510,7 +1508,7 @@ pub unsafe extern "C" fn bt_subtensor_call_start_call_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             Ok(())
         })
     })
@@ -1529,10 +1527,31 @@ pub unsafe extern "C" fn bt_subtensor_call_associate_evm_key_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_54(&raw const (*ptr).evm_key, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_55(&raw const (*ptr).evm_key, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).block_number, field_depth, sink)?;
-            crate::encode::encode_type_179(&raw const (*ptr).signature, field_depth, sink)?;
+            crate::encode::encode_type_195(&raw const (*ptr).signature, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_associate_pq_evm_key_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorAssociatePqEvmKeyArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<56, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[7, 179])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
+            crate::encode::encode_type_55(&raw const (*ptr).evm_key, field_depth, sink)?;
             Ok(())
         })
     })
@@ -1552,8 +1571,8 @@ pub unsafe extern "C" fn bt_subtensor_call_recycle_alpha_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_43(&raw const (*ptr).amount, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_44(&raw const (*ptr).amount, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             Ok(())
         })
     })
@@ -1573,8 +1592,8 @@ pub unsafe extern "C" fn bt_subtensor_call_burn_alpha_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_43(&raw const (*ptr).amount, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_44(&raw const (*ptr).amount, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             Ok(())
         })
     })
@@ -1614,8 +1633,8 @@ pub unsafe extern "C" fn bt_subtensor_call_remove_stake_full_limit_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_116(&raw const (*ptr).limit_price, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_119(&raw const (*ptr).limit_price, field_depth, sink)?;
             Ok(())
         })
     })
@@ -1635,8 +1654,8 @@ pub unsafe extern "C" fn bt_subtensor_call_register_leased_network_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_180(&raw const (*ptr).emissions_share, field_depth, sink)?;
-            crate::encode::encode_type_56(&raw const (*ptr).end_block, field_depth, sink)?;
+            crate::encode::encode_type_196(&raw const (*ptr).emissions_share, field_depth, sink)?;
+            crate::encode::encode_type_57(&raw const (*ptr).end_block, field_depth, sink)?;
             Ok(())
         })
     })
@@ -1676,7 +1695,7 @@ pub unsafe extern "C" fn bt_subtensor_call_update_symbol_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_15(&raw const (*ptr).symbol, field_depth, sink)?;
             Ok(())
         })
@@ -1697,10 +1716,10 @@ pub unsafe extern "C" fn bt_subtensor_call_commit_timelocked_weights_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_176(&raw const (*ptr).commit, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_192(&raw const (*ptr).commit, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).reveal_round, field_depth, sink)?;
-            crate::encode::encode_type_42(
+            crate::encode::encode_type_43(
                 &raw const (*ptr).commit_reveal_version,
                 field_depth,
                 sink,
@@ -1723,7 +1742,7 @@ pub unsafe extern "C" fn bt_subtensor_call_set_coldkey_auto_stake_hotkey_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
             Ok(())
         })
@@ -1744,11 +1763,11 @@ pub unsafe extern "C" fn bt_subtensor_call_commit_timelocked_mechanism_weights_e
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_79(&raw const (*ptr).mecid, field_depth, sink)?;
-            crate::encode::encode_type_176(&raw const (*ptr).commit, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_80(&raw const (*ptr).mecid, field_depth, sink)?;
+            crate::encode::encode_type_192(&raw const (*ptr).commit, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).reveal_round, field_depth, sink)?;
-            crate::encode::encode_type_42(
+            crate::encode::encode_type_43(
                 &raw const (*ptr).commit_reveal_version,
                 field_depth,
                 sink,
@@ -1771,7 +1790,7 @@ pub unsafe extern "C" fn bt_subtensor_call_root_dissolve_network_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             Ok(())
         })
     })
@@ -1791,7 +1810,7 @@ pub unsafe extern "C" fn bt_subtensor_call_claim_root_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_181(&raw const (*ptr).subnets, field_depth, sink)?;
+            crate::encode::encode_type_197(&raw const (*ptr).subnets, field_depth, sink)?;
             Ok(())
         })
     })
@@ -1850,9 +1869,9 @@ pub unsafe extern "C" fn bt_subtensor_call_swap_basket_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).origin_netuid, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).destination_netuid, field_depth, sink)?;
-            crate::encode::encode_type_43(&raw const (*ptr).amount, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).origin_netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).destination_netuid, field_depth, sink)?;
+            crate::encode::encode_type_44(&raw const (*ptr).amount, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).min_amount_out, field_depth, sink)?;
             Ok(())
         })
@@ -1874,7 +1893,7 @@ pub unsafe extern "C" fn bt_subtensor_call_swap_basket_many_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_183(&raw const (*ptr).legs, field_depth, sink)?;
+            crate::encode::encode_type_199(&raw const (*ptr).legs, field_depth, sink)?;
             Ok(())
         })
     })
@@ -1893,7 +1912,7 @@ pub unsafe extern "C" fn bt_subtensor_call_sudo_set_root_claim_threshold_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).new_value, field_depth, sink)?;
             Ok(())
         })
@@ -2015,7 +2034,7 @@ pub unsafe extern "C" fn bt_subtensor_call_enable_voting_power_tracking_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2034,7 +2053,7 @@ pub unsafe extern "C" fn bt_subtensor_call_disable_voting_power_tracking_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2053,7 +2072,7 @@ pub unsafe extern "C" fn bt_subtensor_call_sudo_set_voting_power_ema_alpha_encod
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).alpha, field_depth, sink)?;
             Ok(())
         })
@@ -2075,9 +2094,33 @@ pub unsafe extern "C" fn bt_subtensor_call_add_stake_burn_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_6(&raw const (*ptr).amount, field_depth, sink)?;
-            crate::encode::encode_type_116(&raw const (*ptr).limit, field_depth, sink)?;
+            crate::encode::encode_type_119(&raw const (*ptr).limit, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_add_stake_and_lock_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorAddStakeAndLockArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[7, 180])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_6(&raw const (*ptr).amount_staked, field_depth, sink)?;
+            crate::encode::encode_type_119(&raw const (*ptr).limit_price, field_depth, sink)?;
+            crate::encode::encode_type_10(&raw const (*ptr).allow_partial, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2110,7 +2153,7 @@ pub unsafe extern "C" fn bt_subtensor_call_register_limit_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).limit_price, field_depth, sink)?;
             Ok(())
@@ -2152,8 +2195,8 @@ pub unsafe extern "C" fn bt_subtensor_call_lock_stake_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_43(&raw const (*ptr).amount, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_44(&raw const (*ptr).amount, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2173,7 +2216,7 @@ pub unsafe extern "C" fn bt_subtensor_call_move_lock_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).destination_hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2192,7 +2235,7 @@ pub unsafe extern "C" fn bt_subtensor_call_set_perpetual_lock_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).enabled, field_depth, sink)?;
             Ok(())
         })
@@ -2212,8 +2255,8 @@ pub unsafe extern "C" fn bt_subtensor_call_set_tempo_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).tempo, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).tempo, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2232,7 +2275,7 @@ pub unsafe extern "C" fn bt_subtensor_call_set_activity_cutoff_factor_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_4(&raw const (*ptr).factor_milli, field_depth, sink)?;
             Ok(())
         })
@@ -2252,7 +2295,7 @@ pub unsafe extern "C" fn bt_subtensor_call_trigger_epoch_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2312,9 +2355,9 @@ pub unsafe extern "C" fn bt_subtensor_call_transfer_stake_and_hotkey_encode(
             crate::encode::encode_type_0(&raw const (*ptr).destination_coldkey, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).origin_hotkey, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).destination_hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).origin_netuid, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).destination_netuid, field_depth, sink)?;
-            crate::encode::encode_type_43(&raw const (*ptr).alpha_amount, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).origin_netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).destination_netuid, field_depth, sink)?;
+            crate::encode::encode_type_44(&raw const (*ptr).alpha_amount, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2333,9 +2376,9 @@ pub unsafe extern "C" fn bt_subtensor_call_add_collateral_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_43(&raw const (*ptr).alpha, field_depth, sink)?;
+            crate::encode::encode_type_44(&raw const (*ptr).alpha, field_depth, sink)?;
             crate::encode::encode_type_6(&raw const (*ptr).limit_price, field_depth, sink)?;
             Ok(())
         })
@@ -2355,9 +2398,9 @@ pub unsafe extern "C" fn bt_subtensor_call_set_min_collateral_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_43(&raw const (*ptr).min_locked, field_depth, sink)?;
+            crate::encode::encode_type_44(&raw const (*ptr).min_locked, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2397,10 +2440,10 @@ pub unsafe extern "C" fn bt_subtensor_call_mint_gamma_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_6(&raw const (*ptr).amount, field_depth, sink)?;
-            crate::encode::encode_type_75(&raw const (*ptr).min_amount_out, field_depth, sink)?;
-            crate::encode::encode_type_74(&raw const (*ptr).daily_spend_cap, field_depth, sink)?;
+            crate::encode::encode_type_76(&raw const (*ptr).min_amount_out, field_depth, sink)?;
+            crate::encode::encode_type_75(&raw const (*ptr).daily_spend_cap, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2422,10 +2465,10 @@ pub unsafe extern "C" fn bt_subtensor_call_mint_gamma_with_stake_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).origin_hotkey, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).destination_hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_43(&raw const (*ptr).alpha_amount, field_depth, sink)?;
-            crate::encode::encode_type_75(&raw const (*ptr).min_amount_out, field_depth, sink)?;
-            crate::encode::encode_type_74(&raw const (*ptr).daily_spend_cap, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_44(&raw const (*ptr).alpha_amount, field_depth, sink)?;
+            crate::encode::encode_type_76(&raw const (*ptr).min_amount_out, field_depth, sink)?;
+            crate::encode::encode_type_75(&raw const (*ptr).daily_spend_cap, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2446,8 +2489,8 @@ pub unsafe extern "C" fn bt_subtensor_call_move_gamma_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).origin_hotkey, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).destination_hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_75(&raw const (*ptr).amount, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_76(&raw const (*ptr).amount, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2467,7 +2510,7 @@ pub unsafe extern "C" fn bt_subtensor_call_close_gamma_deposit_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2488,8 +2531,8 @@ pub unsafe extern "C" fn bt_subtensor_call_set_gamma_deposit_daily_spend_cap_enc
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_74(&raw const (*ptr).daily_spend_cap, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_75(&raw const (*ptr).daily_spend_cap, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2509,8 +2552,8 @@ pub unsafe extern "C" fn bt_subtensor_call_spend_gamma_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).service, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_75(&raw const (*ptr).amount, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_76(&raw const (*ptr).amount, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2531,9 +2574,9 @@ pub unsafe extern "C" fn bt_subtensor_call_deposit_gamma_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_75(&raw const (*ptr).amount, field_depth, sink)?;
-            crate::encode::encode_type_74(&raw const (*ptr).daily_spend_cap, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_76(&raw const (*ptr).amount, field_depth, sink)?;
+            crate::encode::encode_type_75(&raw const (*ptr).daily_spend_cap, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2553,8 +2596,8 @@ pub unsafe extern "C" fn bt_subtensor_call_withdraw_gamma_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_75(&raw const (*ptr).amount, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_76(&raw const (*ptr).amount, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2575,10 +2618,10 @@ pub unsafe extern "C" fn bt_subtensor_call_transfer_gamma_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).destination_coldkey, field_depth, sink)?;
-            crate::encode::encode_type_80(&raw const (*ptr).origin_hotkey, field_depth, sink)?;
-            crate::encode::encode_type_80(&raw const (*ptr).destination_hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_75(&raw const (*ptr).amount, field_depth, sink)?;
+            crate::encode::encode_type_81(&raw const (*ptr).origin_hotkey, field_depth, sink)?;
+            crate::encode::encode_type_81(&raw const (*ptr).destination_hotkey, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_76(&raw const (*ptr).amount, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2598,9 +2641,9 @@ pub unsafe extern "C" fn bt_subtensor_call_set_service_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_76(&raw const (*ptr).url, field_depth, sink)?;
+            crate::encode::encode_type_77(&raw const (*ptr).url, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2620,9 +2663,9 @@ pub unsafe extern "C" fn bt_subtensor_call_set_mech_weight_delegate_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_79(&raw const (*ptr).mecid, field_depth, sink)?;
-            crate::encode::encode_type_80(&raw const (*ptr).delegate, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_80(&raw const (*ptr).mecid, field_depth, sink)?;
+            crate::encode::encode_type_81(&raw const (*ptr).delegate, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2642,11 +2685,11 @@ pub unsafe extern "C" fn bt_subtensor_call_set_mechanism_weights_for_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_79(&raw const (*ptr).mecid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_80(&raw const (*ptr).mecid, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_170(&raw const (*ptr).dests, field_depth, sink)?;
-            crate::encode::encode_type_170(&raw const (*ptr).weights, field_depth, sink)?;
+            crate::encode::encode_type_186(&raw const (*ptr).dests, field_depth, sink)?;
+            crate::encode::encode_type_186(&raw const (*ptr).weights, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).version_key, field_depth, sink)?;
             Ok(())
         })
@@ -2666,8 +2709,8 @@ pub unsafe extern "C" fn bt_subtensor_call_commit_mechanism_weights_for_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_79(&raw const (*ptr).mecid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_80(&raw const (*ptr).mecid, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
             crate::encode::encode_type_14(&raw const (*ptr).commit_hash, field_depth, sink)?;
             Ok(())
@@ -2689,12 +2732,12 @@ pub unsafe extern "C" fn bt_subtensor_call_reveal_mechanism_weights_for_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_79(&raw const (*ptr).mecid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_80(&raw const (*ptr).mecid, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_170(&raw const (*ptr).uids, field_depth, sink)?;
-            crate::encode::encode_type_170(&raw const (*ptr).values, field_depth, sink)?;
-            crate::encode::encode_type_170(&raw const (*ptr).salt, field_depth, sink)?;
+            crate::encode::encode_type_186(&raw const (*ptr).uids, field_depth, sink)?;
+            crate::encode::encode_type_186(&raw const (*ptr).values, field_depth, sink)?;
+            crate::encode::encode_type_186(&raw const (*ptr).salt, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).version_key, field_depth, sink)?;
             Ok(())
         })
@@ -2717,12 +2760,12 @@ pub unsafe extern "C" fn bt_subtensor_call_commit_timelocked_mechanism_weights_f
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_79(&raw const (*ptr).mecid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_80(&raw const (*ptr).mecid, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_176(&raw const (*ptr).commit, field_depth, sink)?;
+            crate::encode::encode_type_192(&raw const (*ptr).commit, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).reveal_round, field_depth, sink)?;
-            crate::encode::encode_type_42(
+            crate::encode::encode_type_43(
                 &raw const (*ptr).commit_reveal_version,
                 field_depth,
                 sink,
@@ -2752,6 +2795,69 @@ pub unsafe extern "C" fn bt_subtensor_call_disassociate_hotkey_encode(
 }
 
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_subnet_owner_remark_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorSubnetOwnerRemarkArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[7, 181])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_15(&raw const (*ptr).remark, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_redeem_basket_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorRedeemBasketArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[7, 182])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
+            crate::encode::encode_type_202(&raw const (*ptr).shares, field_depth, sink)?;
+            crate::encode::encode_type_6(&raw const (*ptr).min_tao_out, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_allow_coldkey_swap_from_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorAllowColdkeySwapFromArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[7, 201])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_81(&raw const (*ptr).source_coldkey, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn bt_subtensor_call_utility_batch_encode(
     args: Option<core::ptr::NonNull<crate::types::BtSubtensorUtilityBatchArgs>>,
     out: bittensor_c::slice::MutSlice,
@@ -2765,7 +2871,7 @@ pub unsafe extern "C" fn bt_subtensor_call_utility_batch_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_187(&raw const (*ptr).calls, field_depth, sink)?;
+            crate::encode::encode_type_204(&raw const (*ptr).calls, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2785,10 +2891,10 @@ pub unsafe extern "C" fn bt_subtensor_call_utility_as_derivative_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).index, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).index, field_depth, sink)?;
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             Ok(())
         })
     })
@@ -2808,7 +2914,7 @@ pub unsafe extern "C" fn bt_subtensor_call_utility_batch_all_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_187(&raw const (*ptr).calls, field_depth, sink)?;
+            crate::encode::encode_type_204(&raw const (*ptr).calls, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2828,10 +2934,10 @@ pub unsafe extern "C" fn bt_subtensor_call_utility_dispatch_as_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_188(&raw const (*ptr).as_origin, field_depth, sink)?;
+            crate::encode::encode_type_205(&raw const (*ptr).as_origin, field_depth, sink)?;
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             Ok(())
         })
     })
@@ -2851,7 +2957,7 @@ pub unsafe extern "C" fn bt_subtensor_call_utility_force_batch_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_187(&raw const (*ptr).calls, field_depth, sink)?;
+            crate::encode::encode_type_204(&raw const (*ptr).calls, field_depth, sink)?;
             Ok(())
         })
     })
@@ -2873,7 +2979,7 @@ pub unsafe extern "C" fn bt_subtensor_call_utility_with_weight_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             crate::encode::encode_type_12(&raw const (*ptr).weight, field_depth, sink)?;
             Ok(())
         })
@@ -2896,10 +3002,10 @@ pub unsafe extern "C" fn bt_subtensor_call_utility_if_else_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             let sub = (&raw const (*ptr).main).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             let sub = (&raw const (*ptr).fallback).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             Ok(())
         })
     })
@@ -2919,10 +3025,10 @@ pub unsafe extern "C" fn bt_subtensor_call_utility_dispatch_as_fallible_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_188(&raw const (*ptr).as_origin, field_depth, sink)?;
+            crate::encode::encode_type_205(&raw const (*ptr).as_origin, field_depth, sink)?;
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             Ok(())
         })
     })
@@ -2942,10 +3048,10 @@ pub unsafe extern "C" fn bt_subtensor_call_utility_as_protected_derivative_encod
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).index, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).index, field_depth, sink)?;
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             Ok(())
         })
     })
@@ -2965,10 +3071,10 @@ pub unsafe extern "C" fn bt_subtensor_call_utility_as_safe_derivative_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).index, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).index, field_depth, sink)?;
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             Ok(())
         })
     })
@@ -2990,7 +3096,7 @@ pub unsafe extern "C" fn bt_subtensor_call_sudo_sudo_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             Ok(())
         })
     })
@@ -3012,7 +3118,7 @@ pub unsafe extern "C" fn bt_subtensor_call_sudo_sudo_unchecked_weight_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             crate::encode::encode_type_12(&raw const (*ptr).weight, field_depth, sink)?;
             Ok(())
         })
@@ -3033,7 +3139,7 @@ pub unsafe extern "C" fn bt_subtensor_call_sudo_set_key_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).new_, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).new_, field_depth, sink)?;
             Ok(())
         })
     })
@@ -3053,10 +3159,10 @@ pub unsafe extern "C" fn bt_subtensor_call_sudo_sudo_as_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).who, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).who, field_depth, sink)?;
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             Ok(())
         })
     })
@@ -3083,10 +3189,10 @@ pub unsafe extern "C" fn bt_subtensor_call_multisig_as_multi_threshold_1_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_167(&raw const (*ptr).other_signatories, field_depth, sink)?;
+            crate::encode::encode_type_183(&raw const (*ptr).other_signatories, field_depth, sink)?;
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             Ok(())
         })
     })
@@ -3106,12 +3212,12 @@ pub unsafe extern "C" fn bt_subtensor_call_multisig_as_multi_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).threshold, field_depth, sink)?;
-            crate::encode::encode_type_167(&raw const (*ptr).other_signatories, field_depth, sink)?;
-            crate::encode::encode_type_193(&raw const (*ptr).maybe_timepoint, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).threshold, field_depth, sink)?;
+            crate::encode::encode_type_183(&raw const (*ptr).other_signatories, field_depth, sink)?;
+            crate::encode::encode_type_210(&raw const (*ptr).maybe_timepoint, field_depth, sink)?;
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             crate::encode::encode_type_12(&raw const (*ptr).max_weight, field_depth, sink)?;
             Ok(())
         })
@@ -3132,9 +3238,9 @@ pub unsafe extern "C" fn bt_subtensor_call_multisig_approve_as_multi_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).threshold, field_depth, sink)?;
-            crate::encode::encode_type_167(&raw const (*ptr).other_signatories, field_depth, sink)?;
-            crate::encode::encode_type_193(&raw const (*ptr).maybe_timepoint, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).threshold, field_depth, sink)?;
+            crate::encode::encode_type_183(&raw const (*ptr).other_signatories, field_depth, sink)?;
+            crate::encode::encode_type_210(&raw const (*ptr).maybe_timepoint, field_depth, sink)?;
             crate::encode::encode_type_1(&raw const (*ptr).call_hash, field_depth, sink)?;
             crate::encode::encode_type_12(&raw const (*ptr).max_weight, field_depth, sink)?;
             Ok(())
@@ -3156,9 +3262,9 @@ pub unsafe extern "C" fn bt_subtensor_call_multisig_cancel_as_multi_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).threshold, field_depth, sink)?;
-            crate::encode::encode_type_167(&raw const (*ptr).other_signatories, field_depth, sink)?;
-            crate::encode::encode_type_84(&raw const (*ptr).timepoint, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).threshold, field_depth, sink)?;
+            crate::encode::encode_type_183(&raw const (*ptr).other_signatories, field_depth, sink)?;
+            crate::encode::encode_type_86(&raw const (*ptr).timepoint, field_depth, sink)?;
             crate::encode::encode_type_1(&raw const (*ptr).call_hash, field_depth, sink)?;
             Ok(())
         })
@@ -3179,8 +3285,8 @@ pub unsafe extern "C" fn bt_subtensor_call_multisig_poke_deposit_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).threshold, field_depth, sink)?;
-            crate::encode::encode_type_167(&raw const (*ptr).other_signatories, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).threshold, field_depth, sink)?;
+            crate::encode::encode_type_183(&raw const (*ptr).other_signatories, field_depth, sink)?;
             crate::encode::encode_type_1(&raw const (*ptr).call_hash, field_depth, sink)?;
             Ok(())
         })
@@ -3201,10 +3307,10 @@ pub unsafe extern "C" fn bt_subtensor_call_multisig_as_multi_threshold_1_safe_en
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_167(&raw const (*ptr).other_signatories, field_depth, sink)?;
+            crate::encode::encode_type_183(&raw const (*ptr).other_signatories, field_depth, sink)?;
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             Ok(())
         })
     })
@@ -3224,12 +3330,12 @@ pub unsafe extern "C" fn bt_subtensor_call_multisig_as_multi_safe_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).threshold, field_depth, sink)?;
-            crate::encode::encode_type_167(&raw const (*ptr).other_signatories, field_depth, sink)?;
-            crate::encode::encode_type_193(&raw const (*ptr).maybe_timepoint, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).threshold, field_depth, sink)?;
+            crate::encode::encode_type_183(&raw const (*ptr).other_signatories, field_depth, sink)?;
+            crate::encode::encode_type_210(&raw const (*ptr).maybe_timepoint, field_depth, sink)?;
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             crate::encode::encode_type_12(&raw const (*ptr).max_weight, field_depth, sink)?;
             Ok(())
         })
@@ -3250,9 +3356,9 @@ pub unsafe extern "C" fn bt_subtensor_call_multisig_approve_as_multi_safe_encode
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).threshold, field_depth, sink)?;
-            crate::encode::encode_type_167(&raw const (*ptr).other_signatories, field_depth, sink)?;
-            crate::encode::encode_type_193(&raw const (*ptr).maybe_timepoint, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).threshold, field_depth, sink)?;
+            crate::encode::encode_type_183(&raw const (*ptr).other_signatories, field_depth, sink)?;
+            crate::encode::encode_type_210(&raw const (*ptr).maybe_timepoint, field_depth, sink)?;
             crate::encode::encode_type_1(&raw const (*ptr).call_hash, field_depth, sink)?;
             crate::encode::encode_type_12(&raw const (*ptr).max_weight, field_depth, sink)?;
             Ok(())
@@ -3274,9 +3380,9 @@ pub unsafe extern "C" fn bt_subtensor_call_multisig_cancel_as_multi_safe_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).threshold, field_depth, sink)?;
-            crate::encode::encode_type_167(&raw const (*ptr).other_signatories, field_depth, sink)?;
-            crate::encode::encode_type_84(&raw const (*ptr).timepoint, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).threshold, field_depth, sink)?;
+            crate::encode::encode_type_183(&raw const (*ptr).other_signatories, field_depth, sink)?;
+            crate::encode::encode_type_86(&raw const (*ptr).timepoint, field_depth, sink)?;
             crate::encode::encode_type_1(&raw const (*ptr).call_hash, field_depth, sink)?;
             Ok(())
         })
@@ -3297,8 +3403,8 @@ pub unsafe extern "C" fn bt_subtensor_call_multisig_poke_deposit_safe_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).threshold, field_depth, sink)?;
-            crate::encode::encode_type_167(&raw const (*ptr).other_signatories, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).threshold, field_depth, sink)?;
+            crate::encode::encode_type_183(&raw const (*ptr).other_signatories, field_depth, sink)?;
             crate::encode::encode_type_1(&raw const (*ptr).call_hash, field_depth, sink)?;
             Ok(())
         })
@@ -3396,7 +3502,7 @@ pub unsafe extern "C" fn bt_subtensor_call_preimage_ensure_updated_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_51(&raw const (*ptr).hashes, field_depth, sink)?;
+            crate::encode::encode_type_52(&raw const (*ptr).hashes, field_depth, sink)?;
             Ok(())
         })
     })
@@ -3417,11 +3523,11 @@ pub unsafe extern "C" fn bt_subtensor_call_scheduler_schedule_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_4(&raw const (*ptr).when, field_depth, sink)?;
-            crate::encode::encode_type_196(&raw const (*ptr).maybe_periodic, field_depth, sink)?;
+            crate::encode::encode_type_213(&raw const (*ptr).maybe_periodic, field_depth, sink)?;
             crate::encode::encode_type_2(&raw const (*ptr).priority, field_depth, sink)?;
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             Ok(())
         })
     })
@@ -3463,11 +3569,11 @@ pub unsafe extern "C" fn bt_subtensor_call_scheduler_schedule_named_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_1(&raw const (*ptr).id, field_depth, sink)?;
             crate::encode::encode_type_4(&raw const (*ptr).when, field_depth, sink)?;
-            crate::encode::encode_type_196(&raw const (*ptr).maybe_periodic, field_depth, sink)?;
+            crate::encode::encode_type_213(&raw const (*ptr).maybe_periodic, field_depth, sink)?;
             crate::encode::encode_type_2(&raw const (*ptr).priority, field_depth, sink)?;
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             Ok(())
         })
     })
@@ -3507,11 +3613,11 @@ pub unsafe extern "C" fn bt_subtensor_call_scheduler_schedule_after_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_4(&raw const (*ptr).after, field_depth, sink)?;
-            crate::encode::encode_type_196(&raw const (*ptr).maybe_periodic, field_depth, sink)?;
+            crate::encode::encode_type_213(&raw const (*ptr).maybe_periodic, field_depth, sink)?;
             crate::encode::encode_type_2(&raw const (*ptr).priority, field_depth, sink)?;
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             Ok(())
         })
     })
@@ -3533,11 +3639,11 @@ pub unsafe extern "C" fn bt_subtensor_call_scheduler_schedule_named_after_encode
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_1(&raw const (*ptr).id, field_depth, sink)?;
             crate::encode::encode_type_4(&raw const (*ptr).after, field_depth, sink)?;
-            crate::encode::encode_type_196(&raw const (*ptr).maybe_periodic, field_depth, sink)?;
+            crate::encode::encode_type_213(&raw const (*ptr).maybe_periodic, field_depth, sink)?;
             crate::encode::encode_type_2(&raw const (*ptr).priority, field_depth, sink)?;
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             Ok(())
         })
     })
@@ -3556,7 +3662,7 @@ pub unsafe extern "C" fn bt_subtensor_call_scheduler_set_retry_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_87(&raw const (*ptr).task, field_depth, sink)?;
+            crate::encode::encode_type_89(&raw const (*ptr).task, field_depth, sink)?;
             crate::encode::encode_type_2(&raw const (*ptr).retries, field_depth, sink)?;
             crate::encode::encode_type_4(&raw const (*ptr).period, field_depth, sink)?;
             Ok(())
@@ -3598,7 +3704,7 @@ pub unsafe extern "C" fn bt_subtensor_call_scheduler_cancel_retry_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_87(&raw const (*ptr).task, field_depth, sink)?;
+            crate::encode::encode_type_89(&raw const (*ptr).task, field_depth, sink)?;
             Ok(())
         })
     })
@@ -3637,11 +3743,11 @@ pub unsafe extern "C" fn bt_subtensor_call_proxy_proxy_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).real, field_depth, sink)?;
-            crate::encode::encode_type_198(&raw const (*ptr).force_proxy_type, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).real, field_depth, sink)?;
+            crate::encode::encode_type_215(&raw const (*ptr).force_proxy_type, field_depth, sink)?;
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             Ok(())
         })
     })
@@ -3661,8 +3767,8 @@ pub unsafe extern "C" fn bt_subtensor_call_proxy_add_proxy_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).delegate, field_depth, sink)?;
-            crate::encode::encode_type_90(&raw const (*ptr).proxy_type, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).delegate, field_depth, sink)?;
+            crate::encode::encode_type_92(&raw const (*ptr).proxy_type, field_depth, sink)?;
             crate::encode::encode_type_4(&raw const (*ptr).delay, field_depth, sink)?;
             Ok(())
         })
@@ -3683,8 +3789,8 @@ pub unsafe extern "C" fn bt_subtensor_call_proxy_remove_proxy_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).delegate, field_depth, sink)?;
-            crate::encode::encode_type_90(&raw const (*ptr).proxy_type, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).delegate, field_depth, sink)?;
+            crate::encode::encode_type_92(&raw const (*ptr).proxy_type, field_depth, sink)?;
             crate::encode::encode_type_4(&raw const (*ptr).delay, field_depth, sink)?;
             Ok(())
         })
@@ -3712,9 +3818,9 @@ pub unsafe extern "C" fn bt_subtensor_call_proxy_create_pure_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_90(&raw const (*ptr).proxy_type, field_depth, sink)?;
+            crate::encode::encode_type_92(&raw const (*ptr).proxy_type, field_depth, sink)?;
             crate::encode::encode_type_4(&raw const (*ptr).delay, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).index, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).index, field_depth, sink)?;
             Ok(())
         })
     })
@@ -3734,11 +3840,11 @@ pub unsafe extern "C" fn bt_subtensor_call_proxy_kill_pure_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).spawner, field_depth, sink)?;
-            crate::encode::encode_type_90(&raw const (*ptr).proxy_type, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).index, field_depth, sink)?;
-            crate::encode::encode_type_130(&raw const (*ptr).height, field_depth, sink)?;
-            crate::encode::encode_type_130(&raw const (*ptr).ext_index, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).spawner, field_depth, sink)?;
+            crate::encode::encode_type_92(&raw const (*ptr).proxy_type, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).index, field_depth, sink)?;
+            crate::encode::encode_type_143(&raw const (*ptr).height, field_depth, sink)?;
+            crate::encode::encode_type_143(&raw const (*ptr).ext_index, field_depth, sink)?;
             Ok(())
         })
     })
@@ -3758,7 +3864,7 @@ pub unsafe extern "C" fn bt_subtensor_call_proxy_announce_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).real, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).real, field_depth, sink)?;
             crate::encode::encode_type_14(&raw const (*ptr).call_hash, field_depth, sink)?;
             Ok(())
         })
@@ -3779,7 +3885,7 @@ pub unsafe extern "C" fn bt_subtensor_call_proxy_remove_announcement_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).real, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).real, field_depth, sink)?;
             crate::encode::encode_type_14(&raw const (*ptr).call_hash, field_depth, sink)?;
             Ok(())
         })
@@ -3800,7 +3906,7 @@ pub unsafe extern "C" fn bt_subtensor_call_proxy_reject_announcement_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).delegate, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).delegate, field_depth, sink)?;
             crate::encode::encode_type_14(&raw const (*ptr).call_hash, field_depth, sink)?;
             Ok(())
         })
@@ -3821,12 +3927,12 @@ pub unsafe extern "C" fn bt_subtensor_call_proxy_proxy_announced_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).delegate, field_depth, sink)?;
-            crate::encode::encode_type_164(&raw const (*ptr).real, field_depth, sink)?;
-            crate::encode::encode_type_198(&raw const (*ptr).force_proxy_type, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).delegate, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).real, field_depth, sink)?;
+            crate::encode::encode_type_215(&raw const (*ptr).force_proxy_type, field_depth, sink)?;
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
+            crate::encode::encode_type_162(sub_nn.as_ptr().cast_const(), field_depth, sink)?;
             Ok(())
         })
     })
@@ -3853,7 +3959,7 @@ pub unsafe extern "C" fn bt_subtensor_call_proxy_set_real_pays_fee_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).delegate, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).delegate, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).pays_fee, field_depth, sink)?;
             Ok(())
         })
@@ -3874,9 +3980,9 @@ pub unsafe extern "C" fn bt_subtensor_call_proxy_create_protected_pure_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_90(&raw const (*ptr).proxy_type, field_depth, sink)?;
+            crate::encode::encode_type_92(&raw const (*ptr).proxy_type, field_depth, sink)?;
             crate::encode::encode_type_4(&raw const (*ptr).delay, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).index, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).index, field_depth, sink)?;
             Ok(())
         })
     })
@@ -3896,9 +4002,9 @@ pub unsafe extern "C" fn bt_subtensor_call_proxy_create_safe_pure_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_90(&raw const (*ptr).proxy_type, field_depth, sink)?;
+            crate::encode::encode_type_92(&raw const (*ptr).proxy_type, field_depth, sink)?;
             crate::encode::encode_type_4(&raw const (*ptr).delay, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).index, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).index, field_depth, sink)?;
             Ok(())
         })
     })
@@ -3918,11 +4024,11 @@ pub unsafe extern "C" fn bt_subtensor_call_proxy_kill_safe_pure_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).spawner, field_depth, sink)?;
-            crate::encode::encode_type_90(&raw const (*ptr).proxy_type, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).index, field_depth, sink)?;
-            crate::encode::encode_type_130(&raw const (*ptr).height, field_depth, sink)?;
-            crate::encode::encode_type_130(&raw const (*ptr).ext_index, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).spawner, field_depth, sink)?;
+            crate::encode::encode_type_92(&raw const (*ptr).proxy_type, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).index, field_depth, sink)?;
+            crate::encode::encode_type_143(&raw const (*ptr).height, field_depth, sink)?;
+            crate::encode::encode_type_143(&raw const (*ptr).ext_index, field_depth, sink)?;
             Ok(())
         })
     })
@@ -3942,8 +4048,8 @@ pub unsafe extern "C" fn bt_subtensor_call_commitments_set_commitment_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_200(&raw const (*ptr).info, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_217(&raw const (*ptr).info, field_depth, sink)?;
             Ok(())
         })
     })
@@ -3982,12 +4088,56 @@ pub unsafe extern "C" fn bt_subtensor_call_commitments_set_commitment_to_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_79(&raw const (*ptr).mecid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_80(&raw const (*ptr).mecid, field_depth, sink)?;
             crate::encode::encode_type_2(&raw const (*ptr).channel, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_200(&raw const (*ptr).info, field_depth, sink)?;
+            crate::encode::encode_type_217(&raw const (*ptr).info, field_depth, sink)?;
             crate::encode::encode_type_6(&raw const (*ptr).max_burn, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_swap_legacy_authorities_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSwapLegacyAuthoritiesArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[19, 0])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_347(&raw const (*ptr).new_authorities, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_schedule_legacy_grandpa_change_encode(
+    args: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsScheduleLegacyGrandpaChangeArgs>,
+    >,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[19, 59])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_349(&raw const (*ptr).next_authorities, field_depth, sink)?;
+            crate::encode::encode_type_4(&raw const (*ptr).in_blocks, field_depth, sink)?;
+            crate::encode::encode_type_57(&raw const (*ptr).forced, field_depth, sink)?;
             Ok(())
         })
     })
@@ -4001,13 +4151,13 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_swap_authorities_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
-            sink.write_bytes(&[19, 0])?;
+            sink.write_bytes(&[19, 138])?;
             let field_depth = bittensor_metadata::depth::Depth::ROOT
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_330(&raw const (*ptr).new_authorities, field_depth, sink)?;
+            crate::encode::encode_type_352(&raw const (*ptr).new_authorities, field_depth, sink)?;
             Ok(())
         })
     })
@@ -4026,7 +4176,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_default_take_enc
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_46(&raw const (*ptr).default_take, field_depth, sink)?;
+            crate::encode::encode_type_47(&raw const (*ptr).default_take, field_depth, sink)?;
             Ok(())
         })
     })
@@ -4066,7 +4216,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_serving_rate_lim
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).serving_rate_limit, field_depth, sink)?;
             Ok(())
         })
@@ -4086,7 +4236,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_min_difficulty_e
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).min_difficulty, field_depth, sink)?;
             Ok(())
         })
@@ -4106,7 +4256,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_max_difficulty_e
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).max_difficulty, field_depth, sink)?;
             Ok(())
         })
@@ -4128,7 +4278,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_weights_version_
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).weights_version_key, field_depth, sink)?;
             Ok(())
         })
@@ -4150,7 +4300,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_weights_set_rate
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_7(
                 &raw const (*ptr).weights_set_rate_limit,
                 field_depth,
@@ -4176,8 +4326,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_adjustment_inter
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(
                 &raw const (*ptr).adjustment_interval,
                 field_depth,
                 sink,
@@ -4200,7 +4350,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_adjustment_alpha
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).adjustment_alpha, field_depth, sink)?;
             Ok(())
         })
@@ -4220,8 +4370,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_immunity_period_
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).immunity_period, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).immunity_period, field_depth, sink)?;
             Ok(())
         })
     })
@@ -4242,8 +4392,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_min_allowed_weig
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(
                 &raw const (*ptr).min_allowed_weights,
                 field_depth,
                 sink,
@@ -4266,8 +4416,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_max_allowed_uids
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).max_allowed_uids, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).max_allowed_uids, field_depth, sink)?;
             Ok(())
         })
     })
@@ -4286,8 +4436,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_kappa_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).kappa, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).kappa, field_depth, sink)?;
             Ok(())
         })
     })
@@ -4306,8 +4456,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_rho_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).rho, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).rho, field_depth, sink)?;
             Ok(())
         })
     })
@@ -4326,8 +4476,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_activity_cutoff_
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).activity_cutoff, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).activity_cutoff, field_depth, sink)?;
             Ok(())
         })
     })
@@ -4348,7 +4498,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_activity_cutoff_
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_4(&raw const (*ptr).factor_milli, field_depth, sink)?;
             Ok(())
         })
@@ -4372,7 +4522,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_network_registra
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_10(
                 &raw const (*ptr).registration_allowed,
                 field_depth,
@@ -4400,7 +4550,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_network_pow_regi
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_10(
                 &raw const (*ptr).registration_allowed,
                 field_depth,
@@ -4428,8 +4578,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_target_registrat
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(
                 &raw const (*ptr).target_registrations_per_interval,
                 field_depth,
                 sink,
@@ -4452,7 +4602,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_min_burn_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_6(&raw const (*ptr).min_burn, field_depth, sink)?;
             Ok(())
         })
@@ -4472,7 +4622,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_max_burn_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_6(&raw const (*ptr).max_burn, field_depth, sink)?;
             Ok(())
         })
@@ -4492,7 +4642,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_difficulty_encod
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).difficulty, field_depth, sink)?;
             Ok(())
         })
@@ -4514,8 +4664,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_max_allowed_vali
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(
                 &raw const (*ptr).max_allowed_validators,
                 field_depth,
                 sink,
@@ -4540,7 +4690,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_bonds_moving_ave
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_7(
                 &raw const (*ptr).bonds_moving_average,
                 field_depth,
@@ -4564,8 +4714,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_bonds_penalty_en
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).bonds_penalty, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).bonds_penalty, field_depth, sink)?;
             Ok(())
         })
     })
@@ -4586,8 +4736,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_max_registration
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(
                 &raw const (*ptr).max_registrations_per_block,
                 field_depth,
                 sink,
@@ -4610,7 +4760,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_subnet_owner_cut
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).subnet_owner_cut, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).subnet_owner_cut, field_depth, sink)?;
             Ok(())
         })
     })
@@ -4650,8 +4800,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_tempo_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).tempo, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).tempo, field_depth, sink)?;
             Ok(())
         })
     })
@@ -4731,7 +4881,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_subnet_limit_enc
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).max_subnets, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).max_subnets, field_depth, sink)?;
             Ok(())
         })
     })
@@ -4771,7 +4921,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_rao_recycled_enc
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_6(&raw const (*ptr).rao_recycled, field_depth, sink)?;
             Ok(())
         })
@@ -4852,7 +5002,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_min_delegate_tak
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_46(&raw const (*ptr).take, field_depth, sink)?;
+            crate::encode::encode_type_47(&raw const (*ptr).take, field_depth, sink)?;
             Ok(())
         })
     })
@@ -4873,8 +5023,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_min_childkey_tak
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_46(&raw const (*ptr).take, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_47(&raw const (*ptr).take, field_depth, sink)?;
             Ok(())
         })
     })
@@ -4897,7 +5047,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_commit_reveal_we
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).enabled, field_depth, sink)?;
             Ok(())
         })
@@ -4919,7 +5069,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_liquid_alpha_ena
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).enabled, field_depth, sink)?;
             Ok(())
         })
@@ -4939,9 +5089,9 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_alpha_values_enc
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).alpha_low, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).alpha_high, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).alpha_low, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).alpha_high, field_depth, sink)?;
             Ok(())
         })
     })
@@ -4963,8 +5113,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_liquid_alpha_con
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_71(&raw const (*ptr).mode, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_72(&raw const (*ptr).mode, field_depth, sink)?;
             Ok(())
         })
     })
@@ -4984,8 +5134,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_epoch_consensus_
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_72(&raw const (*ptr).mode, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_73(&raw const (*ptr).mode, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5031,7 +5181,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_commit_reveal_we
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).interval, field_depth, sink)?;
             Ok(())
         })
@@ -5065,7 +5215,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_schedule_grandpa_change_e
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
-            sink.write_bytes(&[19, 59])?;
+            sink.write_bytes(&[19, 139])?;
             let field_depth = bittensor_metadata::depth::Depth::ROOT
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
@@ -5073,7 +5223,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_schedule_grandpa_change_e
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_34(&raw const (*ptr).next_authorities, field_depth, sink)?;
             crate::encode::encode_type_4(&raw const (*ptr).in_blocks, field_depth, sink)?;
-            crate::encode::encode_type_56(&raw const (*ptr).forced, field_depth, sink)?;
+            crate::encode::encode_type_57(&raw const (*ptr).forced, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5092,7 +5242,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_toggle_transfer_
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).toggle, field_depth, sink)?;
             Ok(())
         })
@@ -5113,8 +5263,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_recycle_or_burn_
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_333(&raw const (*ptr).recycle_or_burn, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_354(&raw const (*ptr).recycle_or_burn, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5136,7 +5286,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_toggle_evm_precompil
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_95(&raw const (*ptr).precompile_id, field_depth, sink)?;
+            crate::encode::encode_type_97(&raw const (*ptr).precompile_id, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).enabled, field_depth, sink)?;
             Ok(())
         })
@@ -5158,7 +5308,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_subnet_moving_al
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_334(&raw const (*ptr).alpha, field_depth, sink)?;
+            crate::encode::encode_type_355(&raw const (*ptr).alpha, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5179,7 +5329,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_ema_price_halvin
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).ema_halving, field_depth, sink)?;
             Ok(())
         })
@@ -5201,8 +5351,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_alpha_sigmoid_st
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_45(&raw const (*ptr).steepness, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_46(&raw const (*ptr).steepness, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5221,7 +5371,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_yuma3_enabled_en
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).enabled, field_depth, sink)?;
             Ok(())
         })
@@ -5243,7 +5393,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_bonds_reset_enab
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).enabled, field_depth, sink)?;
             Ok(())
         })
@@ -5263,7 +5413,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_sn_owner_hotkey_
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
             Ok(())
         })
@@ -5283,7 +5433,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_subtoken_enabled
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).subtoken_enabled, field_depth, sink)?;
             Ok(())
         })
@@ -5305,7 +5455,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_commit_reveal_ve
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).version, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).version, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5326,8 +5476,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_owner_immune_neu
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).immune_neurons, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).immune_neurons, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5367,7 +5517,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_admin_freeze_win
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).window, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).window, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5388,7 +5538,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_owner_hparam_rat
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).epochs, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).epochs, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5407,8 +5557,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_mechanism_count_
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_79(&raw const (*ptr).mechanism_count, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_80(&raw const (*ptr).mechanism_count, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5430,8 +5580,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_mechanism_emissi
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_336(&raw const (*ptr).maybe_split, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_357(&raw const (*ptr).maybe_split, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5452,8 +5602,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_trim_to_max_allowed_
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).max_n, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).max_n, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5472,8 +5622,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_trim_null_uids_batch
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).target, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).target, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5492,8 +5642,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_min_allowed_uids
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).min_allowed_uids, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).min_allowed_uids, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5512,7 +5662,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_tao_flow_cutoff_
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_337(&raw const (*ptr).flow_cutoff, field_depth, sink)?;
+            crate::encode::encode_type_358(&raw const (*ptr).flow_cutoff, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5535,7 +5685,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_tao_flow_normali
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_58(&raw const (*ptr).exponent, field_depth, sink)?;
+            crate::encode::encode_type_59(&raw const (*ptr).exponent, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5556,7 +5706,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_emission_bar_qua
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_58(&raw const (*ptr).quantile, field_depth, sink)?;
+            crate::encode::encode_type_59(&raw const (*ptr).quantile, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5575,7 +5725,241 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_emission_bar_ran
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).rank, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).rank, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_enable_flow_gate_encode(
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe { crate::support::publish_fixed_empty(19, 143, out) })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_flow_decay_rate_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSudoSetFlowDecayRateArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<10, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[19, 144])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_7(&raw const (*ptr).blocks, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_flow_maturity_rate_encode(
+    args: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSudoSetFlowMaturityRateArgs>,
+    >,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<10, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[19, 145])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_7(&raw const (*ptr).value, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_flow_cover_cap_bps_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSudoSetFlowCoverCapBpsArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<10, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[19, 148])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_7(&raw const (*ptr).value, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_flow_short_min_hold_encode(
+    args: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSudoSetFlowShortMinHoldArgs>,
+    >,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<10, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[19, 149])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_7(&raw const (*ptr).value, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_flow_pending_cover_bps_encode(
+    args: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSudoSetFlowPendingCoverBpsArgs>,
+    >,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<10, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[19, 150])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_7(&raw const (*ptr).value, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_flow_burn_bonus_bps_encode(
+    args: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSudoSetFlowBurnBonusBpsArgs>,
+    >,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<10, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[19, 151])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_7(&raw const (*ptr).value, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_flow_gate_temperature_encode(
+    args: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSudoSetFlowGateTemperatureArgs>,
+    >,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<18, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[19, 153])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_59(&raw const (*ptr).value, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_flow_price_maturity_lambda_encode(
+    args: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSudoSetFlowPriceMaturityLambdaArgs>,
+    >,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<18, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[19, 154])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_59(&raw const (*ptr).value, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_price_gate_enabled_encode(
+    args: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSudoSetPriceGateEnabledArgs>,
+    >,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<3, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[19, 155])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_10(&raw const (*ptr).enabled, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_flow_lock_bonus_bps_encode(
+    args: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSudoSetFlowLockBonusBpsArgs>,
+    >,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<10, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[19, 156])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_7(&raw const (*ptr).value, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_flow_price_liquidity_k_encode(
+    args: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSudoSetFlowPriceLiquidityKArgs>,
+    >,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<10, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[19, 164])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_7(&raw const (*ptr).value, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5596,7 +5980,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_emission_gate_ex
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_58(&raw const (*ptr).exponent, field_depth, sink)?;
+            crate::encode::encode_type_59(&raw const (*ptr).exponent, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5659,7 +6043,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_max_mechanism_co
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_79(
+            crate::encode::encode_type_80(
                 &raw const (*ptr).max_mechanism_count,
                 field_depth,
                 sink,
@@ -5684,8 +6068,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_min_non_immune_u
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).min, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).min, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5769,8 +6153,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_burn_half_life_e
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).burn_half_life, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).burn_half_life, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5791,8 +6175,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_burn_increase_mu
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_58(&raw const (*ptr).burn_increase_mult, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_59(&raw const (*ptr).burn_increase_mult, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5811,7 +6195,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_owner_cut_enable
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).enabled, field_depth, sink)?;
             Ok(())
         })
@@ -5833,7 +6217,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_owner_cut_auto_l
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).enabled, field_depth, sink)?;
             Ok(())
         })
@@ -5855,7 +6239,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_subnet_emission_
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).enabled, field_depth, sink)?;
             Ok(())
         })
@@ -5877,8 +6261,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_collateral_lock_
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).lock_share, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).lock_share, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5899,8 +6283,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_collateral_drain
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_58(&raw const (*ptr).drain_ratio, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_59(&raw const (*ptr).drain_ratio, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5943,9 +6327,9 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_subnet_emission_
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_170(&raw const (*ptr).uids, field_depth, sink)?;
-            crate::encode::encode_type_73(&raw const (*ptr).values, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_186(&raw const (*ptr).uids, field_depth, sink)?;
+            crate::encode::encode_type_74(&raw const (*ptr).values, field_depth, sink)?;
             Ok(())
         })
     })
@@ -5966,7 +6350,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_basket_concentra
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).cap, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).cap, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6030,7 +6414,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_basket_daily_tur
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).cap, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).cap, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6051,7 +6435,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_basket_liquidity
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).cap, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).cap, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6071,7 +6455,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_basket_claim_dus
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_7(&raw const (*ptr).row_cap_rao, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).row_bps, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).row_bps, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).slice_rao, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).forfeit_cap_rao, field_depth, sink)?;
             Ok(())
@@ -6141,7 +6525,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_tao_usd_price_or
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_80(&raw const (*ptr).oracle, field_depth, sink)?;
+            crate::encode::encode_type_81(&raw const (*ptr).oracle, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6162,7 +6546,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_subnet_gamma_ena
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).enabled, field_depth, sink)?;
             Ok(())
         })
@@ -6227,8 +6611,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_subnet_emission_
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_338(&raw const (*ptr).split, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_359(&raw const (*ptr).split, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6251,7 +6635,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_subnet_gamma_emi
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).whitelisted, field_depth, sink)?;
             Ok(())
         })
@@ -6275,7 +6659,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_max_timelocked_c
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_2(&raw const (*ptr).max_commits, field_depth, sink)?;
             Ok(())
         })
@@ -6297,7 +6681,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_basket_trade_max
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_42(&raw const (*ptr).bps, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).bps, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6340,7 +6724,7 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_basket_trade_pri
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_96(&raw const (*ptr).reference, field_depth, sink)?;
+            crate::encode::encode_type_98(&raw const (*ptr).reference, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6361,8 +6745,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_commit_burn_enab
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_79(&raw const (*ptr).mecid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_80(&raw const (*ptr).mecid, field_depth, sink)?;
             crate::encode::encode_type_2(&raw const (*ptr).channel, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).enabled, field_depth, sink)?;
             Ok(())
@@ -6383,8 +6767,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_commit_burn_min_
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_79(&raw const (*ptr).mecid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_80(&raw const (*ptr).mecid, field_depth, sink)?;
             crate::encode::encode_type_2(&raw const (*ptr).channel, field_depth, sink)?;
             crate::encode::encode_type_6(&raw const (*ptr).value, field_depth, sink)?;
             Ok(())
@@ -6405,8 +6789,8 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_commit_burn_max_
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_79(&raw const (*ptr).mecid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_80(&raw const (*ptr).mecid, field_depth, sink)?;
             crate::encode::encode_type_2(&raw const (*ptr).channel, field_depth, sink)?;
             crate::encode::encode_type_6(&raw const (*ptr).value, field_depth, sink)?;
             Ok(())
@@ -6429,10 +6813,10 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_commit_burn_half
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_79(&raw const (*ptr).mecid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_80(&raw const (*ptr).mecid, field_depth, sink)?;
             crate::encode::encode_type_2(&raw const (*ptr).channel, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).value, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).value, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6453,10 +6837,10 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_commit_burn_incr
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_79(&raw const (*ptr).mecid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_80(&raw const (*ptr).mecid, field_depth, sink)?;
             crate::encode::encode_type_2(&raw const (*ptr).channel, field_depth, sink)?;
-            crate::encode::encode_type_58(&raw const (*ptr).value, field_depth, sink)?;
+            crate::encode::encode_type_59(&raw const (*ptr).value, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6480,6 +6864,311 @@ pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_subnet_emission_
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_7(&raw const (*ptr).rate_limit, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_register_pq_authority_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsRegisterPqAuthorityArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[19, 132])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_0(&raw const (*ptr).account, field_depth, sink)?;
+            crate::encode::encode_type_36(&raw const (*ptr).aura, field_depth, sink)?;
+            crate::encode::encode_type_363(&raw const (*ptr).aura_pop, field_depth, sink)?;
+            crate::encode::encode_type_36(&raw const (*ptr).grandpa, field_depth, sink)?;
+            crate::encode::encode_type_363(&raw const (*ptr).grandpa_pop, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_activate_pq_consensus_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsActivatePqConsensusArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[19, 133])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_99(&raw const (*ptr).aura_from_slot, field_depth, sink)?;
+            crate::encode::encode_type_4(
+                &raw const (*ptr).grandpa_change_delay,
+                field_depth,
+                sink,
+            )?;
+            crate::encode::encode_type_364(
+                &raw const (*ptr).expected_authorities,
+                field_depth,
+                sink,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_cancel_pq_consensus_activation_encode(
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe { crate::support::publish_fixed_empty(19, 134, out) })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_force_activate_pq_consensus_encode(
+    args: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsForceActivatePqConsensusArgs>,
+    >,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[19, 135])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_99(&raw const (*ptr).aura_from_slot, field_depth, sink)?;
+            crate::encode::encode_type_4(
+                &raw const (*ptr).grandpa_change_delay,
+                field_depth,
+                sink,
+            )?;
+            crate::encode::encode_type_4(
+                &raw const (*ptr).median_last_finalized,
+                field_depth,
+                sink,
+            )?;
+            crate::encode::encode_type_364(
+                &raw const (*ptr).expected_authorities,
+                field_depth,
+                sink,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_clear_pq_authority_registrations_encode(
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe { crate::support::publish_fixed_empty(19, 136, out) })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_remove_pq_authority_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsRemovePqAuthorityArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[19, 137])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_36(&raw const (*ptr).aura, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_pool_liquidity_tax_bps_encode(
+    args: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSudoSetPoolLiquidityTaxBpsArgs>,
+    >,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<4, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[19, 140])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_43(&raw const (*ptr).bps, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_staker_yield_half_life_blocks_encode(
+    args: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSudoSetStakerYieldHalfLifeBlocksArgs>,
+    >,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<10, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[19, 141])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_7(&raw const (*ptr).blocks, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_tao_removal_mode_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSudoSetTaoRemovalModeArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[19, 142])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_82(&raw const (*ptr).mode, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_weight_fee_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSudoSetWeightFeeArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<6, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[19, 157])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_4(&raw const (*ptr).parts, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_length_fee_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSudoSetLengthFeeArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<6, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[19, 158])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_4(&raw const (*ptr).parts, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_minimum_fee_multiplier_encode(
+    args: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSudoSetMinimumFeeMultiplierArgs>,
+    >,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<18, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[19, 160])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_367(&raw const (*ptr).multiplier, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_default_swap_fee_rate_encode(
+    args: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSudoSetDefaultSwapFeeRateArgs>,
+    >,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<4, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[19, 161])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_43(&raw const (*ptr).rate, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_coldkey_swap_cost_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSudoSetColdkeySwapCostArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<10, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[19, 162])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_6(&raw const (*ptr).cost, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_admin_utils_sudo_set_hotkey_swap_cost_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorAdminUtilsSudoSetHotkeySwapCostArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<10, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[19, 163])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_6(&raw const (*ptr).cost, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6594,7 +7283,7 @@ pub unsafe extern "C" fn bt_subtensor_call_ethereum_transact_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_344(&raw const (*ptr).transaction, field_depth, sink)?;
+            crate::encode::encode_type_370(&raw const (*ptr).transaction, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6613,7 +7302,7 @@ pub unsafe extern "C" fn bt_subtensor_call_evm_withdraw_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_54(&raw const (*ptr).address, field_depth, sink)?;
+            crate::encode::encode_type_55(&raw const (*ptr).address, field_depth, sink)?;
             crate::encode::encode_type_6(&raw const (*ptr).value, field_depth, sink)?;
             Ok(())
         })
@@ -6634,20 +7323,20 @@ pub unsafe extern "C" fn bt_subtensor_call_evm_call_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_54(&raw const (*ptr).source, field_depth, sink)?;
-            crate::encode::encode_type_54(&raw const (*ptr).target, field_depth, sink)?;
+            crate::encode::encode_type_55(&raw const (*ptr).source, field_depth, sink)?;
+            crate::encode::encode_type_55(&raw const (*ptr).target, field_depth, sink)?;
             crate::encode::encode_type_15(&raw const (*ptr).input, field_depth, sink)?;
-            crate::encode::encode_type_111(&raw const (*ptr).value, field_depth, sink)?;
+            crate::encode::encode_type_114(&raw const (*ptr).value, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).gas_limit, field_depth, sink)?;
-            crate::encode::encode_type_111(&raw const (*ptr).max_fee_per_gas, field_depth, sink)?;
-            crate::encode::encode_type_359(
+            crate::encode::encode_type_114(&raw const (*ptr).max_fee_per_gas, field_depth, sink)?;
+            crate::encode::encode_type_385(
                 &raw const (*ptr).max_priority_fee_per_gas,
                 field_depth,
                 sink,
             )?;
-            crate::encode::encode_type_359(&raw const (*ptr).nonce, field_depth, sink)?;
-            crate::encode::encode_type_360(&raw const (*ptr).access_list, field_depth, sink)?;
-            crate::encode::encode_type_355(
+            crate::encode::encode_type_385(&raw const (*ptr).nonce, field_depth, sink)?;
+            crate::encode::encode_type_386(&raw const (*ptr).access_list, field_depth, sink)?;
+            crate::encode::encode_type_381(
                 &raw const (*ptr).authorization_list,
                 field_depth,
                 sink,
@@ -6671,19 +7360,19 @@ pub unsafe extern "C" fn bt_subtensor_call_evm_create_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_54(&raw const (*ptr).source, field_depth, sink)?;
+            crate::encode::encode_type_55(&raw const (*ptr).source, field_depth, sink)?;
             crate::encode::encode_type_15(&raw const (*ptr).init, field_depth, sink)?;
-            crate::encode::encode_type_111(&raw const (*ptr).value, field_depth, sink)?;
+            crate::encode::encode_type_114(&raw const (*ptr).value, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).gas_limit, field_depth, sink)?;
-            crate::encode::encode_type_111(&raw const (*ptr).max_fee_per_gas, field_depth, sink)?;
-            crate::encode::encode_type_359(
+            crate::encode::encode_type_114(&raw const (*ptr).max_fee_per_gas, field_depth, sink)?;
+            crate::encode::encode_type_385(
                 &raw const (*ptr).max_priority_fee_per_gas,
                 field_depth,
                 sink,
             )?;
-            crate::encode::encode_type_359(&raw const (*ptr).nonce, field_depth, sink)?;
-            crate::encode::encode_type_360(&raw const (*ptr).access_list, field_depth, sink)?;
-            crate::encode::encode_type_355(
+            crate::encode::encode_type_385(&raw const (*ptr).nonce, field_depth, sink)?;
+            crate::encode::encode_type_386(&raw const (*ptr).access_list, field_depth, sink)?;
+            crate::encode::encode_type_381(
                 &raw const (*ptr).authorization_list,
                 field_depth,
                 sink,
@@ -6707,20 +7396,20 @@ pub unsafe extern "C" fn bt_subtensor_call_evm_create2_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_54(&raw const (*ptr).source, field_depth, sink)?;
+            crate::encode::encode_type_55(&raw const (*ptr).source, field_depth, sink)?;
             crate::encode::encode_type_15(&raw const (*ptr).init, field_depth, sink)?;
             crate::encode::encode_type_14(&raw const (*ptr).salt, field_depth, sink)?;
-            crate::encode::encode_type_111(&raw const (*ptr).value, field_depth, sink)?;
+            crate::encode::encode_type_114(&raw const (*ptr).value, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).gas_limit, field_depth, sink)?;
-            crate::encode::encode_type_111(&raw const (*ptr).max_fee_per_gas, field_depth, sink)?;
-            crate::encode::encode_type_359(
+            crate::encode::encode_type_114(&raw const (*ptr).max_fee_per_gas, field_depth, sink)?;
+            crate::encode::encode_type_385(
                 &raw const (*ptr).max_priority_fee_per_gas,
                 field_depth,
                 sink,
             )?;
-            crate::encode::encode_type_359(&raw const (*ptr).nonce, field_depth, sink)?;
-            crate::encode::encode_type_360(&raw const (*ptr).access_list, field_depth, sink)?;
-            crate::encode::encode_type_355(
+            crate::encode::encode_type_385(&raw const (*ptr).nonce, field_depth, sink)?;
+            crate::encode::encode_type_386(&raw const (*ptr).access_list, field_depth, sink)?;
+            crate::encode::encode_type_381(
                 &raw const (*ptr).authorization_list,
                 field_depth,
                 sink,
@@ -6744,7 +7433,7 @@ pub unsafe extern "C" fn bt_subtensor_call_evm_set_whitelist_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_362(&raw const (*ptr).new_, field_depth, sink)?;
+            crate::encode::encode_type_388(&raw const (*ptr).new_, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6783,8 +7472,8 @@ pub unsafe extern "C" fn bt_subtensor_call_evm_deposit_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_54(&raw const (*ptr).address, field_depth, sink)?;
-            crate::encode::encode_type_116(&raw const (*ptr).value, field_depth, sink)?;
+            crate::encode::encode_type_55(&raw const (*ptr).address, field_depth, sink)?;
+            crate::encode::encode_type_119(&raw const (*ptr).value, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6803,7 +7492,7 @@ pub unsafe extern "C" fn bt_subtensor_call_base_fee_set_base_fee_per_gas_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_111(&raw const (*ptr).fee, field_depth, sink)?;
+            crate::encode::encode_type_114(&raw const (*ptr).fee, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6822,7 +7511,7 @@ pub unsafe extern "C" fn bt_subtensor_call_base_fee_set_elasticity_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_113(&raw const (*ptr).elasticity, field_depth, sink)?;
+            crate::encode::encode_type_116(&raw const (*ptr).elasticity, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6842,8 +7531,8 @@ pub unsafe extern "C" fn bt_subtensor_call_drand_write_pulse_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_365(&raw const (*ptr).pulses_payload, field_depth, sink)?;
-            crate::encode::encode_type_371(&raw const (*ptr).signature, field_depth, sink)?;
+            crate::encode::encode_type_391(&raw const (*ptr).pulses_payload, field_depth, sink)?;
+            crate::encode::encode_type_397(&raw const (*ptr).signature, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6863,8 +7552,8 @@ pub unsafe extern "C" fn bt_subtensor_call_drand_set_beacon_config_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_373(&raw const (*ptr).config_payload, field_depth, sink)?;
-            crate::encode::encode_type_371(&raw const (*ptr).signature, field_depth, sink)?;
+            crate::encode::encode_type_402(&raw const (*ptr).config_payload, field_depth, sink)?;
+            crate::encode::encode_type_397(&raw const (*ptr).signature, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6903,12 +7592,12 @@ pub unsafe extern "C" fn bt_subtensor_call_crowdloan_create_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_166(&raw const (*ptr).deposit, field_depth, sink)?;
-            crate::encode::encode_type_166(&raw const (*ptr).min_contribution, field_depth, sink)?;
-            crate::encode::encode_type_166(&raw const (*ptr).cap, field_depth, sink)?;
-            crate::encode::encode_type_130(&raw const (*ptr).end, field_depth, sink)?;
-            crate::encode::encode_type_378(&raw const (*ptr).call, field_depth, sink)?;
-            crate::encode::encode_type_80(&raw const (*ptr).target_address, field_depth, sink)?;
+            crate::encode::encode_type_182(&raw const (*ptr).deposit, field_depth, sink)?;
+            crate::encode::encode_type_182(&raw const (*ptr).min_contribution, field_depth, sink)?;
+            crate::encode::encode_type_182(&raw const (*ptr).cap, field_depth, sink)?;
+            crate::encode::encode_type_143(&raw const (*ptr).end, field_depth, sink)?;
+            crate::encode::encode_type_407(&raw const (*ptr).call, field_depth, sink)?;
+            crate::encode::encode_type_81(&raw const (*ptr).target_address, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6928,8 +7617,8 @@ pub unsafe extern "C" fn bt_subtensor_call_crowdloan_contribute_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_130(&raw const (*ptr).crowdloan_id, field_depth, sink)?;
-            crate::encode::encode_type_166(&raw const (*ptr).amount, field_depth, sink)?;
+            crate::encode::encode_type_143(&raw const (*ptr).crowdloan_id, field_depth, sink)?;
+            crate::encode::encode_type_182(&raw const (*ptr).amount, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6949,7 +7638,7 @@ pub unsafe extern "C" fn bt_subtensor_call_crowdloan_withdraw_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_130(&raw const (*ptr).crowdloan_id, field_depth, sink)?;
+            crate::encode::encode_type_143(&raw const (*ptr).crowdloan_id, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6969,7 +7658,7 @@ pub unsafe extern "C" fn bt_subtensor_call_crowdloan_finalize_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_130(&raw const (*ptr).crowdloan_id, field_depth, sink)?;
+            crate::encode::encode_type_143(&raw const (*ptr).crowdloan_id, field_depth, sink)?;
             Ok(())
         })
     })
@@ -6989,7 +7678,7 @@ pub unsafe extern "C" fn bt_subtensor_call_crowdloan_refund_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_130(&raw const (*ptr).crowdloan_id, field_depth, sink)?;
+            crate::encode::encode_type_143(&raw const (*ptr).crowdloan_id, field_depth, sink)?;
             Ok(())
         })
     })
@@ -7009,7 +7698,7 @@ pub unsafe extern "C" fn bt_subtensor_call_crowdloan_dissolve_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_130(&raw const (*ptr).crowdloan_id, field_depth, sink)?;
+            crate::encode::encode_type_143(&raw const (*ptr).crowdloan_id, field_depth, sink)?;
             Ok(())
         })
     })
@@ -7029,8 +7718,8 @@ pub unsafe extern "C" fn bt_subtensor_call_crowdloan_update_min_contribution_enc
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_130(&raw const (*ptr).crowdloan_id, field_depth, sink)?;
-            crate::encode::encode_type_166(
+            crate::encode::encode_type_143(&raw const (*ptr).crowdloan_id, field_depth, sink)?;
+            crate::encode::encode_type_182(
                 &raw const (*ptr).new_min_contribution,
                 field_depth,
                 sink,
@@ -7054,8 +7743,8 @@ pub unsafe extern "C" fn bt_subtensor_call_crowdloan_update_end_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_130(&raw const (*ptr).crowdloan_id, field_depth, sink)?;
-            crate::encode::encode_type_130(&raw const (*ptr).new_end, field_depth, sink)?;
+            crate::encode::encode_type_143(&raw const (*ptr).crowdloan_id, field_depth, sink)?;
+            crate::encode::encode_type_143(&raw const (*ptr).new_end, field_depth, sink)?;
             Ok(())
         })
     })
@@ -7075,8 +7764,8 @@ pub unsafe extern "C" fn bt_subtensor_call_crowdloan_update_cap_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_130(&raw const (*ptr).crowdloan_id, field_depth, sink)?;
-            crate::encode::encode_type_166(&raw const (*ptr).new_cap, field_depth, sink)?;
+            crate::encode::encode_type_143(&raw const (*ptr).crowdloan_id, field_depth, sink)?;
+            crate::encode::encode_type_182(&raw const (*ptr).new_cap, field_depth, sink)?;
             Ok(())
         })
     })
@@ -7096,8 +7785,8 @@ pub unsafe extern "C" fn bt_subtensor_call_crowdloan_set_max_contribution_encode
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_130(&raw const (*ptr).crowdloan_id, field_depth, sink)?;
-            crate::encode::encode_type_116(
+            crate::encode::encode_type_143(&raw const (*ptr).crowdloan_id, field_depth, sink)?;
+            crate::encode::encode_type_119(
                 &raw const (*ptr).new_max_contribution,
                 field_depth,
                 sink,
@@ -7120,8 +7809,46 @@ pub unsafe extern "C" fn bt_subtensor_call_swap_set_fee_rate_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_42(&raw const (*ptr).rate, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_43(&raw const (*ptr).rate, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_swap_set_default_fee_rate_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorSwapSetDefaultFeeRateArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<4, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[28, 6])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_43(&raw const (*ptr).rate, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_swap_clear_fee_rate_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorSwapClearFeeRateArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<4, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[28, 7])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             Ok(())
         })
     })
@@ -7140,7 +7867,7 @@ pub unsafe extern "C" fn bt_subtensor_call_swap_toggle_user_liquidity_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).enable, field_depth, sink)?;
             Ok(())
         })
@@ -7161,9 +7888,9 @@ pub unsafe extern "C" fn bt_subtensor_call_swap_add_liquidity_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_380(&raw const (*ptr).tick_low, field_depth, sink)?;
-            crate::encode::encode_type_380(&raw const (*ptr).tick_high, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_409(&raw const (*ptr).tick_low, field_depth, sink)?;
+            crate::encode::encode_type_409(&raw const (*ptr).tick_high, field_depth, sink)?;
             crate::encode::encode_type_7(&raw const (*ptr).liquidity, field_depth, sink)?;
             Ok(())
         })
@@ -7184,8 +7911,8 @@ pub unsafe extern "C" fn bt_subtensor_call_swap_remove_liquidity_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_382(&raw const (*ptr).position_id, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_411(&raw const (*ptr).position_id, field_depth, sink)?;
             Ok(())
         })
     })
@@ -7205,9 +7932,9 @@ pub unsafe extern "C" fn bt_subtensor_call_swap_modify_position_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_382(&raw const (*ptr).position_id, field_depth, sink)?;
-            crate::encode::encode_type_383(&raw const (*ptr).liquidity_delta, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_411(&raw const (*ptr).position_id, field_depth, sink)?;
+            crate::encode::encode_type_412(&raw const (*ptr).liquidity_delta, field_depth, sink)?;
             Ok(())
         })
     })
@@ -7234,10 +7961,10 @@ pub unsafe extern "C" fn bt_subtensor_call_contracts_call_old_weight_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).dest, field_depth, sink)?;
-            crate::encode::encode_type_166(&raw const (*ptr).value, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).dest, field_depth, sink)?;
+            crate::encode::encode_type_182(&raw const (*ptr).value, field_depth, sink)?;
             crate::encode::encode_type_13(&raw const (*ptr).gas_limit, field_depth, sink)?;
-            crate::encode::encode_type_385(
+            crate::encode::encode_type_414(
                 &raw const (*ptr).storage_deposit_limit,
                 field_depth,
                 sink,
@@ -7264,9 +7991,9 @@ pub unsafe extern "C" fn bt_subtensor_call_contracts_instantiate_with_code_old_w
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_166(&raw const (*ptr).value, field_depth, sink)?;
+            crate::encode::encode_type_182(&raw const (*ptr).value, field_depth, sink)?;
             crate::encode::encode_type_13(&raw const (*ptr).gas_limit, field_depth, sink)?;
-            crate::encode::encode_type_385(
+            crate::encode::encode_type_414(
                 &raw const (*ptr).storage_deposit_limit,
                 field_depth,
                 sink,
@@ -7293,9 +8020,9 @@ pub unsafe extern "C" fn bt_subtensor_call_contracts_instantiate_old_weight_enco
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_166(&raw const (*ptr).value, field_depth, sink)?;
+            crate::encode::encode_type_182(&raw const (*ptr).value, field_depth, sink)?;
             crate::encode::encode_type_13(&raw const (*ptr).gas_limit, field_depth, sink)?;
-            crate::encode::encode_type_385(
+            crate::encode::encode_type_414(
                 &raw const (*ptr).storage_deposit_limit,
                 field_depth,
                 sink,
@@ -7323,12 +8050,12 @@ pub unsafe extern "C" fn bt_subtensor_call_contracts_upload_code_encode(
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_15(&raw const (*ptr).code, field_depth, sink)?;
-            crate::encode::encode_type_385(
+            crate::encode::encode_type_414(
                 &raw const (*ptr).storage_deposit_limit,
                 field_depth,
                 sink,
             )?;
-            crate::encode::encode_type_386(&raw const (*ptr).determinism, field_depth, sink)?;
+            crate::encode::encode_type_415(&raw const (*ptr).determinism, field_depth, sink)?;
             Ok(())
         })
     })
@@ -7367,7 +8094,7 @@ pub unsafe extern "C" fn bt_subtensor_call_contracts_set_code_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).dest, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).dest, field_depth, sink)?;
             crate::encode::encode_type_14(&raw const (*ptr).code_hash, field_depth, sink)?;
             Ok(())
         })
@@ -7388,10 +8115,10 @@ pub unsafe extern "C" fn bt_subtensor_call_contracts_call_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_164(&raw const (*ptr).dest, field_depth, sink)?;
-            crate::encode::encode_type_166(&raw const (*ptr).value, field_depth, sink)?;
+            crate::encode::encode_type_180(&raw const (*ptr).dest, field_depth, sink)?;
+            crate::encode::encode_type_182(&raw const (*ptr).value, field_depth, sink)?;
             crate::encode::encode_type_12(&raw const (*ptr).gas_limit, field_depth, sink)?;
-            crate::encode::encode_type_385(
+            crate::encode::encode_type_414(
                 &raw const (*ptr).storage_deposit_limit,
                 field_depth,
                 sink,
@@ -7416,9 +8143,9 @@ pub unsafe extern "C" fn bt_subtensor_call_contracts_instantiate_with_code_encod
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_166(&raw const (*ptr).value, field_depth, sink)?;
+            crate::encode::encode_type_182(&raw const (*ptr).value, field_depth, sink)?;
             crate::encode::encode_type_12(&raw const (*ptr).gas_limit, field_depth, sink)?;
-            crate::encode::encode_type_385(
+            crate::encode::encode_type_414(
                 &raw const (*ptr).storage_deposit_limit,
                 field_depth,
                 sink,
@@ -7445,9 +8172,9 @@ pub unsafe extern "C" fn bt_subtensor_call_contracts_instantiate_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_166(&raw const (*ptr).value, field_depth, sink)?;
+            crate::encode::encode_type_182(&raw const (*ptr).value, field_depth, sink)?;
             crate::encode::encode_type_12(&raw const (*ptr).gas_limit, field_depth, sink)?;
-            crate::encode::encode_type_385(
+            crate::encode::encode_type_414(
                 &raw const (*ptr).storage_deposit_limit,
                 field_depth,
                 sink,
@@ -7494,7 +8221,7 @@ pub unsafe extern "C" fn bt_subtensor_call_mev_shield_announce_next_key_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_388(&raw const (*ptr).enc_key, field_depth, sink)?;
+            crate::encode::encode_type_417(&raw const (*ptr).enc_key, field_depth, sink)?;
             Ok(())
         })
     })
@@ -7514,7 +8241,7 @@ pub unsafe extern "C" fn bt_subtensor_call_mev_shield_submit_encrypted_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_176(&raw const (*ptr).ciphertext, field_depth, sink)?;
+            crate::encode::encode_type_192(&raw const (*ptr).ciphertext, field_depth, sink)?;
             Ok(())
         })
     })
@@ -7534,7 +8261,7 @@ pub unsafe extern "C" fn bt_subtensor_call_mev_shield_store_encrypted_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_390(&raw const (*ptr).encrypted_call, field_depth, sink)?;
+            crate::encode::encode_type_419(&raw const (*ptr).encrypted_call, field_depth, sink)?;
             Ok(())
         })
     })
@@ -7634,7 +8361,7 @@ pub unsafe extern "C" fn bt_subtensor_call_limit_orders_execute_orders_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_392(&raw const (*ptr).orders, field_depth, sink)?;
+            crate::encode::encode_type_421(&raw const (*ptr).orders, field_depth, sink)?;
             crate::encode::encode_type_10(&raw const (*ptr).should_fail, field_depth, sink)?;
             Ok(())
         })
@@ -7655,8 +8382,8 @@ pub unsafe extern "C" fn bt_subtensor_call_limit_orders_execute_batched_orders_e
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_41(&raw const (*ptr).netuid, field_depth, sink)?;
-            crate::encode::encode_type_392(&raw const (*ptr).orders, field_depth, sink)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_421(&raw const (*ptr).orders, field_depth, sink)?;
             Ok(())
         })
     })
@@ -7676,7 +8403,7 @@ pub unsafe extern "C" fn bt_subtensor_call_limit_orders_cancel_order_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_394(&raw const (*ptr).order, field_depth, sink)?;
+            crate::encode::encode_type_423(&raw const (*ptr).order, field_depth, sink)?;
             Ok(())
         })
     })
@@ -7734,7 +8461,7 @@ pub unsafe extern "C" fn bt_subtensor_call_limit_orders_authorize_order_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_394(&raw const (*ptr).order, field_depth, sink)?;
+            crate::encode::encode_type_423(&raw const (*ptr).order, field_depth, sink)?;
             Ok(())
         })
     })
@@ -7754,7 +8481,7 @@ pub unsafe extern "C" fn bt_subtensor_call_hashed_accounts_register_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_407(&raw const (*ptr).descriptor, field_depth, sink)?;
+            crate::encode::encode_type_435(&raw const (*ptr).descriptor, field_depth, sink)?;
             Ok(())
         })
     })
@@ -7774,7 +8501,7 @@ pub unsafe extern "C" fn bt_subtensor_call_hashed_accounts_check_registered_enco
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_407(&raw const (*ptr).descriptor, field_depth, sink)?;
+            crate::encode::encode_type_435(&raw const (*ptr).descriptor, field_depth, sink)?;
             Ok(())
         })
     })
@@ -7794,7 +8521,7 @@ pub unsafe extern "C" fn bt_subtensor_call_hashed_accounts_register_derived_enco
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_411(&raw const (*ptr).descriptor, field_depth, sink)?;
+            crate::encode::encode_type_438(&raw const (*ptr).descriptor, field_depth, sink)?;
             Ok(())
         })
     })
@@ -7816,7 +8543,7 @@ pub unsafe extern "C" fn bt_subtensor_call_hashed_accounts_register_derived_spon
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_411(&raw const (*ptr).descriptor, field_depth, sink)?;
+            crate::encode::encode_type_438(&raw const (*ptr).descriptor, field_depth, sink)?;
             crate::encode::encode_type_0(&raw const (*ptr).deposit_payer, field_depth, sink)?;
             Ok(())
         })
@@ -7837,7 +8564,7 @@ pub unsafe extern "C" fn bt_subtensor_call_hashed_accounts_check_derived_encode(
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
-            crate::encode::encode_type_411(&raw const (*ptr).descriptor, field_depth, sink)?;
+            crate::encode::encode_type_438(&raw const (*ptr).descriptor, field_depth, sink)?;
             Ok(())
         })
     })
@@ -7859,6 +8586,746 @@ pub unsafe extern "C" fn bt_subtensor_call_hashed_accounts_check_registration_de
                 .descend()
                 .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
             crate::encode::encode_type_6(&raw const (*ptr).max_deposit, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_pq_keys_migrate_with_proof_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorPqKeysMigrateWithProofArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[34, 0])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_0(&raw const (*ptr).address, field_depth, sink)?;
+            crate::encode::encode_type_436(&raw const (*ptr).descriptor, field_depth, sink)?;
+            crate::encode::encode_type_441(&raw const (*ptr).proof, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_pq_keys_bind_with_ec_signature_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorPqKeysBindWithEcSignatureArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[34, 1])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_131(&raw const (*ptr).scheme, field_depth, sink)?;
+            crate::encode::encode_type_400(&raw const (*ptr).pq_public, field_depth, sink)?;
+            crate::encode::encode_type_363(&raw const (*ptr).pq_signature, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_pq_keys_migrate_with_seed_proof_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorPqKeysMigrateWithSeedProofArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[34, 3])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_0(&raw const (*ptr).address, field_depth, sink)?;
+            crate::encode::encode_type_442(&raw const (*ptr).statement, field_depth, sink)?;
+            crate::encode::encode_type_436(&raw const (*ptr).descriptor, field_depth, sink)?;
+            crate::encode::encode_type_441(&raw const (*ptr).proof, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_pq_keys_migrate_h160_with_proof_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorPqKeysMigrateH160WithProofArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[34, 4])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_55(&raw const (*ptr).address, field_depth, sink)?;
+            crate::encode::encode_type_436(&raw const (*ptr).descriptor, field_depth, sink)?;
+            crate::encode::encode_type_441(&raw const (*ptr).proof, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_pq_keys_migrate_with_commitment_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorPqKeysMigrateWithCommitmentArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[34, 7])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_0(&raw const (*ptr).address, field_depth, sink)?;
+            crate::encode::encode_type_132(&raw const (*ptr).commitment, field_depth, sink)?;
+            crate::encode::encode_type_441(&raw const (*ptr).proof, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_pq_keys_bind_with_commitment_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorPqKeysBindWithCommitmentArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[34, 8])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_132(&raw const (*ptr).commitment, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_pq_keys_migrate_with_seed_commitment_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorPqKeysMigrateWithSeedCommitmentArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[34, 9])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_0(&raw const (*ptr).address, field_depth, sink)?;
+            crate::encode::encode_type_442(&raw const (*ptr).statement, field_depth, sink)?;
+            crate::encode::encode_type_132(&raw const (*ptr).commitment, field_depth, sink)?;
+            crate::encode::encode_type_441(&raw const (*ptr).proof, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_pq_keys_migrate_h160_with_commitment_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorPqKeysMigrateH160WithCommitmentArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[34, 10])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_55(&raw const (*ptr).address, field_depth, sink)?;
+            crate::encode::encode_type_132(&raw const (*ptr).commitment, field_depth, sink)?;
+            crate::encode::encode_type_441(&raw const (*ptr).proof, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_pq_keys_bind_h160_with_commitment_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorPqKeysBindH160WithCommitmentArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[34, 11])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_55(&raw const (*ptr).address, field_depth, sink)?;
+            crate::encode::encode_type_132(&raw const (*ptr).commitment, field_depth, sink)?;
+            crate::encode::encode_type_195(&raw const (*ptr).eth_signature, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_pq_keys_set_ec_frozen_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorPqKeysSetEcFrozenArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<3, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[34, 2])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_10(&raw const (*ptr).frozen, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_pq_keys_bind_h160_with_ec_signature_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorPqKeysBindH160WithEcSignatureArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[34, 5])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_55(&raw const (*ptr).address, field_depth, sink)?;
+            crate::encode::encode_type_131(&raw const (*ptr).scheme, field_depth, sink)?;
+            crate::encode::encode_type_400(&raw const (*ptr).pq_public, field_depth, sink)?;
+            crate::encode::encode_type_195(&raw const (*ptr).eth_signature, field_depth, sink)?;
+            crate::encode::encode_type_399(&raw const (*ptr).pq_signature, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_pq_keys_evm_call_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorPqKeysEvmCallArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[34, 6])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_55(&raw const (*ptr).source, field_depth, sink)?;
+            crate::encode::encode_type_55(&raw const (*ptr).target, field_depth, sink)?;
+            crate::encode::encode_type_15(&raw const (*ptr).input, field_depth, sink)?;
+            crate::encode::encode_type_114(&raw const (*ptr).value, field_depth, sink)?;
+            crate::encode::encode_type_7(&raw const (*ptr).gas_limit, field_depth, sink)?;
+            crate::encode::encode_type_114(&raw const (*ptr).max_fee_per_gas, field_depth, sink)?;
+            crate::encode::encode_type_385(
+                &raw const (*ptr).max_priority_fee_per_gas,
+                field_depth,
+                sink,
+            )?;
+            crate::encode::encode_type_386(&raw const (*ptr).access_list, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_pq_keys_evm_create_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorPqKeysEvmCreateArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[34, 12])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_55(&raw const (*ptr).source, field_depth, sink)?;
+            crate::encode::encode_type_15(&raw const (*ptr).init, field_depth, sink)?;
+            crate::encode::encode_type_114(&raw const (*ptr).value, field_depth, sink)?;
+            crate::encode::encode_type_7(&raw const (*ptr).gas_limit, field_depth, sink)?;
+            crate::encode::encode_type_114(&raw const (*ptr).max_fee_per_gas, field_depth, sink)?;
+            crate::encode::encode_type_385(
+                &raw const (*ptr).max_priority_fee_per_gas,
+                field_depth,
+                sink,
+            )?;
+            crate::encode::encode_type_386(&raw const (*ptr).access_list, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_pq_keys_evm_create2_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorPqKeysEvmCreate2Args>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[34, 13])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_55(&raw const (*ptr).source, field_depth, sink)?;
+            crate::encode::encode_type_15(&raw const (*ptr).init, field_depth, sink)?;
+            crate::encode::encode_type_14(&raw const (*ptr).salt, field_depth, sink)?;
+            crate::encode::encode_type_114(&raw const (*ptr).value, field_depth, sink)?;
+            crate::encode::encode_type_7(&raw const (*ptr).gas_limit, field_depth, sink)?;
+            crate::encode::encode_type_114(&raw const (*ptr).max_fee_per_gas, field_depth, sink)?;
+            crate::encode::encode_type_385(
+                &raw const (*ptr).max_priority_fee_per_gas,
+                field_depth,
+                sink,
+            )?;
+            crate::encode::encode_type_386(&raw const (*ptr).access_list, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_pq_keys_governance_recover_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorPqKeysGovernanceRecoverArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[34, 14])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_443(&raw const (*ptr).target, field_depth, sink)?;
+            crate::encode::encode_type_131(&raw const (*ptr).scheme, field_depth, sink)?;
+            crate::encode::encode_type_400(&raw const (*ptr).pq_public, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_pq_keys_bind_sudo_pq_key_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorPqKeysBindSudoPqKeyArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[34, 15])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_131(&raw const (*ptr).scheme, field_depth, sink)?;
+            crate::encode::encode_type_400(&raw const (*ptr).pq_public, field_depth, sink)?;
+            crate::encode::encode_type_363(&raw const (*ptr).pq_signature, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_lending_open_short_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingOpenShortArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<28, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[35, 0])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_7(&raw const (*ptr).q, field_depth, sink)?;
+            crate::encode::encode_type_7(&raw const (*ptr).collateral, field_depth, sink)?;
+            crate::encode::encode_type_7(&raw const (*ptr).min_tao_out, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_lending_close_short_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingCloseShortArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<12, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[35, 1])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_7(&raw const (*ptr).max_tao_in, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_lending_open_long_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingOpenLongArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<52, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[35, 2])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_7(&raw const (*ptr).lifted_tao, field_depth, sink)?;
+            crate::encode::encode_type_7(&raw const (*ptr).collateral_alpha, field_depth, sink)?;
+            crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_lending_close_long_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingCloseLongArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<4, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[35, 3])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_lending_set_is_shorting_enabled_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingSetIsShortingEnabledArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<3, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[35, 10])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_10(&raw const (*ptr).enabled, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_lending_set_short_params_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingSetShortParamsArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<14, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[35, 11])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_136(&raw const (*ptr).params, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_lending_set_lending_params_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingSetLendingParamsArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<26, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[35, 12])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_137(&raw const (*ptr).params, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_lending_set_is_longing_enabled_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingSetIsLongingEnabledArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<3, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[35, 14])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_10(&raw const (*ptr).enabled, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_lending_set_long_params_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingSetLongParamsArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<22, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[35, 15])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_138(&raw const (*ptr).params, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_lending_open_buy_long_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingOpenBuyLongArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<60, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[35, 4])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_7(&raw const (*ptr).lifted_tao, field_depth, sink)?;
+            crate::encode::encode_type_7(&raw const (*ptr).collateral_alpha, field_depth, sink)?;
+            crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
+            crate::encode::encode_type_7(&raw const (*ptr).min_alpha_out, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_lending_close_buy_long_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingCloseBuyLongArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<4, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[35, 5])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_lending_close_buy_long_v2_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingCloseBuyLongV2Args>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<12, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[35, 22])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_7(&raw const (*ptr).max_tao_in, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_lending_set_is_buy_longing_enabled_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingSetIsBuyLongingEnabledArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<3, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[35, 16])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_10(&raw const (*ptr).enabled, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_lending_set_short_funding_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingSetShortFundingArgs>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(args, out, out_written, |ptr, sink| {
+            sink.write_bytes(&[35, 17])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_139(&raw const (*ptr).kind, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_lending_set_max_positions_per_holder_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingSetMaxPositionsPerHolderArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<6, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[35, 21])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_4(&raw const (*ptr).limit, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_lending_set_short_yield_per_root_proportion_encode(
+    args: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorLendingSetShortYieldPerRootProportionArgs>,
+    >,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<6, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[35, 18])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_4(&raw const (*ptr).multiplier, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_lending_set_long_yield_per_root_proportion_encode(
+    args: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorLendingSetLongYieldPerRootProportionArgs>,
+    >,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<6, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[35, 19])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_4(&raw const (*ptr).multiplier, field_depth, sink)?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_call_lending_open_short_with_root_stake_encode(
+    args: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingOpenShortWithRootStakeArgs>>,
+    out: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_fixed::<60, _, _>(args, out, |ptr, sink| {
+            sink.write_bytes(&[35, 20])?;
+            let field_depth = bittensor_metadata::depth::Depth::ROOT
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?
+                .descend()
+                .map_err(|_| crate::support::EncodeError::NestingTooDeep)?;
+            crate::encode::encode_type_42(&raw const (*ptr).netuid, field_depth, sink)?;
+            crate::encode::encode_type_7(&raw const (*ptr).q, field_depth, sink)?;
+            crate::encode::encode_type_7(&raw const (*ptr).collateral, field_depth, sink)?;
+            crate::encode::encode_type_7(&raw const (*ptr).min_tao_out, field_depth, sink)?;
+            crate::encode::encode_type_0(&raw const (*ptr).hotkey, field_depth, sink)?;
             Ok(())
         })
     })

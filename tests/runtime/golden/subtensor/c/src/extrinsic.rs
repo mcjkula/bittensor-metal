@@ -41,7 +41,7 @@ const STAGE_EXTENSION: u32 = 2;
 const STAGE_CALL: u32 = 3;
 const STAGE_DONE: u32 = 4;
 const SUPPORTED_VERSIONS: &[u8] = &[0x04, 0x05];
-const EXTENSION_COUNT: u32 = 13;
+const EXTENSION_COUNT: u32 = 14;
 const ADDRESS_TAG: u8 = 0;
 const RAW_ADDRESS_TAG: u8 = 2;
 const SIG_TAGS: [u8; 3] = [0, 1, 2];
@@ -54,65 +54,65 @@ fn skip_extension(index: u32, input: &[u8]) -> Result<(&'static [u8], u32, &[u8]
                 0x43, 0x68, 0x65, 0x63, 0x6B, 0x4E, 0x6F, 0x6E, 0x5A, 0x65, 0x72, 0x6F, 0x53, 0x65,
                 0x6E, 0x64, 0x65, 0x72,
             ],
-            419,
-            crate::skip::skip_type_419(input, Depth::ROOT).map_err(DecodeError::to_status)?,
+            451,
+            crate::skip::skip_type_451(input, Depth::ROOT).map_err(DecodeError::to_status)?,
         )),
         1 => Ok((
             &[
                 0x43, 0x68, 0x65, 0x63, 0x6B, 0x53, 0x70, 0x65, 0x63, 0x56, 0x65, 0x72, 0x73, 0x69,
                 0x6F, 0x6E,
             ],
-            420,
-            crate::skip::skip_type_420(input, Depth::ROOT).map_err(DecodeError::to_status)?,
+            452,
+            crate::skip::skip_type_452(input, Depth::ROOT).map_err(DecodeError::to_status)?,
         )),
         2 => Ok((
             &[0x43, 0x68, 0x65, 0x63, 0x6B, 0x54, 0x78, 0x56, 0x65, 0x72, 0x73, 0x69, 0x6F, 0x6E],
-            421,
-            crate::skip::skip_type_421(input, Depth::ROOT).map_err(DecodeError::to_status)?,
+            453,
+            crate::skip::skip_type_453(input, Depth::ROOT).map_err(DecodeError::to_status)?,
         )),
         3 => Ok((
             &[0x43, 0x68, 0x65, 0x63, 0x6B, 0x47, 0x65, 0x6E, 0x65, 0x73, 0x69, 0x73],
-            422,
-            crate::skip::skip_type_422(input, Depth::ROOT).map_err(DecodeError::to_status)?,
+            454,
+            crate::skip::skip_type_454(input, Depth::ROOT).map_err(DecodeError::to_status)?,
         )),
         4 => Ok((
             &[0x43, 0x68, 0x65, 0x63, 0x6B, 0x4D, 0x6F, 0x72, 0x74, 0x61, 0x6C, 0x69, 0x74, 0x79],
-            423,
-            crate::skip::skip_type_423(input, Depth::ROOT).map_err(DecodeError::to_status)?,
+            455,
+            crate::skip::skip_type_455(input, Depth::ROOT).map_err(DecodeError::to_status)?,
         )),
         5 => Ok((
             &[0x43, 0x68, 0x65, 0x63, 0x6B, 0x4E, 0x6F, 0x6E, 0x63, 0x65],
-            425,
-            crate::skip::skip_type_425(input, Depth::ROOT).map_err(DecodeError::to_status)?,
+            457,
+            crate::skip::skip_type_457(input, Depth::ROOT).map_err(DecodeError::to_status)?,
         )),
         6 => Ok((
             &[0x43, 0x68, 0x65, 0x63, 0x6B, 0x57, 0x65, 0x69, 0x67, 0x68, 0x74],
-            426,
-            crate::skip::skip_type_426(input, Depth::ROOT).map_err(DecodeError::to_status)?,
+            458,
+            crate::skip::skip_type_458(input, Depth::ROOT).map_err(DecodeError::to_status)?,
         )),
         7 => Ok((
             &[
                 0x43, 0x68, 0x61, 0x72, 0x67, 0x65, 0x54, 0x72, 0x61, 0x6E, 0x73, 0x61, 0x63, 0x74,
                 0x69, 0x6F, 0x6E, 0x50, 0x61, 0x79, 0x6D, 0x65, 0x6E, 0x74,
             ],
-            429,
-            crate::skip::skip_type_429(input, Depth::ROOT).map_err(DecodeError::to_status)?,
+            461,
+            crate::skip::skip_type_461(input, Depth::ROOT).map_err(DecodeError::to_status)?,
         )),
         8 => Ok((
             &[
                 0x53, 0x75, 0x64, 0x6F, 0x54, 0x72, 0x61, 0x6E, 0x73, 0x61, 0x63, 0x74, 0x69, 0x6F,
                 0x6E, 0x45, 0x78, 0x74, 0x65, 0x6E, 0x73, 0x69, 0x6F, 0x6E,
             ],
-            430,
-            crate::skip::skip_type_430(input, Depth::ROOT).map_err(DecodeError::to_status)?,
+            462,
+            crate::skip::skip_type_462(input, Depth::ROOT).map_err(DecodeError::to_status)?,
         )),
         9 => Ok((
             &[
                 0x43, 0x68, 0x65, 0x63, 0x6B, 0x53, 0x68, 0x69, 0x65, 0x6C, 0x64, 0x65, 0x64, 0x54,
                 0x78, 0x56, 0x61, 0x6C, 0x69, 0x64, 0x69, 0x74, 0x79,
             ],
-            431,
-            crate::skip::skip_type_431(input, Depth::ROOT).map_err(DecodeError::to_status)?,
+            463,
+            crate::skip::skip_type_463(input, Depth::ROOT).map_err(DecodeError::to_status)?,
         )),
         10 => Ok((
             &[
@@ -120,21 +120,26 @@ fn skip_extension(index: u32, input: &[u8]) -> Result<(&'static [u8], u32, &[u8]
                 0x61, 0x63, 0x74, 0x69, 0x6F, 0x6E, 0x45, 0x78, 0x74, 0x65, 0x6E, 0x73, 0x69, 0x6F,
                 0x6E,
             ],
-            432,
-            crate::skip::skip_type_432(input, Depth::ROOT).map_err(DecodeError::to_status)?,
+            464,
+            crate::skip::skip_type_464(input, Depth::ROOT).map_err(DecodeError::to_status)?,
         )),
         11 => Ok((
             &[0x44, 0x72, 0x61, 0x6E, 0x64, 0x50, 0x72, 0x69, 0x6F, 0x72, 0x69, 0x74, 0x79],
-            433,
-            crate::skip::skip_type_433(input, Depth::ROOT).map_err(DecodeError::to_status)?,
+            465,
+            crate::skip::skip_type_465(input, Depth::ROOT).map_err(DecodeError::to_status)?,
         )),
         12 => Ok((
+            &[0x43, 0x68, 0x65, 0x63, 0x6B, 0x50, 0x71, 0x42, 0x69, 0x6E, 0x64, 0x69, 0x6E, 0x67],
+            466,
+            crate::skip::skip_type_466(input, Depth::ROOT).map_err(DecodeError::to_status)?,
+        )),
+        13 => Ok((
             &[
                 0x43, 0x68, 0x65, 0x63, 0x6B, 0x4D, 0x65, 0x74, 0x61, 0x64, 0x61, 0x74, 0x61, 0x48,
                 0x61, 0x73, 0x68,
             ],
-            434,
-            crate::skip::skip_type_434(input, Depth::ROOT).map_err(DecodeError::to_status)?,
+            467,
+            crate::skip::skip_type_467(input, Depth::ROOT).map_err(DecodeError::to_status)?,
         )),
         _ => Err(Status::RuntimeDecodeMalformed),
     }
@@ -226,15 +231,15 @@ fn step_core(state: &mut CoreCursor, input: &[u8]) -> Result<Option<ExtrinsicPar
         match state.stage {
             STAGE_ADDRESS => {
                 state.stage = STAGE_SIGNATURE;
-                let rest = crate::skip::skip_type_164(encoded, Depth::ROOT)
+                let rest = crate::skip::skip_type_180(encoded, Depth::ROOT)
                     .map_err(DecodeError::to_status)?;
-                return commit_part(state, encoded, rest, 164, EXTRINSIC_PART_ADDRESS, &[]);
+                return commit_part(state, encoded, rest, 180, EXTRINSIC_PART_ADDRESS, &[]);
             }
             STAGE_SIGNATURE => {
                 state.stage = STAGE_EXTENSION;
-                let rest = crate::skip::skip_type_372(encoded, Depth::ROOT)
+                let rest = crate::skip::skip_type_398(encoded, Depth::ROOT)
                     .map_err(DecodeError::to_status)?;
-                return commit_part(state, encoded, rest, 372, EXTRINSIC_PART_SIGNATURE, &[]);
+                return commit_part(state, encoded, rest, 398, EXTRINSIC_PART_SIGNATURE, &[]);
             }
             STAGE_EXTENSION => {
                 if state.extension_index >= state.extension_count {
@@ -247,12 +252,12 @@ fn step_core(state: &mut CoreCursor, input: &[u8]) -> Result<Option<ExtrinsicPar
             }
             STAGE_CALL => {
                 state.stage = STAGE_DONE;
-                let rest = crate::skip::skip_type_149(encoded, Depth::ROOT)
+                let rest = crate::skip::skip_type_162(encoded, Depth::ROOT)
                     .map_err(DecodeError::to_status)?;
                 if !rest.is_empty() {
                     return Err(Status::RuntimeDecodeMalformed);
                 }
-                return commit_part(state, encoded, rest, 149, EXTRINSIC_PART_CALL, &[]);
+                return commit_part(state, encoded, rest, 162, EXTRINSIC_PART_CALL, &[]);
             }
             STAGE_DONE => return Ok(None),
             _ => return Err(Status::InvalidArgument),
@@ -366,7 +371,7 @@ unsafe fn write_signed_frame(
     sink.write_bytes(signer.signature.bytes()).map_err(EncodeError::to_status)?;
     unsafe { crate::extensions::encode_all_explicit(ext, &mut sink) }
         .map_err(EncodeError::to_status)?;
-    unsafe { crate::encode::encode_type_149(call, Depth::ROOT, &mut sink) }
+    unsafe { crate::encode::encode_type_162(call, Depth::ROOT, &mut sink) }
         .map_err(EncodeError::to_status)?;
     if sink.position() != output.len() {
         return Err(Status::RuntimeEncodeMismatch);
@@ -415,7 +420,7 @@ unsafe fn encode_signed_account<S: Copy>(
     let mut lending = Lending::new(&[out_ext, empty], &[len_ext, empty]).map_err(Status::extent)?;
     let mut m_call = Sink::measure(&mut lending);
     unsafe {
-        crate::encode::encode_type_149(call_ptr.as_ptr().cast_const(), Depth::ROOT, &mut m_call)
+        crate::encode::encode_type_162(call_ptr.as_ptr().cast_const(), Depth::ROOT, &mut m_call)
     }
     .map_err(EncodeError::to_status)?;
     let call_len = m_call.position();
@@ -496,7 +501,7 @@ unsafe fn encode_signed_raw<S: Copy>(
     let mut lending = Lending::new(&[out_ext, empty], &[len_ext, empty]).map_err(Status::extent)?;
     let mut m_call = Sink::measure(&mut lending);
     unsafe {
-        crate::encode::encode_type_149(call_ptr.as_ptr().cast_const(), Depth::ROOT, &mut m_call)
+        crate::encode::encode_type_162(call_ptr.as_ptr().cast_const(), Depth::ROOT, &mut m_call)
     }
     .map_err(EncodeError::to_status)?;
     let call_len = m_call.position();
@@ -597,7 +602,7 @@ unsafe fn sign_extrinsic<
     let mut lending = Lending::new(&[out_ext, empty], &[len_ext, empty]).map_err(Status::extent)?;
     let mut m_call = Sink::measure(&mut lending);
     unsafe {
-        crate::encode::encode_type_149(call_ptr.as_ptr().cast_const(), Depth::ROOT, &mut m_call)
+        crate::encode::encode_type_162(call_ptr.as_ptr().cast_const(), Depth::ROOT, &mut m_call)
     }
     .map_err(EncodeError::to_status)?;
     let call_len = m_call.position();
@@ -625,7 +630,7 @@ unsafe fn sign_extrinsic<
         let slot = direct.get_mut(..payload_len).ok_or(Status::RuntimeEncodeMismatch)?;
         let mut sink = Sink::write(slot);
         unsafe {
-            crate::encode::encode_type_149(call_ptr.as_ptr().cast_const(), Depth::ROOT, &mut sink)
+            crate::encode::encode_type_162(call_ptr.as_ptr().cast_const(), Depth::ROOT, &mut sink)
         }
         .map_err(EncodeError::to_status)?;
         unsafe { crate::extensions::encode_all_explicit(ext_ptr.as_ptr().cast_const(), &mut sink) }
@@ -636,7 +641,7 @@ unsafe fn sign_extrinsic<
     } else {
         let mut sink = Sink::Blake2_256(Blake2b::EMPTY);
         unsafe {
-            crate::encode::encode_type_149(call_ptr.as_ptr().cast_const(), Depth::ROOT, &mut sink)
+            crate::encode::encode_type_162(call_ptr.as_ptr().cast_const(), Depth::ROOT, &mut sink)
         }
         .map_err(EncodeError::to_status)?;
         unsafe { crate::extensions::encode_all_explicit(ext_ptr.as_ptr().cast_const(), &mut sink) }

@@ -1,4 +1,4 @@
-//! Generated `#![no_std]` Rust interface for runtime `node-subtensor` (`bittensor-node-subtensor`, spec version 499).
+//! Generated `#![no_std]` Rust interface for runtime `node-subtensor` (`bittensor-node-subtensor`, spec version 607).
 //!
 //! Generated directly from Metadata V16 with zero allocation, zero `unsafe`, and zero runtime dispatch tables.
 

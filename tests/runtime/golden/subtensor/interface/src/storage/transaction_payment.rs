@@ -31,7 +31,7 @@ impl NextFeeMultiplier {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::FixedPointFixedU128, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_463)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_367)
     }
 }
 
@@ -66,6 +66,6 @@ impl StorageVersion {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::Releases, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_464)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_496)
     }
 }

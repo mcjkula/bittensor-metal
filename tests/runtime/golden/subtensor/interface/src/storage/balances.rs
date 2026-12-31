@@ -171,7 +171,7 @@ impl Locks {
         encoded: &'a [u8],
     ) -> Result<crate::cursor::Cursor<'a, crate::types::BalanceLock>, crate::error::DecodeError>
     {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_444)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_477)
     }
 }
 
@@ -224,7 +224,7 @@ impl Reserves {
         encoded: &'a [u8],
     ) -> Result<crate::cursor::Cursor<'a, crate::types::ReserveData>, crate::error::DecodeError>
     {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_448)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_481)
     }
 }
 
@@ -279,7 +279,7 @@ impl Holds {
         crate::cursor::Cursor<'a, crate::types::IdAmountRuntimeHoldReason>,
         crate::error::DecodeError,
     > {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_451)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_484)
     }
 }
 
@@ -334,6 +334,6 @@ impl Freezes {
         crate::cursor::Cursor<'a, crate::types::IdAmountRuntimeFreezeReason>,
         crate::error::DecodeError,
     > {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_458)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_491)
     }
 }

@@ -84,8 +84,8 @@ use bittensor_c::status::{Status, bt_status_name, bt_version};
 use bittensor_c::subtensor::authorization::{
     Falcon512SignerAddress, Falcon1024SignerAddress, FalconRandomness, HashedCommitment,
     HashedDescriptor, HashedMessageEnvelope, HashedSignerAddress, HashedSigningAuthority,
-    HashedVerifyAuthority, MlDsa65SignerAddress, PqAuthority, PqCommitment, PqDescriptor,
-    PqSignRequest, SubtensorDerivedSeed, SubtensorMasterSeed,
+    HashedVerifyAuthority, MlDsa65SignerAddress, MlDsa65SigningInput, PqAuthority, PqCommitment,
+    PqDescriptor, PqSignRequest, SubtensorDerivedSeed, SubtensorMasterSeed,
 };
 use bittensor_c::subtensor::call_preimage::{
     CALL_PREIMAGE_CURSOR_BYTES, CallPreimageCursor, CallPreimageRelation, CallPreimageView,
@@ -416,6 +416,7 @@ fn every_mirror_has_its_header_type_layout() {
         header::BtSubtensorHashedVerifyAuthority => HashedVerifyAuthority;
         header::BtSubtensorPqAuthority => PqAuthority;
         header::BtSubtensorPqSignRequest => PqSignRequest;
+        header::BtSubtensorMlDsa65SigningInput => MlDsa65SigningInput;
         header::BtSubtensorEvmAccountBinding => EvmAccountBinding;
         header::BtSubtensorSigningHashedAuthority => SigningHashedAuthority;
         header::BtSubtensorSigningPqAuthority => SigningPqAuthority;
@@ -836,6 +837,18 @@ fn authored_c_header_constants_and_core_structs_match_declarations() {
     assert_eq!(
         offset_of!(header::BtSubtensorPqSignRequest, profile),
         offset_of!(PqSignRequest, profile)
+    );
+    assert_eq!(
+        offset_of!(header::BtSubtensorMlDsa65SigningInput, generation),
+        offset_of!(MlDsa65SigningInput, generation)
+    );
+    assert_eq!(
+        offset_of!(header::BtSubtensorMlDsa65SigningInput, next_commitment),
+        offset_of!(MlDsa65SigningInput, next_commitment)
+    );
+    assert_eq!(
+        offset_of!(header::BtSubtensorMlDsa65SigningInput, randomness),
+        offset_of!(MlDsa65SigningInput, randomness)
     );
 
     assert_eq!(

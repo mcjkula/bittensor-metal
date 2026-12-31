@@ -364,6 +364,14 @@ pub unsafe extern "C" fn bt_crypto_falcon1024_verify(
     Status::from_result(unsafe { verify_1024(signature, public_key, message, scratch) })
 }
 
+/// Admits a Falcon-512 key-generation scratch buffer.
+pub(crate) fn admit_keygen_512_scratch(
+    scratch: Scratch,
+) -> Result<NonNull<KeygenScratch512>, Status> {
+    let bytes = scratch.admit::<KEYGEN_512_SCRATCH_BYTES>(KEYGEN_512_SCRATCH_ALIGNMENT)?;
+    Ok(bytes.cast())
+}
+
 /// Admits a Falcon-512 signing scratch buffer.
 pub(crate) fn admit_sign_512_scratch(scratch: Scratch) -> Result<NonNull<SignScratch512>, Status> {
     let bytes = scratch.admit::<SIGN_512_SCRATCH_BYTES>(SIGN_512_SCRATCH_ALIGNMENT)?;
@@ -375,6 +383,14 @@ pub(crate) fn admit_verify_512_scratch(
     scratch: Scratch,
 ) -> Result<NonNull<VerifyScratch512>, Status> {
     let bytes = scratch.admit::<VERIFY_512_SCRATCH_BYTES>(VERIFY_512_SCRATCH_ALIGNMENT)?;
+    Ok(bytes.cast())
+}
+
+/// Admits a Falcon-1024 key-generation scratch buffer.
+pub(crate) fn admit_keygen_1024_scratch(
+    scratch: Scratch,
+) -> Result<NonNull<KeygenScratch1024>, Status> {
+    let bytes = scratch.admit::<KEYGEN_1024_SCRATCH_BYTES>(KEYGEN_1024_SCRATCH_ALIGNMENT)?;
     Ok(bytes.cast())
 }
 
@@ -449,9 +465,7 @@ unsafe fn keygen_512(
     let seed = admission::admitted(seed)?;
     let output_public = admission::admitted(output_public_key)?;
     let output_secret = admission::admitted(output_secret_key)?;
-    let mut working = scratch
-        .admit::<KEYGEN_512_SCRATCH_BYTES>(KEYGEN_512_SCRATCH_ALIGNMENT)?
-        .cast::<KeygenScratch512>();
+    let mut working = admit_keygen_512_scratch(scratch)?;
     let _: Separated = admission::separate(
         [
             scratch.extent(),
@@ -594,9 +608,7 @@ unsafe fn keygen_1024(
     let seed = admission::admitted(seed)?;
     let output_public = admission::admitted(output_public_key)?;
     let output_secret = admission::admitted(output_secret_key)?;
-    let mut working = scratch
-        .admit::<KEYGEN_1024_SCRATCH_BYTES>(KEYGEN_1024_SCRATCH_ALIGNMENT)?
-        .cast::<KeygenScratch1024>();
+    let mut working = admit_keygen_1024_scratch(scratch)?;
     let _: Separated = admission::separate(
         [
             scratch.extent(),

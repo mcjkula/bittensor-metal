@@ -29,7 +29,7 @@ use crate::metadata::query;
 use crate::range::{Extent, Range, Separated, SingleCheck};
 use crate::runtime::SchemeSignature;
 use crate::shield::handle::{self, AdmittedShield};
-use crate::shield::{ShieldEncryptSeed, ShieldEncryptedTransaction, ShieldTransaction};
+use crate::shield::{ShieldEncryptSeed, ShieldEncryptedTransaction, ShieldTransaction, bounds};
 use crate::slice::{self, MutSlice, Scratch, Slice};
 use crate::status::Status;
 use crate::subtensor::signing_transaction::{self, encode};
@@ -412,6 +412,9 @@ unsafe fn seal(
 ) -> Result<usize, Status> {
     let account = shield.signing().account();
     let signature = carried.multi();
+    if !bounds::mode_matches_classical(shield.inner_mode(), signature.scheme()) {
+        return Err(Status::InvalidArgument);
+    }
     // SAFETY: the caller's guarantee passes on.
     let (outer_call, transition) = unsafe { shield.buffers() };
     let encoding = shield.signing().encoding();
@@ -449,7 +452,7 @@ unsafe fn seal(
 }
 
 /// Seals the written inner extrinsic into `output`.
-fn write_sealed(
+pub(crate) fn write_sealed(
     shield: &AdmittedShield,
     extrinsic: Option<&[u8]>,
     seed: &ShieldEncryptSeed,
@@ -484,8 +487,11 @@ unsafe fn outer_signing_message(
     let writable = [output.extent(), Extent::pointee(out_written)];
     // SAFETY: the caller guarantees an encrypted Shield transaction.
     let (shield, _) = unsafe { handle::admit_encrypted(carrier.map(NonNull::cast), writable, []) }?;
+    if !bounds::is_classical_stored_mode(shield.outer_mode()) {
+        return Err(Status::InvalidArgument);
+    }
     // SAFETY: the transaction's buffers stay as init and encrypt left them.
-    let payload = unsafe { outer_payload(&shield) }?;
+    let payload = unsafe { shield.outer_payload() }?;
     match message::write_transaction_with(&payload, output.len, |offset, bytes| {
         // SAFETY: `output` is validated and separated from every buffer of the call;
         // `write_transaction_with` only invokes this callback with non-empty `bytes` fitting inside
@@ -506,21 +512,6 @@ unsafe fn outer_signing_message(
         }
         Err(TransactionMessageError::TooLarge) => Err(Status::InvalidArgument),
     }
-}
-
-/// The outer transaction's payload: the outer call and the outer values.
-///
-/// # Safety
-///
-/// The transaction's buffers and the outer values stay as init and encrypt left them.
-unsafe fn outer_payload<'call>(shield: &AdmittedShield) -> Result<Payload<'call>, Status> {
-    // SAFETY: the caller's guarantee passes on.
-    let call = unsafe { shield.outer_call() };
-    // SAFETY: as above.
-    let extension = unsafe { shield.extension().bytes() }.map_err(Status::extent)?;
-    // SAFETY: as above.
-    let implicit = unsafe { shield.implicit().bytes() }.map_err(Status::extent)?;
-    Ok(Payload { call, extension, implicit })
 }
 
 /// Verifies the outer signature and writes the outer extrinsic in place.
@@ -554,6 +545,9 @@ unsafe fn encode_final<T: SchemeSignature + Copy>(
     // 1 and every bit pattern is valid.
     let multi = unsafe { signature.as_ref() }.multi();
     let scheme = multi.scheme();
+    if !bounds::mode_matches_classical(shield.outer_mode(), scheme) {
+        return Err(Status::InvalidArgument);
+    }
     let extension_len = shield.extension().len;
     let outer_call_len = shield.outer_call_len();
     let output_and_call_fit =
@@ -638,7 +632,7 @@ unsafe fn verify_and_write_final(
     let account = shield.account();
     let (call_slice, extension_slice) = {
         // SAFETY: the transaction's buffers stay as init and encrypt left them.
-        let payload = unsafe { outer_payload(shield) }?;
+        let payload = unsafe { shield.outer_payload() }?;
         bittensor_subtensor::signing_transaction::verify_with(&payload, |message| {
             verify(multi, &account, message)
         })

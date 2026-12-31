@@ -114,7 +114,7 @@ fn every_emitted_export_matches_the_c_header_one_to_one() {
     let constants = family(&names, "constant");
     let calls = names.iter().filter(call_pred).count();
     let cursors = names.iter().filter(|name| name.ends_with("_cursor_next")).count();
-    assert_eq!((constants, calls, cursors), (142, 369, 90));
+    assert_eq!((constants, calls, cursors), (150, 439, 99));
     let expected_calls: BTreeSet<_> = functions.iter().filter(call_pred).collect();
     let actual_calls: BTreeSet<_> = names.iter().filter(call_pred).collect();
     assert_eq!(actual_calls, expected_calls);
@@ -123,16 +123,16 @@ fn every_emitted_export_matches_the_c_header_one_to_one() {
     let storage = names.iter().filter(|name| name.starts_with(storage_prefix));
     let encoders = storage.clone().filter(|name| name.ends_with("_encode")).count();
     let decoders = storage.filter(|name| name.ends_with("_decode")).count();
-    assert_eq!((encoders, decoders), (473, 473));
+    assert_eq!((encoders, decoders), (588, 588));
 
-    assert_eq!(family(&names, "error"), 22);
+    assert_eq!(family(&names, "error"), 24);
     assert_eq!(family(&names, "view"), 4);
     assert_eq!(
         names
             .iter()
             .filter(|name| name.starts_with("bt_subtensor_api_") && name.ends_with("_decode"))
             .count(),
-        134
+        168
     );
     for name in EXPECTED_RUNTIME_API_DECODERS {
         let export = format!("bt_subtensor_api_{name}_decode");
@@ -142,7 +142,7 @@ fn every_emitted_export_matches_the_c_header_one_to_one() {
     let extension_pred = |name: &&String| name.starts_with("bt_subtensor_extension_");
     let expected_ext: BTreeSet<_> = functions.iter().filter(extension_pred).collect();
     let actual_ext: BTreeSet<_> = names.iter().filter(extension_pred).collect();
-    assert_eq!(expected_ext.len(), 13);
+    assert_eq!(expected_ext.len(), 14);
     assert_eq!(actual_ext, expected_ext);
 
     assert_eq!(
@@ -150,15 +150,15 @@ fn every_emitted_export_matches_the_c_header_one_to_one() {
             .iter()
             .filter(|name| name.starts_with("bt_subtensor_event_") && name.ends_with("_decode"))
             .count(),
-        24
+        26
     );
     assert_eq!(family(&names, "extrinsic"), 11);
     for name in EXPECTED_CURSOR_EXPORTS {
         let export = format!("bt_subtensor_{name}_cursor_next");
         assert!(distinct.contains(&export), "missing {export}");
     }
-    assert_eq!(distinct.len(), 1_888);
-    assert_eq!(functions.len(), 1_888);
+    assert_eq!(distinct.len(), 2_278);
+    assert_eq!(functions.len(), 2_278);
     assert_eq!(names.into_iter().collect::<BTreeSet<_>>(), functions);
 }
 
@@ -307,7 +307,7 @@ fn the_input_encoders_cover_all_runtime_api_and_view_inputs() {
         }
         assert!(expected.insert(input.function.clone()));
     }
-    assert_eq!((empty, fixed, variable, views), (36, 60, 38, 2));
+    assert_eq!((empty, fixed, variable, views), (52, 75, 41, 2));
     assert_eq!(actual, expected);
 }
 
@@ -376,7 +376,7 @@ fn standalone_rust_interface_emits_all_calls_with_native_types_and_zero_legacy_b
                 call_count.saturating_add(file.text.matches("pub const CALL_INDEX: u8 = ").count());
         }
     }
-    assert_eq!(call_count, 369);
+    assert_eq!(call_count, 439);
 
     let extrinsic = files.iter().find(|file| file.path == "interface/src/extrinsic.rs").unwrap();
     assert!(extrinsic.text.contains("pub fn encode_bare("));

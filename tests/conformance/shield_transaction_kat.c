@@ -478,6 +478,87 @@ int shield_transaction_kat(const BtMetadata *metadata) {
     free(signing_workspace);
   }
   }
+  {
+    BtSubtensorMasterSeed master;
+    memset(master.bytes, 0x31, sizeof(master.bytes));
+    size_t kg_len = bt_crypto_mldsa65_keygen_scratch_len();
+    size_t sign_len = bt_crypto_mldsa65_sign_scratch_len();
+    size_t ver_len = bt_crypto_mldsa65_verify_scratch_len();
+    uint8_t *kg_sc = malloc(kg_len);
+    uint8_t *sign_sc = malloc(sign_len);
+    uint8_t *ver_sc = malloc(ver_len);
+    BtMlDsa65PublicKey *mldsa_pk = malloc(sizeof(*mldsa_pk));
+    BtMlDsa65SecretKey *mldsa_sk = malloc(sizeof(*mldsa_sk));
+    BtSubtensorMlDsa65SignerAddress *inner_addr = malloc(sizeof(*inner_addr));
+    BtSubtensorMlDsa65SignerAddress *outer_addr = malloc(sizeof(*outer_addr));
+    CHECK(kg_sc != NULL && sign_sc != NULL && ver_sc != NULL &&
+          mldsa_pk != NULL && mldsa_sk != NULL && inner_addr != NULL && outer_addr != NULL);
+    BtSubtensorPqDescriptor pq_desc;
+    BtAccountId32 pq_acct;
+    uint64_t pq_idx = UINT64_MAX;
+    OK(bt_subtensor_mldsa65_derive_fixed_account(&master, (BtScratch){kg_sc, kg_len},
+        mldsa_pk, mldsa_sk, &pq_desc, &pq_acct, &pq_idx));
+    BtMetadataProofTransaction *ptx = NULL;
+    BtSubtensorSigningTransaction *stx = NULL;
+    BtSubtensorSigningTransactionMeasurement smeas;
+    OK(bt_metadata_proof_transaction_init(BT_SLICE(proof, proof_len), INPUT(metadata_call),
+        INPUT(header_extension), INPUT(header_implicit), BT_MUT_ARRAY(proof_workspace), &required, &ptx));
+    const BtSubtensorSigningTransactionInput stx_in = {
+        pq_acct, INPUT(header_encoded_header), header_nodes,
+        (BtSubtensorCallPreimageInputSlice){NULL, 0u}};
+    CHECK(bt_subtensor_signing_transaction_init(ptx, &stx_in,
+        (BtScratch){NULL, 0u}, (BtMutSlice){NULL, 0u}, &smeas, NULL) == BT_STATUS_INSUFFICIENT_WORKSPACE);
+    uint8_t *sws = malloc(smeas.workspace);
+    uint8_t *ssc = malloc(smeas.scratch);
+    CHECK(sws != NULL && ssc != NULL);
+    OK(bt_subtensor_signing_transaction_init(ptx, &stx_in,
+        (BtScratch){ssc, smeas.scratch}, (BtMutSlice){sws, smeas.workspace}, &smeas, &stx));
+    BtShieldOuterTransactionInput pq_outer = {
+        BT_SLICE(retained_shield_outer_extension, sizeof(shield_outer_extension)),
+        BT_SLICE(retained_shield_outer_implicit, sizeof(shield_outer_implicit)),
+        BT_SLICE(retained_header_encoded_header, sizeof(header_encoded_header)),
+        {shield_state_nodes, sizeof(shield_state_nodes) / sizeof(shield_state_nodes[0])}, pq_acct};
+    BtShieldTransaction *pq_tx = NULL;
+    BtShieldEncryptedTransaction *pq_enc = NULL;
+    BtShieldTransactionMeasurement pq_meas;
+    CHECK(bt_shield_transaction_init_for(stx, &pq_outer,
+        BT_SHIELD_AUTHORIZATION_MLDSA65_FIXED, BT_SHIELD_AUTHORIZATION_MLDSA65_FIXED,
+        (BtMutSlice){NULL, 0u}, &pq_meas, NULL) == BT_STATUS_INSUFFICIENT_WORKSPACE);
+    uint8_t *pq_ws = malloc(pq_meas.workspace);
+    uint8_t *pq_out = malloc(pq_meas.final_extrinsic_max);
+    CHECK(pq_ws != NULL && pq_out != NULL);
+    OK(bt_shield_transaction_init_for(stx, &pq_outer,
+        BT_SHIELD_AUTHORIZATION_MLDSA65_FIXED, BT_SHIELD_AUTHORIZATION_MLDSA65_FIXED,
+        (BtMutSlice){pq_ws, pq_meas.workspace}, &pq_meas, &pq_tx));
+    BtSubtensorMlDsa65SigningInput sign_in;
+    memset(&sign_in, 0, sizeof(sign_in));
+    memcpy(sign_in.next_commitment.bytes, pq_desc.bytes + 2u, 64u);
+    memset(sign_in.randomness.bytes, 0x11, sizeof(sign_in.randomness.bytes));
+    OK(bt_shield_transaction_inner_mldsa65_sign(pq_tx, 5u, mldsa_sk, mldsa_pk,
+        &sign_in, (BtScratch){sign_sc, sign_len}, inner_addr));
+    BtSubtensorSigningPqAuthority stateless_auth;
+    memset(&stateless_auth, 0, sizeof(stateless_auth));
+    stateless_auth.kind = BT_SUBTENSOR_SIGNING_AUTHORITY_STATELESS_FIXED;
+    OK(bt_shield_transaction_mldsa65_encrypt(pq_tx, inner_addr, &stateless_auth, &encrypt_seed,
+        (BtScratch){ver_sc, ver_len}, &pq_enc));
+    OK(bt_shield_encrypted_transaction_outer_mldsa65_sign(pq_enc, 5u, mldsa_sk, mldsa_pk,
+        &sign_in, (BtScratch){sign_sc, sign_len}, outer_addr));
+    OK(bt_shield_encrypted_transaction_mldsa65_in_place_encode(pq_enc, outer_addr, &stateless_auth,
+        (BtScratch){ver_sc, ver_len}, (BtMutSlice){pq_out, pq_meas.final_extrinsic_max}, &written));
+    CHECK(written > 11000u && written <= pq_meas.final_extrinsic_max);
+    CHECK(bt_shield_transaction_outer_account(pq_tx, &returned) == BT_STATUS_CONSUMED);
+    free(pq_out);
+    free(pq_ws);
+    free(ssc);
+    free(sws);
+    free(outer_addr);
+    free(inner_addr);
+    free(mldsa_sk);
+    free(mldsa_pk);
+    free(ver_sc);
+    free(sign_sc);
+    free(kg_sc);
+  }
   free(scratch);
   return 0;
 }

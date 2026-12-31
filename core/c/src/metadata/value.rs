@@ -571,7 +571,7 @@ mod tests {
     const FORGED_REMAINING: u32 = 19;
 
     /// Type id of `Compact<()>` in the pinned metadata.
-    const COMPACT_UNIT_TYPE: u32 = 165;
+    const COMPACT_UNIT_TYPE: u32 = 181;
 
     /// Recorded Subtensor spec-432 metadata for regression decode tests.
     static SPEC_432: &[u8] = include_bytes!("../../../../tests/vectors/subtensor_spec_432.scale");

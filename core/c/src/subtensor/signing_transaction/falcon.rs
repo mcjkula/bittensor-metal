@@ -19,24 +19,29 @@ use zeroize::Zeroize as _;
 
 use crate::admission;
 use crate::range::Extent;
-use crate::slice::{self, MutSlice, Scratch};
+use crate::slice::{self, MutSlice, Scratch, Slice};
 use crate::status::Status;
 use crate::subtensor::authorization::{Falcon512SignerAddress, Falcon1024SignerAddress};
-use crate::subtensor::signing_transaction::profile::{self, RawEncodeSpec, SigningPqAuthority};
+use crate::subtensor::signing_transaction::profile::{
+    self, InPlaceTarget, RawEncodeSpec, SigningPqAuthority,
+};
 use crate::subtensor::signing_transaction::{AdmittedSigning, SigningTransaction};
 
-/// Verifies a Falcon-512 proof and writes the `MultiAddress::Raw` signed extrinsic.
+/// Verifies a Falcon-512 proof and writes the `MultiAddress::Raw` signed extrinsic in place.
 ///
 /// Verifies `*signer_address` against `*authority` using `scratch`, writes the extrinsic carrying
-/// the `[0x4D; 64]` Ed25519 carrier into `output`, and consumes `transaction`.
+/// the `[0x4D; 64]` Ed25519 carrier in place into `output`, and consumes `transaction`. `output`
+/// may overlap consumed `call`, `extension`, `implicit`, `header`, and preimage inputs, but must
+/// not overlap either retained workspace, `scratch`, `signer_address`, `authority`, `proof_nodes`,
+/// or `output_written`.
 ///
 /// # Safety
 ///
 /// `transaction` addresses an available signing transaction; `signer_address` and `authority`
 /// (aligned) are readable along with any proof nodes; `scratch`, `output`, and `output_written`
-/// are writable and separated from every input and retained workspace.
+/// are writable and separated as documented above.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bt_subtensor_signing_transaction_signed_extrinsic_falcon512_encode(
+pub unsafe extern "C" fn bt_subtensor_signing_transaction_signed_extrinsic_falcon512_in_place_encode(
     transaction: Option<NonNull<SigningTransaction>>,
     signer_address: Option<NonNull<Falcon512SignerAddress>>,
     authority: Option<NonNull<SigningPqAuthority>>,
@@ -50,16 +55,16 @@ pub unsafe extern "C" fn bt_subtensor_signing_transaction_signed_extrinsic_falco
     })
 }
 
-/// Verifies a Falcon-1024 proof and writes the `MultiAddress::Raw` signed extrinsic.
+/// Verifies a Falcon-1024 proof and writes the `MultiAddress::Raw` signed extrinsic in place.
 ///
 /// Verifies `*signer_address` against `*authority` using `scratch`, writes the extrinsic carrying
-/// the `[0x4D; 64]` Ed25519 carrier into `output`, and consumes `transaction`.
+/// the `[0x4D; 64]` Ed25519 carrier in place into `output`, and consumes `transaction`.
 ///
 /// # Safety
 ///
-/// As [`bt_subtensor_signing_transaction_signed_extrinsic_falcon512_encode`].
+/// As [`bt_subtensor_signing_transaction_signed_extrinsic_falcon512_in_place_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bt_subtensor_signing_transaction_signed_extrinsic_falcon1024_encode(
+pub unsafe extern "C" fn bt_subtensor_signing_transaction_signed_extrinsic_falcon1024_in_place_encode(
     transaction: Option<NonNull<SigningTransaction>>,
     signer_address: Option<NonNull<Falcon1024SignerAddress>>,
     authority: Option<NonNull<SigningPqAuthority>>,
@@ -193,11 +198,11 @@ unsafe fn verify_1024_with_authority(
     }
 }
 
-/// [`bt_subtensor_signing_transaction_signed_extrinsic_falcon512_encode`] with `?`.
+/// [`bt_subtensor_signing_transaction_signed_extrinsic_falcon512_in_place_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bt_subtensor_signing_transaction_signed_extrinsic_falcon512_encode`].
+/// As [`bt_subtensor_signing_transaction_signed_extrinsic_falcon512_in_place_encode`].
 unsafe fn encode_512(
     transaction: Option<NonNull<SigningTransaction>>,
     signer_address: Option<NonNull<Falcon512SignerAddress>>,
@@ -210,9 +215,10 @@ unsafe fn encode_512(
     let authority_ptr = slice::aligned(authority).map_err(Status::pointer)?;
     let written = admission::admitted(output_written)?;
     let mut working = crate::crypto::falcon::admit_verify_512_scratch(scratch)?;
-    let writable = [scratch.extent(), output.extent(), Extent::pointee(Some(written))];
+    let non_in_place = [scratch.extent(), Extent::pointee(Some(written))];
+    let all_writable = [output.extent(), non_in_place[0], non_in_place[1]];
     let borrowed = [Extent::pointee(Some(signer_address)), Extent::pointee(Some(authority_ptr))];
-    let separated = admission::separate_slices(&writable, &borrowed)?;
+    let separated = admission::separate_slices(&all_writable, &borrowed)?;
     // SAFETY: `authority_ptr` is admitted aligned and separated from writable buffers.
     let auth = unsafe { authority_ptr.as_ref() };
     let nodes = if auth.kind == profile::SIGNING_AUTHORITY_STORAGE_PROOF {
@@ -228,7 +234,16 @@ unsafe fn encode_512(
         output_written: written,
     };
     // SAFETY: `transaction` is admitted and all writable/borrowed buffers are checked.
-    let prepared = unsafe { profile::prepare_raw(transaction, &writable, separated, &spec) }?;
+    let prepared = unsafe {
+        profile::prepare_raw_in_place(
+            transaction,
+            &all_writable,
+            &non_in_place,
+            &borrowed,
+            separated,
+            &spec,
+        )
+    }?;
     // SAFETY: `signer_address` is admitted and separated from writable buffers; alignment is 1.
     let Falcon512SignerAddress { bytes: addr_bytes } = unsafe { signer_address.as_ref() };
     let parsed = SignerAddress512Ref::parse(addr_bytes)
@@ -243,21 +258,33 @@ unsafe fn encode_512(
     };
     working.zeroize();
     outcome?;
+    let target = InPlaceTarget {
+        call: Slice { ptr: prepared.payload.call.as_ptr(), len: prepared.payload.call.len() },
+        extension: Slice {
+            ptr: prepared.payload.extension.as_ptr(),
+            len: prepared.payload.extension.len(),
+        },
+        required: prepared.required,
+        output,
+        output_written: written,
+    };
     let signer = AddressSigner {
         address_tag: prepared.raw_tag,
         address: Address::Raw(parsed.as_bytes()),
         signature_tag: prepared.signing.encoding().ed25519,
         signature: MultiSignature::Ed25519(&authorization::CARRIER_SIGNATURE),
     };
-    // SAFETY: `output` and `written` are admitted and separated; signing transaction is consumed.
-    unsafe { profile::write_and_consume(prepared, &signer, output, written) }
+    // SAFETY: verification ended; `output` is separated from workspaces, `written`, and `signer`.
+    unsafe {
+        profile::write_in_place_and_consume(prepared.signing, &target, prepared.separated, &signer)
+    }
 }
 
-/// [`bt_subtensor_signing_transaction_signed_extrinsic_falcon1024_encode`] with `?`.
+/// [`bt_subtensor_signing_transaction_signed_extrinsic_falcon1024_in_place_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bt_subtensor_signing_transaction_signed_extrinsic_falcon1024_encode`].
+/// As [`bt_subtensor_signing_transaction_signed_extrinsic_falcon1024_in_place_encode`].
 unsafe fn encode_1024(
     transaction: Option<NonNull<SigningTransaction>>,
     signer_address: Option<NonNull<Falcon1024SignerAddress>>,
@@ -270,9 +297,10 @@ unsafe fn encode_1024(
     let authority_ptr = slice::aligned(authority).map_err(Status::pointer)?;
     let written = admission::admitted(output_written)?;
     let mut working = crate::crypto::falcon::admit_verify_1024_scratch(scratch)?;
-    let writable = [scratch.extent(), output.extent(), Extent::pointee(Some(written))];
+    let non_in_place = [scratch.extent(), Extent::pointee(Some(written))];
+    let all_writable = [output.extent(), non_in_place[0], non_in_place[1]];
     let borrowed = [Extent::pointee(Some(signer_address)), Extent::pointee(Some(authority_ptr))];
-    let separated = admission::separate_slices(&writable, &borrowed)?;
+    let separated = admission::separate_slices(&all_writable, &borrowed)?;
     // SAFETY: `authority_ptr` is admitted aligned and separated from writable buffers.
     let auth = unsafe { authority_ptr.as_ref() };
     let nodes = if auth.kind == profile::SIGNING_AUTHORITY_STORAGE_PROOF {
@@ -288,7 +316,16 @@ unsafe fn encode_1024(
         output_written: written,
     };
     // SAFETY: `transaction` is admitted and all writable/borrowed buffers are checked.
-    let prepared = unsafe { profile::prepare_raw(transaction, &writable, separated, &spec) }?;
+    let prepared = unsafe {
+        profile::prepare_raw_in_place(
+            transaction,
+            &all_writable,
+            &non_in_place,
+            &borrowed,
+            separated,
+            &spec,
+        )
+    }?;
     // SAFETY: `signer_address` is admitted and separated from writable buffers; alignment is 1.
     let Falcon1024SignerAddress { bytes: addr_bytes } = unsafe { signer_address.as_ref() };
     let parsed = SignerAddress1024Ref::parse(addr_bytes)
@@ -303,12 +340,24 @@ unsafe fn encode_1024(
     };
     working.zeroize();
     outcome?;
+    let target = InPlaceTarget {
+        call: Slice { ptr: prepared.payload.call.as_ptr(), len: prepared.payload.call.len() },
+        extension: Slice {
+            ptr: prepared.payload.extension.as_ptr(),
+            len: prepared.payload.extension.len(),
+        },
+        required: prepared.required,
+        output,
+        output_written: written,
+    };
     let signer = AddressSigner {
         address_tag: prepared.raw_tag,
         address: Address::Raw(parsed.as_bytes()),
         signature_tag: prepared.signing.encoding().ed25519,
         signature: MultiSignature::Ed25519(&authorization::CARRIER_SIGNATURE),
     };
-    // SAFETY: `output` and `written` are admitted and separated; signing transaction is consumed.
-    unsafe { profile::write_and_consume(prepared, &signer, output, written) }
+    // SAFETY: verification ended; `output` is separated from workspaces, `written`, and `signer`.
+    unsafe {
+        profile::write_in_place_and_consume(prepared.signing, &target, prepared.separated, &signer)
+    }
 }

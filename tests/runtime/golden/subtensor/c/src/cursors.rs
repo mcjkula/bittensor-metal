@@ -66,9 +66,9 @@ pub unsafe extern "C" fn bt_subtensor_digest_item_cursor_next(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bt_subtensor_tuple_sp_consensus_grandpa_public_u64_cursor_next(
+pub unsafe extern "C" fn bt_subtensor_tuple_pq_authority_id_u64_cursor_next(
     cursor: Option<core::ptr::NonNull<crate::support::SeqCursor>>,
-    out_item: Option<core::ptr::NonNull<crate::types::BtSubtensorTupleSpConsensusGrandpaPublicU64>>,
+    out_item: Option<core::ptr::NonNull<crate::types::BtSubtensorTuplePqAuthorityIdU64>>,
     out_has_item: Option<core::ptr::NonNull<u8>>,
 ) -> bittensor_c::status::Status {
     crate::support::status((|| -> Result<(), bittensor_c::status::Status> {
@@ -164,7 +164,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_u64_account_id32_cursor_next(
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
             0x43530003u32 => {
-                let after = crate::skip::skip_type_50(tail, bittensor_metadata::depth::Depth::ROOT)
+                let after = crate::skip::skip_type_51(tail, bittensor_metadata::depth::Depth::ROOT)
                     .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -177,7 +177,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_u64_account_id32_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_50(
+                    crate::decode::decode_type_51(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -294,7 +294,7 @@ pub unsafe extern "C" fn bt_subtensor_net_uid_cursor_next(
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
             0x43530005u32 => {
-                let after = crate::skip::skip_type_53(tail, bittensor_metadata::depth::Depth::ROOT)
+                let after = crate::skip::skip_type_54(tail, bittensor_metadata::depth::Depth::ROOT)
                     .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -307,7 +307,7 @@ pub unsafe extern "C" fn bt_subtensor_net_uid_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_53(
+                    crate::decode::decode_type_54(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -321,7 +321,7 @@ pub unsafe extern "C" fn bt_subtensor_net_uid_cursor_next(
                 Ok(())
             }
             0x43530013u32 => {
-                let after = crate::skip::skip_type_41(tail, bittensor_metadata::depth::Depth::ROOT)
+                let after = crate::skip::skip_type_42(tail, bittensor_metadata::depth::Depth::ROOT)
                     .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -334,7 +334,7 @@ pub unsafe extern "C" fn bt_subtensor_net_uid_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_41(
+                    crate::decode::decode_type_42(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -373,7 +373,7 @@ pub unsafe extern "C" fn bt_subtensor_alpha_balance_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530006u32 | 0x43530046u32) {
+        if !matches!(stored.state.tag, 0x43530006u32 | 0x4353004Bu32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -386,7 +386,7 @@ pub unsafe extern "C" fn bt_subtensor_alpha_balance_cursor_next(
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
             0x43530006u32 => {
-                let after = crate::skip::skip_type_43(tail, bittensor_metadata::depth::Depth::ROOT)
+                let after = crate::skip::skip_type_44(tail, bittensor_metadata::depth::Depth::ROOT)
                     .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -399,7 +399,7 @@ pub unsafe extern "C" fn bt_subtensor_alpha_balance_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_43(
+                    crate::decode::decode_type_44(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -412,9 +412,9 @@ pub unsafe extern "C" fn bt_subtensor_alpha_balance_cursor_next(
                 unsafe { flag.write_unaligned(1) };
                 Ok(())
             }
-            0x43530046u32 => {
+            0x4353004Bu32 => {
                 let after =
-                    crate::skip::skip_type_740(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_815(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -427,7 +427,7 @@ pub unsafe extern "C" fn bt_subtensor_alpha_balance_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_740(
+                    crate::decode::decode_type_815(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -466,7 +466,7 @@ pub unsafe extern "C" fn bt_subtensor_u64_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530007u32 | 0x43530045u32) {
+        if !matches!(stored.state.tag, 0x43530007u32 | 0x4353004Au32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -505,7 +505,7 @@ pub unsafe extern "C" fn bt_subtensor_u64_cursor_next(
                 unsafe { flag.write_unaligned(1) };
                 Ok(())
             }
-            0x43530045u32 => {
+            0x4353004Au32 => {
                 let after = crate::skip::skip_type_13(tail, bittensor_metadata::depth::Depth::ROOT)
                     .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
@@ -558,7 +558,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_u64_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530008u32 | 0x43530035u32) {
+        if !matches!(stored.state.tag, 0x43530008u32 | 0x4353003Au32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -571,7 +571,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_u64_cursor_next(
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
             0x43530008u32 => {
-                let after = crate::skip::skip_type_78(tail, bittensor_metadata::depth::Depth::ROOT)
+                let after = crate::skip::skip_type_79(tail, bittensor_metadata::depth::Depth::ROOT)
                     .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -584,7 +584,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_u64_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_78(
+                    crate::decode::decode_type_79(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -597,9 +597,9 @@ pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_u64_cursor_next(
                 unsafe { flag.write_unaligned(1) };
                 Ok(())
             }
-            0x43530035u32 => {
+            0x4353003Au32 => {
                 let after =
-                    crate::skip::skip_type_735(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_810(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -612,7 +612,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_u64_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_735(
+                    crate::decode::decode_type_810(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -729,7 +729,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_u32_cursor_next(
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
             0x4353000Au32 => {
-                let after = crate::skip::skip_type_87(tail, bittensor_metadata::depth::Depth::ROOT)
+                let after = crate::skip::skip_type_89(tail, bittensor_metadata::depth::Depth::ROOT)
                     .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -742,7 +742,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_u32_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_87(
+                    crate::decode::decode_type_89(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -795,7 +795,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_bytes8_u32_cursor_next(
         match stored.state.tag {
             0x4353000Bu32 => {
                 let after =
-                    crate::skip::skip_type_146(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_159(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -808,7 +808,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_bytes8_u32_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_146(
+                    crate::decode::decode_type_159(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -827,9 +827,9 @@ pub unsafe extern "C" fn bt_subtensor_tuple_bytes8_u32_cursor_next(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bt_subtensor_app_sr25519_public_cursor_next(
+pub unsafe extern "C" fn bt_subtensor_pq_authority_id_cursor_next(
     cursor: Option<core::ptr::NonNull<crate::support::SeqCursor>>,
-    out_item: Option<core::ptr::NonNull<crate::types::BtSubtensorAppSr25519Public>>,
+    out_item: Option<core::ptr::NonNull<crate::types::BtSubtensorPqAuthorityId>>,
     out_has_item: Option<core::ptr::NonNull<u8>>,
 ) -> bittensor_c::status::Status {
     crate::support::status((|| -> Result<(), bittensor_c::status::Status> {
@@ -860,9 +860,8 @@ pub unsafe extern "C" fn bt_subtensor_app_sr25519_public_cursor_next(
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
             0x4353000Cu32 => {
-                let after =
-                    crate::skip::skip_type_331(tail, bittensor_metadata::depth::Depth::ROOT)
-                        .map_err(crate::support::DecodeError::to_status)?;
+                let after = crate::skip::skip_type_36(tail, bittensor_metadata::depth::Depth::ROOT)
+                    .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
                 }
@@ -874,7 +873,7 @@ pub unsafe extern "C" fn bt_subtensor_app_sr25519_public_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_331(
+                    crate::decode::decode_type_36(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -927,7 +926,7 @@ pub unsafe extern "C" fn bt_subtensor_balance_lock_cursor_next(
         match stored.state.tag {
             0x4353000Du32 => {
                 let after =
-                    crate::skip::skip_type_445(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_478(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -940,7 +939,7 @@ pub unsafe extern "C" fn bt_subtensor_balance_lock_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_445(
+                    crate::decode::decode_type_478(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -993,7 +992,7 @@ pub unsafe extern "C" fn bt_subtensor_reserve_data_cursor_next(
         match stored.state.tag {
             0x4353000Eu32 => {
                 let after =
-                    crate::skip::skip_type_449(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_482(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -1006,7 +1005,7 @@ pub unsafe extern "C" fn bt_subtensor_reserve_data_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_449(
+                    crate::decode::decode_type_482(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -1059,7 +1058,7 @@ pub unsafe extern "C" fn bt_subtensor_id_amount_runtime_hold_reason_cursor_next(
         match stored.state.tag {
             0x4353000Fu32 => {
                 let after =
-                    crate::skip::skip_type_452(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_485(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -1072,7 +1071,7 @@ pub unsafe extern "C" fn bt_subtensor_id_amount_runtime_hold_reason_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_452(
+                    crate::decode::decode_type_485(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -1125,7 +1124,7 @@ pub unsafe extern "C" fn bt_subtensor_id_amount_runtime_freeze_reason_cursor_nex
         match stored.state.tag {
             0x43530010u32 => {
                 let after =
-                    crate::skip::skip_type_459(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_492(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -1138,7 +1137,7 @@ pub unsafe extern "C" fn bt_subtensor_id_amount_runtime_freeze_reason_cursor_nex
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_459(
+                    crate::decode::decode_type_492(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -1191,7 +1190,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_deferred_basket_debt_cursor_
         match stored.state.tag {
             0x43530011u32 => {
                 let after =
-                    crate::skip::skip_type_474(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_506(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -1204,7 +1203,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_deferred_basket_debt_cursor_
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_474(
+                    crate::decode::decode_type_506(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -1322,7 +1321,7 @@ pub unsafe extern "C" fn bt_subtensor_network_registration_info_cursor_next(
         match stored.state.tag {
             0x43530014u32 => {
                 let after =
-                    crate::skip::skip_type_495(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_531(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -1335,7 +1334,7 @@ pub unsafe extern "C" fn bt_subtensor_network_registration_info_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_495(
+                    crate::decode::decode_type_531(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -1374,7 +1373,7 @@ pub unsafe extern "C" fn bt_subtensor_u16_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530015u32 | 0x43530044u32) {
+        if !matches!(stored.state.tag, 0x43530015u32 | 0x43530049u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -1387,7 +1386,7 @@ pub unsafe extern "C" fn bt_subtensor_u16_cursor_next(
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
             0x43530015u32 => {
-                let after = crate::skip::skip_type_42(tail, bittensor_metadata::depth::Depth::ROOT)
+                let after = crate::skip::skip_type_43(tail, bittensor_metadata::depth::Depth::ROOT)
                     .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -1400,7 +1399,7 @@ pub unsafe extern "C" fn bt_subtensor_u16_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_42(
+                    crate::decode::decode_type_43(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -1413,9 +1412,9 @@ pub unsafe extern "C" fn bt_subtensor_u16_cursor_next(
                 unsafe { flag.write_unaligned(1) };
                 Ok(())
             }
-            0x43530044u32 => {
+            0x43530049u32 => {
                 let after =
-                    crate::skip::skip_type_174(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_190(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -1428,7 +1427,7 @@ pub unsafe extern "C" fn bt_subtensor_u16_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_174(
+                    crate::decode::decode_type_190(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -1481,7 +1480,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_u64_cursor_next(
         match stored.state.tag {
             0x43530016u32 => {
                 let after =
-                    crate::skip::skip_type_499(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_535(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -1494,7 +1493,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_u64_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_499(
+                    crate::decode::decode_type_535(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -1598,7 +1597,7 @@ pub unsafe extern "C" fn bt_subtensor_per_u16_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530018u32 | 0x43530047u32) {
+        if !matches!(stored.state.tag, 0x43530018u32 | 0x4353004Cu32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -1611,7 +1610,7 @@ pub unsafe extern "C" fn bt_subtensor_per_u16_cursor_next(
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
             0x43530018u32 => {
-                let after = crate::skip::skip_type_46(tail, bittensor_metadata::depth::Depth::ROOT)
+                let after = crate::skip::skip_type_47(tail, bittensor_metadata::depth::Depth::ROOT)
                     .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -1624,7 +1623,7 @@ pub unsafe extern "C" fn bt_subtensor_per_u16_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_46(
+                    crate::decode::decode_type_47(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -1637,9 +1636,9 @@ pub unsafe extern "C" fn bt_subtensor_per_u16_cursor_next(
                 unsafe { flag.write_unaligned(1) };
                 Ok(())
             }
-            0x43530047u32 => {
+            0x4353004Cu32 => {
                 let after =
-                    crate::skip::skip_type_731(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_806(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -1652,7 +1651,7 @@ pub unsafe extern "C" fn bt_subtensor_per_u16_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_731(
+                    crate::decode::decode_type_806(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -1691,7 +1690,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_u16_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530019u32 | 0x4353003Au32) {
+        if !matches!(stored.state.tag, 0x43530019u32 | 0x4353003Fu32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -1705,7 +1704,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_u16_cursor_next(
         match stored.state.tag {
             0x43530019u32 => {
                 let after =
-                    crate::skip::skip_type_490(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_526(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -1718,7 +1717,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_u16_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_490(
+                    crate::decode::decode_type_526(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -1731,9 +1730,9 @@ pub unsafe extern "C" fn bt_subtensor_tuple_u16_cursor_next(
                 unsafe { flag.write_unaligned(1) };
                 Ok(())
             }
-            0x4353003Au32 => {
+            0x4353003Fu32 => {
                 let after =
-                    crate::skip::skip_type_173(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_189(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -1746,7 +1745,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_u16_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_173(
+                    crate::decode::decode_type_189(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -1799,7 +1798,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_h256_u64_cursor_next(
         match stored.state.tag {
             0x4353001Au32 => {
                 let after =
-                    crate::skip::skip_type_513(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_550(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -1812,7 +1811,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_h256_u64_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_513(
+                    crate::decode::decode_type_550(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -1865,7 +1864,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_u64_bytes_u64_cursor_ne
         match stored.state.tag {
             0x4353001Bu32 => {
                 let after =
-                    crate::skip::skip_type_516(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_553(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -1878,7 +1877,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_u64_bytes_u64_cursor_ne
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_516(
+                    crate::decode::decode_type_553(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -1931,7 +1930,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_bytes_u64_cursor_next(
         match stored.state.tag {
             0x4353001Cu32 => {
                 let after =
-                    crate::skip::skip_type_518(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_555(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -1944,7 +1943,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_bytes_u64_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_518(
+                    crate::decode::decode_type_555(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -1997,7 +1996,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_fixed_i128_cursor_next(
         match stored.state.tag {
             0x4353001Du32 => {
                 let after =
-                    crate::skip::skip_type_526(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_563(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -2010,7 +2009,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_fixed_i128_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_526(
+                    crate::decode::decode_type_563(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -2063,7 +2062,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_u16_u64_cursor_next(
         match stored.state.tag {
             0x4353001Eu32 => {
                 let after =
-                    crate::skip::skip_type_534(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_571(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -2076,7 +2075,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_u16_u64_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_534(
+                    crate::decode::decode_type_571(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -2129,7 +2128,7 @@ pub unsafe extern "C" fn bt_subtensor_opt_scheduled_cursor_next(
         match stored.state.tag {
             0x4353001Fu32 => {
                 let after =
-                    crate::skip::skip_type_572(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_609(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -2142,7 +2141,7 @@ pub unsafe extern "C" fn bt_subtensor_opt_scheduled_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_572(
+                    crate::decode::decode_type_609(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -2195,7 +2194,7 @@ pub unsafe extern "C" fn bt_subtensor_proxy_definition_cursor_next(
         match stored.state.tag {
             0x43530020u32 => {
                 let after =
-                    crate::skip::skip_type_581(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_618(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -2208,7 +2207,7 @@ pub unsafe extern "C" fn bt_subtensor_proxy_definition_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_581(
+                    crate::decode::decode_type_618(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -2261,7 +2260,7 @@ pub unsafe extern "C" fn bt_subtensor_announcement_cursor_next(
         match stored.state.tag {
             0x43530021u32 => {
                 let after =
-                    crate::skip::skip_type_585(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_622(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -2274,7 +2273,7 @@ pub unsafe extern "C" fn bt_subtensor_announcement_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_585(
+                    crate::decode::decode_type_622(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -2327,7 +2326,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_account_id32_cursor_next(
         match stored.state.tag {
             0x43530022u32 => {
                 let after =
-                    crate::skip::skip_type_465(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_497(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -2340,7 +2339,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_account_id32_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_465(
+                    crate::decode::decode_type_497(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -2393,7 +2392,7 @@ pub unsafe extern "C" fn bt_subtensor_data_cursor_next(
         match stored.state.tag {
             0x43530023u32 => {
                 let after =
-                    crate::skip::skip_type_202(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_219(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -2406,7 +2405,7 @@ pub unsafe extern "C" fn bt_subtensor_data_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_202(
+                    crate::decode::decode_type_219(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -2459,7 +2458,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_bytes_u64_cursor_next(
         match stored.state.tag {
             0x43530024u32 => {
                 let after =
-                    crate::skip::skip_type_596(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_633(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -2472,7 +2471,139 @@ pub unsafe extern "C" fn bt_subtensor_tuple_bytes_u64_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_596(
+                    crate::decode::decode_type_633(
+                        tail,
+                        bittensor_metadata::depth::Depth::ROOT,
+                        item_ptr.as_ptr(),
+                    )
+                }
+                .map_err(crate::support::DecodeError::to_status)?;
+                stored.state.offset = next_offset;
+                stored.state.remaining = stored.state.remaining.saturating_sub(1);
+                unsafe { carrier.write_unaligned(stored) };
+                unsafe { flag.write_unaligned(1) };
+                Ok(())
+            }
+            _ => Err(bittensor_c::status::Status::InvalidArgument),
+        }
+    })())
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_pq_authority_registration_cursor_next(
+    cursor: Option<core::ptr::NonNull<crate::support::SeqCursor>>,
+    out_item: Option<core::ptr::NonNull<crate::types::BtSubtensorPqAuthorityRegistration>>,
+    out_has_item: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status((|| -> Result<(), bittensor_c::status::Status> {
+        let carrier = bittensor_c::admission::admitted_struct(cursor)?;
+        let item_ptr = bittensor_c::admission::admitted_struct(out_item)?;
+        let flag = bittensor_c::admission::admitted(out_has_item)?;
+        let mut stored = unsafe { carrier.read_unaligned() };
+        let slice = stored.admit_slice()?;
+        let _ = bittensor_c::range::admit(
+            [
+                bittensor_c::range::Extent::pointee(Some(carrier)),
+                bittensor_c::range::Extent::pointee(Some(item_ptr)),
+                bittensor_c::range::Extent::pointee(Some(flag)),
+            ],
+            [slice.extent()],
+        )
+        .map_err(bittensor_c::status::Status::ranges)?;
+        if !matches!(stored.state.tag, 0x43530025u32) {
+            return Err(bittensor_c::status::Status::InvalidArgument);
+        }
+        if stored.state.remaining == 0 {
+            unsafe { flag.write_unaligned(0) };
+            return Ok(());
+        }
+        let bytes = unsafe { slice.bytes() }.map_err(bittensor_c::status::Status::extent)?;
+        let tail = bytes
+            .get(stored.state.offset..)
+            .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
+        match stored.state.tag {
+            0x43530025u32 => {
+                let after =
+                    crate::skip::skip_type_639(tail, bittensor_metadata::depth::Depth::ROOT)
+                        .map_err(crate::support::DecodeError::to_status)?;
+                if stored.state.remaining == 1 && !after.is_empty() {
+                    return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
+                }
+                let consumed = tail.len().saturating_sub(after.len());
+                let next_offset = stored
+                    .state
+                    .offset
+                    .checked_add(consumed)
+                    .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
+                unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
+                let _ = unsafe {
+                    crate::decode::decode_type_639(
+                        tail,
+                        bittensor_metadata::depth::Depth::ROOT,
+                        item_ptr.as_ptr(),
+                    )
+                }
+                .map_err(crate::support::DecodeError::to_status)?;
+                stored.state.offset = next_offset;
+                stored.state.remaining = stored.state.remaining.saturating_sub(1);
+                unsafe { carrier.write_unaligned(stored) };
+                unsafe { flag.write_unaligned(1) };
+                Ok(())
+            }
+            _ => Err(bittensor_c::status::Status::InvalidArgument),
+        }
+    })())
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_tuple_pq_authority_id_account_id32_cursor_next(
+    cursor: Option<core::ptr::NonNull<crate::support::SeqCursor>>,
+    out_item: Option<core::ptr::NonNull<crate::types::BtSubtensorTuplePqAuthorityIdAccountId32>>,
+    out_has_item: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status((|| -> Result<(), bittensor_c::status::Status> {
+        let carrier = bittensor_c::admission::admitted_struct(cursor)?;
+        let item_ptr = bittensor_c::admission::admitted_struct(out_item)?;
+        let flag = bittensor_c::admission::admitted(out_has_item)?;
+        let mut stored = unsafe { carrier.read_unaligned() };
+        let slice = stored.admit_slice()?;
+        let _ = bittensor_c::range::admit(
+            [
+                bittensor_c::range::Extent::pointee(Some(carrier)),
+                bittensor_c::range::Extent::pointee(Some(item_ptr)),
+                bittensor_c::range::Extent::pointee(Some(flag)),
+            ],
+            [slice.extent()],
+        )
+        .map_err(bittensor_c::status::Status::ranges)?;
+        if !matches!(stored.state.tag, 0x43530026u32) {
+            return Err(bittensor_c::status::Status::InvalidArgument);
+        }
+        if stored.state.remaining == 0 {
+            unsafe { flag.write_unaligned(0) };
+            return Ok(());
+        }
+        let bytes = unsafe { slice.bytes() }.map_err(bittensor_c::status::Status::extent)?;
+        let tail = bytes
+            .get(stored.state.offset..)
+            .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
+        match stored.state.tag {
+            0x43530026u32 => {
+                let after =
+                    crate::skip::skip_type_645(tail, bittensor_metadata::depth::Depth::ROOT)
+                        .map_err(crate::support::DecodeError::to_status)?;
+                if stored.state.remaining == 1 && !after.is_empty() {
+                    return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
+                }
+                let consumed = tail.len().saturating_sub(after.len());
+                let next_offset = stored
+                    .state
+                    .offset
+                    .checked_add(consumed)
+                    .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
+                unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
+                let _ = unsafe {
+                    crate::decode::decode_type_645(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -2511,7 +2642,7 @@ pub unsafe extern "C" fn bt_subtensor_access_list_item_view_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530025u32) {
+        if !matches!(stored.state.tag, 0x43530027u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -2523,9 +2654,9 @@ pub unsafe extern "C" fn bt_subtensor_access_list_item_view_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530025u32 => {
+            0x43530027u32 => {
                 let after =
-                    crate::skip::skip_type_351(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_377(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -2538,7 +2669,7 @@ pub unsafe extern "C" fn bt_subtensor_access_list_item_view_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_351(
+                    crate::decode::decode_type_377(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -2577,7 +2708,7 @@ pub unsafe extern "C" fn bt_subtensor_authorization_list_item_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530026u32) {
+        if !matches!(stored.state.tag, 0x43530028u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -2589,9 +2720,9 @@ pub unsafe extern "C" fn bt_subtensor_authorization_list_item_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530026u32 => {
+            0x43530028u32 => {
                 let after =
-                    crate::skip::skip_type_356(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_382(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -2604,7 +2735,7 @@ pub unsafe extern "C" fn bt_subtensor_authorization_list_item_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_356(
+                    crate::decode::decode_type_382(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -2643,7 +2774,7 @@ pub unsafe extern "C" fn bt_subtensor_log_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530027u32) {
+        if !matches!(stored.state.tag, 0x43530029u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -2655,9 +2786,9 @@ pub unsafe extern "C" fn bt_subtensor_log_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530027u32 => {
+            0x43530029u32 => {
                 let after =
-                    crate::skip::skip_type_109(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_112(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -2670,7 +2801,7 @@ pub unsafe extern "C" fn bt_subtensor_log_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_109(
+                    crate::decode::decode_type_112(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -2709,7 +2840,7 @@ pub unsafe extern "C" fn bt_subtensor_transaction_v3_view_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530028u32) {
+        if !matches!(stored.state.tag, 0x4353002Au32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -2721,9 +2852,9 @@ pub unsafe extern "C" fn bt_subtensor_transaction_v3_view_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530028u32 => {
+            0x4353002Au32 => {
                 let after =
-                    crate::skip::skip_type_344(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_370(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -2736,7 +2867,7 @@ pub unsafe extern "C" fn bt_subtensor_transaction_v3_view_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_344(
+                    crate::decode::decode_type_370(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -2775,7 +2906,7 @@ pub unsafe extern "C" fn bt_subtensor_ethereum_header_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530029u32) {
+        if !matches!(stored.state.tag, 0x4353002Bu32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -2787,9 +2918,9 @@ pub unsafe extern "C" fn bt_subtensor_ethereum_header_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530029u32 => {
+            0x4353002Bu32 => {
                 let after =
-                    crate::skip::skip_type_613(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_660(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -2802,7 +2933,7 @@ pub unsafe extern "C" fn bt_subtensor_ethereum_header_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_613(
+                    crate::decode::decode_type_660(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -2841,7 +2972,7 @@ pub unsafe extern "C" fn bt_subtensor_receipt_v4_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353002Au32) {
+        if !matches!(stored.state.tag, 0x4353002Cu32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -2853,9 +2984,9 @@ pub unsafe extern "C" fn bt_subtensor_receipt_v4_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353002Au32 => {
+            0x4353002Cu32 => {
                 let after =
-                    crate::skip::skip_type_610(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_657(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -2868,7 +2999,7 @@ pub unsafe extern "C" fn bt_subtensor_receipt_v4_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_610(
+                    crate::decode::decode_type_657(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -2907,7 +3038,7 @@ pub unsafe extern "C" fn bt_subtensor_transaction_status_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353002Bu32) {
+        if !matches!(stored.state.tag, 0x4353002Du32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -2919,9 +3050,9 @@ pub unsafe extern "C" fn bt_subtensor_transaction_status_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353002Bu32 => {
+            0x4353002Du32 => {
                 let after =
-                    crate::skip::skip_type_605(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_652(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -2934,7 +3065,7 @@ pub unsafe extern "C" fn bt_subtensor_transaction_status_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_605(
+                    crate::decode::decode_type_652(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -2973,7 +3104,7 @@ pub unsafe extern "C" fn bt_subtensor_h160_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353002Cu32) {
+        if !matches!(stored.state.tag, 0x4353002Eu32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -2985,8 +3116,8 @@ pub unsafe extern "C" fn bt_subtensor_h160_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353002Cu32 => {
-                let after = crate::skip::skip_type_54(tail, bittensor_metadata::depth::Depth::ROOT)
+            0x4353002Eu32 => {
+                let after = crate::skip::skip_type_55(tail, bittensor_metadata::depth::Depth::ROOT)
                     .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -2999,7 +3130,7 @@ pub unsafe extern "C" fn bt_subtensor_h160_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_54(
+                    crate::decode::decode_type_55(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -3038,7 +3169,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_h256_tao_balance_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353002Du32) {
+        if !matches!(stored.state.tag, 0x4353002Fu32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -3050,9 +3181,9 @@ pub unsafe extern "C" fn bt_subtensor_tuple_h256_tao_balance_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353002Du32 => {
+            0x4353002Fu32 => {
                 let after =
-                    crate::skip::skip_type_637(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_684(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -3065,7 +3196,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_h256_tao_balance_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_637(
+                    crate::decode::decode_type_684(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -3104,7 +3235,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_u64_order_approval_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353002Eu32) {
+        if !matches!(stored.state.tag, 0x43530030u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -3116,9 +3247,9 @@ pub unsafe extern "C" fn bt_subtensor_tuple_u64_order_approval_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353002Eu32 => {
+            0x43530030u32 => {
                 let after =
-                    crate::skip::skip_type_660(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_707(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -3131,7 +3262,73 @@ pub unsafe extern "C" fn bt_subtensor_tuple_u64_order_approval_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_660(
+                    crate::decode::decode_type_707(
+                        tail,
+                        bittensor_metadata::depth::Depth::ROOT,
+                        item_ptr.as_ptr(),
+                    )
+                }
+                .map_err(crate::support::DecodeError::to_status)?;
+                stored.state.offset = next_offset;
+                stored.state.remaining = stored.state.remaining.saturating_sub(1);
+                unsafe { carrier.write_unaligned(stored) };
+                unsafe { flag.write_unaligned(1) };
+                Ok(())
+            }
+            _ => Err(bittensor_c::status::Status::InvalidArgument),
+        }
+    })())
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_tuple_side_net_uid_cursor_next(
+    cursor: Option<core::ptr::NonNull<crate::support::SeqCursor>>,
+    out_item: Option<core::ptr::NonNull<crate::types::BtSubtensorTupleSideNetUid>>,
+    out_has_item: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status((|| -> Result<(), bittensor_c::status::Status> {
+        let carrier = bittensor_c::admission::admitted_struct(cursor)?;
+        let item_ptr = bittensor_c::admission::admitted_struct(out_item)?;
+        let flag = bittensor_c::admission::admitted(out_has_item)?;
+        let mut stored = unsafe { carrier.read_unaligned() };
+        let slice = stored.admit_slice()?;
+        let _ = bittensor_c::range::admit(
+            [
+                bittensor_c::range::Extent::pointee(Some(carrier)),
+                bittensor_c::range::Extent::pointee(Some(item_ptr)),
+                bittensor_c::range::Extent::pointee(Some(flag)),
+            ],
+            [slice.extent()],
+        )
+        .map_err(bittensor_c::status::Status::ranges)?;
+        if !matches!(stored.state.tag, 0x43530031u32) {
+            return Err(bittensor_c::status::Status::InvalidArgument);
+        }
+        if stored.state.remaining == 0 {
+            unsafe { flag.write_unaligned(0) };
+            return Ok(());
+        }
+        let bytes = unsafe { slice.bytes() }.map_err(bittensor_c::status::Status::extent)?;
+        let tail = bytes
+            .get(stored.state.offset..)
+            .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
+        match stored.state.tag {
+            0x43530031u32 => {
+                let after =
+                    crate::skip::skip_type_727(tail, bittensor_metadata::depth::Depth::ROOT)
+                        .map_err(crate::support::DecodeError::to_status)?;
+                if stored.state.remaining == 1 && !after.is_empty() {
+                    return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
+                }
+                let consumed = tail.len().saturating_sub(after.len());
+                let next_offset = stored
+                    .state
+                    .offset
+                    .checked_add(consumed)
+                    .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
+                unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
+                let _ = unsafe {
+                    crate::decode::decode_type_727(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -3170,7 +3367,7 @@ pub unsafe extern "C" fn bt_subtensor_u32_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353002Fu32) {
+        if !matches!(stored.state.tag, 0x43530032u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -3182,7 +3379,7 @@ pub unsafe extern "C" fn bt_subtensor_u32_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353002Fu32 => {
+            0x43530032u32 => {
                 let after = crate::skip::skip_type_4(tail, bittensor_metadata::depth::Depth::ROOT)
                     .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
@@ -3237,7 +3434,7 @@ pub unsafe extern "C" fn bt_subtensor_fp_self_contained_unchecked_extrinsic_curs
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530030u32) {
+        if !matches!(stored.state.tag, 0x43530033u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -3249,9 +3446,9 @@ pub unsafe extern "C" fn bt_subtensor_fp_self_contained_unchecked_extrinsic_curs
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530030u32 => {
+            0x43530033u32 => {
                 let after =
-                    crate::skip::skip_type_416(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_448(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -3264,7 +3461,7 @@ pub unsafe extern "C" fn bt_subtensor_fp_self_contained_unchecked_extrinsic_curs
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_416(
+                    crate::decode::decode_type_448(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -3303,7 +3500,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_bytes8_bytes_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530031u32) {
+        if !matches!(stored.state.tag, 0x43530034u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -3315,9 +3512,9 @@ pub unsafe extern "C" fn bt_subtensor_tuple_bytes8_bytes_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530031u32 => {
+            0x43530034u32 => {
                 let after =
-                    crate::skip::skip_type_678(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_749(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -3330,7 +3527,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_bytes8_bytes_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_678(
+                    crate::decode::decode_type_749(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -3369,7 +3566,7 @@ pub unsafe extern "C" fn bt_subtensor_str_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530032u32) {
+        if !matches!(stored.state.tag, 0x43530035u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -3381,9 +3578,9 @@ pub unsafe extern "C" fn bt_subtensor_str_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530032u32 => {
+            0x43530035u32 => {
                 let after =
-                    crate::skip::skip_type_105(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_108(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -3396,7 +3593,7 @@ pub unsafe extern "C" fn bt_subtensor_str_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_105(
+                    crate::decode::decode_type_108(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -3435,7 +3632,7 @@ pub unsafe extern "C" fn bt_subtensor_bytes_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530033u32) {
+        if !matches!(stored.state.tag, 0x43530036u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -3447,7 +3644,7 @@ pub unsafe extern "C" fn bt_subtensor_bytes_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530033u32 => {
+            0x43530036u32 => {
                 let after = crate::skip::skip_type_15(tail, bittensor_metadata::depth::Depth::ROOT)
                     .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
@@ -3462,6 +3659,72 @@ pub unsafe extern "C" fn bt_subtensor_bytes_cursor_next(
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
                     crate::decode::decode_type_15(
+                        tail,
+                        bittensor_metadata::depth::Depth::ROOT,
+                        item_ptr.as_ptr(),
+                    )
+                }
+                .map_err(crate::support::DecodeError::to_status)?;
+                stored.state.offset = next_offset;
+                stored.state.remaining = stored.state.remaining.saturating_sub(1);
+                unsafe { carrier.write_unaligned(stored) };
+                unsafe { flag.write_unaligned(1) };
+                Ok(())
+            }
+            _ => Err(bittensor_c::status::Status::InvalidArgument),
+        }
+    })())
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_app_sr25519_public_cursor_next(
+    cursor: Option<core::ptr::NonNull<crate::support::SeqCursor>>,
+    out_item: Option<core::ptr::NonNull<crate::types::BtSubtensorAppSr25519Public>>,
+    out_has_item: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status((|| -> Result<(), bittensor_c::status::Status> {
+        let carrier = bittensor_c::admission::admitted_struct(cursor)?;
+        let item_ptr = bittensor_c::admission::admitted_struct(out_item)?;
+        let flag = bittensor_c::admission::admitted(out_has_item)?;
+        let mut stored = unsafe { carrier.read_unaligned() };
+        let slice = stored.admit_slice()?;
+        let _ = bittensor_c::range::admit(
+            [
+                bittensor_c::range::Extent::pointee(Some(carrier)),
+                bittensor_c::range::Extent::pointee(Some(item_ptr)),
+                bittensor_c::range::Extent::pointee(Some(flag)),
+            ],
+            [slice.extent()],
+        )
+        .map_err(bittensor_c::status::Status::ranges)?;
+        if !matches!(stored.state.tag, 0x43530037u32) {
+            return Err(bittensor_c::status::Status::InvalidArgument);
+        }
+        if stored.state.remaining == 0 {
+            unsafe { flag.write_unaligned(0) };
+            return Ok(());
+        }
+        let bytes = unsafe { slice.bytes() }.map_err(bittensor_c::status::Status::extent)?;
+        let tail = bytes
+            .get(stored.state.offset..)
+            .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
+        match stored.state.tag {
+            0x43530037u32 => {
+                let after =
+                    crate::skip::skip_type_759(tail, bittensor_metadata::depth::Depth::ROOT)
+                        .map_err(crate::support::DecodeError::to_status)?;
+                if stored.state.remaining == 1 && !after.is_empty() {
+                    return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
+                }
+                let consumed = tail.len().saturating_sub(after.len());
+                let next_offset = stored
+                    .state
+                    .offset
+                    .checked_add(consumed)
+                    .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
+                unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
+                let _ = unsafe {
+                    crate::decode::decode_type_759(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -3500,7 +3763,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_bytes_key_type_id_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530034u32) {
+        if !matches!(stored.state.tag, 0x43530038u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -3512,9 +3775,9 @@ pub unsafe extern "C" fn bt_subtensor_tuple_bytes_key_type_id_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530034u32 => {
+            0x43530038u32 => {
                 let after =
-                    crate::skip::skip_type_689(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_764(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -3527,7 +3790,73 @@ pub unsafe extern "C" fn bt_subtensor_tuple_bytes_key_type_id_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_689(
+                    crate::decode::decode_type_764(
+                        tail,
+                        bittensor_metadata::depth::Depth::ROOT,
+                        item_ptr.as_ptr(),
+                    )
+                }
+                .map_err(crate::support::DecodeError::to_status)?;
+                stored.state.offset = next_offset;
+                stored.state.remaining = stored.state.remaining.saturating_sub(1);
+                unsafe { carrier.write_unaligned(stored) };
+                unsafe { flag.write_unaligned(1) };
+                Ok(())
+            }
+            _ => Err(bittensor_c::status::Status::InvalidArgument),
+        }
+    })())
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_tuple_sp_consensus_grandpa_public_u64_cursor_next(
+    cursor: Option<core::ptr::NonNull<crate::support::SeqCursor>>,
+    out_item: Option<core::ptr::NonNull<crate::types::BtSubtensorTupleSpConsensusGrandpaPublicU64>>,
+    out_has_item: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status((|| -> Result<(), bittensor_c::status::Status> {
+        let carrier = bittensor_c::admission::admitted_struct(cursor)?;
+        let item_ptr = bittensor_c::admission::admitted_struct(out_item)?;
+        let flag = bittensor_c::admission::admitted(out_has_item)?;
+        let mut stored = unsafe { carrier.read_unaligned() };
+        let slice = stored.admit_slice()?;
+        let _ = bittensor_c::range::admit(
+            [
+                bittensor_c::range::Extent::pointee(Some(carrier)),
+                bittensor_c::range::Extent::pointee(Some(item_ptr)),
+                bittensor_c::range::Extent::pointee(Some(flag)),
+            ],
+            [slice.extent()],
+        )
+        .map_err(bittensor_c::status::Status::ranges)?;
+        if !matches!(stored.state.tag, 0x43530039u32) {
+            return Err(bittensor_c::status::Status::InvalidArgument);
+        }
+        if stored.state.remaining == 0 {
+            unsafe { flag.write_unaligned(0) };
+            return Ok(());
+        }
+        let bytes = unsafe { slice.bytes() }.map_err(bittensor_c::status::Status::extent)?;
+        let tail = bytes
+            .get(stored.state.offset..)
+            .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
+        match stored.state.tag {
+            0x43530039u32 => {
+                let after =
+                    crate::skip::skip_type_350(tail, bittensor_metadata::depth::Depth::ROOT)
+                        .map_err(crate::support::DecodeError::to_status)?;
+                if stored.state.remaining == 1 && !after.is_empty() {
+                    return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
+                }
+                let consumed = tail.len().saturating_sub(after.len());
+                let next_offset = stored
+                    .state
+                    .offset
+                    .checked_add(consumed)
+                    .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
+                unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
+                let _ = unsafe {
+                    crate::decode::decode_type_350(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -3568,7 +3897,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_tuple_net_uid_u64_curso
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530036u32) {
+        if !matches!(stored.state.tag, 0x4353003Bu32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -3580,9 +3909,9 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_tuple_net_uid_u64_curso
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530036u32 => {
+            0x4353003Bu32 => {
                 let after =
-                    crate::skip::skip_type_733(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_808(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -3595,7 +3924,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_tuple_net_uid_u64_curso
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_733(
+                    crate::decode::decode_type_808(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -3634,7 +3963,7 @@ pub unsafe extern "C" fn bt_subtensor_delegate_info_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530037u32) {
+        if !matches!(stored.state.tag, 0x4353003Cu32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -3646,9 +3975,9 @@ pub unsafe extern "C" fn bt_subtensor_delegate_info_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530037u32 => {
+            0x4353003Cu32 => {
                 let after =
-                    crate::skip::skip_type_730(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_805(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -3661,7 +3990,7 @@ pub unsafe extern "C" fn bt_subtensor_delegate_info_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_730(
+                    crate::decode::decode_type_805(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -3702,7 +4031,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_delegate_info_tuple_net_uid_alpha_ba
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530038u32) {
+        if !matches!(stored.state.tag, 0x4353003Du32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -3714,9 +4043,9 @@ pub unsafe extern "C" fn bt_subtensor_tuple_delegate_info_tuple_net_uid_alpha_ba
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530038u32 => {
+            0x4353003Du32 => {
                 let after =
-                    crate::skip::skip_type_738(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_813(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -3729,7 +4058,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_delegate_info_tuple_net_uid_alpha_ba
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_738(
+                    crate::decode::decode_type_813(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -3768,7 +4097,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_alpha_balance_cursor_ne
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530039u32) {
+        if !matches!(stored.state.tag, 0x4353003Eu32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -3780,9 +4109,9 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_alpha_balance_cursor_ne
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530039u32 => {
+            0x4353003Eu32 => {
                 let after =
-                    crate::skip::skip_type_744(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_819(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -3795,7 +4124,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_alpha_balance_cursor_ne
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_744(
+                    crate::decode::decode_type_819(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -3834,7 +4163,7 @@ pub unsafe extern "C" fn bt_subtensor_neuron_info_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353003Bu32) {
+        if !matches!(stored.state.tag, 0x43530040u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -3846,9 +4175,9 @@ pub unsafe extern "C" fn bt_subtensor_neuron_info_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353003Bu32 => {
+            0x43530040u32 => {
                 let after =
-                    crate::skip::skip_type_742(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_817(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -3861,7 +4190,7 @@ pub unsafe extern "C" fn bt_subtensor_neuron_info_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_742(
+                    crate::decode::decode_type_817(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -3900,7 +4229,7 @@ pub unsafe extern "C" fn bt_subtensor_neuron_info_lite_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353003Cu32) {
+        if !matches!(stored.state.tag, 0x43530041u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -3912,9 +4241,9 @@ pub unsafe extern "C" fn bt_subtensor_neuron_info_lite_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353003Cu32 => {
+            0x43530041u32 => {
                 let after =
-                    crate::skip::skip_type_747(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_822(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -3927,7 +4256,7 @@ pub unsafe extern "C" fn bt_subtensor_neuron_info_lite_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_747(
+                    crate::decode::decode_type_822(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -3966,7 +4295,7 @@ pub unsafe extern "C" fn bt_subtensor_u16_array2_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353003Du32) {
+        if !matches!(stored.state.tag, 0x43530042u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -3978,9 +4307,9 @@ pub unsafe extern "C" fn bt_subtensor_u16_array2_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353003Du32 => {
+            0x43530042u32 => {
                 let after =
-                    crate::skip::skip_type_752(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_827(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -3993,7 +4322,7 @@ pub unsafe extern "C" fn bt_subtensor_u16_array2_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_752(
+                    crate::decode::decode_type_827(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         &raw mut (*item_ptr.as_ptr()).items,
@@ -4032,7 +4361,7 @@ pub unsafe extern "C" fn bt_subtensor_opt_subnet_info_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353003Eu32) {
+        if !matches!(stored.state.tag, 0x43530043u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -4044,9 +4373,9 @@ pub unsafe extern "C" fn bt_subtensor_opt_subnet_info_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353003Eu32 => {
+            0x43530043u32 => {
                 let after =
-                    crate::skip::skip_type_749(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_824(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -4059,7 +4388,7 @@ pub unsafe extern "C" fn bt_subtensor_opt_subnet_info_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_749(
+                    crate::decode::decode_type_824(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -4098,7 +4427,7 @@ pub unsafe extern "C" fn bt_subtensor_opt_subnet_infov2_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353003Fu32) {
+        if !matches!(stored.state.tag, 0x43530044u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -4110,9 +4439,9 @@ pub unsafe extern "C" fn bt_subtensor_opt_subnet_infov2_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353003Fu32 => {
+            0x43530044u32 => {
                 let after =
-                    crate::skip::skip_type_754(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_829(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -4125,7 +4454,7 @@ pub unsafe extern "C" fn bt_subtensor_opt_subnet_infov2_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_754(
+                    crate::decode::decode_type_829(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -4164,7 +4493,7 @@ pub unsafe extern "C" fn bt_subtensor_u8_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530040u32) {
+        if !matches!(stored.state.tag, 0x43530045u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -4176,9 +4505,9 @@ pub unsafe extern "C" fn bt_subtensor_u8_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530040u32 => {
+            0x43530045u32 => {
                 let after =
-                    crate::skip::skip_type_766(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_841(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -4191,7 +4520,7 @@ pub unsafe extern "C" fn bt_subtensor_u8_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_766(
+                    crate::decode::decode_type_841(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -4230,7 +4559,7 @@ pub unsafe extern "C" fn bt_subtensor_opt_dynamic_info_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530041u32) {
+        if !matches!(stored.state.tag, 0x43530046u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -4242,9 +4571,9 @@ pub unsafe extern "C" fn bt_subtensor_opt_dynamic_info_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530041u32 => {
+            0x43530046u32 => {
                 let after =
-                    crate::skip::skip_type_763(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_838(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -4257,7 +4586,7 @@ pub unsafe extern "C" fn bt_subtensor_opt_dynamic_info_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_763(
+                    crate::decode::decode_type_838(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -4296,7 +4625,7 @@ pub unsafe extern "C" fn bt_subtensor_opt_chain_identity_v2_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530042u32) {
+        if !matches!(stored.state.tag, 0x43530047u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -4308,9 +4637,9 @@ pub unsafe extern "C" fn bt_subtensor_opt_chain_identity_v2_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530042u32 => {
+            0x43530047u32 => {
                 let after =
-                    crate::skip::skip_type_772(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_847(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -4323,7 +4652,7 @@ pub unsafe extern "C" fn bt_subtensor_opt_chain_identity_v2_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_772(
+                    crate::decode::decode_type_847(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -4362,7 +4691,7 @@ pub unsafe extern "C" fn bt_subtensor_axon_info_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530043u32) {
+        if !matches!(stored.state.tag, 0x43530048u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -4374,9 +4703,9 @@ pub unsafe extern "C" fn bt_subtensor_axon_info_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530043u32 => {
+            0x43530048u32 => {
                 let after =
-                    crate::skip::skip_type_504(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_540(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -4389,7 +4718,7 @@ pub unsafe extern "C" fn bt_subtensor_axon_info_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_504(
+                    crate::decode::decode_type_540(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -4428,7 +4757,7 @@ pub unsafe extern "C" fn bt_subtensor_tao_balance_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530048u32) {
+        if !matches!(stored.state.tag, 0x4353004Du32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -4440,9 +4769,9 @@ pub unsafe extern "C" fn bt_subtensor_tao_balance_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530048u32 => {
+            0x4353004Du32 => {
                 let after =
-                    crate::skip::skip_type_166(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_182(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -4455,7 +4784,7 @@ pub unsafe extern "C" fn bt_subtensor_tao_balance_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_166(
+                    crate::decode::decode_type_182(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -4494,7 +4823,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_tao_balance_cursor_next
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530049u32) {
+        if !matches!(stored.state.tag, 0x4353004Eu32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -4506,9 +4835,9 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_tao_balance_cursor_next
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530049u32 => {
+            0x4353004Eu32 => {
                 let after =
-                    crate::skip::skip_type_779(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_854(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -4521,7 +4850,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_tao_balance_cursor_next
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_779(
+                    crate::decode::decode_type_854(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -4560,7 +4889,7 @@ pub unsafe extern "C" fn bt_subtensor_opt_metagraph_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353004Au32) {
+        if !matches!(stored.state.tag, 0x4353004Fu32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -4572,9 +4901,9 @@ pub unsafe extern "C" fn bt_subtensor_opt_metagraph_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353004Au32 => {
+            0x4353004Fu32 => {
                 let after =
-                    crate::skip::skip_type_769(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_844(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -4587,7 +4916,7 @@ pub unsafe extern "C" fn bt_subtensor_opt_metagraph_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_769(
+                    crate::decode::decode_type_844(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -4626,7 +4955,7 @@ pub unsafe extern "C" fn bt_subtensor_alpha_balance_cursor_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353004Bu32) {
+        if !matches!(stored.state.tag, 0x43530050u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -4638,9 +4967,9 @@ pub unsafe extern "C" fn bt_subtensor_alpha_balance_cursor_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353004Bu32 => {
+            0x43530050u32 => {
                 let after =
-                    crate::skip::skip_type_775(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_850(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -4653,7 +4982,7 @@ pub unsafe extern "C" fn bt_subtensor_alpha_balance_cursor_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_775(
+                    crate::decode::decode_type_850(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -4692,7 +5021,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_u8_cursor_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353004Cu32) {
+        if !matches!(stored.state.tag, 0x43530051u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -4704,9 +5033,9 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_u8_cursor_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353004Cu32 => {
+            0x43530051u32 => {
                 let after =
-                    crate::skip::skip_type_806(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_881(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -4719,7 +5048,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_u8_cursor_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_806(
+                    crate::decode::decode_type_881(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -4758,7 +5087,7 @@ pub unsafe extern "C" fn bt_subtensor_hyperparam_entry_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353004Du32) {
+        if !matches!(stored.state.tag, 0x43530052u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -4770,9 +5099,9 @@ pub unsafe extern "C" fn bt_subtensor_hyperparam_entry_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353004Du32 => {
+            0x43530052u32 => {
                 let after =
-                    crate::skip::skip_type_809(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_884(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -4785,7 +5114,139 @@ pub unsafe extern "C" fn bt_subtensor_hyperparam_entry_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_809(
+                    crate::decode::decode_type_884(
+                        tail,
+                        bittensor_metadata::depth::Depth::ROOT,
+                        item_ptr.as_ptr(),
+                    )
+                }
+                .map_err(crate::support::DecodeError::to_status)?;
+                stored.state.offset = next_offset;
+                stored.state.remaining = stored.state.remaining.saturating_sub(1);
+                unsafe { carrier.write_unaligned(stored) };
+                unsafe { flag.write_unaligned(1) };
+                Ok(())
+            }
+            _ => Err(bittensor_c::status::Status::InvalidArgument),
+        }
+    })())
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_i128_u128_i128_u16_cursor_next(
+    cursor: Option<core::ptr::NonNull<crate::support::SeqCursor>>,
+    out_item: Option<core::ptr::NonNull<crate::types::BtSubtensorTupleNetUidI128U128I128U16>>,
+    out_has_item: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status((|| -> Result<(), bittensor_c::status::Status> {
+        let carrier = bittensor_c::admission::admitted_struct(cursor)?;
+        let item_ptr = bittensor_c::admission::admitted_struct(out_item)?;
+        let flag = bittensor_c::admission::admitted(out_has_item)?;
+        let mut stored = unsafe { carrier.read_unaligned() };
+        let slice = stored.admit_slice()?;
+        let _ = bittensor_c::range::admit(
+            [
+                bittensor_c::range::Extent::pointee(Some(carrier)),
+                bittensor_c::range::Extent::pointee(Some(item_ptr)),
+                bittensor_c::range::Extent::pointee(Some(flag)),
+            ],
+            [slice.extent()],
+        )
+        .map_err(bittensor_c::status::Status::ranges)?;
+        if !matches!(stored.state.tag, 0x43530053u32) {
+            return Err(bittensor_c::status::Status::InvalidArgument);
+        }
+        if stored.state.remaining == 0 {
+            unsafe { flag.write_unaligned(0) };
+            return Ok(());
+        }
+        let bytes = unsafe { slice.bytes() }.map_err(bittensor_c::status::Status::extent)?;
+        let tail = bytes
+            .get(stored.state.offset..)
+            .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
+        match stored.state.tag {
+            0x43530053u32 => {
+                let after =
+                    crate::skip::skip_type_892(tail, bittensor_metadata::depth::Depth::ROOT)
+                        .map_err(crate::support::DecodeError::to_status)?;
+                if stored.state.remaining == 1 && !after.is_empty() {
+                    return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
+                }
+                let consumed = tail.len().saturating_sub(after.len());
+                let next_offset = stored
+                    .state
+                    .offset
+                    .checked_add(consumed)
+                    .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
+                unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
+                let _ = unsafe {
+                    crate::decode::decode_type_892(
+                        tail,
+                        bittensor_metadata::depth::Depth::ROOT,
+                        item_ptr.as_ptr(),
+                    )
+                }
+                .map_err(crate::support::DecodeError::to_status)?;
+                stored.state.offset = next_offset;
+                stored.state.remaining = stored.state.remaining.saturating_sub(1);
+                unsafe { carrier.write_unaligned(stored) };
+                unsafe { flag.write_unaligned(1) };
+                Ok(())
+            }
+            _ => Err(bittensor_c::status::Status::InvalidArgument),
+        }
+    })())
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_emission_gate_info_cursor_next(
+    cursor: Option<core::ptr::NonNull<crate::support::SeqCursor>>,
+    out_item: Option<core::ptr::NonNull<crate::types::BtSubtensorEmissionGateInfo>>,
+    out_has_item: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status((|| -> Result<(), bittensor_c::status::Status> {
+        let carrier = bittensor_c::admission::admitted_struct(cursor)?;
+        let item_ptr = bittensor_c::admission::admitted_struct(out_item)?;
+        let flag = bittensor_c::admission::admitted(out_has_item)?;
+        let mut stored = unsafe { carrier.read_unaligned() };
+        let slice = stored.admit_slice()?;
+        let _ = bittensor_c::range::admit(
+            [
+                bittensor_c::range::Extent::pointee(Some(carrier)),
+                bittensor_c::range::Extent::pointee(Some(item_ptr)),
+                bittensor_c::range::Extent::pointee(Some(flag)),
+            ],
+            [slice.extent()],
+        )
+        .map_err(bittensor_c::status::Status::ranges)?;
+        if !matches!(stored.state.tag, 0x43530054u32) {
+            return Err(bittensor_c::status::Status::InvalidArgument);
+        }
+        if stored.state.remaining == 0 {
+            unsafe { flag.write_unaligned(0) };
+            return Ok(());
+        }
+        let bytes = unsafe { slice.bytes() }.map_err(bittensor_c::status::Status::extent)?;
+        let tail = bytes
+            .get(stored.state.offset..)
+            .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
+        match stored.state.tag {
+            0x43530054u32 => {
+                let after =
+                    crate::skip::skip_type_894(tail, bittensor_metadata::depth::Depth::ROOT)
+                        .map_err(crate::support::DecodeError::to_status)?;
+                if stored.state.remaining == 1 && !after.is_empty() {
+                    return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
+                }
+                let consumed = tail.len().saturating_sub(after.len());
+                let next_offset = stored
+                    .state
+                    .offset
+                    .checked_add(consumed)
+                    .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
+                unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
+                let _ = unsafe {
+                    crate::decode::decode_type_894(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -4824,7 +5285,7 @@ pub unsafe extern "C" fn bt_subtensor_stake_info_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353004Eu32) {
+        if !matches!(stored.state.tag, 0x43530055u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -4836,9 +5297,9 @@ pub unsafe extern "C" fn bt_subtensor_stake_info_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353004Eu32 => {
+            0x43530055u32 => {
                 let after =
-                    crate::skip::skip_type_816(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_898(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -4851,7 +5312,7 @@ pub unsafe extern "C" fn bt_subtensor_stake_info_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_816(
+                    crate::decode::decode_type_898(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -4890,7 +5351,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_stake_info_cursor_curso
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353004Fu32) {
+        if !matches!(stored.state.tag, 0x43530056u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -4902,9 +5363,9 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_stake_info_cursor_curso
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353004Fu32 => {
+            0x43530056u32 => {
                 let after =
-                    crate::skip::skip_type_818(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_900(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -4917,7 +5378,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_stake_info_cursor_curso
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_818(
+                    crate::decode::decode_type_900(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -4956,7 +5417,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_stake_availability_cursor_ne
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530050u32) {
+        if !matches!(stored.state.tag, 0x43530057u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -4968,9 +5429,9 @@ pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_stake_availability_cursor_ne
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530050u32 => {
+            0x43530057u32 => {
                 let after =
-                    crate::skip::skip_type_825(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_907(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -4983,7 +5444,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_stake_availability_cursor_ne
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_825(
+                    crate::decode::decode_type_907(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -5026,7 +5487,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_tuple_net_uid_stake_ava
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530051u32) {
+        if !matches!(stored.state.tag, 0x43530058u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -5038,9 +5499,9 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_tuple_net_uid_stake_ava
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530051u32 => {
+            0x43530058u32 => {
                 let after =
-                    crate::skip::skip_type_827(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_909(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -5053,7 +5514,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_tuple_net_uid_stake_ava
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_827(
+                    crate::decode::decode_type_909(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -5094,7 +5555,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_alpha_balance_tao_balance_cu
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530052u32) {
+        if !matches!(stored.state.tag, 0x43530059u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -5106,9 +5567,9 @@ pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_alpha_balance_tao_balance_cu
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530052u32 => {
+            0x43530059u32 => {
                 let after =
-                    crate::skip::skip_type_832(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_914(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -5121,7 +5582,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_alpha_balance_tao_balance_cu
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_832(
+                    crate::decode::decode_type_914(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -5160,7 +5621,7 @@ pub unsafe extern "C" fn bt_subtensor_basket_holding_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530053u32) {
+        if !matches!(stored.state.tag, 0x4353005Au32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -5172,9 +5633,9 @@ pub unsafe extern "C" fn bt_subtensor_basket_holding_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530053u32 => {
+            0x4353005Au32 => {
                 let after =
-                    crate::skip::skip_type_835(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_917(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -5187,7 +5648,7 @@ pub unsafe extern "C" fn bt_subtensor_basket_holding_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_835(
+                    crate::decode::decode_type_917(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -5226,7 +5687,7 @@ pub unsafe extern "C" fn bt_subtensor_basket_summary_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530054u32) {
+        if !matches!(stored.state.tag, 0x4353005Bu32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -5238,9 +5699,9 @@ pub unsafe extern "C" fn bt_subtensor_basket_summary_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530054u32 => {
+            0x4353005Bu32 => {
                 let after =
-                    crate::skip::skip_type_833(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_915(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -5253,7 +5714,7 @@ pub unsafe extern "C" fn bt_subtensor_basket_summary_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_833(
+                    crate::decode::decode_type_915(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -5292,7 +5753,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_u64_tao_balance_cursor_
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530055u32) {
+        if !matches!(stored.state.tag, 0x4353005Cu32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -5304,9 +5765,9 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_u64_tao_balance_cursor_
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530055u32 => {
+            0x4353005Cu32 => {
                 let after =
-                    crate::skip::skip_type_838(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_920(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -5319,7 +5780,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_account_id32_u64_tao_balance_cursor_
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_838(
+                    crate::decode::decode_type_920(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -5358,7 +5819,7 @@ pub unsafe extern "C" fn bt_subtensor_basket_position_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530056u32) {
+        if !matches!(stored.state.tag, 0x4353005Du32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -5370,9 +5831,9 @@ pub unsafe extern "C" fn bt_subtensor_basket_position_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530056u32 => {
+            0x4353005Du32 => {
                 let after =
-                    crate::skip::skip_type_840(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_922(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -5385,7 +5846,7 @@ pub unsafe extern "C" fn bt_subtensor_basket_position_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_840(
+                    crate::decode::decode_type_922(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -5424,7 +5885,7 @@ pub unsafe extern "C" fn bt_subtensor_beta_pricing_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530057u32) {
+        if !matches!(stored.state.tag, 0x4353005Eu32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -5436,9 +5897,9 @@ pub unsafe extern "C" fn bt_subtensor_beta_pricing_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530057u32 => {
+            0x4353005Eu32 => {
                 let after =
-                    crate::skip::skip_type_843(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_925(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -5451,7 +5912,7 @@ pub unsafe extern "C" fn bt_subtensor_beta_pricing_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_843(
+                    crate::decode::decode_type_925(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -5490,7 +5951,7 @@ pub unsafe extern "C" fn bt_subtensor_beta_position_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530058u32) {
+        if !matches!(stored.state.tag, 0x4353005Fu32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -5502,9 +5963,9 @@ pub unsafe extern "C" fn bt_subtensor_beta_position_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530058u32 => {
+            0x4353005Fu32 => {
                 let after =
-                    crate::skip::skip_type_848(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_929(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -5517,7 +5978,7 @@ pub unsafe extern "C" fn bt_subtensor_beta_position_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_848(
+                    crate::decode::decode_type_929(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -5556,7 +6017,7 @@ pub unsafe extern "C" fn bt_subtensor_basket_claim_preview_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530059u32) {
+        if !matches!(stored.state.tag, 0x43530060u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -5568,9 +6029,9 @@ pub unsafe extern "C" fn bt_subtensor_basket_claim_preview_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530059u32 => {
+            0x43530060u32 => {
                 let after =
-                    crate::skip::skip_type_852(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_933(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -5583,7 +6044,7 @@ pub unsafe extern "C" fn bt_subtensor_basket_claim_preview_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_852(
+                    crate::decode::decode_type_933(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -5622,7 +6083,7 @@ pub unsafe extern "C" fn bt_subtensor_gamma_deposit_info_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353005Au32) {
+        if !matches!(stored.state.tag, 0x43530061u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -5634,9 +6095,9 @@ pub unsafe extern "C" fn bt_subtensor_gamma_deposit_info_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353005Au32 => {
+            0x43530061u32 => {
                 let after =
-                    crate::skip::skip_type_855(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_938(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -5649,7 +6110,7 @@ pub unsafe extern "C" fn bt_subtensor_gamma_deposit_info_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_855(
+                    crate::decode::decode_type_938(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -5688,7 +6149,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_gamma_balance_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353005Bu32) {
+        if !matches!(stored.state.tag, 0x43530062u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -5700,9 +6161,9 @@ pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_gamma_balance_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353005Bu32 => {
+            0x43530062u32 => {
                 let after =
-                    crate::skip::skip_type_860(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_943(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -5715,7 +6176,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_net_uid_gamma_balance_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_860(
+                    crate::decode::decode_type_943(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -5754,7 +6215,7 @@ pub unsafe extern "C" fn bt_subtensor_proxy_type_info_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353005Cu32) {
+        if !matches!(stored.state.tag, 0x43530063u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -5766,9 +6227,9 @@ pub unsafe extern "C" fn bt_subtensor_proxy_type_info_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353005Cu32 => {
+            0x43530063u32 => {
                 let after =
-                    crate::skip::skip_type_862(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_945(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -5781,7 +6242,7 @@ pub unsafe extern "C" fn bt_subtensor_proxy_type_info_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_862(
+                    crate::decode::decode_type_945(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -5820,7 +6281,7 @@ pub unsafe extern "C" fn bt_subtensor_call_info_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353005Du32) {
+        if !matches!(stored.state.tag, 0x43530064u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -5832,9 +6293,9 @@ pub unsafe extern "C" fn bt_subtensor_call_info_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353005Du32 => {
+            0x43530064u32 => {
                 let after =
-                    crate::skip::skip_type_867(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_950(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -5847,7 +6308,7 @@ pub unsafe extern "C" fn bt_subtensor_call_info_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_867(
+                    crate::decode::decode_type_950(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -5886,7 +6347,7 @@ pub unsafe extern "C" fn bt_subtensor_proxy_filter_info_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353005Eu32) {
+        if !matches!(stored.state.tag, 0x43530065u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -5898,9 +6359,9 @@ pub unsafe extern "C" fn bt_subtensor_proxy_filter_info_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353005Eu32 => {
+            0x43530065u32 => {
                 let after =
-                    crate::skip::skip_type_864(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_947(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -5913,7 +6374,7 @@ pub unsafe extern "C" fn bt_subtensor_proxy_filter_info_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_864(
+                    crate::decode::decode_type_947(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -5952,7 +6413,7 @@ pub unsafe extern "C" fn bt_subtensor_tuple_sp_consensus_babe_public_u64_cursor_
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x4353005Fu32) {
+        if !matches!(stored.state.tag, 0x43530066u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -5964,9 +6425,9 @@ pub unsafe extern "C" fn bt_subtensor_tuple_sp_consensus_babe_public_u64_cursor_
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x4353005Fu32 => {
+            0x43530066u32 => {
                 let after =
-                    crate::skip::skip_type_872(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_955(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -5979,7 +6440,139 @@ pub unsafe extern "C" fn bt_subtensor_tuple_sp_consensus_babe_public_u64_cursor_
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_872(
+                    crate::decode::decode_type_955(
+                        tail,
+                        bittensor_metadata::depth::Depth::ROOT,
+                        item_ptr.as_ptr(),
+                    )
+                }
+                .map_err(crate::support::DecodeError::to_status)?;
+                stored.state.offset = next_offset;
+                stored.state.remaining = stored.state.remaining.saturating_sub(1);
+                unsafe { carrier.write_unaligned(stored) };
+                unsafe { flag.write_unaligned(1) };
+                Ok(())
+            }
+            _ => Err(bittensor_c::status::Status::InvalidArgument),
+        }
+    })())
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_position_view_cursor_next(
+    cursor: Option<core::ptr::NonNull<crate::support::SeqCursor>>,
+    out_item: Option<core::ptr::NonNull<crate::types::BtSubtensorPositionView>>,
+    out_has_item: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status((|| -> Result<(), bittensor_c::status::Status> {
+        let carrier = bittensor_c::admission::admitted_struct(cursor)?;
+        let item_ptr = bittensor_c::admission::admitted_struct(out_item)?;
+        let flag = bittensor_c::admission::admitted(out_has_item)?;
+        let mut stored = unsafe { carrier.read_unaligned() };
+        let slice = stored.admit_slice()?;
+        let _ = bittensor_c::range::admit(
+            [
+                bittensor_c::range::Extent::pointee(Some(carrier)),
+                bittensor_c::range::Extent::pointee(Some(item_ptr)),
+                bittensor_c::range::Extent::pointee(Some(flag)),
+            ],
+            [slice.extent()],
+        )
+        .map_err(bittensor_c::status::Status::ranges)?;
+        if !matches!(stored.state.tag, 0x43530067u32) {
+            return Err(bittensor_c::status::Status::InvalidArgument);
+        }
+        if stored.state.remaining == 0 {
+            unsafe { flag.write_unaligned(0) };
+            return Ok(());
+        }
+        let bytes = unsafe { slice.bytes() }.map_err(bittensor_c::status::Status::extent)?;
+        let tail = bytes
+            .get(stored.state.offset..)
+            .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
+        match stored.state.tag {
+            0x43530067u32 => {
+                let after =
+                    crate::skip::skip_type_969(tail, bittensor_metadata::depth::Depth::ROOT)
+                        .map_err(crate::support::DecodeError::to_status)?;
+                if stored.state.remaining == 1 && !after.is_empty() {
+                    return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
+                }
+                let consumed = tail.len().saturating_sub(after.len());
+                let next_offset = stored
+                    .state
+                    .offset
+                    .checked_add(consumed)
+                    .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
+                unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
+                let _ = unsafe {
+                    crate::decode::decode_type_969(
+                        tail,
+                        bittensor_metadata::depth::Depth::ROOT,
+                        item_ptr.as_ptr(),
+                    )
+                }
+                .map_err(crate::support::DecodeError::to_status)?;
+                stored.state.offset = next_offset;
+                stored.state.remaining = stored.state.remaining.saturating_sub(1);
+                unsafe { carrier.write_unaligned(stored) };
+                unsafe { flag.write_unaligned(1) };
+                Ok(())
+            }
+            _ => Err(bittensor_c::status::Status::InvalidArgument),
+        }
+    })())
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_long_position_view_cursor_next(
+    cursor: Option<core::ptr::NonNull<crate::support::SeqCursor>>,
+    out_item: Option<core::ptr::NonNull<crate::types::BtSubtensorLongPositionView>>,
+    out_has_item: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status((|| -> Result<(), bittensor_c::status::Status> {
+        let carrier = bittensor_c::admission::admitted_struct(cursor)?;
+        let item_ptr = bittensor_c::admission::admitted_struct(out_item)?;
+        let flag = bittensor_c::admission::admitted(out_has_item)?;
+        let mut stored = unsafe { carrier.read_unaligned() };
+        let slice = stored.admit_slice()?;
+        let _ = bittensor_c::range::admit(
+            [
+                bittensor_c::range::Extent::pointee(Some(carrier)),
+                bittensor_c::range::Extent::pointee(Some(item_ptr)),
+                bittensor_c::range::Extent::pointee(Some(flag)),
+            ],
+            [slice.extent()],
+        )
+        .map_err(bittensor_c::status::Status::ranges)?;
+        if !matches!(stored.state.tag, 0x43530068u32) {
+            return Err(bittensor_c::status::Status::InvalidArgument);
+        }
+        if stored.state.remaining == 0 {
+            unsafe { flag.write_unaligned(0) };
+            return Ok(());
+        }
+        let bytes = unsafe { slice.bytes() }.map_err(bittensor_c::status::Status::extent)?;
+        let tail = bytes
+            .get(stored.state.offset..)
+            .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
+        match stored.state.tag {
+            0x43530068u32 => {
+                let after =
+                    crate::skip::skip_type_977(tail, bittensor_metadata::depth::Depth::ROOT)
+                        .map_err(crate::support::DecodeError::to_status)?;
+                if stored.state.remaining == 1 && !after.is_empty() {
+                    return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
+                }
+                let consumed = tail.len().saturating_sub(after.len());
+                let next_offset = stored
+                    .state
+                    .offset
+                    .checked_add(consumed)
+                    .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
+                unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
+                let _ = unsafe {
+                    crate::decode::decode_type_977(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),
@@ -6018,7 +6611,7 @@ pub unsafe extern "C" fn bt_subtensor_subnet_price_cursor_next(
             [slice.extent()],
         )
         .map_err(bittensor_c::status::Status::ranges)?;
-        if !matches!(stored.state.tag, 0x43530060u32) {
+        if !matches!(stored.state.tag, 0x43530069u32) {
             return Err(bittensor_c::status::Status::InvalidArgument);
         }
         if stored.state.remaining == 0 {
@@ -6030,9 +6623,9 @@ pub unsafe extern "C" fn bt_subtensor_subnet_price_cursor_next(
             .get(stored.state.offset..)
             .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
         match stored.state.tag {
-            0x43530060u32 => {
+            0x43530069u32 => {
                 let after =
-                    crate::skip::skip_type_881(tail, bittensor_metadata::depth::Depth::ROOT)
+                    crate::skip::skip_type_988(tail, bittensor_metadata::depth::Depth::ROOT)
                         .map_err(crate::support::DecodeError::to_status)?;
                 if stored.state.remaining == 1 && !after.is_empty() {
                     return Err(bittensor_c::status::Status::RuntimeDecodeMalformed);
@@ -6045,7 +6638,7 @@ pub unsafe extern "C" fn bt_subtensor_subnet_price_cursor_next(
                     .ok_or(bittensor_c::status::Status::RuntimeDecodeMalformed)?;
                 unsafe { item_ptr.as_ptr().write_bytes(0, 1) };
                 let _ = unsafe {
-                    crate::decode::decode_type_881(
+                    crate::decode::decode_type_988(
                         tail,
                         bittensor_metadata::depth::Depth::ROOT,
                         item_ptr.as_ptr(),

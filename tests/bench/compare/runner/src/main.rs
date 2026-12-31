@@ -494,7 +494,7 @@ fn suite(
                 );
             }
         } else if lib == "Subxt" || lib == "@polkadot-api/substrate-bindings" {
-            row.insert("metadata".to_owned(), json!("spec499 Metadata V16"));
+            row.insert("metadata".to_owned(), json!("spec607 Metadata V16"));
         }
         if group == "runtime" && case == "open_metadata" {
             if lib == "Subxt" {
@@ -837,7 +837,7 @@ fn print_throughput_table(
 
 fn print_markdown(rows: &[Map<String, Value>], dynamic: bool) {
     println!(
-        "Core uses captured spec419 V15 metadata and spec432 source; Metal, Subxt and PAPI use spec499 V16 metadata. Core allocates dynamic values; Metal dynamic cursors, generated typed decoders and raw decode/SS58 calls perform different work. Metadata-open also measures different preparation. Crypto sign/verify use Metal message0x42/fixed entropy versus Core message0x09/SDK signing; keypair returned-state observations differ. Extrinsic signing and timelock encryption use different entropy and preparation. These rows claim no equal-work speed ratio."
+        "Core uses captured spec419 V15 metadata and spec432 source; Metal, Subxt and PAPI use spec607 V16 metadata. Core allocates dynamic values; Metal dynamic cursors, generated typed decoders and raw decode/SS58 calls perform different work. Metadata-open also measures different preparation. Crypto sign/verify use Metal message0x42/fixed entropy versus Core message0x09/SDK signing; keypair returned-state observations differ. Extrinsic signing and timelock encryption use different entropy and preparation. These rows claim no equal-work speed ratio."
     );
     if dynamic {
         print_table(

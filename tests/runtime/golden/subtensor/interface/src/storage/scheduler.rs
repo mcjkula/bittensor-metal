@@ -81,7 +81,7 @@ impl Agenda {
         crate::cursor::Cursor<'a, Option<crate::types::Scheduled<'a>>>,
         crate::error::DecodeError,
     > {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_571)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_608)
     }
 }
 
@@ -101,7 +101,7 @@ impl Retries {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(2, sink, |part| {
-                crate::codec::encode::encode_type_87(
+                crate::codec::encode::encode_type_89(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -119,7 +119,7 @@ impl Retries {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(2, sink, |part| {
-                crate::codec::encode::encode_type_87(
+                crate::codec::encode::encode_type_89(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -133,7 +133,7 @@ impl Retries {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::RetryConfig, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_577)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_614)
     }
 }
 
@@ -183,6 +183,6 @@ impl Lookup {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value(encoded: &[u8]) -> Result<(u32, u32), crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_87)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_89)
     }
 }

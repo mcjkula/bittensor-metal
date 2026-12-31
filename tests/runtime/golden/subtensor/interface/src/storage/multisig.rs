@@ -66,6 +66,6 @@ impl Multisigs {
     pub fn decode_value<'a>(
         encoded: &'a [u8],
     ) -> Result<crate::types::Multisig<'a>, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_559)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_596)
     }
 }

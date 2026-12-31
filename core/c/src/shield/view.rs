@@ -466,6 +466,9 @@ unsafe fn inner_signing_message_encode(
     let writable = [output.extent(), Extent::pointee(output_written)];
     // SAFETY: the caller guarantees a Shield transaction the init export wrote.
     let (shield, _) = unsafe { handle::admit_review(carrier.map(NonNull::cast), writable, []) }?;
+    if !crate::shield::bounds::is_classical_stored_mode(shield.inner_mode()) {
+        return Err(Status::InvalidArgument);
+    }
     // SAFETY: the signing transaction and its proof transaction stay as init left them.
     let payload = unsafe { shield.signing().payload() }?;
     match message::write_transaction_with(&payload, output.len, |offset, bytes| {

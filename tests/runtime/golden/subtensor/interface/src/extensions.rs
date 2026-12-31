@@ -20,16 +20,16 @@ impl TransactionExtensions {
         let _ = sink;
         let depth = bittensor_metadata::depth::Depth::try_from_level(1)
             .map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_424(&self.check_mortality, depth, sink)?;
+        crate::codec::encode::encode_type_456(&self.check_mortality, depth, sink)?;
         let depth = bittensor_metadata::depth::Depth::try_from_level(1)
             .map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_130(&self.check_nonce, depth, sink)?;
+        crate::codec::encode::encode_type_143(&self.check_nonce, depth, sink)?;
         let depth = bittensor_metadata::depth::Depth::try_from_level(1)
             .map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_166(&self.charge_transaction_payment, depth, sink)?;
+        crate::codec::encode::encode_type_182(&self.charge_transaction_payment, depth, sink)?;
         let depth = bittensor_metadata::depth::Depth::try_from_level(1)
             .map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_435(&self.check_metadata_hash_mode, depth, sink)?;
+        crate::codec::encode::encode_type_468(&self.check_metadata_hash_mode, depth, sink)?;
         Ok(())
     }
 
@@ -50,7 +50,7 @@ impl TransactionExtensions {
             bittensor_metadata::depth::Depth::ROOT,
             sink,
         )?;
-        crate::codec::encode::encode_type_88(
+        crate::codec::encode::encode_type_90(
             &self.check_metadata_hash,
             bittensor_metadata::depth::Depth::ROOT,
             sink,
@@ -171,7 +171,7 @@ pub mod check_mortality {
         let depth = bittensor_metadata::depth::Depth::try_from_level(1)
             .map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::publish(out, |sink| {
-            crate::codec::encode::encode_type_424(&value, depth, sink)
+            crate::codec::encode::encode_type_456(&value, depth, sink)
         })
     }
 
@@ -203,7 +203,7 @@ pub mod check_nonce {
         let depth = bittensor_metadata::depth::Depth::try_from_level(1)
             .map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::publish(out, |sink| {
-            crate::codec::encode::encode_type_130(&value, depth, sink)
+            crate::codec::encode::encode_type_143(&value, depth, sink)
         })
     }
 
@@ -242,7 +242,7 @@ pub mod charge_transaction_payment {
         let depth = bittensor_metadata::depth::Depth::try_from_level(1)
             .map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::publish(out, |sink| {
-            crate::codec::encode::encode_type_166(&value, depth, sink)
+            crate::codec::encode::encode_type_182(&value, depth, sink)
         })
     }
 
@@ -316,6 +316,22 @@ pub mod drand_priority {
     }
 }
 
+/// Transaction extension `CheckPqBinding`.
+pub mod check_pq_binding {
+    /// Metadata identifier of this extension.
+    pub const IDENTIFIER: &str = "CheckPqBinding";
+
+    /// Encodes the empty explicit value (writes zero bytes).
+    pub fn encode_explicit_into(_out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        Ok(0)
+    }
+
+    /// Encodes the empty implicit value (writes zero bytes).
+    pub fn encode_implicit_into(_out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        Ok(0)
+    }
+}
+
 /// Transaction extension `CheckMetadataHash`.
 pub mod check_metadata_hash {
     /// Metadata identifier of this extension.
@@ -329,7 +345,7 @@ pub mod check_metadata_hash {
         let depth = bittensor_metadata::depth::Depth::try_from_level(1)
             .map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::publish(out, |sink| {
-            crate::codec::encode::encode_type_435(&value, depth, sink)
+            crate::codec::encode::encode_type_468(&value, depth, sink)
         })
     }
 
@@ -339,7 +355,7 @@ pub mod check_metadata_hash {
         out: &mut [u8],
     ) -> Result<usize, crate::error::EncodeError> {
         crate::codec::publish(out, |sink| {
-            crate::codec::encode::encode_type_88(
+            crate::codec::encode::encode_type_90(
                 &implicit,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,

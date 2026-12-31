@@ -9,7 +9,7 @@ use crate::support::valid::Frame;
 use crate::support::{self, Case, Observation, fixture};
 
 /// The root type id the proof of the vector's call holds.
-const PROVED_TYPE: u32 = 47;
+const PROVED_TYPE: u32 = 58;
 
 /// Calls `bt_metadata_proof_value_base58_prefix` in `case` on a valid frame: the proof
 /// value of the vector's call.

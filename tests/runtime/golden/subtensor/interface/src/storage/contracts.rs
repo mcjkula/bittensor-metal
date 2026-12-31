@@ -46,7 +46,7 @@ impl PristineCode {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value<'a>(encoded: &'a [u8]) -> Result<&'a [u8], crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_631)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_678)
     }
 }
 
@@ -98,7 +98,7 @@ impl CodeInfoOf {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::CodeInfo, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_632)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_679)
     }
 }
 
@@ -183,7 +183,7 @@ impl ContractInfoOf {
     pub fn decode_value<'a>(
         encoded: &'a [u8],
     ) -> Result<crate::types::ContractInfo<'a>, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_633)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_680)
     }
 }
 
@@ -230,7 +230,7 @@ impl DeletionQueue {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value<'a>(encoded: &'a [u8]) -> Result<&'a [u8], crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_575)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_612)
     }
 }
 
@@ -265,7 +265,7 @@ impl DeletionQueueCounter {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::DeletionQueueManager, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_638)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_685)
     }
 }
 
@@ -298,6 +298,6 @@ impl MigrationInProgress {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value<'a>(encoded: &'a [u8]) -> Result<&'a [u8], crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_326)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_343)
     }
 }

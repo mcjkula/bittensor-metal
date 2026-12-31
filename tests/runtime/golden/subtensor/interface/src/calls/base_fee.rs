@@ -22,7 +22,7 @@ impl SetBaseFeePerGas {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_111(&self.fee, child, sink)?;
+        crate::codec::encode::encode_type_114(&self.fee, child, sink)?;
         Ok(())
     }
 
@@ -75,7 +75,7 @@ impl SetElasticity {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_113(&self.elasticity, child, sink)?;
+        crate::codec::encode::encode_type_116(&self.elasticity, child, sink)?;
         Ok(())
     }
 

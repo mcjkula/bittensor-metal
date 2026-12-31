@@ -103,7 +103,7 @@ pub(crate) struct UnwrappedExtension<'metadata> {
 }
 
 /// `BtSubtensor*` typedef and struct names defined in `include/bittensor.h`.
-pub(crate) const RESERVED_SUBTENSOR_TYPES: [&str; 33] = [
+pub(crate) const RESERVED_SUBTENSOR_TYPES: [&str; 34] = [
     "BtSubtensorCallPreimageCursor",
     "BtSubtensorCallPreimageInput",
     "BtSubtensorCallPreimageInputSlice",
@@ -123,6 +123,7 @@ pub(crate) const RESERVED_SUBTENSOR_TYPES: [&str; 33] = [
     "BtSubtensorHashedVerifyAuthority",
     "BtSubtensorMasterSeed",
     "BtSubtensorMlDsa65SignerAddress",
+    "BtSubtensorMlDsa65SigningInput",
     "BtSubtensorPqAuthority",
     "BtSubtensorPqCommitment",
     "BtSubtensorPqDescriptor",
@@ -183,7 +184,7 @@ pub(crate) const RESERVED_SUBTENSOR_MACROS: [&str; 39] = [
 ];
 
 /// `bt_subtensor_*` function names defined in `include/bittensor.h`.
-pub(crate) const RESERVED_SUBTENSOR_FUNCTIONS: [&str; 70] = [
+pub(crate) const RESERVED_SUBTENSOR_FUNCTIONS: [&str; 74] = [
     "bt_subtensor_call_preimage_cursor_next",
     "bt_subtensor_call_preimage_relation_containing_call_type_path_cursor_type_init",
     "bt_subtensor_call_preimage_relation_containing_call_value_cursor_init",
@@ -194,11 +195,13 @@ pub(crate) const RESERVED_SUBTENSOR_FUNCTIONS: [&str; 70] = [
     "bt_subtensor_evm_alias_verify_binding",
     "bt_subtensor_falcon1024_account_id",
     "bt_subtensor_falcon1024_commitment",
+    "bt_subtensor_falcon1024_derive_fixed_account",
     "bt_subtensor_falcon1024_derive_seed",
     "bt_subtensor_falcon1024_sign",
     "bt_subtensor_falcon1024_verify",
     "bt_subtensor_falcon512_account_id",
     "bt_subtensor_falcon512_commitment",
+    "bt_subtensor_falcon512_derive_fixed_account",
     "bt_subtensor_falcon512_derive_seed",
     "bt_subtensor_falcon512_sign",
     "bt_subtensor_falcon512_verify",
@@ -219,6 +222,7 @@ pub(crate) const RESERVED_SUBTENSOR_FUNCTIONS: [&str; 70] = [
     "bt_subtensor_mechanism_storage_index_encode",
     "bt_subtensor_mldsa65_account_id",
     "bt_subtensor_mldsa65_commitment",
+    "bt_subtensor_mldsa65_derive_fixed_account",
     "bt_subtensor_mldsa65_derive_seed",
     "bt_subtensor_mldsa65_sign",
     "bt_subtensor_mldsa65_verify",
@@ -229,15 +233,16 @@ pub(crate) const RESERVED_SUBTENSOR_FUNCTIONS: [&str; 70] = [
     "bt_subtensor_signing_transaction_account",
     "bt_subtensor_signing_transaction_call_preimage_cursor_init",
     "bt_subtensor_signing_transaction_init",
+    "bt_subtensor_signing_transaction_mldsa65_sign",
     "bt_subtensor_signing_transaction_mortality_view",
     "bt_subtensor_signing_transaction_profile_extrinsic_len",
     "bt_subtensor_signing_transaction_signed_extrinsic_ecdsa_in_place_encode",
     "bt_subtensor_signing_transaction_signed_extrinsic_ed25519_in_place_encode",
-    "bt_subtensor_signing_transaction_signed_extrinsic_falcon1024_encode",
-    "bt_subtensor_signing_transaction_signed_extrinsic_falcon512_encode",
-    "bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_encode",
-    "bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_encode",
-    "bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode",
+    "bt_subtensor_signing_transaction_signed_extrinsic_falcon1024_in_place_encode",
+    "bt_subtensor_signing_transaction_signed_extrinsic_falcon512_in_place_encode",
+    "bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_in_place_encode",
+    "bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_in_place_encode",
+    "bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_in_place_encode",
     "bt_subtensor_signing_transaction_signed_extrinsic_sr25519_in_place_encode",
     "bt_subtensor_signing_transaction_signing_message_encode",
     "bt_subtensor_signing_transaction_workspace_align",

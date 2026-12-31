@@ -30,40 +30,40 @@ const U16: [u8; 2] = [5, 4];
 /// zero-sized ladder of 4, 6 and 8 levels, a tuple and an array ladder each.
 const ADDRESS_LADDERS: [AddressProof; 6] = [
     AddressProof {
-        scratch: 75_686,
-        size: 3228,
-        sha: "b968722f9178519d21b560cfa0f587bb0ad3ddc10d99400ee7dee71ac49d3faa",
-        digest: "18ed01e3730830699d69feff96d1fb20516793ee9645c7b47ce197adc8813b21",
+        scratch: 83_430,
+        size: 5351,
+        sha: "c298cfed2f0b7243f46a1f0ce2c7cfa2c5f36b2102e64b6b50b0ba0e5d6f9c9e",
+        digest: "b87f65ab6228acb7c82acbed3123a8970e90167473f0e1856f0bc879c90b463e",
     },
     AddressProof {
-        scratch: 75_686,
-        size: 3230,
-        sha: "72128a5915363b816147d3cea1100c9a2393b33b764d19b5c17dfcad40cf04e9",
-        digest: "6abbff7bd2b773bcc606c1c345814491473ee44963f69b8ccdb749886a7e4f9b",
+        scratch: 83_430,
+        size: 5353,
+        sha: "b95d1c65825184f63201d1375219f320b0b656370354251f15bb7f300c82ce63",
+        digest: "aa4f12906638f1a4dae00d0b64a03ad81037efe9751b90b8cd7a7c813c195120",
     },
     AddressProof {
-        scratch: 75_814,
-        size: 3473,
-        sha: "6543a7101c2ab67cc53eb8965bdba903c3770780494aa0a7740e2bbbdfd34390",
-        digest: "044c45d60160a5772b06bd4f4c362fff8c6592bb780d914b8c51a604a0c3541b",
+        scratch: 83_558,
+        size: 5435,
+        sha: "43e1c360ae6878896c897130113906b50a9873664d7fede708c41e1e3baef550",
+        digest: "dffa191aac035eef1f2b92a3abd76eeca983a31e5a1239886306acc25599bc61",
     },
     AddressProof {
-        scratch: 75_814,
-        size: 3475,
-        sha: "0982df1f9adff92a1722c681dc4c26b8e371adebb7183f9823d1e69e8ac32b68",
-        digest: "c52724e92db3bd85cc64dfc60c5a271b5786175199a5786363daf508e0a3cd3e",
+        scratch: 83_558,
+        size: 5437,
+        sha: "a21c68b91c059438527f84318c7979ab9c0c8ae099084b22ac78a4ed7531a54f",
+        digest: "b6c546cc419663ea26f1cbcbcddde829ff0d90903f56ddc3e0276097cb5baaa0",
     },
     AddressProof {
-        scratch: 75_942,
-        size: 3428,
-        sha: "58d28812dd1ac6e837806d0b0d30284166ede01e818b35a2ef6d0d8cdf91da61",
-        digest: "ffd1780b5e8d083917077196b35671b86e3a4c07ed75c3b10aefb60ba947c322",
+        scratch: 83_686,
+        size: 5551,
+        sha: "dc308b12fc00f057dc2c011b9ad8896b52fc69f844f5a46e119c45c84f7af5d3",
+        digest: "7eb3e9d117114d16ee6c3dbe78acd3cc4e8e4bd0d29eeb15c4c3390e5b8ce9cc",
     },
     AddressProof {
-        scratch: 75_942,
-        size: 3430,
-        sha: "04df348446b1dfe29a9ab10ad89f381285daad5e4d21cebbd50e49f92029eb50",
-        digest: "c78bfc400938444da8823bfb14d6ddcfe405ecb774e5f3cf636d7a13a51cb93c",
+        scratch: 83_686,
+        size: 5553,
+        sha: "6bcf3ada71ee1157b1c8ac9fe02fd5aa1e9dfc9b4866d5b16de7048d50fd9beb",
+        digest: "f0d9b6a22da2b4ec5cf337dd9e648fb181e106363e275edad017ffa0c5fc6a79",
     },
 ];
 
@@ -316,7 +316,7 @@ fn proof_producer_static_zero_dag_preserves_complete_proof_bytes() {
         assert_eq!(header.signature_ty, address.signature);
         assert!(address.signature.get() < proof_support::added(0));
         assert_eq!(metadata.zero_sized_at_depth(root, Depth::ROOT), Ok(true));
-        assert_eq!(leaves_of(&metadata, address.signature), 3);
+        assert_eq!(leaves_of(&metadata, address.signature), 9);
         check_address_proof(&metadata, oracle);
     }
 }

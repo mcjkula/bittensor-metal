@@ -23,7 +23,7 @@ impl Withdraw {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_54(&self.address, child, sink)?;
+        crate::codec::encode::encode_type_55(&self.address, child, sink)?;
         crate::codec::encode::encode_type_6(&self.value, child, sink)?;
         Ok(())
     }
@@ -83,16 +83,16 @@ impl<'a> Call<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_54(&self.source, child, sink)?;
-        crate::codec::encode::encode_type_54(&self.target, child, sink)?;
+        crate::codec::encode::encode_type_55(&self.source, child, sink)?;
+        crate::codec::encode::encode_type_55(&self.target, child, sink)?;
         crate::codec::encode::encode_type_15(&self.input, child, sink)?;
-        crate::codec::encode::encode_type_111(&self.value, child, sink)?;
+        crate::codec::encode::encode_type_114(&self.value, child, sink)?;
         crate::codec::encode::encode_type_7(&self.gas_limit, child, sink)?;
-        crate::codec::encode::encode_type_111(&self.max_fee_per_gas, child, sink)?;
-        crate::codec::encode::encode_type_359(&self.max_priority_fee_per_gas, child, sink)?;
-        crate::codec::encode::encode_type_359(&self.nonce, child, sink)?;
-        crate::codec::encode::encode_type_360(&self.access_list, child, sink)?;
-        crate::codec::encode::encode_type_355(&self.authorization_list, child, sink)?;
+        crate::codec::encode::encode_type_114(&self.max_fee_per_gas, child, sink)?;
+        crate::codec::encode::encode_type_385(&self.max_priority_fee_per_gas, child, sink)?;
+        crate::codec::encode::encode_type_385(&self.nonce, child, sink)?;
+        crate::codec::encode::encode_type_386(&self.access_list, child, sink)?;
+        crate::codec::encode::encode_type_381(&self.authorization_list, child, sink)?;
         Ok(())
     }
 
@@ -150,15 +150,15 @@ impl<'a> Create<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_54(&self.source, child, sink)?;
+        crate::codec::encode::encode_type_55(&self.source, child, sink)?;
         crate::codec::encode::encode_type_15(&self.init, child, sink)?;
-        crate::codec::encode::encode_type_111(&self.value, child, sink)?;
+        crate::codec::encode::encode_type_114(&self.value, child, sink)?;
         crate::codec::encode::encode_type_7(&self.gas_limit, child, sink)?;
-        crate::codec::encode::encode_type_111(&self.max_fee_per_gas, child, sink)?;
-        crate::codec::encode::encode_type_359(&self.max_priority_fee_per_gas, child, sink)?;
-        crate::codec::encode::encode_type_359(&self.nonce, child, sink)?;
-        crate::codec::encode::encode_type_360(&self.access_list, child, sink)?;
-        crate::codec::encode::encode_type_355(&self.authorization_list, child, sink)?;
+        crate::codec::encode::encode_type_114(&self.max_fee_per_gas, child, sink)?;
+        crate::codec::encode::encode_type_385(&self.max_priority_fee_per_gas, child, sink)?;
+        crate::codec::encode::encode_type_385(&self.nonce, child, sink)?;
+        crate::codec::encode::encode_type_386(&self.access_list, child, sink)?;
+        crate::codec::encode::encode_type_381(&self.authorization_list, child, sink)?;
         Ok(())
     }
 
@@ -217,16 +217,16 @@ impl<'a> Create2<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_54(&self.source, child, sink)?;
+        crate::codec::encode::encode_type_55(&self.source, child, sink)?;
         crate::codec::encode::encode_type_15(&self.init, child, sink)?;
         crate::codec::encode::encode_type_14(&self.salt, child, sink)?;
-        crate::codec::encode::encode_type_111(&self.value, child, sink)?;
+        crate::codec::encode::encode_type_114(&self.value, child, sink)?;
         crate::codec::encode::encode_type_7(&self.gas_limit, child, sink)?;
-        crate::codec::encode::encode_type_111(&self.max_fee_per_gas, child, sink)?;
-        crate::codec::encode::encode_type_359(&self.max_priority_fee_per_gas, child, sink)?;
-        crate::codec::encode::encode_type_359(&self.nonce, child, sink)?;
-        crate::codec::encode::encode_type_360(&self.access_list, child, sink)?;
-        crate::codec::encode::encode_type_355(&self.authorization_list, child, sink)?;
+        crate::codec::encode::encode_type_114(&self.max_fee_per_gas, child, sink)?;
+        crate::codec::encode::encode_type_385(&self.max_priority_fee_per_gas, child, sink)?;
+        crate::codec::encode::encode_type_385(&self.nonce, child, sink)?;
+        crate::codec::encode::encode_type_386(&self.access_list, child, sink)?;
+        crate::codec::encode::encode_type_381(&self.authorization_list, child, sink)?;
         Ok(())
     }
 
@@ -276,7 +276,7 @@ impl<'a> SetWhitelist<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_362(&self.new, child, sink)?;
+        crate::codec::encode::encode_type_388(&self.new, child, sink)?;
         Ok(())
     }
 
@@ -380,8 +380,8 @@ impl Deposit {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_54(&self.address, child, sink)?;
-        crate::codec::encode::encode_type_116(&self.value, child, sink)?;
+        crate::codec::encode::encode_type_55(&self.address, child, sink)?;
+        crate::codec::encode::encode_type_119(&self.value, child, sink)?;
         Ok(())
     }
 

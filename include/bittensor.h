@@ -3126,6 +3126,13 @@ typedef struct BtSubtensorPqSignRequest {
   uint8_t profile;
 } BtSubtensorPqSignRequest;
 
+/** Key-rotation parameters and hedging randomness for retained-handle ML-DSA-65 signing. */
+typedef struct BtSubtensorMlDsa65SigningInput {
+  uint64_t generation; /**< 0 for fixed profile 5; active generation for rotating profile 4. */
+  BtSubtensorPqCommitment next_commitment; /**< Next commitment (for fixed profile 5, must equal descriptor bytes 2..66). */
+  BtMlDsa65Randomness randomness; /**< 32-byte signing randomness (zero for deterministic FIPS 204). */
+} BtSubtensorMlDsa65SigningInput;
+
 typedef struct BtSubtensorEvmAccountBinding {
   BtAccountId32 account_id;
   BtSubtensorEvmBindingKind kind;
@@ -3518,6 +3525,20 @@ bt_subtensor_mldsa65_derive_seed(
     uint64_t index,
     BtSubtensorDerivedSeed *out_seed);
 
+/** Derives the stateless fixed ML-DSA-65 (`profile = 5`) account from `*master` by scanning
+ *  indices `0..256` for the first off-curve account identifier. Scratch requires
+ *  `bt_crypto_mldsa65_keygen_scratch_len()` bytes aligned to
+ *  `bt_crypto_mldsa65_keygen_scratch_align()`, and is wiped before returning. */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_mldsa65_derive_fixed_account(
+    const BtSubtensorMasterSeed *master,
+    BtScratch scratch,
+    BtMlDsa65PublicKey *out_public_key,
+    BtMlDsa65SecretKey *out_secret_key,
+    BtSubtensorPqDescriptor *out_descriptor,
+    BtAccountId32 *out_account_id,
+    uint64_t *out_transaction_index);
+
 /** Signs an ML-DSA-65 authorization proof into `output_signer_address` (`5,367` bytes), using
  *  `scratch` (`bt_crypto_mldsa65_sign_scratch_len()`), which is wiped. Scratch requires
  *  `bt_crypto_mldsa65_sign_scratch_len()` bytes aligned to
@@ -3565,6 +3586,20 @@ bt_subtensor_falcon512_derive_seed(
     uint8_t role,
     uint64_t index,
     BtSubtensorDerivedSeed *out_seed);
+
+/** Derives the stateless fixed Falcon-512 (`profile = 7`) account from `*master` by scanning
+ *  indices `0..256` for the first off-curve account identifier. Scratch requires
+ *  `bt_crypto_falcon512_keygen_scratch_len()` bytes aligned to
+ *  `bt_crypto_falcon512_keygen_scratch_align()`, and is wiped before returning. */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_falcon512_derive_fixed_account(
+    const BtSubtensorMasterSeed *master,
+    BtScratch scratch,
+    BtFalcon512PublicKey *out_public_key,
+    BtFalcon512SecretKey *out_secret_key,
+    BtSubtensorPqDescriptor *out_descriptor,
+    BtAccountId32 *out_account_id,
+    uint64_t *out_transaction_index);
 
 /** Signs a Falcon-512 authorization proof into `output_signer_address` (`1,669` bytes), using
  *  `scratch` (`bt_crypto_falcon512_sign_scratch_len()`), which is wiped. Scratch requires
@@ -3615,6 +3650,20 @@ bt_subtensor_falcon1024_derive_seed(
     uint64_t index,
     BtSubtensorDerivedSeed *out_seed);
 
+/** Derives the stateless fixed Falcon-1024 (`profile = 9`) account from `*master` by scanning
+ *  indices `0..256` for the first off-curve account identifier. Scratch requires
+ *  `bt_crypto_falcon1024_keygen_scratch_len()` bytes aligned to
+ *  `bt_crypto_falcon1024_keygen_scratch_align()`, and is wiped before returning. */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_falcon1024_derive_fixed_account(
+    const BtSubtensorMasterSeed *master,
+    BtScratch scratch,
+    BtFalcon1024PublicKey *out_public_key,
+    BtFalcon1024SecretKey *out_secret_key,
+    BtSubtensorPqDescriptor *out_descriptor,
+    BtAccountId32 *out_account_id,
+    uint64_t *out_transaction_index);
+
 /** Signs a Falcon-1024 authorization proof into `output_signer_address` (`3,179` bytes), using
  *  `scratch` (`bt_crypto_falcon1024_sign_scratch_len()`), which is wiped. Scratch requires
  *  `bt_crypto_falcon1024_sign_scratch_len()` bytes aligned to
@@ -3664,10 +3713,28 @@ bt_subtensor_signing_transaction_profile_extrinsic_len(
     uint8_t profile,
     size_t *out_len);
 
-/** Verifies a Hashed v1 `sr25519` `*signer_address` and `*signature` against `*authority`,
- *  writes the `MultiAddress::Raw` signed extrinsic into `output`, and consumes `transaction`. */
+/** Signs the authenticated unshortened `(call, extension, implicit)` payload of `transaction`
+ *  with ML-DSA-65 (`profile` is `4` rotating or `5` fixed) into `out_signer_address` (`5,367`
+ *  bytes), without consuming `transaction`. Rejects handles held by Shield or already consumed.
+ *  Scratch requires `bt_crypto_mldsa65_sign_scratch_len()` bytes aligned to
+ *  `bt_crypto_mldsa65_sign_scratch_align()`, and is wiped whenever signing executes. */
 BT_NODISCARD BT_API BtStatus
-bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_encode(
+bt_subtensor_signing_transaction_mldsa65_sign(
+    const BtSubtensorSigningTransaction *transaction,
+    uint8_t profile,
+    const BtMlDsa65SecretKey *secret_key,
+    const BtMlDsa65PublicKey *public_key,
+    const BtSubtensorMlDsa65SigningInput *input,
+    BtScratch scratch,
+    BtSubtensorMlDsa65SignerAddress *out_signer_address);
+
+/** Verifies a Hashed v1 `sr25519` `*signer_address` and `*signature` against `*authority`,
+ *  writes the `MultiAddress::Raw` signed extrinsic in place into `out`, and consumes
+ *  `transaction`. `out` may overlap consumed `call`, `extension`, `implicit`, `header`, and
+ *  preimage inputs, but must not overlap either retained workspace, `signer_address`,
+ *  `signature`, `authority`, `proof_nodes`, or `out_written`. */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_in_place_encode(
     BtSubtensorSigningTransaction *transaction,
     const BtSubtensorHashedSignerAddress *signer_address,
     const BtSr25519Signature *signature,
@@ -3676,9 +3743,10 @@ bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_encode(
     size_t *out_written);
 
 /** Verifies a Hashed v1 `Ed25519` `*signer_address` and `*signature` against `*authority`,
- *  writes the `MultiAddress::Raw` signed extrinsic into `output`, and consumes `transaction`. */
+ *  writes the `MultiAddress::Raw` signed extrinsic in place into `out`, and consumes
+ *  `transaction`. */
 BT_NODISCARD BT_API BtStatus
-bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_encode(
+bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_in_place_encode(
     BtSubtensorSigningTransaction *transaction,
     const BtSubtensorHashedSignerAddress *signer_address,
     const BtEd25519Signature *signature,
@@ -3686,11 +3754,14 @@ bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_encode(
     BtMutSlice out,
     size_t *out_written);
 
-/** Verifies an ML-DSA-65 proof and writes the `MultiAddress::Raw` signed extrinsic. Scratch
- *  requires `bt_crypto_mldsa65_verify_scratch_len()` bytes aligned to
+/** Verifies an ML-DSA-65 proof and writes the `MultiAddress::Raw` signed extrinsic in place,
+ *  consuming `transaction`. `out` may overlap consumed `call`, `extension`, `implicit`, `header`,
+ *  and preimage inputs, but must not overlap either retained workspace, `scratch`,
+ *  `signer_address`, `authority`, `proof_nodes`, or `out_written`. Scratch requires
+ *  `bt_crypto_mldsa65_verify_scratch_len()` bytes aligned to
  *  `bt_crypto_mldsa65_verify_scratch_align()`. */
 BT_NODISCARD BT_API BtStatus
-bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode(
+bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_in_place_encode(
     BtSubtensorSigningTransaction *transaction,
     const BtSubtensorMlDsa65SignerAddress *signer_address,
     const BtSubtensorSigningPqAuthority *authority,
@@ -3698,11 +3769,11 @@ bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode(
     BtMutSlice out,
     size_t *out_written);
 
-/** Verifies a Falcon-512 proof and writes the `MultiAddress::Raw` signed extrinsic. Scratch
- *  requires `bt_crypto_falcon512_verify_scratch_len()` bytes aligned to
- *  `bt_crypto_falcon512_verify_scratch_align()`. */
+/** Verifies a Falcon-512 proof and writes the `MultiAddress::Raw` signed extrinsic in place,
+ *  consuming `transaction`. Scratch requires `bt_crypto_falcon512_verify_scratch_len()` bytes
+ *  aligned to `bt_crypto_falcon512_verify_scratch_align()`. */
 BT_NODISCARD BT_API BtStatus
-bt_subtensor_signing_transaction_signed_extrinsic_falcon512_encode(
+bt_subtensor_signing_transaction_signed_extrinsic_falcon512_in_place_encode(
     BtSubtensorSigningTransaction *transaction,
     const BtSubtensorFalcon512SignerAddress *signer_address,
     const BtSubtensorSigningPqAuthority *authority,
@@ -3710,11 +3781,11 @@ bt_subtensor_signing_transaction_signed_extrinsic_falcon512_encode(
     BtMutSlice out,
     size_t *out_written);
 
-/** Verifies a Falcon-1024 proof and writes the `MultiAddress::Raw` signed extrinsic. Scratch
- *  requires `bt_crypto_falcon1024_verify_scratch_len()` bytes aligned to
- *  `bt_crypto_falcon1024_verify_scratch_align()`. */
+/** Verifies a Falcon-1024 proof and writes the `MultiAddress::Raw` signed extrinsic in place,
+ *  consuming `transaction`. Scratch requires `bt_crypto_falcon1024_verify_scratch_len()` bytes
+ *  aligned to `bt_crypto_falcon1024_verify_scratch_align()`. */
 BT_NODISCARD BT_API BtStatus
-bt_subtensor_signing_transaction_signed_extrinsic_falcon1024_encode(
+bt_subtensor_signing_transaction_signed_extrinsic_falcon1024_in_place_encode(
     BtSubtensorSigningTransaction *transaction,
     const BtSubtensorFalcon1024SignerAddress *signer_address,
     const BtSubtensorSigningPqAuthority *authority,
@@ -3977,6 +4048,20 @@ bt_shield_transaction_init(BtSubtensorSigningTransaction *inner_signing_transact
                            BtShieldTransactionMeasurement *out_measurement,
                            BtShieldTransaction **out_transaction);
 
+/** As `bt_shield_transaction_init`, sizing workspace buffers for explicit `inner_mode` and
+ *  `outer_mode` (`BT_SHIELD_AUTHORIZATION_CLASSICAL_*` or `BT_SHIELD_AUTHORIZATION_MLDSA65_*`)
+ *  and binding both modes into the handle. Rejects mismatched modes when inner and outer share an
+ *  account, and verifies `MultiAddress::Raw` support before transferring ownership when either leg
+ *  is ML-DSA-65. Pure sizing and state verification; links zero post-quantum cryptographic code. */
+BT_NODISCARD BT_API BtStatus
+bt_shield_transaction_init_for(BtSubtensorSigningTransaction *inner_signing_transaction,
+                               const BtShieldOuterTransactionInput *outer,
+                               uint32_t inner_mode,
+                               uint32_t outer_mode,
+                               BtMutSlice workspace,
+                               BtShieldTransactionMeasurement *out_measurement,
+                               BtShieldTransaction **out_transaction);
+
 /** Writes the inner signer to `output_account`. */
 BT_NODISCARD BT_API BtStatus
 bt_shield_transaction_inner_account(
@@ -4091,8 +4176,9 @@ bt_shield_transaction_outer_type_path_cursor_type_init(
     uint32_t type_id,
     BtTypePathCursor *out_cursor);
 
-/** Writes the inner transaction's signing message to `output`, and its length to
- *  `output_written`, or the length it needs when `output` is too short. */
+/** Writes the inner transaction's classical signing message to `out`, and its length to
+ *  `out_written`, or the length it needs when `out` is too short. Rejects handles whose bound
+ *  inner mode is post-quantum (use `bt_shield_transaction_inner_mldsa65_sign` instead). */
 BT_NODISCARD BT_API BtStatus
 bt_shield_transaction_inner_signing_message_encode(
     const BtShieldTransaction *transaction,
@@ -4131,6 +4217,37 @@ bt_shield_transaction_ecdsa_encrypt(
     BtScratch scratch,
     BtShieldEncryptedTransaction **out_encrypted);
 
+/** Signs the unshortened inner payload of `transaction` with ML-DSA-65 (`profile` is `4`
+ *  rotating or `5` fixed) into `out_signer_address` (`5,367` bytes). Requires a handle
+ *  initialized via `bt_shield_transaction_init_for` with the matching ML-DSA-65 inner mode.
+ *  Scratch requires `bt_crypto_mldsa65_sign_scratch_len()` bytes aligned to
+ *  `bt_crypto_mldsa65_sign_scratch_align()`, and is wiped whenever signing executes. */
+BT_NODISCARD BT_API BtStatus
+bt_shield_transaction_inner_mldsa65_sign(
+    const BtShieldTransaction *transaction,
+    uint8_t profile,
+    const BtMlDsa65SecretKey *secret_key,
+    const BtMlDsa65PublicKey *public_key,
+    const BtSubtensorMlDsa65SigningInput *input,
+    BtScratch scratch,
+    BtSubtensorMlDsa65SignerAddress *out_signer_address);
+
+/** Verifies an ML-DSA-65 inner `*signer_address` against `*authority`, writes the
+ *  `MultiAddress::Raw` inner extrinsic into workspace, seals it to `MevShield::NextKey` under
+ *  `*seed`, and publishes `out_encrypted`. Requires a handle initialized via
+ *  `bt_shield_transaction_init_for` with the matching ML-DSA-65 inner mode.
+ *  Scratch requires `bt_crypto_mldsa65_verify_scratch_len()` bytes aligned to
+ *  `bt_crypto_mldsa65_verify_scratch_align()`, reused sequentially for verification and
+ *  ML-KEM-768 sealing and wiped whenever cryptographic execution runs. */
+BT_NODISCARD BT_API BtStatus
+bt_shield_transaction_mldsa65_encrypt(
+    BtShieldTransaction *transaction,
+    const BtSubtensorMlDsa65SignerAddress *signer_address,
+    const BtSubtensorSigningPqAuthority *authority,
+    const BtShieldEncryptSeed *seed,
+    BtScratch scratch,
+    BtShieldEncryptedTransaction **out_encrypted);
+
 /** Starts a value cursor over the outer call of an encrypted transaction. */
 BT_NODISCARD BT_API BtStatus
 bt_shield_encrypted_transaction_outer_call_value_cursor_init(
@@ -4144,8 +4261,9 @@ bt_shield_encrypted_transaction_outer_call_type_path_cursor_type_init(
     uint32_t type_id,
     BtTypePathCursor *out_cursor);
 
-/** Writes the outer transaction's signing message to `out`, and its length to `out_written`,
- *  or the length it needs when `out` is too short. */
+/** Writes the outer transaction's classical signing message to `out`, and its length to
+ *  `out_written`, or the length it needs when `out` is too short. Rejects handles whose bound
+ *  outer mode is post-quantum (use `bt_shield_encrypted_transaction_outer_mldsa65_sign`). */
 BT_NODISCARD BT_API BtStatus
 bt_shield_encrypted_transaction_outer_signing_message_encode(
     const BtShieldEncryptedTransaction *transaction,
@@ -4181,6 +4299,38 @@ BT_NODISCARD BT_API BtStatus
 bt_shield_encrypted_transaction_ecdsa_in_place_encode(
     BtShieldEncryptedTransaction *transaction,
     const BtEcdsaSignature *signature,
+    BtMutSlice out,
+    size_t *out_written);
+
+/** Signs the unshortened outer `MevShield::submit_encrypted` payload of `transaction` with
+ *  ML-DSA-65 (`profile` is `4` rotating or `5` fixed) into `out_signer_address` (`5,367` bytes).
+ *  Requires a handle initialized via `bt_shield_transaction_init_for` with the matching ML-DSA-65
+ *  outer mode. Scratch requires `bt_crypto_mldsa65_sign_scratch_len()` bytes aligned to
+ *  `bt_crypto_mldsa65_sign_scratch_align()`, and is wiped whenever signing executes. */
+BT_NODISCARD BT_API BtStatus
+bt_shield_encrypted_transaction_outer_mldsa65_sign(
+    const BtShieldEncryptedTransaction *transaction,
+    uint8_t profile,
+    const BtMlDsa65SecretKey *secret_key,
+    const BtMlDsa65PublicKey *public_key,
+    const BtSubtensorMlDsa65SigningInput *input,
+    BtScratch scratch,
+    BtSubtensorMlDsa65SignerAddress *out_signer_address);
+
+/** Verifies an outer ML-DSA-65 `*signer_address` against `*authority` (using the outer mortal
+ *  header's state root when `authority->kind == BT_SUBTENSOR_SIGNING_AUTHORITY_STORAGE_PROOF`),
+ *  validates outer-to-inner successor continuity when both transactions share an account, writes
+ *  the outer `MultiAddress::Raw` signed extrinsic in place into `out`, and consumes the retained
+ *  Shield chain. `out` may overlap consumed outer `extension`, `implicit`, and `encoded_header`
+ *  bytes, but must not overlap any retained workspace, `scratch`, `signer_address`, `authority`,
+ *  `proof_nodes`, or `out_written`. Scratch requires `bt_crypto_mldsa65_verify_scratch_len()`
+ *  bytes aligned to `bt_crypto_mldsa65_verify_scratch_align()`. */
+BT_NODISCARD BT_API BtStatus
+bt_shield_encrypted_transaction_mldsa65_in_place_encode(
+    BtShieldEncryptedTransaction *transaction,
+    const BtSubtensorMlDsa65SignerAddress *signer_address,
+    const BtSubtensorSigningPqAuthority *authority,
+    BtScratch scratch,
     BtMutSlice out,
     size_t *out_written);
 

@@ -14,22 +14,29 @@ use crate::admission;
 use crate::crypto::ed25519::Ed25519Signature;
 use crate::crypto::sr25519::Sr25519Signature;
 use crate::range::Extent;
-use crate::slice::{self, MutSlice};
+use crate::slice::{self, MutSlice, Slice};
 use crate::status::Status;
 use crate::subtensor::authorization::HashedSignerAddress;
-use crate::subtensor::signing_transaction::profile::{self, RawEncodeSpec, SigningHashedAuthority};
+use crate::subtensor::signing_transaction::profile::{
+    self, InPlaceTarget, RawEncodeSpec, SigningHashedAuthority,
+};
 use crate::subtensor::signing_transaction::{AdmittedSigning, SigningTransaction};
 
 /// Verifies a Hashed v1 `sr25519` `*signer_address` and `*signature` against `*authority`,
-/// writes the `MultiAddress::Raw` signed extrinsic into `output`, and consumes `transaction`.
+/// writes the `MultiAddress::Raw` signed extrinsic in place into `output`, and consumes
+/// `transaction`.
+///
+/// `output` may overlap consumed `call`, `extension`, `implicit`, `header`, and preimage inputs,
+/// but must not overlap either retained workspace, `signer_address`, `signature`, `authority`,
+/// `proof_nodes`, or `output_written`.
 ///
 /// # Safety
 ///
 /// `transaction` addresses an available signing transaction; `signer_address`, `signature`, and
 /// `authority` (aligned) are readable along with any proof nodes; `output` and `output_written`
-/// are writable and separated from every input and retained workspace.
+/// are writable and separated as documented above.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_encode(
+pub unsafe extern "C" fn bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_in_place_encode(
     transaction: Option<NonNull<SigningTransaction>>,
     signer_address: Option<NonNull<HashedSignerAddress>>,
     signature: Option<NonNull<Sr25519Signature>>,
@@ -44,13 +51,14 @@ pub unsafe extern "C" fn bt_subtensor_signing_transaction_signed_extrinsic_hashe
 }
 
 /// Verifies a Hashed v1 `Ed25519` `*signer_address` and `*signature` against `*authority`,
-/// writes the `MultiAddress::Raw` signed extrinsic into `output`, and consumes `transaction`.
+/// writes the `MultiAddress::Raw` signed extrinsic in place into `output`, and consumes
+/// `transaction`.
 ///
 /// # Safety
 ///
-/// As [`bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_encode`].
+/// As [`bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_in_place_encode`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_encode(
+pub unsafe extern "C" fn bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_in_place_encode(
     transaction: Option<NonNull<SigningTransaction>>,
     signer_address: Option<NonNull<HashedSignerAddress>>,
     signature: Option<NonNull<Ed25519Signature>>,
@@ -95,11 +103,11 @@ unsafe fn resolve_authority(
     }
 }
 
-/// [`bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_encode`] with `?`.
+/// [`bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_in_place_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_encode`].
+/// As [`bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_in_place_encode`].
 unsafe fn encode_sr25519(
     transaction: Option<NonNull<SigningTransaction>>,
     signer_address: Option<NonNull<HashedSignerAddress>>,
@@ -112,13 +120,14 @@ unsafe fn encode_sr25519(
     let signature = admission::admitted(signature)?;
     let authority_ptr = slice::aligned(authority).map_err(Status::pointer)?;
     let written = admission::admitted(output_written)?;
-    let writable = [output.extent(), Extent::pointee(Some(written))];
+    let written_extent = Extent::pointee(Some(written));
+    let all_writable = [output.extent(), written_extent];
     let borrowed = [
         Extent::pointee(Some(signer_address)),
         Extent::pointee(Some(signature)),
         Extent::pointee(Some(authority_ptr)),
     ];
-    let separated = admission::separate_slices(&writable, &borrowed)?;
+    let separated = admission::separate_slices(&all_writable, &borrowed)?;
     // SAFETY: `authority_ptr` is admitted aligned and separated from writable buffers.
     let auth = unsafe { authority_ptr.as_ref() };
     let nodes = if auth.kind == profile::SIGNING_AUTHORITY_STORAGE_PROOF {
@@ -134,7 +143,16 @@ unsafe fn encode_sr25519(
         output_written: written,
     };
     // SAFETY: `transaction` is admitted and all writable/borrowed buffers are checked.
-    let prepared = unsafe { profile::prepare_raw(transaction, &writable, separated, &spec) }?;
+    let prepared = unsafe {
+        profile::prepare_raw_in_place(
+            transaction,
+            &all_writable,
+            &[written_extent],
+            &borrowed,
+            separated,
+            &spec,
+        )
+    }?;
     // SAFETY: `auth` and any proof nodes were separated and remain readable.
     let resolved = unsafe { resolve_authority(&prepared.signing, auth) }?;
     // SAFETY: `signer_address` and `signature` are admitted and separated; alignment is 1.
@@ -146,21 +164,33 @@ unsafe fn encode_sr25519(
     let _: [u8; hashed::COMMITMENT_BYTES] =
         hashed::verify_sr25519_signer_address(parsed, sig_bytes, &prepared.payload, &resolved)
             .map_err(crate::subtensor::authorization::hashed::verify_status)?;
+    let target = InPlaceTarget {
+        call: Slice { ptr: prepared.payload.call.as_ptr(), len: prepared.payload.call.len() },
+        extension: Slice {
+            ptr: prepared.payload.extension.as_ptr(),
+            len: prepared.payload.extension.len(),
+        },
+        required: prepared.required,
+        output,
+        output_written: written,
+    };
     let signer = AddressSigner {
         address_tag: prepared.raw_tag,
         address: Address::Raw(parsed.as_bytes()),
         signature_tag: prepared.signing.encoding().sr25519,
         signature: MultiSignature::Sr25519(sig_bytes),
     };
-    // SAFETY: `output` and `written` are admitted and separated; signing transaction is consumed.
-    unsafe { profile::write_and_consume(prepared, &signer, output, written) }
+    // SAFETY: verification ended; `output` is separated from workspaces, `written`, and `signer`.
+    unsafe {
+        profile::write_in_place_and_consume(prepared.signing, &target, prepared.separated, &signer)
+    }
 }
 
-/// [`bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_encode`] with `?`.
+/// [`bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_in_place_encode`] with `?`.
 ///
 /// # Safety
 ///
-/// As [`bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_encode`].
+/// As [`bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_in_place_encode`].
 unsafe fn encode_ed25519(
     transaction: Option<NonNull<SigningTransaction>>,
     signer_address: Option<NonNull<HashedSignerAddress>>,
@@ -173,13 +203,14 @@ unsafe fn encode_ed25519(
     let signature = admission::admitted(signature)?;
     let authority_ptr = slice::aligned(authority).map_err(Status::pointer)?;
     let written = admission::admitted(output_written)?;
-    let writable = [output.extent(), Extent::pointee(Some(written))];
+    let written_extent = Extent::pointee(Some(written));
+    let all_writable = [output.extent(), written_extent];
     let borrowed = [
         Extent::pointee(Some(signer_address)),
         Extent::pointee(Some(signature)),
         Extent::pointee(Some(authority_ptr)),
     ];
-    let separated = admission::separate_slices(&writable, &borrowed)?;
+    let separated = admission::separate_slices(&all_writable, &borrowed)?;
     // SAFETY: `authority_ptr` is admitted aligned and separated from writable buffers.
     let auth = unsafe { authority_ptr.as_ref() };
     let nodes = if auth.kind == profile::SIGNING_AUTHORITY_STORAGE_PROOF {
@@ -195,7 +226,16 @@ unsafe fn encode_ed25519(
         output_written: written,
     };
     // SAFETY: `transaction` is admitted and all writable/borrowed buffers are checked.
-    let prepared = unsafe { profile::prepare_raw(transaction, &writable, separated, &spec) }?;
+    let prepared = unsafe {
+        profile::prepare_raw_in_place(
+            transaction,
+            &all_writable,
+            &[written_extent],
+            &borrowed,
+            separated,
+            &spec,
+        )
+    }?;
     // SAFETY: `auth` and any proof nodes were separated and remain readable.
     let resolved = unsafe { resolve_authority(&prepared.signing, auth) }?;
     // SAFETY: `signer_address` and `signature` are admitted and separated; alignment is 1.
@@ -207,12 +247,24 @@ unsafe fn encode_ed25519(
     let _: [u8; hashed::COMMITMENT_BYTES] =
         hashed::verify_ed25519_signer_address(parsed, sig_bytes, &prepared.payload, &resolved)
             .map_err(crate::subtensor::authorization::hashed::verify_status)?;
+    let target = InPlaceTarget {
+        call: Slice { ptr: prepared.payload.call.as_ptr(), len: prepared.payload.call.len() },
+        extension: Slice {
+            ptr: prepared.payload.extension.as_ptr(),
+            len: prepared.payload.extension.len(),
+        },
+        required: prepared.required,
+        output,
+        output_written: written,
+    };
     let signer = AddressSigner {
         address_tag: prepared.raw_tag,
         address: Address::Raw(parsed.as_bytes()),
         signature_tag: prepared.signing.encoding().ed25519,
         signature: MultiSignature::Ed25519(sig_bytes),
     };
-    // SAFETY: `output` and `written` are admitted and separated; signing transaction is consumed.
-    unsafe { profile::write_and_consume(prepared, &signer, output, written) }
+    // SAFETY: verification ended; `output` is separated from workspaces, `written`, and `signer`.
+    unsafe {
+        profile::write_in_place_and_consume(prepared.signing, &target, prepared.separated, &signer)
+    }
 }

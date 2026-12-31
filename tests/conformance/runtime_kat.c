@@ -95,26 +95,26 @@ int runtime_kat(const BtMetadata *metadata) {
   {
     BtMetadataProofTransactionExtensionCursor extensions;
     BtMetadataProofTransactionExtension item;
-    BtRuntimeTransactionExtension *values = malloc(13u * sizeof(*values));
+    BtRuntimeTransactionExtension *values = malloc(14u * sizeof(*values));
     CHECK(values != NULL);
     uint8_t extension[32], implicit[128];
     size_t extension_written = 0u, implicit_written = 0u;
     OK(bt_metadata_proof_transaction_extension_cursor_init(transaction, &extensions));
-    for (size_t i = 0u; i < 13u; ++i) {
+    for (size_t i = 0u; i < 14u; ++i) {
       OK(bt_metadata_proof_transaction_extension_cursor_next(&extensions, &item, &has_value));
       CHECK(has_value == 1u);
-      values[12u - i] = (BtRuntimeTransactionExtension){item.identifier, item.extension, item.implicit};
+      values[13u - i] = (BtRuntimeTransactionExtension){item.identifier, item.extension, item.implicit};
     }
     OK(bt_runtime_transaction_extensions_encode(metadata,
-        (BtRuntimeTransactionExtensionSlice){values, 13u}, BT_MUT_ARRAY(extension), &extension_written, BT_MUT_ARRAY(implicit), &implicit_written));
+        (BtRuntimeTransactionExtensionSlice){values, 14u}, BT_MUT_ARRAY(extension), &extension_written, BT_MUT_ARRAY(implicit), &implicit_written));
     CHECK(extension_written == sizeof(metadata_extension) && memcmp(extension, metadata_extension, extension_written) == 0);
     CHECK(implicit_written == sizeof(metadata_implicit) && memcmp(implicit, metadata_implicit, implicit_written) == 0);
-    for (size_t i = 0u; i < 13u; ++i) {
+    for (size_t i = 0u; i < 14u; ++i) {
       if (values[i].extension.len == 0u) values[i].extension.ptr = NULL;
       if (values[i].implicit.len == 0u) values[i].implicit.ptr = NULL;
     }
     OK(bt_runtime_transaction_extensions_encode(metadata,
-        (BtRuntimeTransactionExtensionSlice){values, 13u}, BT_MUT_ARRAY(extension), &extension_written, BT_MUT_ARRAY(implicit), &implicit_written));
+        (BtRuntimeTransactionExtensionSlice){values, 14u}, BT_MUT_ARRAY(extension), &extension_written, BT_MUT_ARRAY(implicit), &implicit_written));
     CHECK(extension_written == sizeof(metadata_extension) && memcmp(extension, metadata_extension, extension_written) == 0);
     CHECK(implicit_written == sizeof(metadata_implicit) && memcmp(implicit, metadata_implicit, implicit_written) == 0);
     uint8_t *nested = malloc(1u);
@@ -134,10 +134,10 @@ int runtime_kat(const BtMetadata *metadata) {
           span->ptr = invalid == 0u ? (const uint8_t *)&extension_written :
               invalid == 1u ? (const uint8_t *)&implicit_written :
               invalid == 2u ? extension : invalid == 3u ? implicit : invalid == 4u ? NULL : nested;
-          BtRuntimeTransactionExtension before[13];
+          BtRuntimeTransactionExtension before[14];
           memcpy(before, values, sizeof(before));
           const BtStatus status = bt_runtime_transaction_extensions_encode(metadata,
-              (BtRuntimeTransactionExtensionSlice){values, 13u}, BT_MUT_ARRAY(extension), &extension_written, BT_MUT_ARRAY(implicit), &implicit_written);
+              (BtRuntimeTransactionExtensionSlice){values, 14u}, BT_MUT_ARRAY(extension), &extension_written, BT_MUT_ARRAY(implicit), &implicit_written);
           CHECK(status == (invalid < 4u ? BT_STATUS_OVERLAPPING_RANGES : BT_STATUS_INVALID_ARGUMENT));
           CHECK(extension_written == 41u && implicit_written == 43u && *nested == 0xa5u);
           for (size_t i = 0u; i < sizeof(extension); ++i) CHECK(extension[i] == 0xa5u);
@@ -147,14 +147,14 @@ int runtime_kat(const BtMetadata *metadata) {
         *span = saved;
       }
     }
-    BtRuntimeTransactionExtension before[13];
+    BtRuntimeTransactionExtension before[14];
     memcpy(before, values, sizeof(before));
     CHECK(bt_runtime_transaction_extensions_encode(metadata,
         (BtRuntimeTransactionExtensionSlice){values, SIZE_MAX / sizeof(*values) + 1u}, BT_MUT_ARRAY(extension), &extension_written, BT_MUT_ARRAY(implicit), &implicit_written) == BT_STATUS_INVALID_ARGUMENT);
     CHECK(bt_runtime_transaction_extensions_encode(metadata,
-        (BtRuntimeTransactionExtensionSlice){values, 13u}, (BtMutSlice){(uint8_t *)values, sizeof(*values)}, &extension_written, BT_MUT_ARRAY(implicit), &implicit_written) == BT_STATUS_OVERLAPPING_RANGES);
+        (BtRuntimeTransactionExtensionSlice){values, 14u}, (BtMutSlice){(uint8_t *)values, sizeof(*values)}, &extension_written, BT_MUT_ARRAY(implicit), &implicit_written) == BT_STATUS_OVERLAPPING_RANGES);
     CHECK(bt_runtime_transaction_extensions_encode(metadata,
-        (BtRuntimeTransactionExtensionSlice){values, 13u}, BT_MUT_ARRAY(extension), &values[1].identifier.len, BT_MUT_ARRAY(implicit), &implicit_written) == BT_STATUS_OVERLAPPING_RANGES);
+        (BtRuntimeTransactionExtensionSlice){values, 14u}, BT_MUT_ARRAY(extension), &values[1].identifier.len, BT_MUT_ARRAY(implicit), &implicit_written) == BT_STATUS_OVERLAPPING_RANGES);
     CHECK(memcmp(before, values, sizeof(before)) == 0);
     CHECK(extension_written == 41u && implicit_written == 43u);
     for (size_t i = 0u; i < sizeof(extension); ++i) CHECK(extension[i] == 0xa5u);
@@ -220,7 +220,7 @@ int runtime_kat(const BtMetadata *metadata) {
       if (part.kind == BT_EXTRINSIC_PART_CALL)
         CHECK(part.encoded.len == sizeof(metadata_call) && memcmp(part.encoded.ptr, metadata_call, sizeof(metadata_call)) == 0);
     }
-    CHECK(parts == 16u && bytes == written - 3u);
+    CHECK(parts == 17u && bytes == written - 3u);
   }
   {
     BtBool has_raw_tag = BT_BOOL_FALSE;
@@ -241,7 +241,7 @@ int runtime_kat(const BtMetadata *metadata) {
   free(scratch);
   {
     uint8_t *changed = malloc(sizeof(metadata_bytes));
-    BT_ALIGN(8) uint8_t changed_workspace[131072];
+    BT_ALIGN(8) uint8_t changed_workspace[148850u];
     const BtMetadata *source = NULL;
     CHECK(changed != NULL);
     CHECK(metadata_bytes[METADATA_EXTRINSIC_VERSIONS_OFFSET] == 4u && metadata_bytes[METADATA_EXTRINSIC_VERSIONS_OFFSET + 1u] == 5u);
@@ -305,7 +305,7 @@ int runtime_kat(const BtMetadata *metadata) {
             if (!has_value) break;
             ++gv5_parts;
           }
-          CHECK(gv5_parts == 14u);
+          CHECK(gv5_parts == 15u);
         }
       }
       memset(output, 0xa5, sizeof(output));
@@ -320,7 +320,7 @@ int runtime_kat(const BtMetadata *metadata) {
           if (!has_value) break;
           ++parts;
         }
-        CHECK(parts == 16u);
+        CHECK(parts == 17u);
       } else {
         CHECK(encode_status == (changed_case == 4u ? BT_STATUS_RUNTIME_METADATA_MISMATCH : BT_STATUS_RUNTIME_UNSUPPORTED_EXTRINSIC_VERSION));
         CHECK(written == 0xa5u);

@@ -655,7 +655,7 @@ fn generated_operation_grammar_executes_through_the_typed_namespaces() {
     assert_eq!(&remark_buf[..remark_len], &[0, 0, 8, b'h', b'i']);
 
     // 7. Extension: CheckSpecVersion.
-    assert_eq!(check_spec_version::IMPLICIT, [0xF3, 0x01, 0, 0]);
+    assert_eq!(check_spec_version::IMPLICIT, [0x5F, 0x02, 0, 0]);
 
     // 8. Extrinsic encode & decode.
     let mut unsigned = [0_u8; 46];

@@ -23,9 +23,9 @@ impl<'a> Schedule<'a> {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_4(&self.when, child, sink)?;
-        crate::codec::encode::encode_type_196(&self.maybe_periodic, child, sink)?;
+        crate::codec::encode::encode_type_213(&self.maybe_periodic, child, sink)?;
         crate::codec::encode::encode_type_2(&self.priority, child, sink)?;
-        crate::codec::encode::encode_type_149(self.call, child, sink)?;
+        crate::codec::encode::encode_type_162(self.call, child, sink)?;
         Ok(())
     }
 
@@ -136,9 +136,9 @@ impl<'a> ScheduleNamed<'a> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_1(&self.id, child, sink)?;
         crate::codec::encode::encode_type_4(&self.when, child, sink)?;
-        crate::codec::encode::encode_type_196(&self.maybe_periodic, child, sink)?;
+        crate::codec::encode::encode_type_213(&self.maybe_periodic, child, sink)?;
         crate::codec::encode::encode_type_2(&self.priority, child, sink)?;
-        crate::codec::encode::encode_type_149(self.call, child, sink)?;
+        crate::codec::encode::encode_type_162(self.call, child, sink)?;
         Ok(())
     }
 
@@ -245,9 +245,9 @@ impl<'a> ScheduleAfter<'a> {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_4(&self.after, child, sink)?;
-        crate::codec::encode::encode_type_196(&self.maybe_periodic, child, sink)?;
+        crate::codec::encode::encode_type_213(&self.maybe_periodic, child, sink)?;
         crate::codec::encode::encode_type_2(&self.priority, child, sink)?;
-        crate::codec::encode::encode_type_149(self.call, child, sink)?;
+        crate::codec::encode::encode_type_162(self.call, child, sink)?;
         Ok(())
     }
 
@@ -303,9 +303,9 @@ impl<'a> ScheduleNamedAfter<'a> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_1(&self.id, child, sink)?;
         crate::codec::encode::encode_type_4(&self.after, child, sink)?;
-        crate::codec::encode::encode_type_196(&self.maybe_periodic, child, sink)?;
+        crate::codec::encode::encode_type_213(&self.maybe_periodic, child, sink)?;
         crate::codec::encode::encode_type_2(&self.priority, child, sink)?;
-        crate::codec::encode::encode_type_149(self.call, child, sink)?;
+        crate::codec::encode::encode_type_162(self.call, child, sink)?;
         Ok(())
     }
 
@@ -360,7 +360,7 @@ impl SetRetry {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_87(&self.task, child, sink)?;
+        crate::codec::encode::encode_type_89(&self.task, child, sink)?;
         crate::codec::encode::encode_type_2(&self.retries, child, sink)?;
         crate::codec::encode::encode_type_4(&self.period, child, sink)?;
         Ok(())
@@ -472,7 +472,7 @@ impl CancelRetry {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_87(&self.task, child, sink)?;
+        crate::codec::encode::encode_type_89(&self.task, child, sink)?;
         Ok(())
     }
 

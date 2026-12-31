@@ -36,9 +36,10 @@ const fn value(
 }
 
 /// A value of each extension of the renamed metadata, out of its order.
-fn values() -> [IdentifiedExtension<'static>; 13] {
+fn values() -> [IdentifiedExtension<'static>; 14] {
     [
         value(b"CheckMetadataHash", &ZERO, &ZERO),
+        value(b"CheckPqBinding", &[], &[]),
         value(b"DrandPriority", &[], &[]),
         value(b"SubtensorTransactionExtension", &[], &[]),
         value(b"CheckShieldedTxValidity", &[], &[]),
@@ -71,7 +72,7 @@ fn transaction_extensions_follow_the_metadata_not_their_names() {
         [&SPEC_VERSION_BYTES, &TRANSACTION_VERSION_BYTES, &HASH, &[0; 33]];
     assert_eq!(implicit_output[..], expected_implicit.concat());
 
-    rejected(&metadata, &values[..12], &EncodeError::UnknownTransactionExtension);
+    rejected(&metadata, &values[..13], &EncodeError::UnknownTransactionExtension);
     let mut duplicate = values;
     duplicate[0].identifier = duplicate[1].identifier;
     rejected(&metadata, &duplicate, &EncodeError::UnknownTransactionExtension);

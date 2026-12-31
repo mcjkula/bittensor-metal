@@ -148,8 +148,6 @@ fn storage_indices_are_subtensors() {
 const ORDER_SEED: u64 = 0x4F52_4445_5253_0001;
 /// Drawn orders of each version.
 const ORDER_DRAWS: usize = 160;
-/// The type id of `pallet_limit_orders::VersionedOrder` in the pinned metadata.
-const VERSIONED_ORDER: u32 = 394;
 /// The SS58 prefix of the pinned runtime.
 const PREFIX: u16 = 42;
 /// One whole as a `Perbill`.
@@ -334,8 +332,26 @@ impl Pinned {
             decimals: 9,
             token_symbol: b"TAO",
         };
-        let generator =
-            Generator::value(&metadata, TypeId::new(VERSIONED_ORDER), encoded, &info).unwrap();
+        let order_ty = (0..metadata.type_count())
+            .map(TypeId::new)
+            .find(|&id| {
+                metadata
+                    .path(id)
+                    .map(|p| {
+                        let mut segs = p.iter();
+                        matches!(
+                            (segs.next(), segs.next(), segs.next()),
+                            (
+                                Some(Ok(b"pallet_limit_orders")),
+                                Some(Ok(b"VersionedOrder")),
+                                None
+                            )
+                        )
+                    })
+                    .unwrap_or(false)
+            })
+            .expect("pinned metadata contains pallet_limit_orders::VersionedOrder");
+        let generator = Generator::value(&metadata, order_ty, encoded, &info).unwrap();
         let mut scratch = vec![0_u8; generator.scratch_len()];
         let mut envelope = vec![0_u8; generator.output_len().unwrap()];
         let written = generator.write(&mut scratch, &mut envelope).unwrap();

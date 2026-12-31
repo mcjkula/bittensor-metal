@@ -9,7 +9,9 @@ use core::ptr::NonNull;
 
 use crate::crypto::account_ids::AccountId32;
 use crate::crypto::ed25519::{self, Ed25519PublicKey, Ed25519Seed, Ed25519Signature};
-use crate::crypto::falcon::{Falcon512PublicKey, Falcon512SecretKey, FalconSeed};
+use crate::crypto::falcon::{
+    Falcon512PublicKey, Falcon512SecretKey, Falcon1024PublicKey, Falcon1024SecretKey, FalconSeed,
+};
 use crate::crypto::mldsa::{MlDsa65PublicKey, MlDsa65Randomness, MlDsa65SecretKey, MlDsa65Seed};
 use crate::crypto::sr25519::{
     self, Sr25519Keypair, Sr25519MiniSecret, Sr25519PublicKey, Sr25519Signature,
@@ -900,4 +902,238 @@ fn assert_pq_verify_ignores_uninit_reserved(tx: &RuntimeTransaction) {
         )
     };
     assert_eq!(f_ver, Status::CryptoMalformed);
+}
+
+#[test]
+#[expect(clippy::disallowed_types, reason = "tests uninitialized C caller outputs under Miri")]
+fn derive_fixed_account_mldsa65_matches_rust_and_rejects_bad_inputs() {
+    let master = SubtensorMasterSeed { bytes: [0x5A; 32] };
+    let mut scratch =
+        vec![mem::MaybeUninit::<u32>::uninit(); crate::crypto::mldsa::KEYGEN_SCRATCH_BYTES / 4];
+    let mut pk = Box::new(mem::MaybeUninit::<MlDsa65PublicKey>::uninit());
+    let mut sk = Box::new(mem::MaybeUninit::<MlDsa65SecretKey>::uninit());
+    let mut desc = mem::MaybeUninit::<PqDescriptor>::uninit();
+    let mut acct = mem::MaybeUninit::<AccountId32>::uninit();
+    let mut tx_idx = mem::MaybeUninit::<u64>::uninit();
+    // SAFETY: buffers are distinct and aligned; scratch fits keygen requirements.
+    let status = unsafe {
+        mldsa::bt_subtensor_mldsa65_derive_fixed_account(
+            Some(NonNull::from(&master)),
+            Scratch {
+                ptr: scratch.as_mut_ptr().cast(),
+                len: crate::crypto::mldsa::KEYGEN_SCRATCH_BYTES,
+            },
+            NonNull::new(pk.as_mut_ptr()),
+            NonNull::new(sk.as_mut_ptr()),
+            NonNull::new(desc.as_mut_ptr()),
+            NonNull::new(acct.as_mut_ptr()),
+            NonNull::new(tx_idx.as_mut_ptr()),
+        )
+    };
+    assert_eq!(status, Status::Ok);
+    // SAFETY: initialized on `Ok`.
+    let pk = unsafe { pk.assume_init() };
+    // SAFETY: initialized on `Ok`.
+    let sk = unsafe { sk.assume_init() };
+    // SAFETY: initialized on `Ok`.
+    let desc = unsafe { desc.assume_init() };
+    // SAFETY: initialized on `Ok`.
+    let acct = unsafe { acct.assume_init() };
+    // SAFETY: initialized on `Ok`.
+    let tx_idx = unsafe { tx_idx.assume_init() };
+    // SAFETY: scratch was wiped to zero by the export.
+    let wiped = unsafe {
+        core::slice::from_raw_parts(
+            scratch.as_ptr().cast::<u8>(),
+            crate::crypto::mldsa::KEYGEN_SCRATCH_BYTES,
+        )
+    };
+    assert!(wiped.iter().all(|&byte| byte == 0));
+
+    let mut rust_master = bittensor_subtensor::authorization::MasterSeed::ZERO;
+    rust_master.fill(&master.bytes);
+    let mut rust_scratch = Box::new(bittensor_crypto::mldsa::KeygenScratch::EMPTY);
+    let mut exp_pk = Box::new([0_u8; 1_952]);
+    let mut exp_sk = Box::new(bittensor_crypto::mldsa::SigningKey::ZERO);
+    let expected = bittensor_subtensor::authorization::mldsa::derive_fixed_account(
+        &rust_master,
+        &mut rust_scratch,
+        &mut exp_pk,
+        &mut exp_sk,
+    )
+    .unwrap();
+    assert_eq!(pk.bytes, *exp_pk);
+    assert_eq!(sk.bytes, *exp_sk.expose_secret());
+    assert_eq!(desc.bytes, expected.descriptor.encode());
+    assert_eq!(acct.bytes, expected.descriptor.account_id());
+    assert_eq!(tx_idx, expected.transaction_index);
+
+    assert_mldsa65_derive_fixed_rejections(&master, &mut scratch);
+}
+
+#[expect(clippy::disallowed_types, reason = "reuses scratch from uninit test")]
+fn assert_mldsa65_derive_fixed_rejections(
+    master: &SubtensorMasterSeed,
+    scratch: &mut [mem::MaybeUninit<u32>],
+) {
+    let mut pk = Box::new(MlDsa65PublicKey { bytes: [0xA5; 1_952] });
+    let mut sk = Box::new(MlDsa65SecretKey { bytes: [0xA5; 4_032] });
+    let mut desc = PqDescriptor { bytes: [0xA5; 66] };
+    let mut acct = AccountId32 { bytes: [0xA5; 32] };
+    let mut tx_idx = 0x5A_u64;
+    let good_scratch = Scratch {
+        ptr: scratch.as_mut_ptr().cast(),
+        len: crate::crypto::mldsa::KEYGEN_SCRATCH_BYTES,
+    };
+    // SAFETY: short scratch rejected before writing outputs.
+    let short = unsafe {
+        mldsa::bt_subtensor_mldsa65_derive_fixed_account(
+            Some(NonNull::from(master)),
+            Scratch { ptr: good_scratch.ptr, len: crate::crypto::mldsa::KEYGEN_SCRATCH_BYTES - 1 },
+            Some(NonNull::from(&mut *pk)),
+            Some(NonNull::from(&mut *sk)),
+            Some(NonNull::from(&mut desc)),
+            Some(NonNull::from(&mut acct)),
+            Some(NonNull::from(&mut tx_idx)),
+        )
+    };
+    assert_eq!(short, Status::InsufficientScratch);
+    assert_eq!((acct.bytes[0], tx_idx), (0xA5, 0x5A));
+    // SAFETY: null master rejected before writing outputs.
+    let null_st = unsafe {
+        mldsa::bt_subtensor_mldsa65_derive_fixed_account(
+            None,
+            good_scratch,
+            Some(NonNull::from(&mut *pk)),
+            Some(NonNull::from(&mut *sk)),
+            Some(NonNull::from(&mut desc)),
+            Some(NonNull::from(&mut acct)),
+            Some(NonNull::from(&mut tx_idx)),
+        )
+    };
+    assert_eq!(null_st, Status::InvalidArgument);
+    let overlap_acct = NonNull::new(core::ptr::from_mut(&mut desc).cast::<AccountId32>());
+    // SAFETY: overlapping output_account_id onto output_descriptor rejected before writes.
+    let overlap = unsafe {
+        mldsa::bt_subtensor_mldsa65_derive_fixed_account(
+            Some(NonNull::from(master)),
+            good_scratch,
+            Some(NonNull::from(&mut *pk)),
+            Some(NonNull::from(&mut *sk)),
+            Some(NonNull::from(&mut desc)),
+            overlap_acct,
+            Some(NonNull::from(&mut tx_idx)),
+        )
+    };
+    assert_eq!(overlap, Status::OverlappingRanges);
+    assert_eq!((desc.bytes[0], tx_idx), (0xA5, 0x5A));
+}
+
+#[test]
+#[expect(clippy::disallowed_types, reason = "tests uninitialized C caller outputs under Miri")]
+fn derive_fixed_account_falcon512_and_falcon1024_match_rust() {
+    let master = SubtensorMasterSeed { bytes: [0x6B; 32] };
+    let mut s512 = vec![
+        mem::MaybeUninit::<u64>::uninit();
+        crate::crypto::falcon::KEYGEN_512_SCRATCH_BYTES / 8
+    ];
+    let mut pk512 = Box::new(mem::MaybeUninit::<Falcon512PublicKey>::uninit());
+    let mut sk512 = Box::new(mem::MaybeUninit::<Falcon512SecretKey>::uninit());
+    let mut d512 = mem::MaybeUninit::<PqDescriptor>::uninit();
+    let mut a512 = mem::MaybeUninit::<AccountId32>::uninit();
+    let mut i512 = mem::MaybeUninit::<u64>::uninit();
+    // SAFETY: buffers are distinct and aligned.
+    let st512 = unsafe {
+        falcon::bt_subtensor_falcon512_derive_fixed_account(
+            Some(NonNull::from(&master)),
+            Scratch {
+                ptr: s512.as_mut_ptr().cast(),
+                len: crate::crypto::falcon::KEYGEN_512_SCRATCH_BYTES,
+            },
+            NonNull::new(pk512.as_mut_ptr()),
+            NonNull::new(sk512.as_mut_ptr()),
+            NonNull::new(d512.as_mut_ptr()),
+            NonNull::new(a512.as_mut_ptr()),
+            NonNull::new(i512.as_mut_ptr()),
+        )
+    };
+    assert_eq!(st512, Status::Ok);
+    let mut rust_master = bittensor_subtensor::authorization::MasterSeed::ZERO;
+    rust_master.fill(&master.bytes);
+    let mut rust_s512 = Box::new(bittensor_crypto::falcon::KeygenScratch512::EMPTY);
+    let mut exp_pk512 = Box::new([0_u8; 897]);
+    let mut exp_sk512 = Box::new(bittensor_crypto::falcon::SecretKey512::ZERO);
+    let exp512 = bittensor_subtensor::authorization::falcon::derive_512_fixed_account(
+        &rust_master,
+        &mut rust_s512,
+        &mut exp_pk512,
+        &mut exp_sk512,
+    )
+    .unwrap();
+    // SAFETY: initialized on `Ok`.
+    let pk512 = unsafe { pk512.assume_init() };
+    // SAFETY: initialized on `Ok`.
+    let sk512 = unsafe { sk512.assume_init() };
+    // SAFETY: initialized on `Ok`.
+    let d512 = unsafe { d512.assume_init() };
+    // SAFETY: initialized on `Ok`.
+    let a512 = unsafe { a512.assume_init() };
+    // SAFETY: initialized on `Ok`.
+    let i512 = unsafe { i512.assume_init() };
+    assert_eq!(pk512.bytes, *exp_pk512);
+    assert_eq!(sk512.bytes, *exp_sk512.expose_secret());
+    assert_eq!(d512.bytes, exp512.descriptor.encode());
+    assert_eq!(a512.bytes, exp512.descriptor.account_id());
+    assert_eq!(i512, exp512.transaction_index);
+
+    let mut s1024 = vec![
+        mem::MaybeUninit::<u64>::uninit();
+        crate::crypto::falcon::KEYGEN_1024_SCRATCH_BYTES / 8
+    ];
+    let mut pk1024 = Box::new(mem::MaybeUninit::<Falcon1024PublicKey>::uninit());
+    let mut sk1024 = Box::new(mem::MaybeUninit::<Falcon1024SecretKey>::uninit());
+    let mut d1024 = mem::MaybeUninit::<PqDescriptor>::uninit();
+    let mut a1024 = mem::MaybeUninit::<AccountId32>::uninit();
+    let mut i1024 = mem::MaybeUninit::<u64>::uninit();
+    // SAFETY: buffers are distinct and aligned.
+    let st1024 = unsafe {
+        falcon::bt_subtensor_falcon1024_derive_fixed_account(
+            Some(NonNull::from(&master)),
+            Scratch {
+                ptr: s1024.as_mut_ptr().cast(),
+                len: crate::crypto::falcon::KEYGEN_1024_SCRATCH_BYTES,
+            },
+            NonNull::new(pk1024.as_mut_ptr()),
+            NonNull::new(sk1024.as_mut_ptr()),
+            NonNull::new(d1024.as_mut_ptr()),
+            NonNull::new(a1024.as_mut_ptr()),
+            NonNull::new(i1024.as_mut_ptr()),
+        )
+    };
+    assert_eq!(st1024, Status::Ok);
+    let mut rust_s1024 = Box::new(bittensor_crypto::falcon::KeygenScratch1024::EMPTY);
+    let mut exp_pk1024 = Box::new([0_u8; 1_793]);
+    let mut exp_sk1024 = Box::new(bittensor_crypto::falcon::SecretKey1024::ZERO);
+    let exp1024 = bittensor_subtensor::authorization::falcon::derive_1024_fixed_account(
+        &rust_master,
+        &mut rust_s1024,
+        &mut exp_pk1024,
+        &mut exp_sk1024,
+    )
+    .unwrap();
+    // SAFETY: initialized on `Ok`.
+    let pk1024 = unsafe { pk1024.assume_init() };
+    // SAFETY: initialized on `Ok`.
+    let sk1024 = unsafe { sk1024.assume_init() };
+    // SAFETY: initialized on `Ok`.
+    let d1024 = unsafe { d1024.assume_init() };
+    // SAFETY: initialized on `Ok`.
+    let a1024 = unsafe { a1024.assume_init() };
+    // SAFETY: initialized on `Ok`.
+    let i1024 = unsafe { i1024.assume_init() };
+    assert_eq!(pk1024.bytes, *exp_pk1024);
+    assert_eq!(sk1024.bytes, *exp_sk1024.expose_secret());
+    assert_eq!(d1024.bytes, exp1024.descriptor.encode());
+    assert_eq!(a1024.bytes, exp1024.descriptor.account_id());
+    assert_eq!(i1024, exp1024.transaction_index);
 }

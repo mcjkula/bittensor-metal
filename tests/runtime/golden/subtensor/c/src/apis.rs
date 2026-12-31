@@ -15,12 +15,12 @@ pub unsafe extern "C" fn bt_subtensor_view_proxy_check_permissions_encode(
             ])?;
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(
+            crate::encode::encode_type_162(
                 sub_nn.as_ptr().cast_const(),
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_90(
+            crate::encode::encode_type_92(
                 &raw const (*ptr).proxy_type,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -58,12 +58,12 @@ pub unsafe extern "C" fn bt_subtensor_view_proxy_is_superset_encode(
                 0xA3, 0x23, 0x17, 0x14, 0xB0, 0x60, 0x7D, 0x62, 0xAF, 0x0A, 0x3B, 0x3B, 0x0A, 0xD2,
                 0xC5, 0xD5, 0x5C, 0x58,
             ])?;
-            crate::encode::encode_type_90(
+            crate::encode::encode_type_92(
                 &raw const (*ptr).to_check,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_90(
+            crate::encode::encode_type_92(
                 &raw const (*ptr).against,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -110,8 +110,8 @@ pub unsafe extern "C" fn bt_subtensor_api_core_version_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_143(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_143(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_156(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_156(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -124,7 +124,7 @@ pub unsafe extern "C" fn bt_subtensor_api_core_execute_block_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_414(
+            crate::encode::encode_type_446(
                 &raw const (*ptr).block,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -140,7 +140,7 @@ pub unsafe extern "C" fn bt_subtensor_api_core_execute_block_decode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::decode_external_unit(encoded, |b| {
-            crate::skip::skip_type_48(b, bittensor_metadata::depth::Depth::ROOT)
+            crate::skip::skip_type_49(b, bittensor_metadata::depth::Depth::ROOT)
         })
     })
 }
@@ -153,7 +153,7 @@ pub unsafe extern "C" fn bt_subtensor_api_core_initialize_block_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_415(
+            crate::encode::encode_type_447(
                 &raw const (*ptr).header,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -172,8 +172,8 @@ pub unsafe extern "C" fn bt_subtensor_api_core_initialize_block_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_667(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_667(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_738(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_738(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -200,8 +200,8 @@ pub unsafe extern "C" fn bt_subtensor_api_metadata_metadata_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_668(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_668(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_739(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_739(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -233,8 +233,8 @@ pub unsafe extern "C" fn bt_subtensor_api_metadata_metadata_at_version_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_669(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_669(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_740(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_740(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -261,8 +261,8 @@ pub unsafe extern "C" fn bt_subtensor_api_metadata_metadata_versions_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_670(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_670(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_741(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_741(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -275,7 +275,7 @@ pub unsafe extern "C" fn bt_subtensor_api_block_builder_apply_extrinsic_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_416(
+            crate::encode::encode_type_448(
                 &raw const (*ptr).extrinsic,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -298,8 +298,8 @@ pub unsafe extern "C" fn bt_subtensor_api_block_builder_apply_extrinsic_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_671(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_671(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_742(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_742(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -326,8 +326,8 @@ pub unsafe extern "C" fn bt_subtensor_api_block_builder_finalize_block_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_415(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_415(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_447(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_447(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -340,7 +340,7 @@ pub unsafe extern "C" fn bt_subtensor_api_block_builder_inherent_extrinsics_enco
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_675(
+            crate::encode::encode_type_746(
                 &raw const (*ptr).inherent,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -361,8 +361,8 @@ pub unsafe extern "C" fn bt_subtensor_api_block_builder_inherent_extrinsics_deco
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_437(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_437(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_470(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_470(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -375,12 +375,12 @@ pub unsafe extern "C" fn bt_subtensor_api_block_builder_check_inherents_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_414(
+            crate::encode::encode_type_446(
                 &raw const (*ptr).block,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_675(
+            crate::encode::encode_type_746(
                 &raw const (*ptr).data,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -399,8 +399,8 @@ pub unsafe extern "C" fn bt_subtensor_api_block_builder_check_inherents_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_679(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_679(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_750(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_750(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -432,8 +432,8 @@ pub unsafe extern "C" fn bt_subtensor_api_genesis_builder_build_state_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_680(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_680(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_751(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_751(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -446,7 +446,7 @@ pub unsafe extern "C" fn bt_subtensor_api_genesis_builder_get_preset_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_681(
+            crate::encode::encode_type_752(
                 &raw const (*ptr).id,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -465,8 +465,8 @@ pub unsafe extern "C" fn bt_subtensor_api_genesis_builder_get_preset_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_484(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_484(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_516(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_516(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -493,8 +493,8 @@ pub unsafe extern "C" fn bt_subtensor_api_genesis_builder_preset_names_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_682(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_682(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_753(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_753(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -509,12 +509,12 @@ pub unsafe extern "C" fn bt_subtensor_api_tagged_transaction_queue_validate_tran
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_683(
+            crate::encode::encode_type_754(
                 &raw const (*ptr).source,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_416(
+            crate::encode::encode_type_448(
                 &raw const (*ptr).tx,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -540,8 +540,8 @@ pub unsafe extern "C" fn bt_subtensor_api_tagged_transaction_queue_validate_tran
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_684(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_684(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_755(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_755(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -556,7 +556,7 @@ pub unsafe extern "C" fn bt_subtensor_api_offchain_worker_api_offchain_worker_en
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_415(
+            crate::encode::encode_type_447(
                 &raw const (*ptr).header,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -572,7 +572,7 @@ pub unsafe extern "C" fn bt_subtensor_api_offchain_worker_api_offchain_worker_de
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::decode_external_unit(encoded, |b| {
-            crate::skip::skip_type_48(b, bittensor_metadata::depth::Depth::ROOT)
+            crate::skip::skip_type_49(b, bittensor_metadata::depth::Depth::ROOT)
         })
     })
 }
@@ -599,8 +599,8 @@ pub unsafe extern "C" fn bt_subtensor_api_aura_api_slot_duration_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_686(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_686(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_757(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_757(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -627,8 +627,176 @@ pub unsafe extern "C" fn bt_subtensor_api_aura_api_authorities_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_332(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_332(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_758(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_758(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_pq_consensus_api_pq_aura_from_slot_encode(
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic_empty(out, out_written, |sink| {
+            let _ = sink;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_pq_consensus_api_pq_aura_from_slot_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorOptSlot>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_642(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_642(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_pq_consensus_api_pending_aura_authorities_encode(
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic_empty(out, out_written, |sink| {
+            let _ = sink;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_pq_consensus_api_pending_aura_authorities_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorOptTupleSlotBytesCursor>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_760(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_760(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_pq_consensus_api_aura_authorities_encode(
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic_empty(out, out_written, |sink| {
+            let _ = sink;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_pq_consensus_api_aura_authorities_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorBytesCursor>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_148(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_148(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_pq_grandpa_consensus_api_pq_aura_from_slot_encode(
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic_empty(out, out_written, |sink| {
+            let _ = sink;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_pq_grandpa_consensus_api_pq_aura_from_slot_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorOptU64>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_202(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_202(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_pq_grandpa_consensus_api_pq_grandpa_from_set_id_encode(
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic_empty(out, out_written, |sink| {
+            let _ = sink;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_pq_grandpa_consensus_api_pq_grandpa_from_set_id_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorOptU64>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_202(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_202(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_pq_grandpa_consensus_api_pq_grandpa_authorities_encode(
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic_empty(out, out_written, |sink| {
+            let _ = sink;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_pq_grandpa_consensus_api_pq_grandpa_authorities_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorTuplePqAuthorityIdU64Cursor>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_34(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_34(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -641,7 +809,7 @@ pub unsafe extern "C" fn bt_subtensor_api_session_keys_generate_session_keys_enc
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_484(
+            crate::encode::encode_type_516(
                 &raw const (*ptr).seed,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -693,8 +861,8 @@ pub unsafe extern "C" fn bt_subtensor_api_session_keys_decode_session_keys_decod
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_687(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_687(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_762(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_762(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -723,8 +891,8 @@ pub unsafe extern "C" fn bt_subtensor_api_grandpa_api_grandpa_authorities_decode
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_34(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_34(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_349(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_349(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -741,12 +909,12 @@ pub unsafe extern "C" fn bt_subtensor_api_grandpa_api_submit_report_equivocation
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_152(
+            crate::encode::encode_type_165(
                 &raw const (*ptr).equivocation_proof,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_691(
+            crate::encode::encode_type_766(
                 &raw const (*ptr).key_owner_proof,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -765,8 +933,8 @@ pub unsafe extern "C" fn bt_subtensor_api_grandpa_api_submit_report_equivocation
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_692(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_692(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_767(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_767(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -805,8 +973,8 @@ pub unsafe extern "C" fn bt_subtensor_api_grandpa_api_generate_key_ownership_pro
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_693(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_693(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_768(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_768(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -880,7 +1048,7 @@ pub unsafe extern "C" fn bt_subtensor_api_transaction_payment_api_query_info_enc
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_416(
+            crate::encode::encode_type_448(
                 &raw const (*ptr).uxt,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -904,8 +1072,8 @@ pub unsafe extern "C" fn bt_subtensor_api_transaction_payment_api_query_info_dec
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_694(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_694(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_769(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_769(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -920,7 +1088,7 @@ pub unsafe extern "C" fn bt_subtensor_api_transaction_payment_api_query_fee_deta
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_416(
+            crate::encode::encode_type_448(
                 &raw const (*ptr).uxt,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -944,8 +1112,8 @@ pub unsafe extern "C" fn bt_subtensor_api_transaction_payment_api_query_fee_deta
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_695(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_695(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_770(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_770(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1032,7 +1200,7 @@ pub unsafe extern "C" fn bt_subtensor_api_transaction_payment_call_api_query_cal
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(
+            crate::encode::encode_type_162(
                 sub_nn.as_ptr().cast_const(),
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -1056,8 +1224,8 @@ pub unsafe extern "C" fn bt_subtensor_api_transaction_payment_call_api_query_cal
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_694(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_694(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_769(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_769(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1076,7 +1244,7 @@ pub unsafe extern "C" fn bt_subtensor_api_transaction_payment_call_api_query_cal
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
             let sub = (&raw const (*ptr).call).read_unaligned();
             let sub_nn = crate::support::admit_child_ptr(sub, sink)?;
-            crate::encode::encode_type_149(
+            crate::encode::encode_type_162(
                 sub_nn.as_ptr().cast_const(),
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -1100,8 +1268,8 @@ pub unsafe extern "C" fn bt_subtensor_api_transaction_payment_call_api_query_cal
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_695(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_695(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_770(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_770(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1214,7 +1382,7 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_account_basic
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_54(
+            crate::encode::encode_type_55(
                 &raw const (*ptr).address,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -1233,8 +1401,8 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_account_basic
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_698(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_698(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_773(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_773(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1261,8 +1429,8 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_gas_price_dec
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_111(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_111(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_114(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_114(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1277,7 +1445,7 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_account_code_
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_54(
+            crate::encode::encode_type_55(
                 &raw const (*ptr).address,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -1324,8 +1492,8 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_author_decode
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_54(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_54(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_55(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_55(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1338,12 +1506,12 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_storage_at_en
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_54(
+            crate::encode::encode_type_55(
                 &raw const (*ptr).address,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_111(
+            crate::encode::encode_type_114(
                 &raw const (*ptr).index,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -1376,12 +1544,12 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_call_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_54(
+            crate::encode::encode_type_55(
                 &raw const (*ptr).from,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_54(
+            crate::encode::encode_type_55(
                 &raw const (*ptr).to,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -1391,27 +1559,27 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_call_encode(
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_111(
+            crate::encode::encode_type_114(
                 &raw const (*ptr).value,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_111(
+            crate::encode::encode_type_114(
                 &raw const (*ptr).gas_limit,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_359(
+            crate::encode::encode_type_385(
                 &raw const (*ptr).max_fee_per_gas,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_359(
+            crate::encode::encode_type_385(
                 &raw const (*ptr).max_priority_fee_per_gas,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_359(
+            crate::encode::encode_type_385(
                 &raw const (*ptr).nonce,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -1421,12 +1589,12 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_call_encode(
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_699(
+            crate::encode::encode_type_774(
                 &raw const (*ptr).access_list,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_700(
+            crate::encode::encode_type_775(
                 &raw const (*ptr).authorization_list,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -1447,8 +1615,8 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_call_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_701(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_701(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_776(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_776(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1461,7 +1629,7 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_create_encode
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_54(
+            crate::encode::encode_type_55(
                 &raw const (*ptr).from,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -1471,27 +1639,27 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_create_encode
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_111(
+            crate::encode::encode_type_114(
                 &raw const (*ptr).value,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_111(
+            crate::encode::encode_type_114(
                 &raw const (*ptr).gas_limit,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_359(
+            crate::encode::encode_type_385(
                 &raw const (*ptr).max_fee_per_gas,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_359(
+            crate::encode::encode_type_385(
                 &raw const (*ptr).max_priority_fee_per_gas,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_359(
+            crate::encode::encode_type_385(
                 &raw const (*ptr).nonce,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -1501,12 +1669,12 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_create_encode
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_699(
+            crate::encode::encode_type_774(
                 &raw const (*ptr).access_list,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_700(
+            crate::encode::encode_type_775(
                 &raw const (*ptr).authorization_list,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -1527,8 +1695,8 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_create_decode
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_706(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_706(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_781(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_781(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1555,8 +1723,8 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_current_block
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_708(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_708(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_783(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_783(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1583,8 +1751,8 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_current_recei
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_709(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_709(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_784(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_784(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1611,8 +1779,8 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_current_trans
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_710(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_710(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_785(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_785(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1639,8 +1807,8 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_current_all_d
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_711(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_711(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_786(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_786(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1655,7 +1823,7 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_extrinsic_fil
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_437(
+            crate::encode::encode_type_470(
                 &raw const (*ptr).xts,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -1674,8 +1842,8 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_extrinsic_fil
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_615(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_615(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_662(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_662(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1702,8 +1870,8 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_elasticity_de
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_712(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_712(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_787(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_787(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1727,7 +1895,7 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_gas_limit_mul
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::decode_external_unit(encoded, |b| {
-            crate::skip::skip_type_48(b, bittensor_metadata::depth::Depth::ROOT)
+            crate::skip::skip_type_49(b, bittensor_metadata::depth::Depth::ROOT)
         })
     })
 }
@@ -1742,7 +1910,7 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_pending_block
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_437(
+            crate::encode::encode_type_470(
                 &raw const (*ptr).xts,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -1765,8 +1933,8 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_pending_block
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_713(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_713(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_788(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_788(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1783,7 +1951,7 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_initialize_pe
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_415(
+            crate::encode::encode_type_447(
                 &raw const (*ptr).header,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -1799,7 +1967,7 @@ pub unsafe extern "C" fn bt_subtensor_api_ethereum_runtime_rpc_api_initialize_pe
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::decode_external_unit(encoded, |b| {
-            crate::skip::skip_type_48(b, bittensor_metadata::depth::Depth::ROOT)
+            crate::skip::skip_type_49(b, bittensor_metadata::depth::Depth::ROOT)
         })
     })
 }
@@ -1814,7 +1982,7 @@ pub unsafe extern "C" fn bt_subtensor_api_convert_transaction_convert_transactio
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_344(
+            crate::encode::encode_type_370(
                 &raw const (*ptr).transaction,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -1835,8 +2003,8 @@ pub unsafe extern "C" fn bt_subtensor_api_convert_transaction_convert_transactio
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_416(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_416(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_448(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_448(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1864,12 +2032,12 @@ pub unsafe extern "C" fn bt_subtensor_api_contracts_api_call_encode(
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_139(
+            crate::encode::encode_type_152(
                 &raw const (*ptr).gas_limit,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_116(
+            crate::encode::encode_type_119(
                 &raw const (*ptr).storage_deposit_limit,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -1895,8 +2063,8 @@ pub unsafe extern "C" fn bt_subtensor_api_contracts_api_call_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_714(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_714(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_789(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_789(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1919,17 +2087,17 @@ pub unsafe extern "C" fn bt_subtensor_api_contracts_api_instantiate_encode(
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_139(
+            crate::encode::encode_type_152(
                 &raw const (*ptr).gas_limit,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_116(
+            crate::encode::encode_type_119(
                 &raw const (*ptr).storage_deposit_limit,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_721(
+            crate::encode::encode_type_796(
                 &raw const (*ptr).code,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -1962,8 +2130,8 @@ pub unsafe extern "C" fn bt_subtensor_api_contracts_api_instantiate_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_722(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_722(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_797(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_797(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1986,12 +2154,12 @@ pub unsafe extern "C" fn bt_subtensor_api_contracts_api_upload_code_encode(
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_116(
+            crate::encode::encode_type_119(
                 &raw const (*ptr).storage_deposit_limit,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_386(
+            crate::encode::encode_type_415(
                 &raw const (*ptr).determinism,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -2012,8 +2180,8 @@ pub unsafe extern "C" fn bt_subtensor_api_contracts_api_upload_code_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_725(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_725(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_800(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_800(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2052,8 +2220,8 @@ pub unsafe extern "C" fn bt_subtensor_api_contracts_api_get_storage_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_727(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_727(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_802(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_802(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2080,8 +2248,8 @@ pub unsafe extern "C" fn bt_subtensor_api_delegate_info_get_delegates_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_729(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_729(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_804(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_804(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2113,8 +2281,8 @@ pub unsafe extern "C" fn bt_subtensor_api_delegate_info_get_delegate_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_736(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_736(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_811(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_811(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2148,8 +2316,8 @@ pub unsafe extern "C" fn bt_subtensor_api_delegate_info_get_delegated_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_737(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_737(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_812(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_812(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2162,7 +2330,7 @@ pub unsafe extern "C" fn bt_subtensor_api_neuron_info_get_neurons_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -2181,8 +2349,8 @@ pub unsafe extern "C" fn bt_subtensor_api_neuron_info_get_neurons_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_741(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_741(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_816(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_816(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2195,12 +2363,12 @@ pub unsafe extern "C" fn bt_subtensor_api_neuron_info_get_neuron_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_42(
+            crate::encode::encode_type_43(
                 &raw const (*ptr).uid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -2219,8 +2387,8 @@ pub unsafe extern "C" fn bt_subtensor_api_neuron_info_get_neuron_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_745(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_745(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_820(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_820(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2233,7 +2401,7 @@ pub unsafe extern "C" fn bt_subtensor_api_neuron_info_get_neurons_lite_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -2252,8 +2420,8 @@ pub unsafe extern "C" fn bt_subtensor_api_neuron_info_get_neurons_lite_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_746(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_746(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_821(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_821(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2266,12 +2434,12 @@ pub unsafe extern "C" fn bt_subtensor_api_neuron_info_get_neuron_lite_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_42(
+            crate::encode::encode_type_43(
                 &raw const (*ptr).uid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -2290,8 +2458,8 @@ pub unsafe extern "C" fn bt_subtensor_api_neuron_info_get_neuron_lite_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_748(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_748(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_823(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_823(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2304,7 +2472,7 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnet_info_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -2323,8 +2491,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnet_info_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_749(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_749(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_824(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_824(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2351,8 +2519,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnets_info_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_753(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_753(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_828(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_828(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2365,7 +2533,7 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnet_info_v2_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -2384,8 +2552,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnet_info_v2_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_754(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_754(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_829(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_829(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2412,8 +2580,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnets_info_v2_decode
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_756(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_756(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_831(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_831(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2426,7 +2594,7 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnet_hyperparams_enc
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -2445,8 +2613,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnet_hyperparams_dec
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_757(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_757(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_832(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_832(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2461,7 +2629,7 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnet_hyperparams_v2_
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -2480,8 +2648,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnet_hyperparams_v2_
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_759(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_759(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_834(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_834(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2508,8 +2676,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_all_dynamic_info_decod
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_762(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_762(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_837(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_837(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2536,8 +2704,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_all_metagraphs_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_768(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_768(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_843(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_843(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2550,7 +2718,7 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_metagraph_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -2569,8 +2737,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_metagraph_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_769(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_769(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_844(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_844(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2597,8 +2765,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_all_mechagraphs_decode
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_768(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_768(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_843(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_843(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2611,12 +2779,12 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_mechagraph_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_79(
+            crate::encode::encode_type_80(
                 &raw const (*ptr).mecid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -2635,8 +2803,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_mechagraph_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_769(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_769(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_844(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_844(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2649,7 +2817,7 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_dynamic_info_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -2668,8 +2836,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_dynamic_info_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_763(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_763(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_838(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_838(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2682,7 +2850,7 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnet_state_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -2701,8 +2869,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnet_state_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_780(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_780(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_855(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_855(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2717,12 +2885,12 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_selective_metagraph_en
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_170(
+            crate::encode::encode_type_186(
                 &raw const (*ptr).metagraph_indexes,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -2741,8 +2909,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_selective_metagraph_de
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_783(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_783(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_858(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_858(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2762,7 +2930,7 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_coldkey_auto_stake_hot
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -2781,8 +2949,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_coldkey_auto_stake_hot
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_80(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_80(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_81(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_81(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2797,17 +2965,17 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_selective_mechagraph_e
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_79(
+            crate::encode::encode_type_80(
                 &raw const (*ptr).subid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_170(
+            crate::encode::encode_type_186(
                 &raw const (*ptr).metagraph_indexes,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -2826,8 +2994,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_selective_mechagraph_d
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_783(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_783(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_858(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_858(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2854,8 +3022,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnet_to_prune_decode
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_178(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_178(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_194(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_194(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2868,7 +3036,7 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnet_account_id_enco
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -2887,8 +3055,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnet_account_id_deco
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_80(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_80(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_81(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_81(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2903,7 +3071,7 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_next_epoch_start_block
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -2922,8 +3090,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_next_epoch_start_block
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_404(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_404(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_202(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_202(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2966,7 +3134,7 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnet_hyperparams_v3_
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -2985,8 +3153,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnet_hyperparams_v3_
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_807(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_807(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_882(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_882(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3001,7 +3169,7 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnet_emission_weight
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -3020,8 +3188,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnet_emission_weight
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_811(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_811(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_886(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_886(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3036,7 +3204,7 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnet_emission_weight
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -3055,8 +3223,160 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_subnet_emission_weight
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_813(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_813(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_888(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_888(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_credited_flow_encode(
+    input: Option<core::ptr::NonNull<crate::types::BtSubtensorSubnetInfoGetCreditedFlowInput>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
+            crate::encode::encode_type_42(
+                &raw const (*ptr).netuid,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_credited_flow_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorTupleOptU64BoolI128U128I128>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_890(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_890(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_all_credited_flow_encode(
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic_empty(out, out_written, |sink| {
+            let _ = sink;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_all_credited_flow_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorTupleNetUidI128U128I128U16Cursor>,
+    >,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_891(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_891(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_emission_gate_info_encode(
+    input: Option<core::ptr::NonNull<crate::types::BtSubtensorSubnetInfoGetEmissionGateInfoInput>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
+            crate::encode::encode_type_42(
+                &raw const (*ptr).netuid,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_emission_gate_info_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorOptEmissionGateInfo>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_893(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_893(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_all_emission_gate_info_encode(
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic_empty(out, out_written, |sink| {
+            let _ = sink;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_all_emission_gate_info_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorEmissionGateInfoCursor>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_895(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_895(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_flow_params_encode(
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic_empty(out, out_written, |sink| {
+            let _ = sink;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_subnet_info_get_flow_params_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorFlowParams>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_896(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_896(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3090,8 +3410,8 @@ pub unsafe extern "C" fn bt_subtensor_api_stake_info_get_stake_info_for_coldkey_
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_815(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_815(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_897(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_897(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3106,7 +3426,7 @@ pub unsafe extern "C" fn bt_subtensor_api_stake_info_get_stake_info_for_coldkeys
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_167(
+            crate::encode::encode_type_183(
                 &raw const (*ptr).coldkey_accounts,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -3127,8 +3447,8 @@ pub unsafe extern "C" fn bt_subtensor_api_stake_info_get_stake_info_for_coldkeys
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_817(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_817(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_899(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_899(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3155,7 +3475,7 @@ pub unsafe extern "C" fn bt_subtensor_api_stake_info_get_stake_info_for_hotkey_c
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -3174,8 +3494,8 @@ pub unsafe extern "C" fn bt_subtensor_api_stake_info_get_stake_info_for_hotkey_c
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_819(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_819(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_901(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_901(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3190,12 +3510,12 @@ pub unsafe extern "C" fn bt_subtensor_api_stake_info_get_stake_availability_for_
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_167(
+            crate::encode::encode_type_183(
                 &raw const (*ptr).coldkey_accounts,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_820(
+            crate::encode::encode_type_902(
                 &raw const (*ptr).netuids,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -3218,8 +3538,8 @@ pub unsafe extern "C" fn bt_subtensor_api_stake_info_get_stake_availability_for_
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_821(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_821(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_903(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_903(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3232,7 +3552,7 @@ pub unsafe extern "C" fn bt_subtensor_api_stake_info_get_stake_fee_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_828(
+            crate::encode::encode_type_910(
                 &raw const (*ptr).origin,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -3242,7 +3562,7 @@ pub unsafe extern "C" fn bt_subtensor_api_stake_info_get_stake_fee_encode(
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_828(
+            crate::encode::encode_type_910(
                 &raw const (*ptr).destination,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -3290,7 +3610,7 @@ pub unsafe extern "C" fn bt_subtensor_api_stake_info_get_coldkey_lock_encode(
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -3309,8 +3629,8 @@ pub unsafe extern "C" fn bt_subtensor_api_stake_info_get_coldkey_lock_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_829(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_829(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_911(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_911(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3328,7 +3648,7 @@ pub unsafe extern "C" fn bt_subtensor_api_stake_info_get_hotkey_conviction_encod
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -3347,8 +3667,8 @@ pub unsafe extern "C" fn bt_subtensor_api_stake_info_get_hotkey_conviction_decod
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_58(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_58(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_59(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_59(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3363,7 +3683,7 @@ pub unsafe extern "C" fn bt_subtensor_api_stake_info_get_most_convicted_hotkey_o
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -3382,8 +3702,8 @@ pub unsafe extern "C" fn bt_subtensor_api_stake_info_get_most_convicted_hotkey_o
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_80(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_80(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_81(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_81(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3426,12 +3746,12 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_registration_get_commit_burn_en
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_79(
+            crate::encode::encode_type_80(
                 &raw const (*ptr).mecid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -3455,8 +3775,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_registration_get_commit_burn_de
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_830(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_830(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_912(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_912(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3471,12 +3791,12 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_registration_get_channel_commit
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_79(
+            crate::encode::encode_type_80(
                 &raw const (*ptr).mecid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -3505,8 +3825,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_registration_get_channel_commit
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_484(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_484(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_516(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_516(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3521,12 +3841,12 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_registration_get_mech_weight_de
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_79(
+            crate::encode::encode_type_80(
                 &raw const (*ptr).mecid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -3550,8 +3870,8 @@ pub unsafe extern "C" fn bt_subtensor_api_subnet_registration_get_mech_weight_de
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_80(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_80(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_81(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_81(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3691,8 +4011,8 @@ pub unsafe extern "C" fn bt_subtensor_api_beta_basket_get_validator_basket_decod
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_831(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_831(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_913(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_913(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3754,8 +4074,8 @@ pub unsafe extern "C" fn bt_subtensor_api_beta_basket_get_validator_basket_summa
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_833(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_833(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_915(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_915(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3782,8 +4102,8 @@ pub unsafe extern "C" fn bt_subtensor_api_beta_basket_get_all_validator_baskets_
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_836(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_836(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_918(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_918(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3819,8 +4139,8 @@ pub unsafe extern "C" fn bt_subtensor_api_beta_basket_get_root_basket_positions_
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_837(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_837(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_919(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_919(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3857,8 +4177,8 @@ pub unsafe extern "C" fn bt_subtensor_api_beta_basket_get_basket_position_decode
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_839(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_839(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_921(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_921(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3892,8 +4212,8 @@ pub unsafe extern "C" fn bt_subtensor_api_beta_basket_get_root_basket_portfolio_
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_841(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_841(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_923(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_923(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3925,8 +4245,8 @@ pub unsafe extern "C" fn bt_subtensor_api_beta_basket_get_beta_pricing_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_842(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_842(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_924(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_924(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3939,7 +4259,7 @@ pub unsafe extern "C" fn bt_subtensor_api_beta_basket_get_all_beta_pricing_encod
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_80(
+            crate::encode::encode_type_81(
                 &raw const (*ptr).start_after,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -3963,8 +4283,8 @@ pub unsafe extern "C" fn bt_subtensor_api_beta_basket_get_all_beta_pricing_decod
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_844(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_844(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_926(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_926(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -3993,8 +4313,8 @@ pub unsafe extern "C" fn bt_subtensor_api_beta_basket_get_beta_index_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_846(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_846(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_520(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_520(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4031,8 +4351,8 @@ pub unsafe extern "C" fn bt_subtensor_api_beta_basket_get_beta_position_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_847(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_847(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_928(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_928(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4064,8 +4384,8 @@ pub unsafe extern "C" fn bt_subtensor_api_beta_basket_get_beta_portfolio_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_849(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_849(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_930(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_930(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4099,8 +4419,8 @@ pub unsafe extern "C" fn bt_subtensor_api_beta_basket_get_basket_trading_status_
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_850(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_850(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_931(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_931(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4139,8 +4459,8 @@ pub unsafe extern "C" fn bt_subtensor_api_beta_basket_get_basket_claim_preview_d
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_851(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_851(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_932(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_932(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4174,8 +4494,53 @@ pub unsafe extern "C" fn bt_subtensor_api_beta_basket_get_root_basket_claim_prev
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_853(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_853(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_934(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_934(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_beta_basket_get_basket_redeem_preview_encode(
+    input: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorBetaBasketGetBasketRedeemPreviewInput>,
+    >,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
+            crate::encode::encode_type_0(
+                &raw const (*ptr).hotkey,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            crate::encode::encode_type_0(
+                &raw const (*ptr).coldkey,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            crate::encode::encode_type_202(
+                &raw const (*ptr).shares,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_beta_basket_get_basket_redeem_preview_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorOptBasketRedeemPreview>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_935(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_935(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4188,7 +4553,7 @@ pub unsafe extern "C" fn bt_subtensor_api_gamma_get_gamma_deposit_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -4212,8 +4577,8 @@ pub unsafe extern "C" fn bt_subtensor_api_gamma_get_gamma_deposit_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_854(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_854(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_937(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_937(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4247,8 +4612,8 @@ pub unsafe extern "C" fn bt_subtensor_api_gamma_get_gamma_deposits_for_coldkey_d
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_856(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_856(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_939(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_939(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4261,7 +4626,7 @@ pub unsafe extern "C" fn bt_subtensor_api_gamma_sim_mint_gamma_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -4289,8 +4654,8 @@ pub unsafe extern "C" fn bt_subtensor_api_gamma_sim_mint_gamma_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_857(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_857(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_940(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_940(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4303,12 +4668,12 @@ pub unsafe extern "C" fn bt_subtensor_api_gamma_sim_mint_gamma_with_stake_encode
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_43(
+            crate::encode::encode_type_44(
                 &raw const (*ptr).alpha_amount,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -4331,8 +4696,8 @@ pub unsafe extern "C" fn bt_subtensor_api_gamma_sim_mint_gamma_with_stake_decode
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_857(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_857(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_940(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_940(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4364,8 +4729,8 @@ pub unsafe extern "C" fn bt_subtensor_api_gamma_get_gamma_balances_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_859(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_859(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_942(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_942(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4392,8 +4757,8 @@ pub unsafe extern "C" fn bt_subtensor_api_proxy_filter_get_proxy_types_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_861(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_861(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_944(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_944(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4406,7 +4771,7 @@ pub unsafe extern "C" fn bt_subtensor_api_proxy_filter_get_proxy_filters_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_484(
+            crate::encode::encode_type_516(
                 &raw const (*ptr).proxy_types,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -4425,8 +4790,148 @@ pub unsafe extern "C" fn bt_subtensor_api_proxy_filter_get_proxy_filters_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_863(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_863(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_946(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_946(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_tao_removal_get_total_tao_burned_encode(
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic_empty(out, out_written, |sink| {
+            let _ = sink;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_tao_removal_get_total_tao_burned_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorTaoBalance>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_6(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_6(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_tao_removal_get_total_tao_recycled_encode(
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic_empty(out, out_written, |sink| {
+            let _ = sink;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_tao_removal_get_total_tao_recycled_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorTaoBalance>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_6(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_6(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_tao_removal_get_tao_burned_last_block_encode(
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic_empty(out, out_written, |sink| {
+            let _ = sink;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_tao_removal_get_tao_burned_last_block_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorTaoBalance>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_6(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_6(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_tao_removal_get_tao_recycled_last_block_encode(
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic_empty(out, out_written, |sink| {
+            let _ = sink;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_tao_removal_get_tao_recycled_last_block_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorTaoBalance>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_6(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_6(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_tao_removal_get_tao_removal_mode_encode(
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic_empty(out, out_written, |sink| {
+            let _ = sink;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_tao_removal_get_tao_removal_mode_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_2(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_2(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4453,8 +4958,8 @@ pub unsafe extern "C" fn bt_subtensor_api_babe_api_configuration_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_870(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_870(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_953(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_953(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4481,8 +4986,8 @@ pub unsafe extern "C" fn bt_subtensor_api_babe_api_current_epoch_start_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_439(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_439(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_99(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_99(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4509,8 +5014,8 @@ pub unsafe extern "C" fn bt_subtensor_api_babe_api_current_epoch_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_875(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_875(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_958(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_958(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4537,8 +5042,8 @@ pub unsafe extern "C" fn bt_subtensor_api_babe_api_next_epoch_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_875(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_875(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_958(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_958(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4553,12 +5058,12 @@ pub unsafe extern "C" fn bt_subtensor_api_babe_api_generate_key_ownership_proof_
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_439(
+            crate::encode::encode_type_99(
                 &raw const (*ptr).slot,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_873(
+            crate::encode::encode_type_956(
                 &raw const (*ptr).authority_id,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -4577,8 +5082,8 @@ pub unsafe extern "C" fn bt_subtensor_api_babe_api_generate_key_ownership_proof_
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_877(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_877(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_960(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_960(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4595,12 +5100,12 @@ pub unsafe extern "C" fn bt_subtensor_api_babe_api_submit_report_equivocation_un
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_879(
+            crate::encode::encode_type_962(
                 &raw const (*ptr).equivocation_proof,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_878(
+            crate::encode::encode_type_961(
                 &raw const (*ptr).key_owner_proof,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -4619,8 +5124,589 @@ pub unsafe extern "C" fn bt_subtensor_api_babe_api_submit_report_equivocation_un
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_692(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_692(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_767(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_767(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_params_encode(
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic_empty(out, out_written, |sink| {
+            let _ = sink;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_params_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorParamsView>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_963(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_963(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_market_encode(
+    input: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingMarketInput>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
+            crate::encode::encode_type_42(
+                &raw const (*ptr).netuid,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_market_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorOptMarketViewV1>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_964(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_964(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_market_v2_encode(
+    input: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingMarketV2Input>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
+            crate::encode::encode_type_42(
+                &raw const (*ptr).netuid,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_market_v2_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorOptMarketView>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_966(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_966(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_position_encode(
+    input: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingPositionInput>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
+            crate::encode::encode_type_0(
+                &raw const (*ptr).coldkey,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            crate::encode::encode_type_42(
+                &raw const (*ptr).netuid,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_position_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorOptPositionView>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_968(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_968(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_positions_of_encode(
+    input: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingPositionsOfInput>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
+            crate::encode::encode_type_0(
+                &raw const (*ptr).coldkey,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_positions_of_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorPositionViewCursor>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_970(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_970(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_quote_open_short_encode(
+    input: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingQuoteOpenShortInput>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
+            crate::encode::encode_type_42(
+                &raw const (*ptr).netuid,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            crate::encode::encode_type_7(
+                &raw const (*ptr).q,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_quote_open_short_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorResultOpenQuoteDispatchError>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_971(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_971(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_quote_close_short_encode(
+    input: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingQuoteCloseShortInput>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
+            crate::encode::encode_type_0(
+                &raw const (*ptr).coldkey,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            crate::encode::encode_type_42(
+                &raw const (*ptr).netuid,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_quote_close_short_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorResultCloseQuoteDispatchError>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_973(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_973(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_long_params_encode(
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic_empty(out, out_written, |sink| {
+            let _ = sink;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_long_params_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorLongParamsView>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_975(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_975(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_long_position_encode(
+    input: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingLongPositionInput>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
+            crate::encode::encode_type_0(
+                &raw const (*ptr).coldkey,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            crate::encode::encode_type_42(
+                &raw const (*ptr).netuid,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_long_position_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorOptLongPositionView>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_976(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_976(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_longs_of_encode(
+    input: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingLongsOfInput>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
+            crate::encode::encode_type_0(
+                &raw const (*ptr).coldkey,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_longs_of_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorLongPositionViewCursor>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_978(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_978(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_quote_open_long_encode(
+    input: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingQuoteOpenLongInput>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
+            crate::encode::encode_type_42(
+                &raw const (*ptr).netuid,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            crate::encode::encode_type_7(
+                &raw const (*ptr).lifted_tao,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            crate::encode::encode_type_7(
+                &raw const (*ptr).collateral_alpha,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_quote_open_long_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorResultLongOpenQuoteDispatchError>,
+    >,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_979(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_979(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_quote_close_long_encode(
+    input: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingQuoteCloseLongInput>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
+            crate::encode::encode_type_0(
+                &raw const (*ptr).coldkey,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            crate::encode::encode_type_42(
+                &raw const (*ptr).netuid,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_quote_close_long_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorResultLongCloseQuoteDispatchError>,
+    >,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_981(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_981(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_buy_long_position_encode(
+    input: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingBuyLongPositionInput>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
+            crate::encode::encode_type_0(
+                &raw const (*ptr).coldkey,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            crate::encode::encode_type_42(
+                &raw const (*ptr).netuid,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_buy_long_position_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorOptLongPositionView>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_976(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_976(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_buy_longs_of_encode(
+    input: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingBuyLongsOfInput>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
+            crate::encode::encode_type_0(
+                &raw const (*ptr).coldkey,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_buy_longs_of_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorLongPositionViewCursor>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_978(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_978(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_quote_open_buy_long_encode(
+    input: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingQuoteOpenBuyLongInput>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
+            crate::encode::encode_type_42(
+                &raw const (*ptr).netuid,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            crate::encode::encode_type_7(
+                &raw const (*ptr).lifted_tao,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            crate::encode::encode_type_7(
+                &raw const (*ptr).collateral_alpha,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_quote_open_buy_long_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorResultBuyLongOpenQuoteDispatchError>,
+    >,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_983(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_983(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_quote_close_buy_long_encode(
+    input: Option<core::ptr::NonNull<crate::types::BtSubtensorLendingQuoteCloseBuyLongInput>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
+            crate::encode::encode_type_0(
+                &raw const (*ptr).coldkey,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            crate::encode::encode_type_42(
+                &raw const (*ptr).netuid,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_lending_quote_close_buy_long_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<
+        core::ptr::NonNull<crate::types::BtSubtensorResultBuyLongCloseQuoteDispatchError>,
+    >,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_985(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_985(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4633,7 +5719,7 @@ pub unsafe extern "C" fn bt_subtensor_api_swap_current_alpha_price_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -4680,8 +5766,8 @@ pub unsafe extern "C" fn bt_subtensor_api_swap_current_alpha_price_all_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_880(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_880(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_987(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_987(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4694,7 +5780,7 @@ pub unsafe extern "C" fn bt_subtensor_api_swap_sim_swap_tao_for_alpha_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -4718,8 +5804,8 @@ pub unsafe extern "C" fn bt_subtensor_api_swap_sim_swap_tao_for_alpha_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_882(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_882(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_989(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_989(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4732,12 +5818,12 @@ pub unsafe extern "C" fn bt_subtensor_api_swap_sim_swap_alpha_for_tao_encode(
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_41(
+            crate::encode::encode_type_42(
                 &raw const (*ptr).netuid,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_43(
+            crate::encode::encode_type_44(
                 &raw const (*ptr).alpha,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -4756,8 +5842,8 @@ pub unsafe extern "C" fn bt_subtensor_api_swap_sim_swap_alpha_for_tao_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_882(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_882(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_989(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_989(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4770,7 +5856,7 @@ pub unsafe extern "C" fn bt_subtensor_api_shield_api_try_decode_shielded_tx_enco
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_416(
+            crate::encode::encode_type_448(
                 &raw const (*ptr).uxt,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -4789,8 +5875,8 @@ pub unsafe extern "C" fn bt_subtensor_api_shield_api_try_decode_shielded_tx_deco
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_883(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_883(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_990(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_990(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -4805,7 +5891,7 @@ pub unsafe extern "C" fn bt_subtensor_api_shield_api_is_shielded_using_current_k
 ) -> bittensor_c::status::Status {
     crate::support::status(unsafe {
         crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
-            crate::encode::encode_type_217(
+            crate::encode::encode_type_234(
                 &raw const (*ptr).key_hash,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -4843,7 +5929,7 @@ pub unsafe extern "C" fn bt_subtensor_api_shield_api_try_unshield_tx_encode(
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
             )?;
-            crate::encode::encode_type_884(
+            crate::encode::encode_type_991(
                 &raw const (*ptr).shielded_tx,
                 bittensor_metadata::depth::Depth::ROOT,
                 sink,
@@ -4864,8 +5950,41 @@ pub unsafe extern "C" fn bt_subtensor_api_shield_api_try_unshield_tx_decode(
         crate::support::decode_external(
             encoded,
             out_value,
-            |b| crate::skip::skip_type_885(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_885(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_992(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_992(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_shield_api_carrier_dispatched_encode(
+    input: Option<core::ptr::NonNull<crate::types::BtSubtensorShieldApiCarrierDispatchedInput>>,
+    out: bittensor_c::slice::MutSlice,
+    out_written: Option<core::ptr::NonNull<usize>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::publish_dynamic(input, out, out_written, |ptr, sink| {
+            crate::encode::encode_type_448(
+                &raw const (*ptr).uxt,
+                bittensor_metadata::depth::Depth::ROOT,
+                sink,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_api_shield_api_carrier_dispatched_decode(
+    encoded: bittensor_c::slice::Slice,
+    out_value: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    crate::support::status(unsafe {
+        crate::support::decode_external(
+            encoded,
+            out_value,
+            |b| crate::skip::skip_type_10(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_10(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }

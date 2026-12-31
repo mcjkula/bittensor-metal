@@ -19,7 +19,7 @@ impl<'a> Sudo<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_149(self.call, child, sink)?;
+        crate::codec::encode::encode_type_162(self.call, child, sink)?;
         Ok(())
     }
 
@@ -70,7 +70,7 @@ impl<'a> SudoUncheckedWeight<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_149(self.call, child, sink)?;
+        crate::codec::encode::encode_type_162(self.call, child, sink)?;
         crate::codec::encode::encode_type_12(&self.weight, child, sink)?;
         Ok(())
     }
@@ -121,7 +121,7 @@ impl<'a> SetKey<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.new, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.new, child, sink)?;
         Ok(())
     }
 
@@ -172,8 +172,8 @@ impl<'a> SudoAs<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.who, child, sink)?;
-        crate::codec::encode::encode_type_149(self.call, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.who, child, sink)?;
+        crate::codec::encode::encode_type_162(self.call, child, sink)?;
         Ok(())
     }
 

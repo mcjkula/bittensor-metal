@@ -21,9 +21,9 @@ impl<'a> Proxy<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.real, child, sink)?;
-        crate::codec::encode::encode_type_198(&self.force_proxy_type, child, sink)?;
-        crate::codec::encode::encode_type_149(self.call, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.real, child, sink)?;
+        crate::codec::encode::encode_type_215(&self.force_proxy_type, child, sink)?;
+        crate::codec::encode::encode_type_162(self.call, child, sink)?;
         Ok(())
     }
 
@@ -75,8 +75,8 @@ impl<'a> AddProxy<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.delegate, child, sink)?;
-        crate::codec::encode::encode_type_90(&self.proxy_type, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.delegate, child, sink)?;
+        crate::codec::encode::encode_type_92(&self.proxy_type, child, sink)?;
         crate::codec::encode::encode_type_4(&self.delay, child, sink)?;
         Ok(())
     }
@@ -129,8 +129,8 @@ impl<'a> RemoveProxy<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.delegate, child, sink)?;
-        crate::codec::encode::encode_type_90(&self.proxy_type, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.delegate, child, sink)?;
+        crate::codec::encode::encode_type_92(&self.proxy_type, child, sink)?;
         crate::codec::encode::encode_type_4(&self.delay, child, sink)?;
         Ok(())
     }
@@ -233,9 +233,9 @@ impl CreatePure {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_90(&self.proxy_type, child, sink)?;
+        crate::codec::encode::encode_type_92(&self.proxy_type, child, sink)?;
         crate::codec::encode::encode_type_4(&self.delay, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.index, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.index, child, sink)?;
         Ok(())
     }
 
@@ -289,11 +289,11 @@ impl<'a> KillPure<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.spawner, child, sink)?;
-        crate::codec::encode::encode_type_90(&self.proxy_type, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.index, child, sink)?;
-        crate::codec::encode::encode_type_130(&self.height, child, sink)?;
-        crate::codec::encode::encode_type_130(&self.ext_index, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.spawner, child, sink)?;
+        crate::codec::encode::encode_type_92(&self.proxy_type, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.index, child, sink)?;
+        crate::codec::encode::encode_type_143(&self.height, child, sink)?;
+        crate::codec::encode::encode_type_143(&self.ext_index, child, sink)?;
         Ok(())
     }
 
@@ -344,7 +344,7 @@ impl<'a> Announce<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.real, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.real, child, sink)?;
         crate::codec::encode::encode_type_14(&self.call_hash, child, sink)?;
         Ok(())
     }
@@ -396,7 +396,7 @@ impl<'a> RemoveAnnouncement<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.real, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.real, child, sink)?;
         crate::codec::encode::encode_type_14(&self.call_hash, child, sink)?;
         Ok(())
     }
@@ -448,7 +448,7 @@ impl<'a> RejectAnnouncement<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.delegate, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.delegate, child, sink)?;
         crate::codec::encode::encode_type_14(&self.call_hash, child, sink)?;
         Ok(())
     }
@@ -502,10 +502,10 @@ impl<'a> ProxyAnnounced<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.delegate, child, sink)?;
-        crate::codec::encode::encode_type_164(&self.real, child, sink)?;
-        crate::codec::encode::encode_type_198(&self.force_proxy_type, child, sink)?;
-        crate::codec::encode::encode_type_149(self.call, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.delegate, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.real, child, sink)?;
+        crate::codec::encode::encode_type_215(&self.force_proxy_type, child, sink)?;
+        crate::codec::encode::encode_type_162(self.call, child, sink)?;
         Ok(())
     }
 
@@ -606,7 +606,7 @@ impl<'a> SetRealPaysFee<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.delegate, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.delegate, child, sink)?;
         crate::codec::encode::encode_type_10(&self.pays_fee, child, sink)?;
         Ok(())
     }
@@ -659,9 +659,9 @@ impl CreateProtectedPure {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_90(&self.proxy_type, child, sink)?;
+        crate::codec::encode::encode_type_92(&self.proxy_type, child, sink)?;
         crate::codec::encode::encode_type_4(&self.delay, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.index, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.index, child, sink)?;
         Ok(())
     }
 
@@ -713,9 +713,9 @@ impl CreateSafePure {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_90(&self.proxy_type, child, sink)?;
+        crate::codec::encode::encode_type_92(&self.proxy_type, child, sink)?;
         crate::codec::encode::encode_type_4(&self.delay, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.index, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.index, child, sink)?;
         Ok(())
     }
 
@@ -769,11 +769,11 @@ impl<'a> KillSafePure<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.spawner, child, sink)?;
-        crate::codec::encode::encode_type_90(&self.proxy_type, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.index, child, sink)?;
-        crate::codec::encode::encode_type_130(&self.height, child, sink)?;
-        crate::codec::encode::encode_type_130(&self.ext_index, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.spawner, child, sink)?;
+        crate::codec::encode::encode_type_92(&self.proxy_type, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.index, child, sink)?;
+        crate::codec::encode::encode_type_143(&self.height, child, sink)?;
+        crate::codec::encode::encode_type_143(&self.ext_index, child, sink)?;
         Ok(())
     }
 

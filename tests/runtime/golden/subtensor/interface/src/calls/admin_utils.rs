@@ -1,12 +1,12 @@
 //! Call encoders for pallet `AdminUtils` (index 19).
 
-/// Call `AdminUtils::SwapAuthorities` (pallet 19, call 0).
+/// Call `AdminUtils::SwapLegacyAuthorities` (pallet 19, call 0).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct SwapAuthorities<'a> {
-    pub new_authorities: &'a [crate::types::AppSr25519Public],
+pub struct SwapLegacyAuthorities<'a> {
+    pub new_authorities: &'a [[u8; 32]],
 }
 
-impl<'a> SwapAuthorities<'a> {
+impl<'a> SwapLegacyAuthorities<'a> {
     /// Pallet index on the wire.
     pub const PALLET_INDEX: u8 = 19;
 
@@ -19,7 +19,111 @@ impl<'a> SwapAuthorities<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_330(&self.new_authorities, child, sink)?;
+        crate::codec::encode::encode_type_347(&self.new_authorities, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SwapLegacyAuthorities<'a>> for Call<'a> {
+    fn from(value: SwapLegacyAuthorities<'a>) -> Self {
+        Self::SwapLegacyAuthorities(value)
+    }
+}
+
+impl<'a> From<SwapLegacyAuthorities<'a>> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SwapLegacyAuthorities<'a>) -> Self {
+        Self::AdminUtils(Call::SwapLegacyAuthorities(value))
+    }
+}
+
+/// Call `AdminUtils::ScheduleLegacyGrandpaChange` (pallet 19, call 59).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ScheduleLegacyGrandpaChange<'a> {
+    pub next_authorities: &'a [(crate::types::SpConsensusGrandpaPublic, u64)],
+    pub in_blocks: u32,
+    pub forced: Option<u32>,
+}
+
+impl<'a> ScheduleLegacyGrandpaChange<'a> {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 59;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_349(&self.next_authorities, child, sink)?;
+        crate::codec::encode::encode_type_4(&self.in_blocks, child, sink)?;
+        crate::codec::encode::encode_type_57(&self.forced, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<ScheduleLegacyGrandpaChange<'a>> for Call<'a> {
+    fn from(value: ScheduleLegacyGrandpaChange<'a>) -> Self {
+        Self::ScheduleLegacyGrandpaChange(value)
+    }
+}
+
+impl<'a> From<ScheduleLegacyGrandpaChange<'a>> for crate::calls::RuntimeCall<'a> {
+    fn from(value: ScheduleLegacyGrandpaChange<'a>) -> Self {
+        Self::AdminUtils(Call::ScheduleLegacyGrandpaChange(value))
+    }
+}
+
+/// Call `AdminUtils::SwapAuthorities` (pallet 19, call 138).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SwapAuthorities<'a> {
+    pub new_authorities: &'a [crate::types::PqAuthorityId<'a>],
+}
+
+impl<'a> SwapAuthorities<'a> {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 138;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_352(&self.new_authorities, child, sink)?;
         Ok(())
     }
 
@@ -72,7 +176,7 @@ impl SudoSetDefaultTake {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_46(&self.default_take, child, sink)?;
+        crate::codec::encode::encode_type_47(&self.default_take, child, sink)?;
         Ok(())
     }
 
@@ -179,7 +283,7 @@ impl SudoSetServingRateLimit {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_7(&self.serving_rate_limit, child, sink)?;
         Ok(())
     }
@@ -234,7 +338,7 @@ impl SudoSetMinDifficulty {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_7(&self.min_difficulty, child, sink)?;
         Ok(())
     }
@@ -289,7 +393,7 @@ impl SudoSetMaxDifficulty {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_7(&self.max_difficulty, child, sink)?;
         Ok(())
     }
@@ -344,7 +448,7 @@ impl SudoSetWeightsVersionKey {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_7(&self.weights_version_key, child, sink)?;
         Ok(())
     }
@@ -399,7 +503,7 @@ impl SudoSetWeightsSetRateLimit {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_7(&self.weights_set_rate_limit, child, sink)?;
         Ok(())
     }
@@ -454,8 +558,8 @@ impl SudoSetAdjustmentInterval {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.adjustment_interval, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.adjustment_interval, child, sink)?;
         Ok(())
     }
 
@@ -509,7 +613,7 @@ impl SudoSetAdjustmentAlpha {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_7(&self.adjustment_alpha, child, sink)?;
         Ok(())
     }
@@ -564,8 +668,8 @@ impl SudoSetImmunityPeriod {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.immunity_period, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.immunity_period, child, sink)?;
         Ok(())
     }
 
@@ -619,8 +723,8 @@ impl SudoSetMinAllowedWeights {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.min_allowed_weights, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.min_allowed_weights, child, sink)?;
         Ok(())
     }
 
@@ -674,8 +778,8 @@ impl SudoSetMaxAllowedUids {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.max_allowed_uids, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.max_allowed_uids, child, sink)?;
         Ok(())
     }
 
@@ -729,8 +833,8 @@ impl SudoSetKappa {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.kappa, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.kappa, child, sink)?;
         Ok(())
     }
 
@@ -784,8 +888,8 @@ impl SudoSetRho {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.rho, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.rho, child, sink)?;
         Ok(())
     }
 
@@ -839,8 +943,8 @@ impl SudoSetActivityCutoff {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.activity_cutoff, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.activity_cutoff, child, sink)?;
         Ok(())
     }
 
@@ -894,7 +998,7 @@ impl SudoSetActivityCutoffFactor {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_4(&self.factor_milli, child, sink)?;
         Ok(())
     }
@@ -949,7 +1053,7 @@ impl SudoSetNetworkRegistrationAllowed {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_10(&self.registration_allowed, child, sink)?;
         Ok(())
     }
@@ -1004,7 +1108,7 @@ impl SudoSetNetworkPowRegistrationAllowed {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_10(&self.registration_allowed, child, sink)?;
         Ok(())
     }
@@ -1059,8 +1163,8 @@ impl SudoSetTargetRegistrationsPerInterval {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.target_registrations_per_interval, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.target_registrations_per_interval, child, sink)?;
         Ok(())
     }
 
@@ -1114,7 +1218,7 @@ impl SudoSetMinBurn {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_6(&self.min_burn, child, sink)?;
         Ok(())
     }
@@ -1169,7 +1273,7 @@ impl SudoSetMaxBurn {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_6(&self.max_burn, child, sink)?;
         Ok(())
     }
@@ -1224,7 +1328,7 @@ impl SudoSetDifficulty {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_7(&self.difficulty, child, sink)?;
         Ok(())
     }
@@ -1279,8 +1383,8 @@ impl SudoSetMaxAllowedValidators {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.max_allowed_validators, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.max_allowed_validators, child, sink)?;
         Ok(())
     }
 
@@ -1334,7 +1438,7 @@ impl SudoSetBondsMovingAverage {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_7(&self.bonds_moving_average, child, sink)?;
         Ok(())
     }
@@ -1389,8 +1493,8 @@ impl SudoSetBondsPenalty {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.bonds_penalty, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.bonds_penalty, child, sink)?;
         Ok(())
     }
 
@@ -1444,8 +1548,8 @@ impl SudoSetMaxRegistrationsPerBlock {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.max_registrations_per_block, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.max_registrations_per_block, child, sink)?;
         Ok(())
     }
 
@@ -1498,7 +1602,7 @@ impl SudoSetSubnetOwnerCut {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.subnet_owner_cut, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.subnet_owner_cut, child, sink)?;
         Ok(())
     }
 
@@ -1605,8 +1709,8 @@ impl SudoSetTempo {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.tempo, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.tempo, child, sink)?;
         Ok(())
     }
 
@@ -1818,7 +1922,7 @@ impl SudoSetSubnetLimit {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.max_subnets, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.max_subnets, child, sink)?;
         Ok(())
     }
 
@@ -1925,7 +2029,7 @@ impl SudoSetRaoRecycled {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_6(&self.rao_recycled, child, sink)?;
         Ok(())
     }
@@ -2138,7 +2242,7 @@ impl SudoSetMinDelegateTake {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_46(&self.take, child, sink)?;
+        crate::codec::encode::encode_type_47(&self.take, child, sink)?;
         Ok(())
     }
 
@@ -2192,8 +2296,8 @@ impl SudoSetMinChildkeyTakePerSubnet {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_46(&self.take, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_47(&self.take, child, sink)?;
         Ok(())
     }
 
@@ -2247,7 +2351,7 @@ impl SudoSetCommitRevealWeightsEnabled {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_10(&self.enabled, child, sink)?;
         Ok(())
     }
@@ -2302,7 +2406,7 @@ impl SudoSetLiquidAlphaEnabled {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_10(&self.enabled, child, sink)?;
         Ok(())
     }
@@ -2358,9 +2462,9 @@ impl SudoSetAlphaValues {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.alpha_low, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.alpha_high, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.alpha_low, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.alpha_high, child, sink)?;
         Ok(())
     }
 
@@ -2411,8 +2515,8 @@ impl SudoSetLiquidAlphaConsensusMode {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_71(&self.mode, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_72(&self.mode, child, sink)?;
         Ok(())
     }
 
@@ -2463,8 +2567,8 @@ impl SudoSetEpochConsensus {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_72(&self.mode, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_73(&self.mode, child, sink)?;
         Ok(())
     }
 
@@ -2571,7 +2675,7 @@ impl SudoSetCommitRevealWeightsInterval {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_7(&self.interval, child, sink)?;
         Ok(())
     }
@@ -2656,10 +2760,10 @@ impl<'a> From<SudoSetEvmChainId> for crate::calls::RuntimeCall<'a> {
     }
 }
 
-/// Call `AdminUtils::ScheduleGrandpaChange` (pallet 19, call 59).
+/// Call `AdminUtils::ScheduleGrandpaChange` (pallet 19, call 139).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ScheduleGrandpaChange<'a> {
-    pub next_authorities: &'a [(crate::types::SpConsensusGrandpaPublic, u64)],
+    pub next_authorities: &'a [(crate::types::PqAuthorityId<'a>, u64)],
     pub in_blocks: u32,
     pub forced: Option<u32>,
 }
@@ -2669,7 +2773,7 @@ impl<'a> ScheduleGrandpaChange<'a> {
     pub const PALLET_INDEX: u8 = 19;
 
     /// Call index within the pallet on the wire.
-    pub const CALL_INDEX: u8 = 59;
+    pub const CALL_INDEX: u8 = 139;
 
     pub(crate) fn encode_fields(
         &self,
@@ -2679,7 +2783,7 @@ impl<'a> ScheduleGrandpaChange<'a> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_34(&self.next_authorities, child, sink)?;
         crate::codec::encode::encode_type_4(&self.in_blocks, child, sink)?;
-        crate::codec::encode::encode_type_56(&self.forced, child, sink)?;
+        crate::codec::encode::encode_type_57(&self.forced, child, sink)?;
         Ok(())
     }
 
@@ -2733,7 +2837,7 @@ impl SudoSetToggleTransfer {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_10(&self.toggle, child, sink)?;
         Ok(())
     }
@@ -2785,8 +2889,8 @@ impl SudoSetRecycleOrBurn {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_333(&self.recycle_or_burn, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_354(&self.recycle_or_burn, child, sink)?;
         Ok(())
     }
 
@@ -2837,7 +2941,7 @@ impl SudoToggleEvmPrecompile {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_95(&self.precompile_id, child, sink)?;
+        crate::codec::encode::encode_type_97(&self.precompile_id, child, sink)?;
         crate::codec::encode::encode_type_10(&self.enabled, child, sink)?;
         Ok(())
     }
@@ -2891,7 +2995,7 @@ impl SudoSetSubnetMovingAlpha {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_334(&self.alpha, child, sink)?;
+        crate::codec::encode::encode_type_355(&self.alpha, child, sink)?;
         Ok(())
     }
 
@@ -2945,7 +3049,7 @@ impl SudoSetEmaPriceHalvingPeriod {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_7(&self.ema_halving, child, sink)?;
         Ok(())
     }
@@ -3000,8 +3104,8 @@ impl SudoSetAlphaSigmoidSteepness {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_45(&self.steepness, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_46(&self.steepness, child, sink)?;
         Ok(())
     }
 
@@ -3055,7 +3159,7 @@ impl SudoSetYuma3Enabled {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_10(&self.enabled, child, sink)?;
         Ok(())
     }
@@ -3110,7 +3214,7 @@ impl SudoSetBondsResetEnabled {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_10(&self.enabled, child, sink)?;
         Ok(())
     }
@@ -3165,7 +3269,7 @@ impl SudoSetSnOwnerHotkey {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
         Ok(())
     }
@@ -3220,7 +3324,7 @@ impl SudoSetSubtokenEnabled {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_10(&self.subtoken_enabled, child, sink)?;
         Ok(())
     }
@@ -3274,7 +3378,7 @@ impl SudoSetCommitRevealVersion {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.version, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.version, child, sink)?;
         Ok(())
     }
 
@@ -3328,8 +3432,8 @@ impl SudoSetOwnerImmuneNeuronLimit {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.immune_neurons, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.immune_neurons, child, sink)?;
         Ok(())
     }
 
@@ -3435,7 +3539,7 @@ impl SudoSetAdminFreezeWindow {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.window, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.window, child, sink)?;
         Ok(())
     }
 
@@ -3488,7 +3592,7 @@ impl SudoSetOwnerHparamRateLimit {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.epochs, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.epochs, child, sink)?;
         Ok(())
     }
 
@@ -3542,8 +3646,8 @@ impl SudoSetMechanismCount {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_79(&self.mechanism_count, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_80(&self.mechanism_count, child, sink)?;
         Ok(())
     }
 
@@ -3594,8 +3698,8 @@ impl<'a> SudoSetMechanismEmissionSplit<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_336(&self.maybe_split, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_357(&self.maybe_split, child, sink)?;
         Ok(())
     }
 
@@ -3649,8 +3753,8 @@ impl SudoTrimToMaxAllowedUids {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.max_n, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.max_n, child, sink)?;
         Ok(())
     }
 
@@ -3704,8 +3808,8 @@ impl SudoTrimNullUidsBatch {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.target, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.target, child, sink)?;
         Ok(())
     }
 
@@ -3759,8 +3863,8 @@ impl SudoSetMinAllowedUids {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.min_allowed_uids, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.min_allowed_uids, child, sink)?;
         Ok(())
     }
 
@@ -3813,7 +3917,7 @@ impl SudoSetTaoFlowCutoff {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_337(&self.flow_cutoff, child, sink)?;
+        crate::codec::encode::encode_type_358(&self.flow_cutoff, child, sink)?;
         Ok(())
     }
 
@@ -3866,7 +3970,7 @@ impl SudoSetTaoFlowNormalizationExponent {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_58(&self.exponent, child, sink)?;
+        crate::codec::encode::encode_type_59(&self.exponent, child, sink)?;
         Ok(())
     }
 
@@ -3919,7 +4023,7 @@ impl SudoSetEmissionBarQuantile {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_58(&self.quantile, child, sink)?;
+        crate::codec::encode::encode_type_59(&self.quantile, child, sink)?;
         Ok(())
     }
 
@@ -3972,7 +4076,7 @@ impl SudoSetEmissionBarRank {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.rank, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.rank, child, sink)?;
         Ok(())
     }
 
@@ -4003,6 +4107,639 @@ impl<'a> From<SudoSetEmissionBarRank> for crate::calls::RuntimeCall<'a> {
     }
 }
 
+/// Call `AdminUtils::SudoEnableFlowGate` (pallet 19, call 143).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SudoEnableFlowGate;
+
+impl SudoEnableFlowGate {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 143;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 2;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let _ = (depth, sink);
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoEnableFlowGate> for Call<'a> {
+    fn from(value: SudoEnableFlowGate) -> Self {
+        Self::SudoEnableFlowGate(value)
+    }
+}
+
+impl<'a> From<SudoEnableFlowGate> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoEnableFlowGate) -> Self {
+        Self::AdminUtils(Call::SudoEnableFlowGate(value))
+    }
+}
+
+/// Call `AdminUtils::SudoSetFlowDecayRate` (pallet 19, call 144).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SudoSetFlowDecayRate {
+    pub blocks: u64,
+}
+
+impl SudoSetFlowDecayRate {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 144;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 10;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_7(&self.blocks, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoSetFlowDecayRate> for Call<'a> {
+    fn from(value: SudoSetFlowDecayRate) -> Self {
+        Self::SudoSetFlowDecayRate(value)
+    }
+}
+
+impl<'a> From<SudoSetFlowDecayRate> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoSetFlowDecayRate) -> Self {
+        Self::AdminUtils(Call::SudoSetFlowDecayRate(value))
+    }
+}
+
+/// Call `AdminUtils::SudoSetFlowMaturityRate` (pallet 19, call 145).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SudoSetFlowMaturityRate {
+    pub value: u64,
+}
+
+impl SudoSetFlowMaturityRate {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 145;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 10;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_7(&self.value, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoSetFlowMaturityRate> for Call<'a> {
+    fn from(value: SudoSetFlowMaturityRate) -> Self {
+        Self::SudoSetFlowMaturityRate(value)
+    }
+}
+
+impl<'a> From<SudoSetFlowMaturityRate> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoSetFlowMaturityRate) -> Self {
+        Self::AdminUtils(Call::SudoSetFlowMaturityRate(value))
+    }
+}
+
+/// Call `AdminUtils::SudoSetFlowCoverCapBps` (pallet 19, call 148).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SudoSetFlowCoverCapBps {
+    pub value: u64,
+}
+
+impl SudoSetFlowCoverCapBps {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 148;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 10;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_7(&self.value, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoSetFlowCoverCapBps> for Call<'a> {
+    fn from(value: SudoSetFlowCoverCapBps) -> Self {
+        Self::SudoSetFlowCoverCapBps(value)
+    }
+}
+
+impl<'a> From<SudoSetFlowCoverCapBps> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoSetFlowCoverCapBps) -> Self {
+        Self::AdminUtils(Call::SudoSetFlowCoverCapBps(value))
+    }
+}
+
+/// Call `AdminUtils::SudoSetFlowShortMinHold` (pallet 19, call 149).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SudoSetFlowShortMinHold {
+    pub value: u64,
+}
+
+impl SudoSetFlowShortMinHold {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 149;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 10;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_7(&self.value, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoSetFlowShortMinHold> for Call<'a> {
+    fn from(value: SudoSetFlowShortMinHold) -> Self {
+        Self::SudoSetFlowShortMinHold(value)
+    }
+}
+
+impl<'a> From<SudoSetFlowShortMinHold> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoSetFlowShortMinHold) -> Self {
+        Self::AdminUtils(Call::SudoSetFlowShortMinHold(value))
+    }
+}
+
+/// Call `AdminUtils::SudoSetFlowPendingCoverBps` (pallet 19, call 150).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SudoSetFlowPendingCoverBps {
+    pub value: u64,
+}
+
+impl SudoSetFlowPendingCoverBps {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 150;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 10;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_7(&self.value, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoSetFlowPendingCoverBps> for Call<'a> {
+    fn from(value: SudoSetFlowPendingCoverBps) -> Self {
+        Self::SudoSetFlowPendingCoverBps(value)
+    }
+}
+
+impl<'a> From<SudoSetFlowPendingCoverBps> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoSetFlowPendingCoverBps) -> Self {
+        Self::AdminUtils(Call::SudoSetFlowPendingCoverBps(value))
+    }
+}
+
+/// Call `AdminUtils::SudoSetFlowBurnBonusBps` (pallet 19, call 151).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SudoSetFlowBurnBonusBps {
+    pub value: u64,
+}
+
+impl SudoSetFlowBurnBonusBps {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 151;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 10;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_7(&self.value, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoSetFlowBurnBonusBps> for Call<'a> {
+    fn from(value: SudoSetFlowBurnBonusBps) -> Self {
+        Self::SudoSetFlowBurnBonusBps(value)
+    }
+}
+
+impl<'a> From<SudoSetFlowBurnBonusBps> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoSetFlowBurnBonusBps) -> Self {
+        Self::AdminUtils(Call::SudoSetFlowBurnBonusBps(value))
+    }
+}
+
+/// Call `AdminUtils::SudoSetFlowGateTemperature` (pallet 19, call 153).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SudoSetFlowGateTemperature {
+    pub value: crate::types::SubstrateFixedU128,
+}
+
+impl SudoSetFlowGateTemperature {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 153;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 18;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_59(&self.value, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoSetFlowGateTemperature> for Call<'a> {
+    fn from(value: SudoSetFlowGateTemperature) -> Self {
+        Self::SudoSetFlowGateTemperature(value)
+    }
+}
+
+impl<'a> From<SudoSetFlowGateTemperature> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoSetFlowGateTemperature) -> Self {
+        Self::AdminUtils(Call::SudoSetFlowGateTemperature(value))
+    }
+}
+
+/// Call `AdminUtils::SudoSetFlowPriceMaturityLambda` (pallet 19, call 154).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SudoSetFlowPriceMaturityLambda {
+    pub value: crate::types::SubstrateFixedU128,
+}
+
+impl SudoSetFlowPriceMaturityLambda {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 154;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 18;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_59(&self.value, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoSetFlowPriceMaturityLambda> for Call<'a> {
+    fn from(value: SudoSetFlowPriceMaturityLambda) -> Self {
+        Self::SudoSetFlowPriceMaturityLambda(value)
+    }
+}
+
+impl<'a> From<SudoSetFlowPriceMaturityLambda> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoSetFlowPriceMaturityLambda) -> Self {
+        Self::AdminUtils(Call::SudoSetFlowPriceMaturityLambda(value))
+    }
+}
+
+/// Call `AdminUtils::SudoSetPriceGateEnabled` (pallet 19, call 155).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SudoSetPriceGateEnabled {
+    pub enabled: bool,
+}
+
+impl SudoSetPriceGateEnabled {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 155;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 3;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_10(&self.enabled, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoSetPriceGateEnabled> for Call<'a> {
+    fn from(value: SudoSetPriceGateEnabled) -> Self {
+        Self::SudoSetPriceGateEnabled(value)
+    }
+}
+
+impl<'a> From<SudoSetPriceGateEnabled> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoSetPriceGateEnabled) -> Self {
+        Self::AdminUtils(Call::SudoSetPriceGateEnabled(value))
+    }
+}
+
+/// Call `AdminUtils::SudoSetFlowLockBonusBps` (pallet 19, call 156).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SudoSetFlowLockBonusBps {
+    pub value: u64,
+}
+
+impl SudoSetFlowLockBonusBps {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 156;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 10;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_7(&self.value, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoSetFlowLockBonusBps> for Call<'a> {
+    fn from(value: SudoSetFlowLockBonusBps) -> Self {
+        Self::SudoSetFlowLockBonusBps(value)
+    }
+}
+
+impl<'a> From<SudoSetFlowLockBonusBps> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoSetFlowLockBonusBps) -> Self {
+        Self::AdminUtils(Call::SudoSetFlowLockBonusBps(value))
+    }
+}
+
+/// Call `AdminUtils::SudoSetFlowPriceLiquidityK` (pallet 19, call 164).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SudoSetFlowPriceLiquidityK {
+    pub value: u64,
+}
+
+impl SudoSetFlowPriceLiquidityK {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 164;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 10;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_7(&self.value, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoSetFlowPriceLiquidityK> for Call<'a> {
+    fn from(value: SudoSetFlowPriceLiquidityK) -> Self {
+        Self::SudoSetFlowPriceLiquidityK(value)
+    }
+}
+
+impl<'a> From<SudoSetFlowPriceLiquidityK> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoSetFlowPriceLiquidityK) -> Self {
+        Self::AdminUtils(Call::SudoSetFlowPriceLiquidityK(value))
+    }
+}
+
 /// Call `AdminUtils::SudoSetEmissionGateExponent` (pallet 19, call 101).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SudoSetEmissionGateExponent {
@@ -4025,7 +4762,7 @@ impl SudoSetEmissionGateExponent {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_58(&self.exponent, child, sink)?;
+        crate::codec::encode::encode_type_59(&self.exponent, child, sink)?;
         Ok(())
     }
 
@@ -4184,7 +4921,7 @@ impl SudoSetMaxMechanismCount {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_79(&self.max_mechanism_count, child, sink)?;
+        crate::codec::encode::encode_type_80(&self.max_mechanism_count, child, sink)?;
         Ok(())
     }
 
@@ -4238,8 +4975,8 @@ impl SudoSetMinNonImmuneUids {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.min, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.min, child, sink)?;
         Ok(())
     }
 
@@ -4452,8 +5189,8 @@ impl SudoSetBurnHalfLife {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.burn_half_life, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.burn_half_life, child, sink)?;
         Ok(())
     }
 
@@ -4507,8 +5244,8 @@ impl SudoSetBurnIncreaseMult {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_58(&self.burn_increase_mult, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_59(&self.burn_increase_mult, child, sink)?;
         Ok(())
     }
 
@@ -4562,7 +5299,7 @@ impl SudoSetOwnerCutEnabled {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_10(&self.enabled, child, sink)?;
         Ok(())
     }
@@ -4617,7 +5354,7 @@ impl SudoSetOwnerCutAutoLockEnabled {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_10(&self.enabled, child, sink)?;
         Ok(())
     }
@@ -4672,7 +5409,7 @@ impl SudoSetSubnetEmissionEnabled {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_10(&self.enabled, child, sink)?;
         Ok(())
     }
@@ -4727,8 +5464,8 @@ impl SudoSetCollateralLockShare {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.lock_share, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.lock_share, child, sink)?;
         Ok(())
     }
 
@@ -4782,8 +5519,8 @@ impl SudoSetCollateralDrainRatio {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_58(&self.drain_ratio, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_59(&self.drain_ratio, child, sink)?;
         Ok(())
     }
 
@@ -4888,9 +5625,9 @@ impl<'a> SudoSetSubnetEmissionWeights<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_170(&self.uids, child, sink)?;
-        crate::codec::encode::encode_type_73(&self.values, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_186(&self.uids, child, sink)?;
+        crate::codec::encode::encode_type_74(&self.values, child, sink)?;
         Ok(())
     }
 
@@ -4943,7 +5680,7 @@ impl SudoSetBasketConcentrationCap {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.cap, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.cap, child, sink)?;
         Ok(())
     }
 
@@ -5104,7 +5841,7 @@ impl SudoSetBasketDailyTurnoverCap {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.cap, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.cap, child, sink)?;
         Ok(())
     }
 
@@ -5157,7 +5894,7 @@ impl SudoSetBasketLiquidityCap {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.cap, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.cap, child, sink)?;
         Ok(())
     }
 
@@ -5214,7 +5951,7 @@ impl SudoSetBasketClaimDust {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_7(&self.row_cap_rao, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.row_bps, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.row_bps, child, sink)?;
         crate::codec::encode::encode_type_7(&self.slice_rao, child, sink)?;
         crate::codec::encode::encode_type_7(&self.forfeit_cap_rao, child, sink)?;
         Ok(())
@@ -5372,7 +6109,7 @@ impl SudoSetTaoUsdPriceOracle {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_80(&self.oracle, child, sink)?;
+        crate::codec::encode::encode_type_81(&self.oracle, child, sink)?;
         Ok(())
     }
 
@@ -5426,7 +6163,7 @@ impl SudoSetSubnetGammaEnabled {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_10(&self.enabled, child, sink)?;
         Ok(())
     }
@@ -5584,8 +6321,8 @@ impl<'a> SudoSetSubnetEmissionWeightsV2<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_338(&self.split, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_359(&self.split, child, sink)?;
         Ok(())
     }
 
@@ -5639,7 +6376,7 @@ impl SudoSetSubnetGammaEmissionWhitelisted {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_10(&self.whitelisted, child, sink)?;
         Ok(())
     }
@@ -5694,7 +6431,7 @@ impl SudoSetMaxTimelockedCommitsPerHotkey {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_2(&self.max_commits, child, sink)?;
         Ok(())
     }
@@ -5748,7 +6485,7 @@ impl SudoSetBasketTradeMaxSlippageBps {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.bps, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.bps, child, sink)?;
         Ok(())
     }
 
@@ -5851,7 +6588,7 @@ impl SudoSetBasketTradePriceReference {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_96(&self.reference, child, sink)?;
+        crate::codec::encode::encode_type_98(&self.reference, child, sink)?;
         Ok(())
     }
 
@@ -5907,8 +6644,8 @@ impl SudoSetCommitBurnEnabled {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_79(&self.mecid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_80(&self.mecid, child, sink)?;
         crate::codec::encode::encode_type_2(&self.channel, child, sink)?;
         crate::codec::encode::encode_type_10(&self.enabled, child, sink)?;
         Ok(())
@@ -5966,8 +6703,8 @@ impl SudoSetCommitBurnMin {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_79(&self.mecid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_80(&self.mecid, child, sink)?;
         crate::codec::encode::encode_type_2(&self.channel, child, sink)?;
         crate::codec::encode::encode_type_6(&self.value, child, sink)?;
         Ok(())
@@ -6025,8 +6762,8 @@ impl SudoSetCommitBurnMax {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_79(&self.mecid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_80(&self.mecid, child, sink)?;
         crate::codec::encode::encode_type_2(&self.channel, child, sink)?;
         crate::codec::encode::encode_type_6(&self.value, child, sink)?;
         Ok(())
@@ -6084,10 +6821,10 @@ impl SudoSetCommitBurnHalfLife {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_79(&self.mecid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_80(&self.mecid, child, sink)?;
         crate::codec::encode::encode_type_2(&self.channel, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.value, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.value, child, sink)?;
         Ok(())
     }
 
@@ -6143,10 +6880,10 @@ impl SudoSetCommitBurnIncreaseMult {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_79(&self.mecid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_80(&self.mecid, child, sink)?;
         crate::codec::encode::encode_type_2(&self.channel, child, sink)?;
-        crate::codec::encode::encode_type_58(&self.value, child, sink)?;
+        crate::codec::encode::encode_type_59(&self.value, child, sink)?;
         Ok(())
     }
 
@@ -6230,9 +6967,811 @@ impl<'a> From<SudoSetSubnetEmissionWeightsRateLimit> for crate::calls::RuntimeCa
     }
 }
 
+/// Call `AdminUtils::RegisterPqAuthority` (pallet 19, call 132).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RegisterPqAuthority<'a> {
+    pub account: crate::types::AccountId32,
+    pub aura: crate::types::PqAuthorityId<'a>,
+    pub aura_pop: &'a [u8],
+    pub grandpa: crate::types::PqAuthorityId<'a>,
+    pub grandpa_pop: &'a [u8],
+}
+
+impl<'a> RegisterPqAuthority<'a> {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 132;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_0(&self.account, child, sink)?;
+        crate::codec::encode::encode_type_36(&self.aura, child, sink)?;
+        crate::codec::encode::encode_type_363(&self.aura_pop, child, sink)?;
+        crate::codec::encode::encode_type_36(&self.grandpa, child, sink)?;
+        crate::codec::encode::encode_type_363(&self.grandpa_pop, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<RegisterPqAuthority<'a>> for Call<'a> {
+    fn from(value: RegisterPqAuthority<'a>) -> Self {
+        Self::RegisterPqAuthority(value)
+    }
+}
+
+impl<'a> From<RegisterPqAuthority<'a>> for crate::calls::RuntimeCall<'a> {
+    fn from(value: RegisterPqAuthority<'a>) -> Self {
+        Self::AdminUtils(Call::RegisterPqAuthority(value))
+    }
+}
+
+/// Call `AdminUtils::ActivatePqConsensus` (pallet 19, call 133).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ActivatePqConsensus<'a> {
+    pub aura_from_slot: crate::types::Slot,
+    pub grandpa_change_delay: u32,
+    pub expected_authorities: &'a [(
+        crate::types::AccountId32,
+        crate::types::PqAuthorityId<'a>,
+        crate::types::PqAuthorityId<'a>,
+    )],
+}
+
+impl<'a> ActivatePqConsensus<'a> {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 133;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_99(&self.aura_from_slot, child, sink)?;
+        crate::codec::encode::encode_type_4(&self.grandpa_change_delay, child, sink)?;
+        crate::codec::encode::encode_type_364(&self.expected_authorities, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<ActivatePqConsensus<'a>> for Call<'a> {
+    fn from(value: ActivatePqConsensus<'a>) -> Self {
+        Self::ActivatePqConsensus(value)
+    }
+}
+
+impl<'a> From<ActivatePqConsensus<'a>> for crate::calls::RuntimeCall<'a> {
+    fn from(value: ActivatePqConsensus<'a>) -> Self {
+        Self::AdminUtils(Call::ActivatePqConsensus(value))
+    }
+}
+
+/// Call `AdminUtils::CancelPqConsensusActivation` (pallet 19, call 134).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CancelPqConsensusActivation;
+
+impl CancelPqConsensusActivation {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 134;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 2;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let _ = (depth, sink);
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<CancelPqConsensusActivation> for Call<'a> {
+    fn from(value: CancelPqConsensusActivation) -> Self {
+        Self::CancelPqConsensusActivation(value)
+    }
+}
+
+impl<'a> From<CancelPqConsensusActivation> for crate::calls::RuntimeCall<'a> {
+    fn from(value: CancelPqConsensusActivation) -> Self {
+        Self::AdminUtils(Call::CancelPqConsensusActivation(value))
+    }
+}
+
+/// Call `AdminUtils::ForceActivatePqConsensus` (pallet 19, call 135).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ForceActivatePqConsensus<'a> {
+    pub aura_from_slot: crate::types::Slot,
+    pub grandpa_change_delay: u32,
+    pub median_last_finalized: u32,
+    pub expected_authorities: &'a [(
+        crate::types::AccountId32,
+        crate::types::PqAuthorityId<'a>,
+        crate::types::PqAuthorityId<'a>,
+    )],
+}
+
+impl<'a> ForceActivatePqConsensus<'a> {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 135;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_99(&self.aura_from_slot, child, sink)?;
+        crate::codec::encode::encode_type_4(&self.grandpa_change_delay, child, sink)?;
+        crate::codec::encode::encode_type_4(&self.median_last_finalized, child, sink)?;
+        crate::codec::encode::encode_type_364(&self.expected_authorities, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<ForceActivatePqConsensus<'a>> for Call<'a> {
+    fn from(value: ForceActivatePqConsensus<'a>) -> Self {
+        Self::ForceActivatePqConsensus(value)
+    }
+}
+
+impl<'a> From<ForceActivatePqConsensus<'a>> for crate::calls::RuntimeCall<'a> {
+    fn from(value: ForceActivatePqConsensus<'a>) -> Self {
+        Self::AdminUtils(Call::ForceActivatePqConsensus(value))
+    }
+}
+
+/// Call `AdminUtils::ClearPqAuthorityRegistrations` (pallet 19, call 136).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ClearPqAuthorityRegistrations;
+
+impl ClearPqAuthorityRegistrations {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 136;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 2;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let _ = (depth, sink);
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<ClearPqAuthorityRegistrations> for Call<'a> {
+    fn from(value: ClearPqAuthorityRegistrations) -> Self {
+        Self::ClearPqAuthorityRegistrations(value)
+    }
+}
+
+impl<'a> From<ClearPqAuthorityRegistrations> for crate::calls::RuntimeCall<'a> {
+    fn from(value: ClearPqAuthorityRegistrations) -> Self {
+        Self::AdminUtils(Call::ClearPqAuthorityRegistrations(value))
+    }
+}
+
+/// Call `AdminUtils::RemovePqAuthority` (pallet 19, call 137).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RemovePqAuthority<'a> {
+    pub aura: crate::types::PqAuthorityId<'a>,
+}
+
+impl<'a> RemovePqAuthority<'a> {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 137;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_36(&self.aura, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<RemovePqAuthority<'a>> for Call<'a> {
+    fn from(value: RemovePqAuthority<'a>) -> Self {
+        Self::RemovePqAuthority(value)
+    }
+}
+
+impl<'a> From<RemovePqAuthority<'a>> for crate::calls::RuntimeCall<'a> {
+    fn from(value: RemovePqAuthority<'a>) -> Self {
+        Self::AdminUtils(Call::RemovePqAuthority(value))
+    }
+}
+
+/// Call `AdminUtils::SudoSetPoolLiquidityTaxBps` (pallet 19, call 140).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SudoSetPoolLiquidityTaxBps {
+    pub bps: u16,
+}
+
+impl SudoSetPoolLiquidityTaxBps {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 140;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 4;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_43(&self.bps, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoSetPoolLiquidityTaxBps> for Call<'a> {
+    fn from(value: SudoSetPoolLiquidityTaxBps) -> Self {
+        Self::SudoSetPoolLiquidityTaxBps(value)
+    }
+}
+
+impl<'a> From<SudoSetPoolLiquidityTaxBps> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoSetPoolLiquidityTaxBps) -> Self {
+        Self::AdminUtils(Call::SudoSetPoolLiquidityTaxBps(value))
+    }
+}
+
+/// Call `AdminUtils::SudoSetStakerYieldHalfLifeBlocks` (pallet 19, call 141).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SudoSetStakerYieldHalfLifeBlocks {
+    pub blocks: u64,
+}
+
+impl SudoSetStakerYieldHalfLifeBlocks {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 141;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 10;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_7(&self.blocks, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoSetStakerYieldHalfLifeBlocks> for Call<'a> {
+    fn from(value: SudoSetStakerYieldHalfLifeBlocks) -> Self {
+        Self::SudoSetStakerYieldHalfLifeBlocks(value)
+    }
+}
+
+impl<'a> From<SudoSetStakerYieldHalfLifeBlocks> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoSetStakerYieldHalfLifeBlocks) -> Self {
+        Self::AdminUtils(Call::SudoSetStakerYieldHalfLifeBlocks(value))
+    }
+}
+
+/// Call `AdminUtils::SudoSetTaoRemovalMode` (pallet 19, call 142).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SudoSetTaoRemovalMode {
+    pub mode: crate::types::TaoRemovalMode,
+}
+
+impl SudoSetTaoRemovalMode {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 142;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_82(&self.mode, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoSetTaoRemovalMode> for Call<'a> {
+    fn from(value: SudoSetTaoRemovalMode) -> Self {
+        Self::SudoSetTaoRemovalMode(value)
+    }
+}
+
+impl<'a> From<SudoSetTaoRemovalMode> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoSetTaoRemovalMode) -> Self {
+        Self::AdminUtils(Call::SudoSetTaoRemovalMode(value))
+    }
+}
+
+/// Call `AdminUtils::SudoSetWeightFee` (pallet 19, call 157).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SudoSetWeightFee {
+    pub parts: u32,
+}
+
+impl SudoSetWeightFee {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 157;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 6;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_4(&self.parts, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoSetWeightFee> for Call<'a> {
+    fn from(value: SudoSetWeightFee) -> Self {
+        Self::SudoSetWeightFee(value)
+    }
+}
+
+impl<'a> From<SudoSetWeightFee> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoSetWeightFee) -> Self {
+        Self::AdminUtils(Call::SudoSetWeightFee(value))
+    }
+}
+
+/// Call `AdminUtils::SudoSetLengthFee` (pallet 19, call 158).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SudoSetLengthFee {
+    pub parts: u32,
+}
+
+impl SudoSetLengthFee {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 158;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 6;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_4(&self.parts, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoSetLengthFee> for Call<'a> {
+    fn from(value: SudoSetLengthFee) -> Self {
+        Self::SudoSetLengthFee(value)
+    }
+}
+
+impl<'a> From<SudoSetLengthFee> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoSetLengthFee) -> Self {
+        Self::AdminUtils(Call::SudoSetLengthFee(value))
+    }
+}
+
+/// Call `AdminUtils::SudoSetMinimumFeeMultiplier` (pallet 19, call 160).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SudoSetMinimumFeeMultiplier {
+    pub multiplier: crate::types::FixedPointFixedU128,
+}
+
+impl SudoSetMinimumFeeMultiplier {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 160;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 18;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_367(&self.multiplier, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoSetMinimumFeeMultiplier> for Call<'a> {
+    fn from(value: SudoSetMinimumFeeMultiplier) -> Self {
+        Self::SudoSetMinimumFeeMultiplier(value)
+    }
+}
+
+impl<'a> From<SudoSetMinimumFeeMultiplier> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoSetMinimumFeeMultiplier) -> Self {
+        Self::AdminUtils(Call::SudoSetMinimumFeeMultiplier(value))
+    }
+}
+
+/// Call `AdminUtils::SudoSetDefaultSwapFeeRate` (pallet 19, call 161).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SudoSetDefaultSwapFeeRate {
+    pub rate: u16,
+}
+
+impl SudoSetDefaultSwapFeeRate {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 161;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 4;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_43(&self.rate, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoSetDefaultSwapFeeRate> for Call<'a> {
+    fn from(value: SudoSetDefaultSwapFeeRate) -> Self {
+        Self::SudoSetDefaultSwapFeeRate(value)
+    }
+}
+
+impl<'a> From<SudoSetDefaultSwapFeeRate> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoSetDefaultSwapFeeRate) -> Self {
+        Self::AdminUtils(Call::SudoSetDefaultSwapFeeRate(value))
+    }
+}
+
+/// Call `AdminUtils::SudoSetColdkeySwapCost` (pallet 19, call 162).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SudoSetColdkeySwapCost {
+    pub cost: crate::types::TaoBalance,
+}
+
+impl SudoSetColdkeySwapCost {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 162;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 10;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_6(&self.cost, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoSetColdkeySwapCost> for Call<'a> {
+    fn from(value: SudoSetColdkeySwapCost) -> Self {
+        Self::SudoSetColdkeySwapCost(value)
+    }
+}
+
+impl<'a> From<SudoSetColdkeySwapCost> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoSetColdkeySwapCost) -> Self {
+        Self::AdminUtils(Call::SudoSetColdkeySwapCost(value))
+    }
+}
+
+/// Call `AdminUtils::SudoSetHotkeySwapCost` (pallet 19, call 163).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SudoSetHotkeySwapCost {
+    pub cost: crate::types::TaoBalance,
+}
+
+impl SudoSetHotkeySwapCost {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 19;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 163;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 10;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_6(&self.cost, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SudoSetHotkeySwapCost> for Call<'a> {
+    fn from(value: SudoSetHotkeySwapCost) -> Self {
+        Self::SudoSetHotkeySwapCost(value)
+    }
+}
+
+impl<'a> From<SudoSetHotkeySwapCost> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SudoSetHotkeySwapCost) -> Self {
+        Self::AdminUtils(Call::SudoSetHotkeySwapCost(value))
+    }
+}
+
 /// All calls of pallet `AdminUtils`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Call<'a> {
+    SwapLegacyAuthorities(SwapLegacyAuthorities<'a>),
+    ScheduleLegacyGrandpaChange(ScheduleLegacyGrandpaChange<'a>),
     SwapAuthorities(SwapAuthorities<'a>),
     SudoSetDefaultTake(SudoSetDefaultTake),
     SudoSetTxRateLimit(SudoSetTxRateLimit),
@@ -6307,6 +7846,18 @@ pub enum Call<'a> {
     SudoSetTaoFlowNormalizationExponent(SudoSetTaoFlowNormalizationExponent),
     SudoSetEmissionBarQuantile(SudoSetEmissionBarQuantile),
     SudoSetEmissionBarRank(SudoSetEmissionBarRank),
+    SudoEnableFlowGate(SudoEnableFlowGate),
+    SudoSetFlowDecayRate(SudoSetFlowDecayRate),
+    SudoSetFlowMaturityRate(SudoSetFlowMaturityRate),
+    SudoSetFlowCoverCapBps(SudoSetFlowCoverCapBps),
+    SudoSetFlowShortMinHold(SudoSetFlowShortMinHold),
+    SudoSetFlowPendingCoverBps(SudoSetFlowPendingCoverBps),
+    SudoSetFlowBurnBonusBps(SudoSetFlowBurnBonusBps),
+    SudoSetFlowGateTemperature(SudoSetFlowGateTemperature),
+    SudoSetFlowPriceMaturityLambda(SudoSetFlowPriceMaturityLambda),
+    SudoSetPriceGateEnabled(SudoSetPriceGateEnabled),
+    SudoSetFlowLockBonusBps(SudoSetFlowLockBonusBps),
+    SudoSetFlowPriceLiquidityK(SudoSetFlowPriceLiquidityK),
     SudoSetEmissionGateExponent(SudoSetEmissionGateExponent),
     SudoSetTaoFlowSmoothingFactor(SudoSetTaoFlowSmoothingFactor),
     SudoSetNetTaoFlowEnabled(SudoSetNetTaoFlowEnabled),
@@ -6348,6 +7899,21 @@ pub enum Call<'a> {
     SudoSetCommitBurnHalfLife(SudoSetCommitBurnHalfLife),
     SudoSetCommitBurnIncreaseMult(SudoSetCommitBurnIncreaseMult),
     SudoSetSubnetEmissionWeightsRateLimit(SudoSetSubnetEmissionWeightsRateLimit),
+    RegisterPqAuthority(RegisterPqAuthority<'a>),
+    ActivatePqConsensus(ActivatePqConsensus<'a>),
+    CancelPqConsensusActivation(CancelPqConsensusActivation),
+    ForceActivatePqConsensus(ForceActivatePqConsensus<'a>),
+    ClearPqAuthorityRegistrations(ClearPqAuthorityRegistrations),
+    RemovePqAuthority(RemovePqAuthority<'a>),
+    SudoSetPoolLiquidityTaxBps(SudoSetPoolLiquidityTaxBps),
+    SudoSetStakerYieldHalfLifeBlocks(SudoSetStakerYieldHalfLifeBlocks),
+    SudoSetTaoRemovalMode(SudoSetTaoRemovalMode),
+    SudoSetWeightFee(SudoSetWeightFee),
+    SudoSetLengthFee(SudoSetLengthFee),
+    SudoSetMinimumFeeMultiplier(SudoSetMinimumFeeMultiplier),
+    SudoSetDefaultSwapFeeRate(SudoSetDefaultSwapFeeRate),
+    SudoSetColdkeySwapCost(SudoSetColdkeySwapCost),
+    SudoSetHotkeySwapCost(SudoSetHotkeySwapCost),
 }
 
 impl<'a> From<Call<'a>> for crate::calls::RuntimeCall<'a> {

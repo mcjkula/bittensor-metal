@@ -31,7 +31,7 @@ impl State {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::StoredState, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_440)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_473)
     }
 }
 
@@ -66,7 +66,7 @@ impl PendingChange {
     pub fn decode_value<'a>(
         encoded: &'a [u8],
     ) -> Result<crate::types::StoredPendingChange<'a>, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_441)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_474)
     }
 }
 
@@ -132,7 +132,7 @@ impl Stalled {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value(encoded: &[u8]) -> Result<(u32, u32), crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_87)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_89)
     }
 }
 
@@ -247,9 +247,9 @@ impl Authorities {
     pub fn decode_value<'a>(
         encoded: &'a [u8],
     ) -> Result<
-        crate::cursor::Cursor<'a, (crate::types::SpConsensusGrandpaPublic, u64)>,
+        crate::cursor::Cursor<'a, (crate::types::PqAuthorityId<'a>, u64)>,
         crate::error::DecodeError,
     > {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_442)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_475)
     }
 }

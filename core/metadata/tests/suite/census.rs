@@ -44,8 +44,8 @@ const FIXTURES: [Fixture; 7] = [
     Fixture {
         name: "subtensor_pinned_v16",
         bytes: subtensor_metadata::METADATA,
-        counts: [887, 1266, 38, 2231, 2340, 29, 473, 13, 320],
-        size: 87_633,
+        counts: [994, 1498, 39, 2512, 2761, 32, 588, 14, 363],
+        size: 100_600,
     },
 ];
 

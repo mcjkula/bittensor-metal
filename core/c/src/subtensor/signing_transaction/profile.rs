@@ -5,20 +5,22 @@
 
 use core::ptr::NonNull;
 
-use bittensor_crypto::hash;
+use bittensor_crypto::{hash, wipe};
 use bittensor_runtime::extrinsic::SigningScheme;
 use bittensor_runtime::message::Payload;
-use bittensor_runtime::signed::{self, AddressSigner, PartsError};
+use bittensor_runtime::signed::{self, AddressSigner, in_place};
 use bittensor_subtensor::authorization::Profile;
 use bittensor_subtensor::signing_transaction::authority::AuthorityError;
 
 use crate::admission;
 use crate::metadata::storage::{self, LentNodes};
-use crate::range::{Extent, Separated};
+use crate::range::{self, Extent, Separated};
 use crate::slice::{MutSlice, Slice, SliceSlice, UnalignedElements};
 use crate::status::Status;
 use crate::subtensor::authorization::{HashedVerifyAuthority, PqAuthority};
-use crate::subtensor::signing_transaction::{self, AdmittedSigning, SigningTransaction, status};
+use crate::subtensor::signing_transaction::{
+    self, AdmittedSigning, SigningTransaction, encode, status,
+};
 
 /// Authority supplied directly as an independently trusted record.
 pub const SIGNING_AUTHORITY_TRUSTED: u8 = 0;
@@ -121,7 +123,7 @@ pub(crate) const fn authority_status(failure: AuthorityError) -> Status {
     }
 }
 
-/// Prepared state for a `MultiAddress::Raw` signing-transaction terminal encode.
+/// Prepared state for a `MultiAddress::Raw` in-place signing-transaction terminal encode.
 pub(crate) struct PreparedRaw<'call> {
     /// The admitted signing transaction handle.
     pub signing: AdmittedSigning,
@@ -131,11 +133,11 @@ pub(crate) struct PreparedRaw<'call> {
     pub required: usize,
     /// Complete unshortened signing payload (`call`, `extension`, `implicit`).
     pub payload: Payload<'call>,
-    /// Proof that writable buffers are separated from all inputs and retained buffers.
+    /// Proof that `output` is separated from all non-consumed buffers and workspaces.
     pub separated: Separated,
 }
 
-/// Parameters for preparing a `MultiAddress::Raw` signing-transaction terminal encode.
+/// Parameters for preparing a `MultiAddress::Raw` in-place signing-transaction terminal encode.
 pub(crate) struct RawEncodeSpec {
     /// Optional `HashedAccounts` trie proof nodes when `kind == STORAGE_PROOF`.
     pub proof_nodes: Option<SliceSlice>,
@@ -143,39 +145,54 @@ pub(crate) struct RawEncodeSpec {
     pub proof_len: usize,
     /// Carrier `MultiSignature` scheme.
     pub scheme: SigningScheme,
-    /// Caller's output buffer for the signed extrinsic.
+    /// Caller's output buffer for the signed extrinsic (may overlap consumed `call`/`extension`).
     pub output: MutSlice,
     /// Admitted length output pointer.
     pub output_written: NonNull<usize>,
 }
 
-/// Admits `transaction`, checks availability, separates `writable` (already validated and
-/// separated from caller inputs by `separated`) from all retained buffers and optional
-/// `spec.proof_nodes`, resolves `MultiAddress::Raw`, and checks `spec.output` capacity (writing
-/// `required` to `spec.output_written` on `OutputTooSmall`).
+/// Admits `transaction`, checks availability, separates `non_in_place_writable` (such as
+/// `scratch` and `output_written`) from every retained buffer, separates `spec.output` from all
+/// workspaces and caller inputs while permitting overlap with consumed `call`/`extension` slices,
+/// separates `borrowed_inputs` and optional `spec.proof_nodes` from both retained workspaces and
+/// every writable buffer, resolves `MultiAddress::Raw`, and checks `spec.output` capacity.
 ///
 /// # Safety
 ///
-/// `transaction` addresses a signing transaction its init export wrote; `writable` was admitted
-/// with `separated`; `spec.proof_nodes`, when `Some`, lends readable `Slice` descriptors and node
-/// bytes; `spec.output_written` is admitted and included in `writable`.
-pub(crate) unsafe fn prepare_raw<'call>(
+/// `transaction` addresses a signing transaction its init export wrote; `all_writable` (`[output,
+/// non_in_place_writable...]`) was already validated and separated from `borrowed_inputs` by
+/// `separated` (so `spec.output.extent()` already passed `Extent::range()`); `spec.proof_nodes`,
+/// when `Some`, lends readable `Slice` descriptors and node bytes; `spec.output_written` is
+/// admitted and included in `non_in_place_writable`.
+pub(crate) unsafe fn prepare_raw_in_place<'call>(
     transaction: Option<NonNull<SigningTransaction>>,
-    writable: &[Extent],
-    separated: Separated,
+    all_writable: &[Extent],
+    non_in_place_writable: &[Extent],
+    borrowed_inputs: &[Extent],
+    mut separated: Separated,
     spec: &RawEncodeSpec,
 ) -> Result<PreparedRaw<'call>, Status> {
     // SAFETY: the caller guarantees a signing transaction its init export wrote.
     let admitted = unsafe { signing_transaction::locate(transaction.map(NonNull::cast)) }?;
     // SAFETY: the signing transaction's workspace stays readable.
-    let mut separated = unsafe { admitted.separate_from_slices(writable, Some(separated)) }?;
+    let _: Separated =
+        unsafe { admitted.separate_from_slices(non_in_place_writable, Some(separated)) }?;
+    let workspaces = [admitted.workspace(), admitted.proof_workspace()];
+    separated = admission::check_borrowed_slices(all_writable, &workspaces, separated)?;
+    for &borrowed in borrowed_inputs {
+        range::check_disjoint_validated(borrowed, &workspaces).map_err(Status::ranges)?;
+    }
     if let Some(nodes) = spec.proof_nodes {
-        separated = admission::check_one_borrowed(writable, nodes.extent(), separated)?;
+        let nodes_extent = nodes.extent();
+        separated = admission::check_one_borrowed(all_writable, nodes_extent, separated)?;
+        range::check_disjoint_validated(nodes_extent, &workspaces).map_err(Status::ranges)?;
         // SAFETY: the descriptor extent is admitted and the caller lends its slices.
         let descriptors =
             unsafe { UnalignedElements::try_new(nodes.ptr, nodes.len) }.map_err(Status::extent)?;
         for node in descriptors {
-            separated = admission::check_one_borrowed(writable, node.extent(), separated)?;
+            let node_extent = node.extent();
+            separated = admission::check_one_borrowed(all_writable, node_extent, separated)?;
+            range::check_disjoint_validated(node_extent, &workspaces).map_err(Status::ranges)?;
         }
     }
     if admitted.handle().available != signing_transaction::AVAILABLE {
@@ -231,35 +248,63 @@ pub(crate) unsafe fn lent_nodes<'call>(
     Ok(LentNodes::new(slices))
 }
 
-/// Writes the verified `MultiAddress::Raw` signed extrinsic into `output`, consumes `prepared`'s
-/// signing transaction, and writes the encoded byte length to `output_written`.
+/// Slice targets for [`write_in_place_and_consume`].
+pub(crate) struct InPlaceTarget {
+    /// Consumed call bytes (may overlap `output`).
+    pub call: Slice,
+    /// Consumed extension bytes (may overlap `output`).
+    pub extension: Slice,
+    /// Exact encoded signed extrinsic byte length.
+    pub required: usize,
+    /// Caller's output buffer.
+    pub output: MutSlice,
+    /// Admitted length output pointer.
+    pub output_written: NonNull<usize>,
+}
+
+/// Writes the verified `MultiAddress::Raw` signed extrinsic in place into `target.output`, wipes
+/// the staging slice, consumes `signing`, and writes the encoded byte length to
+/// `target.output_written`.
 ///
 /// # Safety
 ///
-/// `output` holds at least `prepared.required` writable separated bytes; `output_written` is
-/// admitted and separated; the signing transaction's proof workspace is writable for consumption.
-pub(crate) unsafe fn write_and_consume(
-    prepared: PreparedRaw<'_>,
+/// `target.output` holds at least `target.required` writable bytes separated from both retained
+/// workspaces, `target.output_written`, and every slice borrowed by `signer`; any overlap with
+/// `target.{call,extension}` is handled via [`encode::placed`] and
+/// [`in_place::write_constructed_address`]. Verification has already finished and no live borrow
+/// of the implicit slice or mortal header remains.
+pub(crate) unsafe fn write_in_place_and_consume(
+    signing: AdmittedSigning,
+    target: &InPlaceTarget,
+    separated: Separated,
     signer: &AddressSigner<'_>,
-    output: MutSlice,
-    output_written: NonNull<usize>,
 ) -> Result<(), Status> {
-    // SAFETY: `output` is validated writable and separated by `prepare_raw`.
-    let room = unsafe { admission::output_zeroed(output, prepared.required, prepared.separated) }?;
-    let written = signed::write_address_parts(
-        signer,
-        prepared.payload.extension,
-        prepared.payload.call,
-        room,
-    )
-    .map_err(|failure| match failure {
-        PartsError::OutputTooSmall { required: _ } => Status::OutputTooSmall,
-        PartsError::TooLarge => Status::RuntimeEncodeMismatch,
-    })?;
+    let prefix = MutSlice { ptr: target.output.ptr, len: target.required };
+    // SAFETY: `target.call` bytes outside `prefix` stay readable for the call.
+    let placed_call = unsafe { encode::placed(target.call, prefix) };
+    // SAFETY: `target.extension` bytes outside `prefix` stay readable for the call.
+    let placed_extension = unsafe { encode::placed(target.extension, prefix) };
+    // SAFETY: staging lies inside the signing workspace, separated from `output` and `signer`.
+    let staging = unsafe { signing.staging() };
+    // SAFETY: `output` is writable and separated from every non-consumed buffer; overlap with
+    // `target.call` and `target.extension` is preserved by `in_place_room`.
+    let room = unsafe {
+        encode::in_place_room(
+            target.output,
+            target.required,
+            &placed_call.within,
+            &placed_extension.within,
+            separated,
+        )
+    }?;
+    let written =
+        in_place::write_constructed_address(signer, &placed_extension, &placed_call, staging, room)
+            .map_err(status::in_place)?;
+    wipe::bytes(staging);
     // SAFETY: the proof transaction's workspace is writable and no borrow of it is used after.
-    unsafe { prepared.signing.consume() };
-    // SAFETY: `output_written` is admitted and separated.
-    unsafe { admission::put(output_written, written) };
+    unsafe { signing.consume() };
+    // SAFETY: `target.output_written` is admitted and separated.
+    unsafe { admission::put(target.output_written, written) };
     Ok(())
 }
 

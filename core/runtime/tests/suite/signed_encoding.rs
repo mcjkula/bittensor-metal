@@ -113,6 +113,27 @@ fn address_tag_and_signature_tag_enforce_multi_address_and_multi_signature_paths
         encoding::signature_tag(&bad_sig_meta, SigningScheme::Ed25519),
         Err(TagError::InvalidVariant(VariantError::InvalidField(SchemaError::MetadataMismatch)))
     );
+
+    // Classic `sp_runtime::MultiSignature` (spec 452) also passes and rejects mutated paths.
+    let mut legacy_space = fixture::workspace(vectors::metadata::SUBTENSOR_SPEC452_V16);
+    let legacy = fixture::open(vectors::metadata::SUBTENSOR_SPEC452_V16, &mut legacy_space);
+    let legacy_header = legacy.extrinsic_header().unwrap();
+    assert_eq!(
+        encoding::signed(&legacy, legacy_header.address_ty, legacy_header.signature_ty),
+        Ok(SignedEncoding { address: 0, ed25519: 0, sr25519: 1, ecdsa: 2 })
+    );
+    let legacy_sig = legacy.resolve(legacy_header.signature_ty).unwrap();
+    let legacy_term = legacy_sig.path.iter().last().unwrap().unwrap();
+    let legacy_off =
+        legacy_term.as_ptr().addr() - vectors::metadata::SUBTENSOR_SPEC452_V16.as_ptr().addr();
+    let mut bad_legacy = Vec::from(vectors::metadata::SUBTENSOR_SPEC452_V16);
+    bad_legacy[legacy_off] ^= 1;
+    let mut bad_legacy_space = fixture::workspace(&bad_legacy);
+    let bad_legacy_meta = fixture::open(&bad_legacy, &mut bad_legacy_space);
+    assert_eq!(
+        encoding::signature_tag(&bad_legacy_meta, SigningScheme::Ed25519),
+        Err(TagError::InvalidVariant(VariantError::InvalidField(SchemaError::MetadataMismatch)))
+    );
 }
 
 #[test]

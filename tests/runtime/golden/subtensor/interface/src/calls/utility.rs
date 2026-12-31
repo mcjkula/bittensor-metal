@@ -19,7 +19,7 @@ impl<'a> Batch<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_187(&self.calls, child, sink)?;
+        crate::codec::encode::encode_type_204(&self.calls, child, sink)?;
         Ok(())
     }
 
@@ -70,8 +70,8 @@ impl<'a> AsDerivative<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.index, child, sink)?;
-        crate::codec::encode::encode_type_149(self.call, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.index, child, sink)?;
+        crate::codec::encode::encode_type_162(self.call, child, sink)?;
         Ok(())
     }
 
@@ -121,7 +121,7 @@ impl<'a> BatchAll<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_187(&self.calls, child, sink)?;
+        crate::codec::encode::encode_type_204(&self.calls, child, sink)?;
         Ok(())
     }
 
@@ -172,8 +172,8 @@ impl<'a> DispatchAs<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_188(&self.as_origin, child, sink)?;
-        crate::codec::encode::encode_type_149(self.call, child, sink)?;
+        crate::codec::encode::encode_type_205(&self.as_origin, child, sink)?;
+        crate::codec::encode::encode_type_162(self.call, child, sink)?;
         Ok(())
     }
 
@@ -223,7 +223,7 @@ impl<'a> ForceBatch<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_187(&self.calls, child, sink)?;
+        crate::codec::encode::encode_type_204(&self.calls, child, sink)?;
         Ok(())
     }
 
@@ -274,7 +274,7 @@ impl<'a> WithWeight<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_149(self.call, child, sink)?;
+        crate::codec::encode::encode_type_162(self.call, child, sink)?;
         crate::codec::encode::encode_type_12(&self.weight, child, sink)?;
         Ok(())
     }
@@ -326,8 +326,8 @@ impl<'a> IfElse<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_149(self.main, child, sink)?;
-        crate::codec::encode::encode_type_149(self.fallback, child, sink)?;
+        crate::codec::encode::encode_type_162(self.main, child, sink)?;
+        crate::codec::encode::encode_type_162(self.fallback, child, sink)?;
         Ok(())
     }
 
@@ -378,8 +378,8 @@ impl<'a> DispatchAsFallible<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_188(&self.as_origin, child, sink)?;
-        crate::codec::encode::encode_type_149(self.call, child, sink)?;
+        crate::codec::encode::encode_type_205(&self.as_origin, child, sink)?;
+        crate::codec::encode::encode_type_162(self.call, child, sink)?;
         Ok(())
     }
 
@@ -430,8 +430,8 @@ impl<'a> AsProtectedDerivative<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.index, child, sink)?;
-        crate::codec::encode::encode_type_149(self.call, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.index, child, sink)?;
+        crate::codec::encode::encode_type_162(self.call, child, sink)?;
         Ok(())
     }
 
@@ -482,8 +482,8 @@ impl<'a> AsSafeDerivative<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.index, child, sink)?;
-        crate::codec::encode::encode_type_149(self.call, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.index, child, sink)?;
+        crate::codec::encode::encode_type_162(self.call, child, sink)?;
         Ok(())
     }
 

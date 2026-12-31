@@ -28,7 +28,7 @@ int metadata_proof_kat(const BtMetadata *metadata) {
       9u, BT_LIT("TAO")};
 
   OK(bt_metadata_proof_encode_scratch_size(metadata, &scratch_size));
-  CHECK(scratch_size == 75430u);
+  CHECK(scratch_size == 83174u);
   uint8_t *scratch = malloc(scratch_size);
   CHECK(scratch != NULL);
   scratch_required = 0xa5u;
@@ -82,7 +82,7 @@ int metadata_proof_kat(const BtMetadata *metadata) {
   OK(bt_metadata_proof_transaction_spec_name(transaction, &bytes));
   CHECK(bytes.len == 14u && memcmp(bytes.ptr, "node-subtensor", 14u) == 0);
   OK(bt_metadata_proof_transaction_spec_version(transaction, &version));
-  CHECK(version == 499u);
+  CHECK(version == 607u);
   OK(bt_metadata_proof_transaction_base58_prefix(transaction, &prefix));
   CHECK(prefix == 42u);
   OK(bt_metadata_proof_transaction_decimals(transaction, &decimals));
@@ -96,7 +96,7 @@ int metadata_proof_kat(const BtMetadata *metadata) {
   OK(bt_metadata_proof_transaction_implicit(transaction, &bytes));
   CHECK(bytes.len == sizeof(metadata_implicit) && memcmp(bytes.ptr, metadata_implicit, bytes.len) == 0);
   OK(bt_metadata_proof_transaction_extrinsic_metadata(transaction, &extrinsic));
-  CHECK(extrinsic.version == 4u && extrinsic.extension_count == 13u);
+  CHECK(extrinsic.version == 4u && extrinsic.extension_count == 14u);
   OK(bt_metadata_proof_transaction_value_cursor_call_init(transaction, &cursor));
   OK(bt_value_cursor_next(&cursor, &node, &has_value));
   CHECK(has_value == 1u && node.type_id == extrinsic.call_type_id && node.variant_name.len == 6u && memcmp(node.variant_name.ptr, "System", 6u) == 0);
@@ -162,7 +162,7 @@ int metadata_proof_kat(const BtMetadata *metadata) {
   OK(bt_metadata_proof_value_spec_name(value, &bytes));
   CHECK(bytes.len == 14u && memcmp(bytes.ptr, "node-subtensor", 14u) == 0);
   OK(bt_metadata_proof_value_spec_version(value, &version));
-  CHECK(version == 499u);
+  CHECK(version == 607u);
   OK(bt_metadata_proof_value_base58_prefix(value, &prefix));
   CHECK(prefix == 42u);
   OK(bt_metadata_proof_value_decimals(value, &decimals));
@@ -172,7 +172,7 @@ int metadata_proof_kat(const BtMetadata *metadata) {
   OK(bt_metadata_proof_value_encoded(value, &bytes));
   CHECK(bytes.len == sizeof(metadata_call) && memcmp(bytes.ptr, metadata_call, bytes.len) == 0);
   OK(bt_metadata_proof_value_root_per_id(value, &root_id));
-  CHECK(root_id == 47u);
+  CHECK(root_id == 58u);
   OK(bt_metadata_proof_value_cursor_init(value, &cursor));
   const BtValueCursor unchanged_cursor = cursor;
   has_value = 0xa5u;

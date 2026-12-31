@@ -964,7 +964,8 @@ mod tests {
             (Status::InvalidArgument, None)
         );
         assert_eq!(handle, sentinel());
-        let total = if size_of::<usize>() == size_of::<u64>() { 87_801 } else { 84_177 };
+        let total = handle::METADATA_HANDLE_BYTES
+            + census::workspace_len(subtensor_metadata::METADATA).unwrap();
         let short = (Status::InsufficientWorkspace, Some(total));
         assert_eq!(opening(subtensor_metadata::METADATA, empty, Some(0), None), short);
         assert_eq!(opening(subtensor_metadata::METADATA, empty, Some(0), Some(&mut handle)), short);

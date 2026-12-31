@@ -11,6 +11,7 @@ use bittensor_subtensor::authorization::pq_descriptor::{self, PqDescriptorError}
 use bittensor_subtensor::authorization::{self, DerivedSeed, MasterSeed};
 
 use crate::crypto::account_ids::AccountId32;
+use crate::crypto::mldsa::MlDsa65Randomness;
 use crate::runtime::RuntimeTransaction;
 use crate::status::Status;
 
@@ -187,6 +188,24 @@ pub struct PqSignRequest {
     pub profile: u8,
 }
 
+/// Key-rotation parameters and hedging randomness for retained-handle ML-DSA-65 signing
+/// (`BtSubtensorMlDsa65SigningInput`).
+#[repr(C)]
+pub struct MlDsa65SigningInput {
+    /// Active signing generation (`0` for fixed profile `5`).
+    pub generation: u64,
+    /// Next 64-byte key commitment (or current commitment for fixed profile `5`).
+    pub next_commitment: PqCommitment,
+    /// Secret 32-byte hedging randomness (all zeros for deterministic signing).
+    pub randomness: MlDsa65Randomness,
+}
+
+impl fmt::Debug for MlDsa65SigningInput {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("MlDsa65SigningInput(<redacted>)")
+    }
+}
+
 /// Alignment of [`PqSignRequest`].
 const PQ_SIGN_REQUEST_ALIGN: usize =
     if align_of::<u64>() > align_of::<usize>() { align_of::<u64>() } else { align_of::<usize>() };
@@ -213,12 +232,14 @@ const _: () = assert!(
         && size_of::<PqSignRequest>()
             == (size_of::<u64>() + size_of::<RuntimeTransaction>() + 32 + 64 + 1)
                 .next_multiple_of(PQ_SIGN_REQUEST_ALIGN)
+        && size_of::<MlDsa65SigningInput>() == 104
         && align_of::<SubtensorMasterSeed>() == 1
         && align_of::<SubtensorDerivedSeed>() == 1
         && align_of::<HashedSigningAuthority>() == align_of::<u64>()
         && align_of::<HashedVerifyAuthority>() == align_of::<u64>()
         && align_of::<PqAuthority>() == align_of::<u64>()
-        && align_of::<PqSignRequest>() == PQ_SIGN_REQUEST_ALIGN,
+        && align_of::<PqSignRequest>() == PQ_SIGN_REQUEST_ALIGN
+        && align_of::<MlDsa65SigningInput>() == align_of::<u64>(),
     "Subtensor authorization carrier layouts match C ABI",
 );
 

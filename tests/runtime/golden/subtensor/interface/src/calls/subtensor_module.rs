@@ -22,9 +22,9 @@ impl<'a> SetWeights<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_170(&self.dests, child, sink)?;
-        crate::codec::encode::encode_type_170(&self.weights, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_186(&self.dests, child, sink)?;
+        crate::codec::encode::encode_type_186(&self.weights, child, sink)?;
         crate::codec::encode::encode_type_7(&self.version_key, child, sink)?;
         Ok(())
     }
@@ -79,10 +79,10 @@ impl<'a> SetMechanismWeights<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_79(&self.mecid, child, sink)?;
-        crate::codec::encode::encode_type_170(&self.dests, child, sink)?;
-        crate::codec::encode::encode_type_170(&self.weights, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_80(&self.mecid, child, sink)?;
+        crate::codec::encode::encode_type_186(&self.dests, child, sink)?;
+        crate::codec::encode::encode_type_186(&self.weights, child, sink)?;
         crate::codec::encode::encode_type_7(&self.version_key, child, sink)?;
         Ok(())
     }
@@ -135,9 +135,9 @@ impl<'a> BatchSetWeights<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_52(&self.netuids, child, sink)?;
-        crate::codec::encode::encode_type_171(&self.weights, child, sink)?;
-        crate::codec::encode::encode_type_175(&self.version_keys, child, sink)?;
+        crate::codec::encode::encode_type_53(&self.netuids, child, sink)?;
+        crate::codec::encode::encode_type_187(&self.weights, child, sink)?;
+        crate::codec::encode::encode_type_191(&self.version_keys, child, sink)?;
         Ok(())
     }
 
@@ -191,7 +191,7 @@ impl CommitWeights {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_14(&self.commit_hash, child, sink)?;
         Ok(())
     }
@@ -247,8 +247,8 @@ impl CommitMechanismWeights {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_79(&self.mecid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_80(&self.mecid, child, sink)?;
         crate::codec::encode::encode_type_14(&self.commit_hash, child, sink)?;
         Ok(())
     }
@@ -300,8 +300,8 @@ impl<'a> BatchCommitWeights<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_52(&self.netuids, child, sink)?;
-        crate::codec::encode::encode_type_51(&self.commit_hashes, child, sink)?;
+        crate::codec::encode::encode_type_53(&self.netuids, child, sink)?;
+        crate::codec::encode::encode_type_52(&self.commit_hashes, child, sink)?;
         Ok(())
     }
 
@@ -355,10 +355,10 @@ impl<'a> RevealWeights<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_170(&self.uids, child, sink)?;
-        crate::codec::encode::encode_type_170(&self.values, child, sink)?;
-        crate::codec::encode::encode_type_170(&self.salt, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_186(&self.uids, child, sink)?;
+        crate::codec::encode::encode_type_186(&self.values, child, sink)?;
+        crate::codec::encode::encode_type_186(&self.salt, child, sink)?;
         crate::codec::encode::encode_type_7(&self.version_key, child, sink)?;
         Ok(())
     }
@@ -414,11 +414,11 @@ impl<'a> RevealMechanismWeights<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_79(&self.mecid, child, sink)?;
-        crate::codec::encode::encode_type_170(&self.uids, child, sink)?;
-        crate::codec::encode::encode_type_170(&self.values, child, sink)?;
-        crate::codec::encode::encode_type_170(&self.salt, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_80(&self.mecid, child, sink)?;
+        crate::codec::encode::encode_type_186(&self.uids, child, sink)?;
+        crate::codec::encode::encode_type_186(&self.values, child, sink)?;
+        crate::codec::encode::encode_type_186(&self.salt, child, sink)?;
         crate::codec::encode::encode_type_7(&self.version_key, child, sink)?;
         Ok(())
     }
@@ -472,9 +472,9 @@ impl<'a> CommitCrv3MechanismWeights<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_79(&self.mecid, child, sink)?;
-        crate::codec::encode::encode_type_176(&self.commit, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_80(&self.mecid, child, sink)?;
+        crate::codec::encode::encode_type_192(&self.commit, child, sink)?;
         crate::codec::encode::encode_type_7(&self.reveal_round, child, sink)?;
         Ok(())
     }
@@ -529,11 +529,11 @@ impl<'a> BatchRevealWeights<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_177(&self.uids_list, child, sink)?;
-        crate::codec::encode::encode_type_177(&self.values_list, child, sink)?;
-        crate::codec::encode::encode_type_177(&self.salts_list, child, sink)?;
-        crate::codec::encode::encode_type_73(&self.version_keys, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_193(&self.uids_list, child, sink)?;
+        crate::codec::encode::encode_type_193(&self.values_list, child, sink)?;
+        crate::codec::encode::encode_type_193(&self.salts_list, child, sink)?;
+        crate::codec::encode::encode_type_74(&self.version_keys, child, sink)?;
         Ok(())
     }
 
@@ -588,7 +588,7 @@ impl DecreaseTake {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_46(&self.take, child, sink)?;
+        crate::codec::encode::encode_type_47(&self.take, child, sink)?;
         Ok(())
     }
 
@@ -643,7 +643,7 @@ impl IncreaseTake {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_46(&self.take, child, sink)?;
+        crate::codec::encode::encode_type_47(&self.take, child, sink)?;
         Ok(())
     }
 
@@ -699,7 +699,7 @@ impl AddStake {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_6(&self.amount_staked, child, sink)?;
         Ok(())
     }
@@ -756,8 +756,8 @@ impl RemoveStake {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_43(&self.amount_unstaked, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_44(&self.amount_unstaked, child, sink)?;
         Ok(())
     }
 
@@ -817,10 +817,10 @@ impl ServeAxon {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_4(&self.version, child, sink)?;
         crate::codec::encode::encode_type_9(&self.ip, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.port, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.port, child, sink)?;
         crate::codec::encode::encode_type_2(&self.ip_type, child, sink)?;
         crate::codec::encode::encode_type_2(&self.protocol, child, sink)?;
         crate::codec::encode::encode_type_2(&self.placeholder1, child, sink)?;
@@ -882,10 +882,10 @@ impl<'a> ServeAxonTls<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_4(&self.version, child, sink)?;
         crate::codec::encode::encode_type_9(&self.ip, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.port, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.port, child, sink)?;
         crate::codec::encode::encode_type_2(&self.ip_type, child, sink)?;
         crate::codec::encode::encode_type_2(&self.protocol, child, sink)?;
         crate::codec::encode::encode_type_2(&self.placeholder1, child, sink)?;
@@ -947,10 +947,10 @@ impl ServePrometheus {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_4(&self.version, child, sink)?;
         crate::codec::encode::encode_type_9(&self.ip, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.port, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.port, child, sink)?;
         crate::codec::encode::encode_type_2(&self.ip_type, child, sink)?;
         Ok(())
     }
@@ -1006,7 +1006,7 @@ impl<'a> Register<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_7(&self.block_number, child, sink)?;
         crate::codec::encode::encode_type_7(&self.nonce, child, sink)?;
         crate::codec::encode::encode_type_15(&self.work, child, sink)?;
@@ -1118,7 +1118,7 @@ impl BurnedRegister {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
         Ok(())
     }
@@ -1176,7 +1176,7 @@ impl PowRegister {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_7(&self.work_block, child, sink)?;
         crate::codec::encode::encode_type_7(&self.nonce, child, sink)?;
         crate::codec::encode::encode_type_1(&self.work, child, sink)?;
@@ -1234,7 +1234,7 @@ impl SwapHotkey {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
         crate::codec::encode::encode_type_0(&self.new_hotkey, child, sink)?;
-        crate::codec::encode::encode_type_178(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_194(&self.netuid, child, sink)?;
         Ok(())
     }
 
@@ -1289,7 +1289,7 @@ impl SwapHotkeyV2 {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
         crate::codec::encode::encode_type_0(&self.new_hotkey, child, sink)?;
-        crate::codec::encode::encode_type_178(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_194(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_10(&self.keep_stake, child, sink)?;
         Ok(())
     }
@@ -1321,12 +1321,10 @@ impl<'a> From<SwapHotkeyV2> for crate::calls::RuntimeCall<'a> {
     }
 }
 
-/// Call `SubtensorModule::SwapColdkey` (pallet 7, call 71).
+/// Call `SubtensorModule::SwapColdkey` (pallet 7, call 200).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SwapColdkey {
-    pub old_coldkey: crate::types::AccountId32,
-    pub new_coldkey: crate::types::AccountId32,
-    pub swap_cost: crate::types::TaoBalance,
+    pub destination_coldkey: crate::types::AccountId32,
 }
 
 impl SwapColdkey {
@@ -1334,10 +1332,10 @@ impl SwapColdkey {
     pub const PALLET_INDEX: u8 = 7;
 
     /// Call index within the pallet on the wire.
-    pub const CALL_INDEX: u8 = 71;
+    pub const CALL_INDEX: u8 = 200;
 
     /// Exact SCALE-encoded byte length of this call.
-    pub const ENCODED_BYTES: usize = 74;
+    pub const ENCODED_BYTES: usize = 34;
 
     pub(crate) fn encode_fields(
         &self,
@@ -1345,9 +1343,7 @@ impl SwapColdkey {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_0(&self.old_coldkey, child, sink)?;
-        crate::codec::encode::encode_type_0(&self.new_coldkey, child, sink)?;
-        crate::codec::encode::encode_type_6(&self.swap_cost, child, sink)?;
+        crate::codec::encode::encode_type_0(&self.destination_coldkey, child, sink)?;
         Ok(())
     }
 
@@ -1403,8 +1399,8 @@ impl SetChildkeyTake {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_46(&self.take, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_47(&self.take, child, sink)?;
         Ok(())
     }
 
@@ -1510,7 +1506,7 @@ impl SudoSetMinChildkeyTake {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_46(&self.take, child, sink)?;
+        crate::codec::encode::encode_type_47(&self.take, child, sink)?;
         Ok(())
     }
 
@@ -1563,7 +1559,7 @@ impl SudoSetMaxChildkeyTake {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_46(&self.take, child, sink)?;
+        crate::codec::encode::encode_type_47(&self.take, child, sink)?;
         Ok(())
     }
 
@@ -1671,7 +1667,7 @@ impl DissolveNetwork {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.coldkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         Ok(())
     }
 
@@ -1724,8 +1720,8 @@ impl<'a> SetChildren<'a> {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_49(&self.children, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_50(&self.children, child, sink)?;
         Ok(())
     }
 
@@ -1898,7 +1894,7 @@ impl<'a> SetSubnetIdentity<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_15(&self.subnet_name, child, sink)?;
         crate::codec::encode::encode_type_15(&self.github_repo, child, sink)?;
         crate::codec::encode::encode_type_15(&self.subnet_contact, child, sink)?;
@@ -1958,7 +1954,7 @@ impl<'a> RegisterNetworkWithIdentity<'a> {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_69(&self.identity, child, sink)?;
+        crate::codec::encode::encode_type_70(&self.identity, child, sink)?;
         Ok(())
     }
 
@@ -2123,9 +2119,9 @@ impl MoveStake {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.origin_hotkey, child, sink)?;
         crate::codec::encode::encode_type_0(&self.destination_hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.origin_netuid, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.destination_netuid, child, sink)?;
-        crate::codec::encode::encode_type_43(&self.alpha_amount, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.origin_netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.destination_netuid, child, sink)?;
+        crate::codec::encode::encode_type_44(&self.alpha_amount, child, sink)?;
         Ok(())
     }
 
@@ -2184,9 +2180,9 @@ impl TransferStake {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.destination_coldkey, child, sink)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.origin_netuid, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.destination_netuid, child, sink)?;
-        crate::codec::encode::encode_type_43(&self.alpha_amount, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.origin_netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.destination_netuid, child, sink)?;
+        crate::codec::encode::encode_type_44(&self.alpha_amount, child, sink)?;
         Ok(())
     }
 
@@ -2243,9 +2239,9 @@ impl SwapStake {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.origin_netuid, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.destination_netuid, child, sink)?;
-        crate::codec::encode::encode_type_43(&self.alpha_amount, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.origin_netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.destination_netuid, child, sink)?;
+        crate::codec::encode::encode_type_44(&self.alpha_amount, child, sink)?;
         Ok(())
     }
 
@@ -2303,7 +2299,7 @@ impl AddStakeLimit {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_6(&self.amount_staked, child, sink)?;
         crate::codec::encode::encode_type_6(&self.limit_price, child, sink)?;
         crate::codec::encode::encode_type_10(&self.allow_partial, child, sink)?;
@@ -2364,8 +2360,8 @@ impl RemoveStakeLimit {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_43(&self.amount_unstaked, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_44(&self.amount_unstaked, child, sink)?;
         crate::codec::encode::encode_type_6(&self.limit_price, child, sink)?;
         crate::codec::encode::encode_type_10(&self.allow_partial, child, sink)?;
         Ok(())
@@ -2426,9 +2422,9 @@ impl SwapStakeLimit {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.origin_netuid, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.destination_netuid, child, sink)?;
-        crate::codec::encode::encode_type_43(&self.alpha_amount, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.origin_netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.destination_netuid, child, sink)?;
+        crate::codec::encode::encode_type_44(&self.alpha_amount, child, sink)?;
         crate::codec::encode::encode_type_6(&self.limit_price, child, sink)?;
         crate::codec::encode::encode_type_10(&self.allow_partial, child, sink)?;
         Ok(())
@@ -2491,9 +2487,9 @@ impl MoveStakeLimit {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.origin_hotkey, child, sink)?;
         crate::codec::encode::encode_type_0(&self.destination_hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.origin_netuid, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.destination_netuid, child, sink)?;
-        crate::codec::encode::encode_type_43(&self.alpha_amount, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.origin_netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.destination_netuid, child, sink)?;
+        crate::codec::encode::encode_type_44(&self.alpha_amount, child, sink)?;
         crate::codec::encode::encode_type_6(&self.limit_price, child, sink)?;
         crate::codec::encode::encode_type_10(&self.allow_partial, child, sink)?;
         Ok(())
@@ -2601,7 +2597,7 @@ impl StartCall {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         Ok(())
     }
 
@@ -2657,10 +2653,10 @@ impl AssociateEvmKey {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_54(&self.evm_key, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_55(&self.evm_key, child, sink)?;
         crate::codec::encode::encode_type_7(&self.block_number, child, sink)?;
-        crate::codec::encode::encode_type_179(&self.signature, child, sink)?;
+        crate::codec::encode::encode_type_195(&self.signature, child, sink)?;
         Ok(())
     }
 
@@ -2691,6 +2687,63 @@ impl<'a> From<AssociateEvmKey> for crate::calls::RuntimeCall<'a> {
     }
 }
 
+/// Call `SubtensorModule::AssociatePqEvmKey` (pallet 7, call 179).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AssociatePqEvmKey {
+    pub netuid: crate::types::NetUid,
+    pub hotkey: crate::types::AccountId32,
+    pub evm_key: crate::types::H160,
+}
+
+impl AssociatePqEvmKey {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 7;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 179;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 56;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
+        crate::codec::encode::encode_type_55(&self.evm_key, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<AssociatePqEvmKey> for Call<'a> {
+    fn from(value: AssociatePqEvmKey) -> Self {
+        Self::AssociatePqEvmKey(value)
+    }
+}
+
+impl<'a> From<AssociatePqEvmKey> for crate::calls::RuntimeCall<'a> {
+    fn from(value: AssociatePqEvmKey) -> Self {
+        Self::SubtensorModule(Call::AssociatePqEvmKey(value))
+    }
+}
+
 /// Call `SubtensorModule::RecycleAlpha` (pallet 7, call 101).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RecycleAlpha {
@@ -2716,8 +2769,8 @@ impl RecycleAlpha {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_43(&self.amount, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_44(&self.amount, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         Ok(())
     }
 
@@ -2773,8 +2826,8 @@ impl BurnAlpha {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_43(&self.amount, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_44(&self.amount, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         Ok(())
     }
 
@@ -2880,8 +2933,8 @@ impl RemoveStakeFullLimit {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_116(&self.limit_price, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_119(&self.limit_price, child, sink)?;
         Ok(())
     }
 
@@ -2932,8 +2985,8 @@ impl RegisterLeasedNetwork {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_180(&self.emissions_share, child, sink)?;
-        crate::codec::encode::encode_type_56(&self.end_block, child, sink)?;
+        crate::codec::encode::encode_type_196(&self.emissions_share, child, sink)?;
+        crate::codec::encode::encode_type_57(&self.end_block, child, sink)?;
         Ok(())
     }
 
@@ -3039,7 +3092,7 @@ impl<'a> UpdateSymbol<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_15(&self.symbol, child, sink)?;
         Ok(())
     }
@@ -3093,10 +3146,10 @@ impl<'a> CommitTimelockedWeights<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_176(&self.commit, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_192(&self.commit, child, sink)?;
         crate::codec::encode::encode_type_7(&self.reveal_round, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.commit_reveal_version, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.commit_reveal_version, child, sink)?;
         Ok(())
     }
 
@@ -3150,7 +3203,7 @@ impl SetColdkeyAutoStakeHotkey {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
         Ok(())
     }
@@ -3205,11 +3258,11 @@ impl<'a> CommitTimelockedMechanismWeights<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_79(&self.mecid, child, sink)?;
-        crate::codec::encode::encode_type_176(&self.commit, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_80(&self.mecid, child, sink)?;
+        crate::codec::encode::encode_type_192(&self.commit, child, sink)?;
         crate::codec::encode::encode_type_7(&self.reveal_round, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.commit_reveal_version, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.commit_reveal_version, child, sink)?;
         Ok(())
     }
 
@@ -3262,7 +3315,7 @@ impl RootDissolveNetwork {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         Ok(())
     }
 
@@ -3312,7 +3365,7 @@ impl<'a> ClaimRoot<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_181(&self.subnets, child, sink)?;
+        crate::codec::encode::encode_type_197(&self.subnets, child, sink)?;
         Ok(())
     }
 
@@ -3478,9 +3531,9 @@ impl SwapBasket {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.origin_netuid, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.destination_netuid, child, sink)?;
-        crate::codec::encode::encode_type_43(&self.amount, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.origin_netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.destination_netuid, child, sink)?;
+        crate::codec::encode::encode_type_44(&self.amount, child, sink)?;
         crate::codec::encode::encode_type_7(&self.min_amount_out, child, sink)?;
         Ok(())
     }
@@ -3533,7 +3586,7 @@ impl<'a> SwapBasketMany<'a> {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_183(&self.legs, child, sink)?;
+        crate::codec::encode::encode_type_199(&self.legs, child, sink)?;
         Ok(())
     }
 
@@ -3587,7 +3640,7 @@ impl SudoSetRootClaimThreshold {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_7(&self.new_value, child, sink)?;
         Ok(())
     }
@@ -3956,7 +4009,7 @@ impl EnableVotingPowerTracking {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         Ok(())
     }
 
@@ -4009,7 +4062,7 @@ impl DisableVotingPowerTracking {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         Ok(())
     }
 
@@ -4063,7 +4116,7 @@ impl SudoSetVotingPowerEmaAlpha {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_7(&self.alpha, child, sink)?;
         Ok(())
     }
@@ -4118,9 +4171,9 @@ impl AddStakeBurn {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_6(&self.amount, child, sink)?;
-        crate::codec::encode::encode_type_116(&self.limit, child, sink)?;
+        crate::codec::encode::encode_type_119(&self.limit, child, sink)?;
         Ok(())
     }
 
@@ -4148,6 +4201,64 @@ impl<'a> From<AddStakeBurn> for Call<'a> {
 impl<'a> From<AddStakeBurn> for crate::calls::RuntimeCall<'a> {
     fn from(value: AddStakeBurn) -> Self {
         Self::SubtensorModule(Call::AddStakeBurn(value))
+    }
+}
+
+/// Call `SubtensorModule::AddStakeAndLock` (pallet 7, call 180).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AddStakeAndLock {
+    pub hotkey: crate::types::AccountId32,
+    pub netuid: crate::types::NetUid,
+    pub amount_staked: crate::types::TaoBalance,
+    pub limit_price: Option<crate::types::TaoBalance>,
+    pub allow_partial: bool,
+}
+
+impl AddStakeAndLock {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 7;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 180;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_6(&self.amount_staked, child, sink)?;
+        crate::codec::encode::encode_type_119(&self.limit_price, child, sink)?;
+        crate::codec::encode::encode_type_10(&self.allow_partial, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<AddStakeAndLock> for Call<'a> {
+    fn from(value: AddStakeAndLock) -> Self {
+        Self::AddStakeAndLock(value)
+    }
+}
+
+impl<'a> From<AddStakeAndLock> for crate::calls::RuntimeCall<'a> {
+    fn from(value: AddStakeAndLock) -> Self {
+        Self::SubtensorModule(Call::AddStakeAndLock(value))
     }
 }
 
@@ -4275,7 +4386,7 @@ impl RegisterLimit {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
         crate::codec::encode::encode_type_7(&self.limit_price, child, sink)?;
         Ok(())
@@ -4388,8 +4499,8 @@ impl LockStake {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_43(&self.amount, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_44(&self.amount, child, sink)?;
         Ok(())
     }
 
@@ -4444,7 +4555,7 @@ impl MoveLock {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.destination_hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         Ok(())
     }
 
@@ -4498,7 +4609,7 @@ impl SetPerpetualLock {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_10(&self.enabled, child, sink)?;
         Ok(())
     }
@@ -4553,8 +4664,8 @@ impl SetTempo {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.tempo, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.tempo, child, sink)?;
         Ok(())
     }
 
@@ -4608,7 +4719,7 @@ impl SetActivityCutoffFactor {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_4(&self.factor_milli, child, sink)?;
         Ok(())
     }
@@ -4662,7 +4773,7 @@ impl TriggerEpoch {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         Ok(())
     }
 
@@ -4829,9 +4940,9 @@ impl TransferStakeAndHotkey {
         crate::codec::encode::encode_type_0(&self.destination_coldkey, child, sink)?;
         crate::codec::encode::encode_type_0(&self.origin_hotkey, child, sink)?;
         crate::codec::encode::encode_type_0(&self.destination_hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.origin_netuid, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.destination_netuid, child, sink)?;
-        crate::codec::encode::encode_type_43(&self.alpha_amount, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.origin_netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.destination_netuid, child, sink)?;
+        crate::codec::encode::encode_type_44(&self.alpha_amount, child, sink)?;
         Ok(())
     }
 
@@ -4887,9 +4998,9 @@ impl AddCollateral {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_43(&self.alpha, child, sink)?;
+        crate::codec::encode::encode_type_44(&self.alpha, child, sink)?;
         crate::codec::encode::encode_type_6(&self.limit_price, child, sink)?;
         Ok(())
     }
@@ -4945,9 +5056,9 @@ impl SetMinCollateral {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_43(&self.min_locked, child, sink)?;
+        crate::codec::encode::encode_type_44(&self.min_locked, child, sink)?;
         Ok(())
     }
 
@@ -5055,10 +5166,10 @@ impl MintGamma {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_6(&self.amount, child, sink)?;
-        crate::codec::encode::encode_type_75(&self.min_amount_out, child, sink)?;
-        crate::codec::encode::encode_type_74(&self.daily_spend_cap, child, sink)?;
+        crate::codec::encode::encode_type_76(&self.min_amount_out, child, sink)?;
+        crate::codec::encode::encode_type_75(&self.daily_spend_cap, child, sink)?;
         Ok(())
     }
 
@@ -5115,10 +5226,10 @@ impl MintGammaWithStake {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.origin_hotkey, child, sink)?;
         crate::codec::encode::encode_type_0(&self.destination_hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_43(&self.alpha_amount, child, sink)?;
-        crate::codec::encode::encode_type_75(&self.min_amount_out, child, sink)?;
-        crate::codec::encode::encode_type_74(&self.daily_spend_cap, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_44(&self.alpha_amount, child, sink)?;
+        crate::codec::encode::encode_type_76(&self.min_amount_out, child, sink)?;
+        crate::codec::encode::encode_type_75(&self.daily_spend_cap, child, sink)?;
         Ok(())
     }
 
@@ -5176,8 +5287,8 @@ impl MoveGamma {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.origin_hotkey, child, sink)?;
         crate::codec::encode::encode_type_0(&self.destination_hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_75(&self.amount, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_76(&self.amount, child, sink)?;
         Ok(())
     }
 
@@ -5232,7 +5343,7 @@ impl CloseGammaDeposit {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         Ok(())
     }
 
@@ -5285,8 +5396,8 @@ impl SetGammaDepositDailySpendCap {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_74(&self.daily_spend_cap, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_75(&self.daily_spend_cap, child, sink)?;
         Ok(())
     }
 
@@ -5342,8 +5453,8 @@ impl SpendGamma {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.service, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_75(&self.amount, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_76(&self.amount, child, sink)?;
         Ok(())
     }
 
@@ -5397,9 +5508,9 @@ impl DepositGamma {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_75(&self.amount, child, sink)?;
-        crate::codec::encode::encode_type_74(&self.daily_spend_cap, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_76(&self.amount, child, sink)?;
+        crate::codec::encode::encode_type_75(&self.daily_spend_cap, child, sink)?;
         Ok(())
     }
 
@@ -5455,8 +5566,8 @@ impl WithdrawGamma {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_75(&self.amount, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_76(&self.amount, child, sink)?;
         Ok(())
     }
 
@@ -5511,10 +5622,10 @@ impl TransferGamma {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.destination_coldkey, child, sink)?;
-        crate::codec::encode::encode_type_80(&self.origin_hotkey, child, sink)?;
-        crate::codec::encode::encode_type_80(&self.destination_hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_75(&self.amount, child, sink)?;
+        crate::codec::encode::encode_type_81(&self.origin_hotkey, child, sink)?;
+        crate::codec::encode::encode_type_81(&self.destination_hotkey, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_76(&self.amount, child, sink)?;
         Ok(())
     }
 
@@ -5566,9 +5677,9 @@ impl<'a> SetService<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_76(&self.url, child, sink)?;
+        crate::codec::encode::encode_type_77(&self.url, child, sink)?;
         Ok(())
     }
 
@@ -5620,9 +5731,9 @@ impl SetMechWeightDelegate {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_79(&self.mecid, child, sink)?;
-        crate::codec::encode::encode_type_80(&self.delegate, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_80(&self.mecid, child, sink)?;
+        crate::codec::encode::encode_type_81(&self.delegate, child, sink)?;
         Ok(())
     }
 
@@ -5677,11 +5788,11 @@ impl<'a> SetMechanismWeightsFor<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_79(&self.mecid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_80(&self.mecid, child, sink)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_170(&self.dests, child, sink)?;
-        crate::codec::encode::encode_type_170(&self.weights, child, sink)?;
+        crate::codec::encode::encode_type_186(&self.dests, child, sink)?;
+        crate::codec::encode::encode_type_186(&self.weights, child, sink)?;
         crate::codec::encode::encode_type_7(&self.version_key, child, sink)?;
         Ok(())
     }
@@ -5738,8 +5849,8 @@ impl CommitMechanismWeightsFor {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_79(&self.mecid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_80(&self.mecid, child, sink)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
         crate::codec::encode::encode_type_14(&self.commit_hash, child, sink)?;
         Ok(())
@@ -5797,12 +5908,12 @@ impl<'a> RevealMechanismWeightsFor<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_79(&self.mecid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_80(&self.mecid, child, sink)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_170(&self.uids, child, sink)?;
-        crate::codec::encode::encode_type_170(&self.values, child, sink)?;
-        crate::codec::encode::encode_type_170(&self.salt, child, sink)?;
+        crate::codec::encode::encode_type_186(&self.uids, child, sink)?;
+        crate::codec::encode::encode_type_186(&self.values, child, sink)?;
+        crate::codec::encode::encode_type_186(&self.salt, child, sink)?;
         crate::codec::encode::encode_type_7(&self.version_key, child, sink)?;
         Ok(())
     }
@@ -5858,12 +5969,12 @@ impl<'a> CommitTimelockedMechanismWeightsFor<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_79(&self.mecid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_80(&self.mecid, child, sink)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_176(&self.commit, child, sink)?;
+        crate::codec::encode::encode_type_192(&self.commit, child, sink)?;
         crate::codec::encode::encode_type_7(&self.reveal_round, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.commit_reveal_version, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.commit_reveal_version, child, sink)?;
         Ok(())
     }
 
@@ -5947,6 +6058,162 @@ impl<'a> From<DisassociateHotkey> for crate::calls::RuntimeCall<'a> {
     }
 }
 
+/// Call `SubtensorModule::SubnetOwnerRemark` (pallet 7, call 181).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SubnetOwnerRemark<'a> {
+    pub netuid: crate::types::NetUid,
+    pub remark: &'a [u8],
+}
+
+impl<'a> SubnetOwnerRemark<'a> {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 7;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 181;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_15(&self.remark, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<SubnetOwnerRemark<'a>> for Call<'a> {
+    fn from(value: SubnetOwnerRemark<'a>) -> Self {
+        Self::SubnetOwnerRemark(value)
+    }
+}
+
+impl<'a> From<SubnetOwnerRemark<'a>> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SubnetOwnerRemark<'a>) -> Self {
+        Self::SubtensorModule(Call::SubnetOwnerRemark(value))
+    }
+}
+
+/// Call `SubtensorModule::RedeemBasket` (pallet 7, call 182).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RedeemBasket {
+    pub hotkey: crate::types::AccountId32,
+    pub shares: Option<u64>,
+    pub min_tao_out: crate::types::TaoBalance,
+}
+
+impl RedeemBasket {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 7;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 182;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
+        crate::codec::encode::encode_type_202(&self.shares, child, sink)?;
+        crate::codec::encode::encode_type_6(&self.min_tao_out, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<RedeemBasket> for Call<'a> {
+    fn from(value: RedeemBasket) -> Self {
+        Self::RedeemBasket(value)
+    }
+}
+
+impl<'a> From<RedeemBasket> for crate::calls::RuntimeCall<'a> {
+    fn from(value: RedeemBasket) -> Self {
+        Self::SubtensorModule(Call::RedeemBasket(value))
+    }
+}
+
+/// Call `SubtensorModule::AllowColdkeySwapFrom` (pallet 7, call 201).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct AllowColdkeySwapFrom {
+    pub source_coldkey: Option<crate::types::AccountId32>,
+}
+
+impl AllowColdkeySwapFrom {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 7;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 201;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_81(&self.source_coldkey, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl<'a> From<AllowColdkeySwapFrom> for Call<'a> {
+    fn from(value: AllowColdkeySwapFrom) -> Self {
+        Self::AllowColdkeySwapFrom(value)
+    }
+}
+
+impl<'a> From<AllowColdkeySwapFrom> for crate::calls::RuntimeCall<'a> {
+    fn from(value: AllowColdkeySwapFrom) -> Self {
+        Self::SubtensorModule(Call::AllowColdkeySwapFrom(value))
+    }
+}
+
 /// All calls of pallet `SubtensorModule`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Call<'a> {
@@ -5997,6 +6264,7 @@ pub enum Call<'a> {
     TryAssociateHotkey(TryAssociateHotkey),
     StartCall(StartCall),
     AssociateEvmKey(AssociateEvmKey),
+    AssociatePqEvmKey(AssociatePqEvmKey),
     RecycleAlpha(RecycleAlpha),
     BurnAlpha(BurnAlpha),
     SetPendingChildkeyCooldown(SetPendingChildkeyCooldown),
@@ -6024,6 +6292,7 @@ pub enum Call<'a> {
     DisableVotingPowerTracking(DisableVotingPowerTracking),
     SudoSetVotingPowerEmaAlpha(SudoSetVotingPowerEmaAlpha),
     AddStakeBurn(AddStakeBurn),
+    AddStakeAndLock(AddStakeAndLock),
     ClearColdkeySwapAnnouncement(ClearColdkeySwapAnnouncement),
     ReleaseOwnColdkeySwapDestinationReservation(ReleaseOwnColdkeySwapDestinationReservation),
     RegisterLimit(RegisterLimit),
@@ -6056,6 +6325,9 @@ pub enum Call<'a> {
     RevealMechanismWeightsFor(RevealMechanismWeightsFor<'a>),
     CommitTimelockedMechanismWeightsFor(CommitTimelockedMechanismWeightsFor<'a>),
     DisassociateHotkey(DisassociateHotkey),
+    SubnetOwnerRemark(SubnetOwnerRemark<'a>),
+    RedeemBasket(RedeemBasket),
+    AllowColdkeySwapFrom(AllowColdkeySwapFrom),
 }
 
 impl<'a> From<Call<'a>> for crate::calls::RuntimeCall<'a> {

@@ -4,7 +4,8 @@
 
 use core::ptr::NonNull;
 
-use bittensor_crypto::mldsa::{KeyDecodeError, SigningKey};
+use bittensor_crypto::mldsa::{KeyDecodeError, SignScratch, SigningKey};
+use bittensor_crypto::wipe;
 use bittensor_subtensor::authorization::DerivedSeed;
 use bittensor_subtensor::authorization::mldsa::{
     self, DeriveError, MlDsaProfile, ParseError, SignError, SignRequest, SignerAddressRef,
@@ -71,6 +72,40 @@ pub unsafe extern "C" fn bt_subtensor_mldsa65_derive_seed(
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
     Status::from_result(unsafe { derive_seed(master, profile, role, index, output_seed) })
+}
+
+/// Derives the stateless fixed ML-DSA-65 (`profile = 5`) account from `*master` using `scratch`
+/// (`bt_crypto_mldsa65_keygen_scratch_len()`), which is wiped.
+///
+/// Scans derivation indices `0..256` for the first off-curve account identifier and writes its
+/// keypair, 66-byte descriptor, permanent 32-byte account identifier, and winning index.
+///
+/// # Safety
+///
+/// Every pointer, when not null (and aligned for `output_transaction_index`), is valid for its
+/// role and separated from writable buffers.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_mldsa65_derive_fixed_account(
+    master: Option<NonNull<SubtensorMasterSeed>>,
+    scratch: Scratch,
+    output_public_key: Option<NonNull<MlDsa65PublicKey>>,
+    output_secret_key: Option<NonNull<MlDsa65SecretKey>>,
+    output_descriptor: Option<NonNull<authorization::PqDescriptor>>,
+    output_account_id: Option<NonNull<AccountId32>>,
+    output_transaction_index: Option<NonNull<u64>>,
+) -> Status {
+    // SAFETY: the caller's guarantees pass on unchanged.
+    Status::from_result(unsafe {
+        derive_fixed_account(
+            master,
+            scratch,
+            output_public_key,
+            output_secret_key,
+            output_descriptor,
+            output_account_id,
+            output_transaction_index,
+        )
+    })
 }
 
 /// Signs an ML-DSA-65 authorization proof into `output_signer_address` (`5,367` bytes), using
@@ -240,6 +275,100 @@ unsafe fn derive_seed(
     Ok(())
 }
 
+/// [`bt_subtensor_mldsa65_derive_fixed_account`] with `?`.
+///
+/// # Safety
+///
+/// As [`bt_subtensor_mldsa65_derive_fixed_account`].
+unsafe fn derive_fixed_account(
+    master: Option<NonNull<SubtensorMasterSeed>>,
+    scratch: Scratch,
+    output_public_key: Option<NonNull<MlDsa65PublicKey>>,
+    output_secret_key: Option<NonNull<MlDsa65SecretKey>>,
+    output_descriptor: Option<NonNull<authorization::PqDescriptor>>,
+    output_account_id: Option<NonNull<AccountId32>>,
+    output_transaction_index: Option<NonNull<u64>>,
+) -> Result<(), Status> {
+    let master = admission::admitted(master)?;
+    let out_public = admission::admitted(output_public_key)?;
+    let out_secret = admission::admitted(output_secret_key)?;
+    let out_descriptor = admission::admitted(output_descriptor)?;
+    let out_account = admission::admitted(output_account_id)?;
+    let out_index = slice::aligned(output_transaction_index).map_err(Status::pointer)?;
+    let mut working = crate::crypto::mldsa::admit_keygen_scratch(scratch)?;
+    let writable = [
+        scratch.extent(),
+        Extent::pointee(Some(out_public)),
+        Extent::pointee(Some(out_secret)),
+        Extent::pointee(Some(out_descriptor)),
+        Extent::pointee(Some(out_account)),
+        Extent::pointee(Some(out_index)),
+    ];
+    let _: Separated = admission::separate_slices(&writable, &[Extent::pointee(Some(master))])?;
+    // SAFETY: `master` is admitted and separated from every writable buffer.
+    let master_seed = unsafe { authorization::lent_master(master) };
+    // SAFETY: `working` is admitted aligned and separated; zeroing initializes caller scratch.
+    unsafe { working.as_ptr().write_bytes(0, 1) };
+    // SAFETY: `working` is now initialized and exclusively lent.
+    let working = unsafe { working.as_mut() };
+    let mut public = [0_u8; mldsa::PUBLIC_KEY_BYTES];
+    let mut secret = SigningKey::ZERO;
+    let outcome = mldsa::derive_fixed_account(master_seed, working, &mut public, &mut secret);
+    working.zeroize();
+    let fixed = outcome.map_err(derive_status)?;
+    // SAFETY: every output is admitted, aligned as required, and pairwise separated.
+    unsafe { admission::copy_bytes(out_public, &public) };
+    // SAFETY: as above; `secret` zeroizes on drop.
+    unsafe { admission::copy_bytes(out_secret, secret.expose_secret()) };
+    // SAFETY: as above.
+    unsafe { admission::copy_bytes(out_descriptor, &fixed.descriptor.encode()) };
+    // SAFETY: as above.
+    unsafe { admission::put(out_account, AccountId32 { bytes: fixed.descriptor.account_id() }) };
+    // SAFETY: `out_index` is admitted aligned and separated from every other buffer.
+    unsafe { out_index.write(fixed.transaction_index) };
+    Ok(())
+}
+
+/// Signs `request` into `output_address` using admitted `working`, clearing `working` and
+/// staging memory before return.
+///
+/// # Safety
+///
+/// Every pointer is admitted, aligned as required, and writable buffers (`working`,
+/// `output_address`) are separated from all readable buffers and each other.
+pub(crate) unsafe fn sign_into(
+    secret_key: NonNull<MlDsa65SecretKey>,
+    public_key: NonNull<MlDsa65PublicKey>,
+    request: &SignRequest<'_>,
+    mut working: NonNull<SignScratch>,
+    output_address: NonNull<MlDsa65SignerAddress>,
+) -> Result<(), Status> {
+    // SAFETY: `working` is admitted aligned and separated; zeroing initializes and wipes scratch.
+    unsafe { working.as_ptr().write_bytes(0, 1) };
+    // SAFETY: `secret_key` and `public_key` are admitted and separated; alignment is 1.
+    let MlDsa65SecretKey { bytes: sk_raw } = unsafe { secret_key.as_ref() };
+    // SAFETY: as above.
+    let MlDsa65PublicKey { bytes: pk } = unsafe { public_key.as_ref() };
+    let mut sk = SigningKey::ZERO;
+    SigningKey::decode_into(sk_raw, &mut sk)
+        .map_err(|KeyDecodeError::InvalidSecretCoefficient| Status::CryptoMalformed)?;
+    // SAFETY: `working` is initialized and exclusively lent.
+    let working = unsafe { working.as_mut() };
+    let mut encoded = [0_u8; mldsa::SIGNER_ADDRESS_BYTES];
+    let outcome = mldsa::sign_with_key(&sk, pk, request, working, &mut encoded);
+    working.zeroize();
+    let result = match outcome {
+        Ok(()) => {
+            // SAFETY: `output_address` is admitted and separated; written only on `Ok`.
+            unsafe { admission::copy_bytes(output_address, &encoded) };
+            Ok(())
+        }
+        Err(failed) => Err(sign_status(failed)),
+    };
+    wipe::bytes(&mut encoded);
+    result
+}
+
 /// [`bt_subtensor_mldsa65_sign`] with `?`.
 ///
 /// # Safety
@@ -258,7 +387,7 @@ unsafe fn sign(
     let request = slice::aligned(request).map_err(Status::pointer)?;
     let randomness = admission::admitted(randomness)?;
     let output_address = admission::admitted(output_signer_address)?;
-    let mut working = crate::crypto::mldsa::admit_sign_scratch(scratch)?;
+    let working = crate::crypto::mldsa::admit_sign_scratch(scratch)?;
     let writable = [scratch.extent(), Extent::pointee(Some(output_address))];
     let separated = admission::separate_slices(
         &writable,
@@ -279,19 +408,8 @@ unsafe fn sign(
     let profile = MlDsaProfile::parse(request_value.profile).ok_or(Status::InvalidArgument)?;
     // SAFETY: `request_value.transaction` slices are admitted and readable.
     let payload = unsafe { request_value.transaction.payload() }?;
-    // SAFETY: `secret_key`, `public_key`, and `randomness` are admitted and separated; alignment 1.
-    let MlDsa65SecretKey { bytes: sk_raw } = unsafe { secret_key.as_ref() };
-    // SAFETY: as above.
-    let MlDsa65PublicKey { bytes: pk } = unsafe { public_key.as_ref() };
-    // SAFETY: as above.
+    // SAFETY: `randomness` is admitted and separated; alignment is 1.
     let MlDsa65Randomness { bytes: rnd } = unsafe { randomness.as_ref() };
-    let mut sk = SigningKey::ZERO;
-    SigningKey::decode_into(sk_raw, &mut sk)
-        .map_err(|KeyDecodeError::InvalidSecretCoefficient| Status::CryptoMalformed)?;
-    // SAFETY: `working` is admitted aligned and separated; zeroing initializes caller scratch.
-    unsafe { working.as_ptr().write_bytes(0, 1) };
-    // SAFETY: `working` is now initialized and exclusively lent.
-    let working = unsafe { working.as_mut() };
     let sign_req = SignRequest {
         account: &request_value.account.bytes,
         profile,
@@ -300,13 +418,8 @@ unsafe fn sign(
         payload: &payload,
         randomness: rnd,
     };
-    let mut encoded = [0_u8; mldsa::SIGNER_ADDRESS_BYTES];
-    let outcome = mldsa::sign_with_key(&sk, pk, &sign_req, working, &mut encoded);
-    working.zeroize();
-    outcome.map_err(sign_status)?;
-    // SAFETY: `output_address` is admitted and separated; written only on Ok.
-    unsafe { admission::copy_bytes(output_address, &encoded) };
-    Ok(())
+    // SAFETY: every pointer is admitted and separated; `working` and staging are wiped.
+    unsafe { sign_into(secret_key, public_key, &sign_req, working, output_address) }
 }
 
 /// [`bt_subtensor_mldsa65_verify`] with `?`.

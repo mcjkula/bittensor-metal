@@ -303,7 +303,7 @@ pub(crate) fn admit_verify_scratch(scratch: Scratch) -> Result<NonNull<VerifyScr
 }
 
 /// Admits an ML-DSA-65 key-generation scratch buffer.
-fn admit_keygen_scratch(scratch: Scratch) -> Result<NonNull<KeygenScratch>, Status> {
+pub(crate) fn admit_keygen_scratch(scratch: Scratch) -> Result<NonNull<KeygenScratch>, Status> {
     let bytes = scratch.admit::<KEYGEN_SCRATCH_BYTES>(KEYGEN_SCRATCH_ALIGNMENT)?;
     Ok(bytes.cast())
 }

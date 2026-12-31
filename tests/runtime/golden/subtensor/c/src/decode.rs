@@ -310,9 +310,9 @@ pub unsafe fn decode_type_21<'a>(
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_127(rest, child, &raw mut (*out).phase) }?;
+    rest = unsafe { decode_type_140(rest, child, &raw mut (*out).phase) }?;
     rest = unsafe { decode_type_22(rest, child, &raw mut (*out).event) }?;
-    rest = unsafe { decode_type_51(rest, child, &raw mut (*out).topics) }?;
+    rest = unsafe { decode_type_52(rest, child, &raw mut (*out).topics) }?;
     let _ = (child, out);
     Ok(rest)
 }
@@ -335,91 +335,99 @@ pub unsafe fn decode_type_22<'a>(
         }
         5 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_37(rest, child, &raw mut (*out).value.balances) }
+            unsafe { decode_type_38(rest, child, &raw mut (*out).value.balances) }
         }
         6 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_39(rest, child, &raw mut (*out).value.transaction_payment) }
+            unsafe { decode_type_40(rest, child, &raw mut (*out).value.transaction_payment) }
         }
         7 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_40(rest, child, &raw mut (*out).value.subtensor_module) }
+            unsafe { decode_type_41(rest, child, &raw mut (*out).value.subtensor_module) }
         }
         11 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_81(rest, child, &raw mut (*out).value.utility) }
+            unsafe { decode_type_83(rest, child, &raw mut (*out).value.utility) }
         }
         12 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_82(rest, child, &raw mut (*out).value.sudo) }
+            unsafe { decode_type_84(rest, child, &raw mut (*out).value.sudo) }
         }
         13 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_83(rest, child, &raw mut (*out).value.multisig) }
+            unsafe { decode_type_85(rest, child, &raw mut (*out).value.multisig) }
         }
         14 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_85(rest, child, &raw mut (*out).value.preimage) }
+            unsafe { decode_type_87(rest, child, &raw mut (*out).value.preimage) }
         }
         15 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_86(rest, child, &raw mut (*out).value.scheduler) }
+            unsafe { decode_type_88(rest, child, &raw mut (*out).value.scheduler) }
         }
         16 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_89(rest, child, &raw mut (*out).value.proxy) }
+            unsafe { decode_type_91(rest, child, &raw mut (*out).value.proxy) }
         }
         18 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_92(rest, child, &raw mut (*out).value.commitments) }
+            unsafe { decode_type_94(rest, child, &raw mut (*out).value.commitments) }
         }
         19 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_94(rest, child, &raw mut (*out).value.admin_utils) }
+            unsafe { decode_type_96(rest, child, &raw mut (*out).value.admin_utils) }
         }
         20 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_97(rest, child, &raw mut (*out).value.safe_mode) }
+            unsafe { decode_type_100(rest, child, &raw mut (*out).value.safe_mode) }
         }
         21 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_99(rest, child, &raw mut (*out).value.ethereum) }
+            unsafe { decode_type_102(rest, child, &raw mut (*out).value.ethereum) }
         }
         22 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_108(rest, child, &raw mut (*out).value.evm) }
+            unsafe { decode_type_111(rest, child, &raw mut (*out).value.evm) }
         }
         25 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_110(rest, child, &raw mut (*out).value.base_fee) }
+            unsafe { decode_type_113(rest, child, &raw mut (*out).value.base_fee) }
         }
         26 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_114(rest, child, &raw mut (*out).value.drand) }
+            unsafe { decode_type_117(rest, child, &raw mut (*out).value.drand) }
         }
         27 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_115(rest, child, &raw mut (*out).value.crowdloan) }
+            unsafe { decode_type_118(rest, child, &raw mut (*out).value.crowdloan) }
         }
         28 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_117(rest, child, &raw mut (*out).value.swap) }
+            unsafe { decode_type_120(rest, child, &raw mut (*out).value.swap) }
         }
         29 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_118(rest, child, &raw mut (*out).value.contracts) }
+            unsafe { decode_type_121(rest, child, &raw mut (*out).value.contracts) }
         }
         30 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_121(rest, child, &raw mut (*out).value.mev_shield) }
+            unsafe { decode_type_124(rest, child, &raw mut (*out).value.mev_shield) }
         }
         32 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_122(rest, child, &raw mut (*out).value.limit_orders) }
+            unsafe { decode_type_125(rest, child, &raw mut (*out).value.limit_orders) }
         }
         33 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_126(rest, child, &raw mut (*out).value.hashed_accounts) }
+            unsafe { decode_type_129(rest, child, &raw mut (*out).value.hashed_accounts) }
+        }
+        34 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_130(rest, child, &raw mut (*out).value.pq_keys) }
+        }
+        35 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_135(rest, child, &raw mut (*out).value.lending) }
         }
         _ => Err(DecodeError::Malformed),
     }
@@ -723,7 +731,7 @@ pub unsafe fn decode_type_33<'a>(
 pub unsafe fn decode_type_34<'a>(
     input: &'a [u8],
     depth: Depth,
-    out: *mut crate::types::BtSubtensorTupleSpConsensusGrandpaPublicU64Cursor,
+    out: *mut crate::types::BtSubtensorTuplePqAuthorityIdU64Cursor,
 ) -> Result<&'a [u8], DecodeError> {
     let (len, items_start) =
         bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
@@ -744,7 +752,7 @@ pub unsafe fn decode_type_34<'a>(
 pub unsafe fn decode_type_35<'a>(
     input: &'a [u8],
     depth: Depth,
-    out: *mut crate::types::BtSubtensorTupleSpConsensusGrandpaPublicU64,
+    out: *mut crate::types::BtSubtensorTuplePqAuthorityIdU64,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
@@ -757,16 +765,43 @@ pub unsafe fn decode_type_35<'a>(
 pub unsafe fn decode_type_36<'a>(
     input: &'a [u8],
     depth: Depth,
-    out: *mut crate::types::BtSubtensorSpConsensusGrandpaPublic,
+    out: *mut crate::types::BtSubtensorPqAuthorityId,
 ) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_1(rest, child, &raw mut (*out).value) }?;
-    let _ = (child, out);
-    Ok(rest)
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    unsafe { (&raw mut (*out).kind).write_unaligned(tag) };
+    match tag {
+        0 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_1(rest, child, &raw mut (*out).value.legacy) }
+        }
+        1 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe { decode_type_37(cur, child, &raw mut (*out).value.pq.scheme) }?;
+            cur = unsafe { decode_type_15(cur, child, &raw mut (*out).value.pq.public_) }?;
+            Ok(cur)
+        }
+        _ => Err(DecodeError::Malformed),
+    }
 }
 
 pub unsafe fn decode_type_37<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorConsensusSchemeId,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    let _ = depth;
+    match tag {
+        1 | 2 | 3 | 4 => {
+            unsafe { out.write_unaligned(tag) };
+            Ok(rest)
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_38<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBalancesEvent,
@@ -829,7 +864,7 @@ pub unsafe fn decode_type_37<'a>(
                 decode_type_6(cur, child, &raw mut (*out).value.reserve_repatriated.amount)
             }?;
             cur = unsafe {
-                decode_type_38(
+                decode_type_39(
                     cur,
                     child,
                     &raw mut (*out).value.reserve_repatriated.destination_status,
@@ -941,7 +976,7 @@ pub unsafe fn decode_type_37<'a>(
     }
 }
 
-pub unsafe fn decode_type_38<'a>(
+pub unsafe fn decode_type_39<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBalanceStatus,
@@ -957,7 +992,7 @@ pub unsafe fn decode_type_38<'a>(
     }
 }
 
-pub unsafe fn decode_type_39<'a>(
+pub unsafe fn decode_type_40<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTransactionPaymentEvent,
@@ -983,7 +1018,7 @@ pub unsafe fn decode_type_39<'a>(
     }
 }
 
-pub unsafe fn decode_type_40<'a>(
+pub unsafe fn decode_type_41<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubtensorEvent,
@@ -995,14 +1030,14 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur =
-                unsafe { decode_type_41(cur, child, &raw mut (*out).value.network_added.field_0) }?;
+                unsafe { decode_type_42(cur, child, &raw mut (*out).value.network_added.field_0) }?;
             cur =
-                unsafe { decode_type_42(cur, child, &raw mut (*out).value.network_added.field_1) }?;
+                unsafe { decode_type_43(cur, child, &raw mut (*out).value.network_added.field_1) }?;
             Ok(cur)
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_41(rest, child, &raw mut (*out).value.network_removed) }
+            unsafe { decode_type_42(rest, child, &raw mut (*out).value.network_removed) }
         }
         2 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -1010,8 +1045,8 @@ pub unsafe fn decode_type_40<'a>(
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.stake_added.field_0) }?;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.stake_added.field_1) }?;
             cur = unsafe { decode_type_6(cur, child, &raw mut (*out).value.stake_added.field_2) }?;
-            cur = unsafe { decode_type_43(cur, child, &raw mut (*out).value.stake_added.field_3) }?;
-            cur = unsafe { decode_type_41(cur, child, &raw mut (*out).value.stake_added.field_4) }?;
+            cur = unsafe { decode_type_44(cur, child, &raw mut (*out).value.stake_added.field_3) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.stake_added.field_4) }?;
             cur = unsafe { decode_type_7(cur, child, &raw mut (*out).value.stake_added.field_5) }?;
             Ok(cur)
         }
@@ -1025,9 +1060,9 @@ pub unsafe fn decode_type_40<'a>(
             cur =
                 unsafe { decode_type_6(cur, child, &raw mut (*out).value.stake_removed.field_2) }?;
             cur =
-                unsafe { decode_type_43(cur, child, &raw mut (*out).value.stake_removed.field_3) }?;
+                unsafe { decode_type_44(cur, child, &raw mut (*out).value.stake_removed.field_3) }?;
             cur =
-                unsafe { decode_type_41(cur, child, &raw mut (*out).value.stake_removed.field_4) }?;
+                unsafe { decode_type_42(cur, child, &raw mut (*out).value.stake_removed.field_4) }?;
             cur =
                 unsafe { decode_type_7(cur, child, &raw mut (*out).value.stake_removed.field_5) }?;
             Ok(cur)
@@ -1037,31 +1072,31 @@ pub unsafe fn decode_type_40<'a>(
             let mut cur = rest;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.stake_moved.field_0) }?;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.stake_moved.field_1) }?;
-            cur = unsafe { decode_type_41(cur, child, &raw mut (*out).value.stake_moved.field_2) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.stake_moved.field_2) }?;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.stake_moved.field_3) }?;
-            cur = unsafe { decode_type_41(cur, child, &raw mut (*out).value.stake_moved.field_4) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.stake_moved.field_4) }?;
             cur = unsafe { decode_type_6(cur, child, &raw mut (*out).value.stake_moved.field_5) }?;
             Ok(cur)
         }
         5 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_44(cur, child, &raw mut (*out).value.weights_set.field_0) }?;
-            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.weights_set.field_1) }?;
+            cur = unsafe { decode_type_45(cur, child, &raw mut (*out).value.weights_set.field_0) }?;
+            cur = unsafe { decode_type_43(cur, child, &raw mut (*out).value.weights_set.field_1) }?;
             Ok(cur)
         }
         6 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_42(rest, child, &raw mut (*out).value.root_weights_set) }
+            unsafe { decode_type_43(rest, child, &raw mut (*out).value.root_weights_set) }
         }
         7 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.neuron_registered.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.neuron_registered.field_0)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.neuron_registered.field_1)
+                decode_type_43(cur, child, &raw mut (*out).value.neuron_registered.field_1)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.neuron_registered.field_2)
@@ -1072,10 +1107,10 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.bulk_neurons_registered.field_0)
+                decode_type_43(cur, child, &raw mut (*out).value.bulk_neurons_registered.field_0)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.bulk_neurons_registered.field_1)
+                decode_type_43(cur, child, &raw mut (*out).value.bulk_neurons_registered.field_1)
             }?;
             Ok(cur)
         }
@@ -1083,10 +1118,10 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.bulk_balances_set.field_0)
+                decode_type_43(cur, child, &raw mut (*out).value.bulk_balances_set.field_0)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.bulk_balances_set.field_1)
+                decode_type_43(cur, child, &raw mut (*out).value.bulk_balances_set.field_1)
             }?;
             Ok(cur)
         }
@@ -1094,10 +1129,10 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.max_allowed_uids_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.max_allowed_uids_set.field_0)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.max_allowed_uids_set.field_1)
+                decode_type_43(cur, child, &raw mut (*out).value.max_allowed_uids_set.field_1)
             }?;
             Ok(cur)
         }
@@ -1105,10 +1140,10 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.max_weight_limit_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.max_weight_limit_set.field_0)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.max_weight_limit_set.field_1)
+                decode_type_43(cur, child, &raw mut (*out).value.max_weight_limit_set.field_1)
             }?;
             Ok(cur)
         }
@@ -1116,7 +1151,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.difficulty_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.difficulty_set.field_0)
             }?;
             cur =
                 unsafe { decode_type_7(cur, child, &raw mut (*out).value.difficulty_set.field_1) }?;
@@ -1126,10 +1161,10 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.adjustment_interval_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.adjustment_interval_set.field_0)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.adjustment_interval_set.field_1)
+                decode_type_43(cur, child, &raw mut (*out).value.adjustment_interval_set.field_1)
             }?;
             Ok(cur)
         }
@@ -1137,14 +1172,14 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(
+                decode_type_42(
                     cur,
                     child,
                     &raw mut (*out).value.registration_per_interval_set.field_0,
                 )
             }?;
             cur = unsafe {
-                decode_type_42(
+                decode_type_43(
                     cur,
                     child,
                     &raw mut (*out).value.registration_per_interval_set.field_1,
@@ -1156,14 +1191,14 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(
+                decode_type_42(
                     cur,
                     child,
                     &raw mut (*out).value.max_registrations_per_block_set.field_0,
                 )
             }?;
             cur = unsafe {
-                decode_type_42(
+                decode_type_43(
                     cur,
                     child,
                     &raw mut (*out).value.max_registrations_per_block_set.field_1,
@@ -1175,32 +1210,32 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.activity_cutoff_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.activity_cutoff_set.field_0)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.activity_cutoff_set.field_1)
+                decode_type_43(cur, child, &raw mut (*out).value.activity_cutoff_set.field_1)
             }?;
             Ok(cur)
         }
         17 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_41(cur, child, &raw mut (*out).value.rho_set.field_0) }?;
-            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.rho_set.field_1) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.rho_set.field_0) }?;
+            cur = unsafe { decode_type_43(cur, child, &raw mut (*out).value.rho_set.field_1) }?;
             Ok(cur)
         }
         18 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(
+                decode_type_42(
                     cur,
                     child,
                     &raw mut (*out).value.alpha_sigmoid_steepness_set.field_0,
                 )
             }?;
             cur = unsafe {
-                decode_type_45(
+                decode_type_46(
                     cur,
                     child,
                     &raw mut (*out).value.alpha_sigmoid_steepness_set.field_1,
@@ -1211,18 +1246,18 @@ pub unsafe fn decode_type_40<'a>(
         19 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_41(cur, child, &raw mut (*out).value.kappa_set.field_0) }?;
-            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.kappa_set.field_1) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.kappa_set.field_0) }?;
+            cur = unsafe { decode_type_43(cur, child, &raw mut (*out).value.kappa_set.field_1) }?;
             Ok(cur)
         }
         20 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.min_allowed_weight_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.min_allowed_weight_set.field_0)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.min_allowed_weight_set.field_1)
+                decode_type_43(cur, child, &raw mut (*out).value.min_allowed_weight_set.field_1)
             }?;
             Ok(cur)
         }
@@ -1230,7 +1265,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.validator_prune_len_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.validator_prune_len_set.field_0)
             }?;
             cur = unsafe {
                 decode_type_7(cur, child, &raw mut (*out).value.validator_prune_len_set.field_1)
@@ -1241,10 +1276,10 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.scaling_law_power_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.scaling_law_power_set.field_0)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.scaling_law_power_set.field_1)
+                decode_type_43(cur, child, &raw mut (*out).value.scaling_law_power_set.field_1)
             }?;
             Ok(cur)
         }
@@ -1252,7 +1287,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.weights_set_rate_limit_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.weights_set_rate_limit_set.field_0)
             }?;
             cur = unsafe {
                 decode_type_7(cur, child, &raw mut (*out).value.weights_set_rate_limit_set.field_1)
@@ -1263,10 +1298,10 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.immunity_period_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.immunity_period_set.field_0)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.immunity_period_set.field_1)
+                decode_type_43(cur, child, &raw mut (*out).value.immunity_period_set.field_1)
             }?;
             Ok(cur)
         }
@@ -1274,7 +1309,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.bonds_moving_average_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.bonds_moving_average_set.field_0)
             }?;
             cur = unsafe {
                 decode_type_7(cur, child, &raw mut (*out).value.bonds_moving_average_set.field_1)
@@ -1285,10 +1320,10 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.bonds_penalty_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.bonds_penalty_set.field_0)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.bonds_penalty_set.field_1)
+                decode_type_43(cur, child, &raw mut (*out).value.bonds_penalty_set.field_1)
             }?;
             Ok(cur)
         }
@@ -1296,7 +1331,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.bonds_reset_on_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.bonds_reset_on_set.field_0)
             }?;
             cur = unsafe {
                 decode_type_10(cur, child, &raw mut (*out).value.bonds_reset_on_set.field_1)
@@ -1307,17 +1342,17 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.max_allowed_validators_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.max_allowed_validators_set.field_0)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.max_allowed_validators_set.field_1)
+                decode_type_43(cur, child, &raw mut (*out).value.max_allowed_validators_set.field_1)
             }?;
             Ok(cur)
         }
         29 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_41(cur, child, &raw mut (*out).value.axon_served.field_0) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.axon_served.field_0) }?;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.axon_served.field_1) }?;
             Ok(cur)
         }
@@ -1325,7 +1360,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.prometheus_served.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.prometheus_served.field_0)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.prometheus_served.field_1)
@@ -1340,19 +1375,19 @@ pub unsafe fn decode_type_40<'a>(
             cur =
                 unsafe { decode_type_0(cur, child, &raw mut (*out).value.delegate_added.field_1) }?;
             cur = unsafe {
-                decode_type_46(cur, child, &raw mut (*out).value.delegate_added.field_2)
+                decode_type_47(cur, child, &raw mut (*out).value.delegate_added.field_2)
             }?;
             Ok(cur)
         }
         32 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_46(rest, child, &raw mut (*out).value.default_take_set) }
+            unsafe { decode_type_47(rest, child, &raw mut (*out).value.default_take_set) }
         }
         33 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.weights_version_key_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.weights_version_key_set.field_0)
             }?;
             cur = unsafe {
                 decode_type_7(cur, child, &raw mut (*out).value.weights_version_key_set.field_1)
@@ -1363,7 +1398,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.min_difficulty_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.min_difficulty_set.field_0)
             }?;
             cur = unsafe {
                 decode_type_7(cur, child, &raw mut (*out).value.min_difficulty_set.field_1)
@@ -1374,7 +1409,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.max_difficulty_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.max_difficulty_set.field_0)
             }?;
             cur = unsafe {
                 decode_type_7(cur, child, &raw mut (*out).value.max_difficulty_set.field_1)
@@ -1385,7 +1420,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.serving_rate_limit_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.serving_rate_limit_set.field_0)
             }?;
             cur = unsafe {
                 decode_type_7(cur, child, &raw mut (*out).value.serving_rate_limit_set.field_1)
@@ -1395,7 +1430,7 @@ pub unsafe fn decode_type_40<'a>(
         37 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_41(cur, child, &raw mut (*out).value.burn_set.field_0) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.burn_set.field_0) }?;
             cur = unsafe { decode_type_6(cur, child, &raw mut (*out).value.burn_set.field_1) }?;
             Ok(cur)
         }
@@ -1403,7 +1438,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur =
-                unsafe { decode_type_41(cur, child, &raw mut (*out).value.max_burn_set.field_0) }?;
+                unsafe { decode_type_42(cur, child, &raw mut (*out).value.max_burn_set.field_0) }?;
             cur = unsafe { decode_type_6(cur, child, &raw mut (*out).value.max_burn_set.field_1) }?;
             Ok(cur)
         }
@@ -1411,7 +1446,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur =
-                unsafe { decode_type_41(cur, child, &raw mut (*out).value.min_burn_set.field_0) }?;
+                unsafe { decode_type_42(cur, child, &raw mut (*out).value.min_burn_set.field_0) }?;
             cur = unsafe { decode_type_6(cur, child, &raw mut (*out).value.min_burn_set.field_1) }?;
             Ok(cur)
         }
@@ -1437,30 +1472,30 @@ pub unsafe fn decode_type_40<'a>(
         }
         44 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_42(rest, child, &raw mut (*out).value.admin_freeze_window_set) }
+            unsafe { decode_type_43(rest, child, &raw mut (*out).value.admin_freeze_window_set) }
         }
         45 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             unsafe {
-                decode_type_42(rest, child, &raw mut (*out).value.owner_hyperparam_rate_limit_set)
+                decode_type_43(rest, child, &raw mut (*out).value.owner_hyperparam_rate_limit_set)
             }
         }
         46 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_46(rest, child, &raw mut (*out).value.min_child_key_take_set) }
+            unsafe { decode_type_47(rest, child, &raw mut (*out).value.min_child_key_take_set) }
         }
         47 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(
+                decode_type_42(
                     cur,
                     child,
                     &raw mut (*out).value.min_child_key_take_per_subnet_set.field_0,
                 )
             }?;
             cur = unsafe {
-                decode_type_46(
+                decode_type_47(
                     cur,
                     child,
                     &raw mut (*out).value.min_child_key_take_per_subnet_set.field_1,
@@ -1470,7 +1505,7 @@ pub unsafe fn decode_type_40<'a>(
         }
         48 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_46(rest, child, &raw mut (*out).value.max_child_key_take_set) }
+            unsafe { decode_type_47(rest, child, &raw mut (*out).value.max_child_key_take_set) }
         }
         49 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -1479,19 +1514,19 @@ pub unsafe fn decode_type_40<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.child_key_take_set.field_0)
             }?;
             cur = unsafe {
-                decode_type_46(cur, child, &raw mut (*out).value.child_key_take_set.field_1)
+                decode_type_47(cur, child, &raw mut (*out).value.child_key_take_set.field_1)
             }?;
             Ok(cur)
         }
         50 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_47(rest, child, &raw mut (*out).value.sudid) }
+            unsafe { decode_type_48(rest, child, &raw mut (*out).value.sudid) }
         }
         51 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.registration_allowed.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.registration_allowed.field_0)
             }?;
             cur = unsafe {
                 decode_type_10(cur, child, &raw mut (*out).value.registration_allowed.field_1)
@@ -1502,7 +1537,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.pow_registration_allowed.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.pow_registration_allowed.field_0)
             }?;
             cur = unsafe {
                 decode_type_10(cur, child, &raw mut (*out).value.pow_registration_allowed.field_1)
@@ -1512,15 +1547,15 @@ pub unsafe fn decode_type_40<'a>(
         53 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_41(cur, child, &raw mut (*out).value.tempo_set.field_0) }?;
-            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.tempo_set.field_1) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.tempo_set.field_0) }?;
+            cur = unsafe { decode_type_43(cur, child, &raw mut (*out).value.tempo_set.field_1) }?;
             Ok(cur)
         }
         54 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(
+                decode_type_42(
                     cur,
                     child,
                     &raw mut (*out).value.rao_recycled_for_registration_set.field_0,
@@ -1543,7 +1578,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.adjustment_alpha_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.adjustment_alpha_set.field_0)
             }?;
             cur = unsafe {
                 decode_type_7(cur, child, &raw mut (*out).value.adjustment_alpha_set.field_1)
@@ -1559,7 +1594,7 @@ pub unsafe fn decode_type_40<'a>(
         }
         58 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_42(rest, child, &raw mut (*out).value.subnet_owner_cut_set) }
+            unsafe { decode_type_43(rest, child, &raw mut (*out).value.subnet_owner_cut_set) }
         }
         59 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -1579,7 +1614,7 @@ pub unsafe fn decode_type_40<'a>(
         }
         63 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_42(rest, child, &raw mut (*out).value.subnet_limit_set) }
+            unsafe { decode_type_43(rest, child, &raw mut (*out).value.subnet_limit_set) }
         }
         64 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -1599,7 +1634,7 @@ pub unsafe fn decode_type_40<'a>(
             cur =
                 unsafe { decode_type_0(cur, child, &raw mut (*out).value.take_decreased.field_1) }?;
             cur = unsafe {
-                decode_type_46(cur, child, &raw mut (*out).value.take_decreased.field_2)
+                decode_type_47(cur, child, &raw mut (*out).value.take_decreased.field_2)
             }?;
             Ok(cur)
         }
@@ -1611,7 +1646,7 @@ pub unsafe fn decode_type_40<'a>(
             cur =
                 unsafe { decode_type_0(cur, child, &raw mut (*out).value.take_increased.field_1) }?;
             cur = unsafe {
-                decode_type_46(cur, child, &raw mut (*out).value.take_increased.field_2)
+                decode_type_47(cur, child, &raw mut (*out).value.take_increased.field_2)
             }?;
             Ok(cur)
         }
@@ -1630,11 +1665,11 @@ pub unsafe fn decode_type_40<'a>(
         }
         68 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_46(rest, child, &raw mut (*out).value.max_delegate_take_set) }
+            unsafe { decode_type_47(rest, child, &raw mut (*out).value.max_delegate_take_set) }
         }
         69 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_46(rest, child, &raw mut (*out).value.min_delegate_take_set) }
+            unsafe { decode_type_47(rest, child, &raw mut (*out).value.min_delegate_take_set) }
         }
         70 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -1716,13 +1751,13 @@ pub unsafe fn decode_type_40<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.set_children_scheduled.field_0)
             }?;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.set_children_scheduled.field_1)
+                decode_type_42(cur, child, &raw mut (*out).value.set_children_scheduled.field_1)
             }?;
             cur = unsafe {
                 decode_type_7(cur, child, &raw mut (*out).value.set_children_scheduled.field_2)
             }?;
             cur = unsafe {
-                decode_type_49(cur, child, &raw mut (*out).value.set_children_scheduled.field_3)
+                decode_type_50(cur, child, &raw mut (*out).value.set_children_scheduled.field_3)
             }?;
             Ok(cur)
         }
@@ -1731,9 +1766,9 @@ pub unsafe fn decode_type_40<'a>(
             let mut cur = rest;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.set_children.field_0) }?;
             cur =
-                unsafe { decode_type_41(cur, child, &raw mut (*out).value.set_children.field_1) }?;
+                unsafe { decode_type_42(cur, child, &raw mut (*out).value.set_children.field_1) }?;
             cur =
-                unsafe { decode_type_49(cur, child, &raw mut (*out).value.set_children.field_2) }?;
+                unsafe { decode_type_50(cur, child, &raw mut (*out).value.set_children.field_2) }?;
             Ok(cur)
         }
         78 => {
@@ -1742,11 +1777,11 @@ pub unsafe fn decode_type_40<'a>(
         }
         79 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_41(rest, child, &raw mut (*out).value.subnet_identity_set) }
+            unsafe { decode_type_42(rest, child, &raw mut (*out).value.subnet_identity_set) }
         }
         80 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_41(rest, child, &raw mut (*out).value.subnet_identity_removed) }
+            unsafe { decode_type_42(rest, child, &raw mut (*out).value.subnet_identity_removed) }
         }
         81 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -1755,7 +1790,7 @@ pub unsafe fn decode_type_40<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.dissolve_network_scheduled.account)
             }?;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.dissolve_network_scheduled.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.dissolve_network_scheduled.netuid)
             }?;
             cur = unsafe {
                 decode_type_4(
@@ -1803,7 +1838,7 @@ pub unsafe fn decode_type_40<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.crv3_weights_committed.field_0)
             }?;
             cur = unsafe {
-                decode_type_44(cur, child, &raw mut (*out).value.crv3_weights_committed.field_1)
+                decode_type_45(cur, child, &raw mut (*out).value.crv3_weights_committed.field_1)
             }?;
             cur = unsafe {
                 decode_type_14(cur, child, &raw mut (*out).value.crv3_weights_committed.field_2)
@@ -1817,7 +1852,7 @@ pub unsafe fn decode_type_40<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.weights_committed.field_0)
             }?;
             cur = unsafe {
-                decode_type_44(cur, child, &raw mut (*out).value.weights_committed.field_1)
+                decode_type_45(cur, child, &raw mut (*out).value.weights_committed.field_1)
             }?;
             cur = unsafe {
                 decode_type_14(cur, child, &raw mut (*out).value.weights_committed.field_2)
@@ -1831,7 +1866,7 @@ pub unsafe fn decode_type_40<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.weights_revealed.field_0)
             }?;
             cur = unsafe {
-                decode_type_44(cur, child, &raw mut (*out).value.weights_revealed.field_1)
+                decode_type_45(cur, child, &raw mut (*out).value.weights_revealed.field_1)
             }?;
             cur = unsafe {
                 decode_type_14(cur, child, &raw mut (*out).value.weights_revealed.field_2)
@@ -1845,10 +1880,10 @@ pub unsafe fn decode_type_40<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.weights_batch_revealed.field_0)
             }?;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.weights_batch_revealed.field_1)
+                decode_type_42(cur, child, &raw mut (*out).value.weights_batch_revealed.field_1)
             }?;
             cur = unsafe {
-                decode_type_51(cur, child, &raw mut (*out).value.weights_batch_revealed.field_2)
+                decode_type_52(cur, child, &raw mut (*out).value.weights_batch_revealed.field_2)
             }?;
             Ok(cur)
         }
@@ -1856,7 +1891,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_52(cur, child, &raw mut (*out).value.batch_weights_completed.field_0)
+                decode_type_53(cur, child, &raw mut (*out).value.batch_weights_completed.field_0)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.batch_weights_completed.field_1)
@@ -1871,7 +1906,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.batch_weight_item_failed.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.batch_weight_item_failed.field_0)
             }?;
             cur = unsafe {
                 decode_type_27(cur, child, &raw mut (*out).value.batch_weight_item_failed.field_1)
@@ -1891,10 +1926,10 @@ pub unsafe fn decode_type_40<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.stake_transferred.field_2)
             }?;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.stake_transferred.field_3)
+                decode_type_42(cur, child, &raw mut (*out).value.stake_transferred.field_3)
             }?;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.stake_transferred.field_4)
+                decode_type_42(cur, child, &raw mut (*out).value.stake_transferred.field_4)
             }?;
             cur = unsafe {
                 decode_type_6(cur, child, &raw mut (*out).value.stake_transferred.field_5)
@@ -1909,9 +1944,9 @@ pub unsafe fn decode_type_40<'a>(
             cur =
                 unsafe { decode_type_0(cur, child, &raw mut (*out).value.stake_swapped.field_1) }?;
             cur =
-                unsafe { decode_type_41(cur, child, &raw mut (*out).value.stake_swapped.field_2) }?;
+                unsafe { decode_type_42(cur, child, &raw mut (*out).value.stake_swapped.field_2) }?;
             cur =
-                unsafe { decode_type_41(cur, child, &raw mut (*out).value.stake_swapped.field_3) }?;
+                unsafe { decode_type_42(cur, child, &raw mut (*out).value.stake_swapped.field_3) }?;
             cur =
                 unsafe { decode_type_6(cur, child, &raw mut (*out).value.stake_swapped.field_4) }?;
             Ok(cur)
@@ -1920,7 +1955,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.transfer_toggle.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.transfer_toggle.field_0)
             }?;
             cur = unsafe {
                 decode_type_10(cur, child, &raw mut (*out).value.transfer_toggle.field_1)
@@ -1931,7 +1966,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.subnet_owner_hotkey_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.subnet_owner_hotkey_set.field_0)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.subnet_owner_hotkey_set.field_1)
@@ -1942,7 +1977,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(
+                decode_type_42(
                     cur,
                     child,
                     &raw mut (*out).value.first_emission_block_number_set.field_0,
@@ -1965,10 +2000,10 @@ pub unsafe fn decode_type_40<'a>(
             cur =
                 unsafe { decode_type_0(cur, child, &raw mut (*out).value.alpha_recycled.field_1) }?;
             cur = unsafe {
-                decode_type_43(cur, child, &raw mut (*out).value.alpha_recycled.field_2)
+                decode_type_44(cur, child, &raw mut (*out).value.alpha_recycled.field_2)
             }?;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.alpha_recycled.field_3)
+                decode_type_42(cur, child, &raw mut (*out).value.alpha_recycled.field_3)
             }?;
             Ok(cur)
         }
@@ -1978,22 +2013,22 @@ pub unsafe fn decode_type_40<'a>(
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.alpha_burned.field_0) }?;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.alpha_burned.field_1) }?;
             cur =
-                unsafe { decode_type_43(cur, child, &raw mut (*out).value.alpha_burned.field_2) }?;
+                unsafe { decode_type_44(cur, child, &raw mut (*out).value.alpha_burned.field_2) }?;
             cur =
-                unsafe { decode_type_41(cur, child, &raw mut (*out).value.alpha_burned.field_3) }?;
+                unsafe { decode_type_42(cur, child, &raw mut (*out).value.alpha_burned.field_3) }?;
             Ok(cur)
         }
         99 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.evm_key_associated.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.evm_key_associated.netuid)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.evm_key_associated.hotkey)
             }?;
             cur = unsafe {
-                decode_type_54(cur, child, &raw mut (*out).value.evm_key_associated.evm_key)
+                decode_type_55(cur, child, &raw mut (*out).value.evm_key_associated.evm_key)
             }?;
             cur = unsafe {
                 decode_type_7(cur, child, &raw mut (*out).value.evm_key_associated.block_associated)
@@ -2004,7 +2039,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.crv3_weights_revealed.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.crv3_weights_revealed.field_0)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.crv3_weights_revealed.field_1)
@@ -2015,7 +2050,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.commit_reveal_periods_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.commit_reveal_periods_set.field_0)
             }?;
             cur = unsafe {
                 decode_type_7(cur, child, &raw mut (*out).value.commit_reveal_periods_set.field_1)
@@ -2026,7 +2061,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.commit_reveal_enabled.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.commit_reveal_enabled.field_0)
             }?;
             cur = unsafe {
                 decode_type_10(cur, child, &raw mut (*out).value.commit_reveal_enabled.field_1)
@@ -2046,7 +2081,7 @@ pub unsafe fn decode_type_40<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.hotkey_swapped_on_subnet.new_hotkey)
             }?;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.hotkey_swapped_on_subnet.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.hotkey_swapped_on_subnet.netuid)
             }?;
             Ok(cur)
         }
@@ -2060,10 +2095,10 @@ pub unsafe fn decode_type_40<'a>(
                 decode_type_4(cur, child, &raw mut (*out).value.subnet_lease_created.lease_id)
             }?;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.subnet_lease_created.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.subnet_lease_created.netuid)
             }?;
             cur = unsafe {
-                decode_type_56(cur, child, &raw mut (*out).value.subnet_lease_created.end_block)
+                decode_type_57(cur, child, &raw mut (*out).value.subnet_lease_created.end_block)
             }?;
             Ok(cur)
         }
@@ -2074,7 +2109,7 @@ pub unsafe fn decode_type_40<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.subnet_lease_terminated.beneficiary)
             }?;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.subnet_lease_terminated.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.subnet_lease_terminated.netuid)
             }?;
             Ok(cur)
         }
@@ -2082,14 +2117,14 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur =
-                unsafe { decode_type_41(cur, child, &raw mut (*out).value.symbol_updated.netuid) }?;
+                unsafe { decode_type_42(cur, child, &raw mut (*out).value.symbol_updated.netuid) }?;
             cur =
                 unsafe { decode_type_15(cur, child, &raw mut (*out).value.symbol_updated.symbol) }?;
             Ok(cur)
         }
         107 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_42(rest, child, &raw mut (*out).value.commit_reveal_version_set) }
+            unsafe { decode_type_43(rest, child, &raw mut (*out).value.commit_reveal_version_set) }
         }
         108 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -2102,7 +2137,7 @@ pub unsafe fn decode_type_40<'a>(
                 )
             }?;
             cur = unsafe {
-                decode_type_44(
+                decode_type_45(
                     cur,
                     child,
                     &raw mut (*out).value.timelocked_weights_committed.field_1,
@@ -2128,7 +2163,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_44(
+                decode_type_45(
                     cur,
                     child,
                     &raw mut (*out).value.timelocked_weights_revealed.field_0,
@@ -2143,7 +2178,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.auto_stake_added.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.auto_stake_added.netuid)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.auto_stake_added.destination)
@@ -2154,7 +2189,7 @@ pub unsafe fn decode_type_40<'a>(
             cur =
                 unsafe { decode_type_0(cur, child, &raw mut (*out).value.auto_stake_added.owner) }?;
             cur = unsafe {
-                decode_type_43(cur, child, &raw mut (*out).value.auto_stake_added.incentive)
+                decode_type_44(cur, child, &raw mut (*out).value.auto_stake_added.incentive)
             }?;
             Ok(cur)
         }
@@ -2162,14 +2197,14 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_44(
+                decode_type_45(
                     cur,
                     child,
                     &raw mut (*out).value.incentive_alpha_emitted_to_miners.netuid,
                 )
             }?;
             cur = unsafe {
-                decode_type_57(
+                decode_type_58(
                     cur,
                     child,
                     &raw mut (*out).value.incentive_alpha_emitted_to_miners.emissions,
@@ -2181,10 +2216,10 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.min_allowed_uids_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.min_allowed_uids_set.field_0)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.min_allowed_uids_set.field_1)
+                decode_type_43(cur, child, &raw mut (*out).value.min_allowed_uids_set.field_1)
             }?;
             Ok(cur)
         }
@@ -2195,7 +2230,7 @@ pub unsafe fn decode_type_40<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.auto_stake_destination_set.coldkey)
             }?;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.auto_stake_destination_set.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.auto_stake_destination_set.netuid)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.auto_stake_destination_set.hotkey)
@@ -2206,10 +2241,10 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.min_non_immune_uids_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.min_non_immune_uids_set.field_0)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.min_non_immune_uids_set.field_1)
+                decode_type_43(cur, child, &raw mut (*out).value.min_non_immune_uids_set.field_1)
             }?;
             Ok(cur)
         }
@@ -2266,7 +2301,7 @@ pub unsafe fn decode_type_40<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.basket_holding_converted.hotkey)
             }?;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.basket_holding_converted.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.basket_holding_converted.netuid)
             }?;
             cur = unsafe {
                 decode_type_6(cur, child, &raw mut (*out).value.basket_holding_converted.tao)
@@ -2276,14 +2311,14 @@ pub unsafe fn decode_type_40<'a>(
         120 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             unsafe {
-                decode_type_41(rest, child, &raw mut (*out).value.voting_power_tracking_enabled)
+                decode_type_42(rest, child, &raw mut (*out).value.voting_power_tracking_enabled)
             }
         }
         121 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(
+                decode_type_42(
                     cur,
                     child,
                     &raw mut (*out).value.voting_power_tracking_disable_scheduled.netuid,
@@ -2301,14 +2336,14 @@ pub unsafe fn decode_type_40<'a>(
         122 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             unsafe {
-                decode_type_41(rest, child, &raw mut (*out).value.voting_power_tracking_disabled)
+                decode_type_42(rest, child, &raw mut (*out).value.voting_power_tracking_disabled)
             }
         }
         123 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.voting_power_ema_alpha_set.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.voting_power_ema_alpha_set.netuid)
             }?;
             cur = unsafe {
                 decode_type_7(cur, child, &raw mut (*out).value.voting_power_ema_alpha_set.alpha)
@@ -2333,7 +2368,7 @@ pub unsafe fn decode_type_40<'a>(
                 )
             }?;
             cur = unsafe {
-                decode_type_43(
+                decode_type_44(
                     cur,
                     child,
                     &raw mut (*out).value.subnet_lease_dividends_distributed.alpha,
@@ -2345,19 +2380,19 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur =
-                unsafe { decode_type_41(cur, child, &raw mut (*out).value.add_stake_burn.netuid) }?;
+                unsafe { decode_type_42(cur, child, &raw mut (*out).value.add_stake_burn.netuid) }?;
             cur =
                 unsafe { decode_type_0(cur, child, &raw mut (*out).value.add_stake_burn.hotkey) }?;
             cur =
                 unsafe { decode_type_6(cur, child, &raw mut (*out).value.add_stake_burn.amount) }?;
             cur =
-                unsafe { decode_type_43(cur, child, &raw mut (*out).value.add_stake_burn.alpha) }?;
+                unsafe { decode_type_44(cur, child, &raw mut (*out).value.add_stake_burn.alpha) }?;
             Ok(cur)
         }
         126 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             unsafe {
-                decode_type_41(
+                decode_type_42(
                     rest,
                     child,
                     &raw mut (*out).value.network_dissolve_cleanup_completed,
@@ -2375,14 +2410,14 @@ pub unsafe fn decode_type_40<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.transaction_fee_paid_with_alpha.who)
             }?;
             cur = unsafe {
-                decode_type_41(
+                decode_type_42(
                     cur,
                     child,
                     &raw mut (*out).value.transaction_fee_paid_with_alpha.netuid,
                 )
             }?;
             cur = unsafe {
-                decode_type_43(
+                decode_type_44(
                     cur,
                     child,
                     &raw mut (*out).value.transaction_fee_paid_with_alpha.alpha_fee,
@@ -2401,10 +2436,10 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.burn_half_life_set.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.burn_half_life_set.netuid)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.burn_half_life_set.burn_half_life)
+                decode_type_43(cur, child, &raw mut (*out).value.burn_half_life_set.burn_half_life)
             }?;
             Ok(cur)
         }
@@ -2412,10 +2447,10 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.burn_increase_mult_set.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.burn_increase_mult_set.netuid)
             }?;
             cur = unsafe {
-                decode_type_58(
+                decode_type_59(
                     cur,
                     child,
                     &raw mut (*out).value.burn_increase_mult_set.burn_increase_mult,
@@ -2447,8 +2482,8 @@ pub unsafe fn decode_type_40<'a>(
             let mut cur = rest;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.stake_locked.coldkey) }?;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.stake_locked.hotkey) }?;
-            cur = unsafe { decode_type_41(cur, child, &raw mut (*out).value.stake_locked.netuid) }?;
-            cur = unsafe { decode_type_43(cur, child, &raw mut (*out).value.stake_locked.amount) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.stake_locked.netuid) }?;
+            cur = unsafe { decode_type_44(cur, child, &raw mut (*out).value.stake_locked.amount) }?;
             Ok(cur)
         }
         133 => {
@@ -2459,9 +2494,9 @@ pub unsafe fn decode_type_40<'a>(
             cur =
                 unsafe { decode_type_0(cur, child, &raw mut (*out).value.stake_unlocked.hotkey) }?;
             cur =
-                unsafe { decode_type_41(cur, child, &raw mut (*out).value.stake_unlocked.netuid) }?;
+                unsafe { decode_type_42(cur, child, &raw mut (*out).value.stake_unlocked.netuid) }?;
             cur =
-                unsafe { decode_type_43(cur, child, &raw mut (*out).value.stake_unlocked.amount) }?;
+                unsafe { decode_type_44(cur, child, &raw mut (*out).value.stake_unlocked.amount) }?;
             Ok(cur)
         }
         134 => {
@@ -2474,14 +2509,14 @@ pub unsafe fn decode_type_40<'a>(
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.lock_moved.destination_hotkey)
             }?;
-            cur = unsafe { decode_type_41(cur, child, &raw mut (*out).value.lock_moved.netuid) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.lock_moved.netuid) }?;
             Ok(cur)
         }
         135 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(
+                decode_type_42(
                     cur,
                     child,
                     &raw mut (*out).value.activity_cutoff_factor_milli_set.netuid,
@@ -2500,7 +2535,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.epoch_triggered.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.epoch_triggered.netuid)
             }?;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.epoch_triggered.by) }?;
             cur = unsafe {
@@ -2512,7 +2547,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur =
-                unsafe { decode_type_41(cur, child, &raw mut (*out).value.epoch_deferred.netuid) }?;
+                unsafe { decode_type_42(cur, child, &raw mut (*out).value.epoch_deferred.netuid) }?;
             cur = unsafe {
                 decode_type_7(cur, child, &raw mut (*out).value.epoch_deferred.from_block)
             }?;
@@ -2525,7 +2560,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur =
-                unsafe { decode_type_41(cur, child, &raw mut (*out).value.epoch_skipped.netuid) }?;
+                unsafe { decode_type_42(cur, child, &raw mut (*out).value.epoch_skipped.netuid) }?;
             cur = unsafe { decode_type_7(cur, child, &raw mut (*out).value.epoch_skipped.block) }?;
             Ok(cur)
         }
@@ -2533,7 +2568,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.subnet_owner_changed.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.subnet_owner_changed.netuid)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.subnet_owner_changed.old_coldkey)
@@ -2550,7 +2585,7 @@ pub unsafe fn decode_type_40<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.perpetual_lock_updated.coldkey)
             }?;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.perpetual_lock_updated.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.perpetual_lock_updated.netuid)
             }?;
             cur = unsafe {
                 decode_type_10(cur, child, &raw mut (*out).value.perpetual_lock_updated.enabled)
@@ -2567,10 +2602,10 @@ pub unsafe fn decode_type_40<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.network_registration_queued.hotkey)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.network_registration_queued.mechid)
+                decode_type_43(cur, child, &raw mut (*out).value.network_registration_queued.mechid)
             }?;
             cur = unsafe {
-                decode_type_69(
+                decode_type_70(
                     cur,
                     child,
                     &raw mut (*out).value.network_registration_queued.identity,
@@ -2584,7 +2619,7 @@ pub unsafe fn decode_type_40<'a>(
                 )
             }?;
             cur = unsafe {
-                decode_type_58(
+                decode_type_59(
                     cur,
                     child,
                     &raw mut (*out).value.network_registration_queued.median_subnet_alpha_price,
@@ -2646,14 +2681,14 @@ pub unsafe fn decode_type_40<'a>(
                 )
             }?;
             cur = unsafe {
-                decode_type_41(
+                decode_type_42(
                     cur,
                     child,
                     &raw mut (*out).value.stake_and_hotkey_transferred.origin_netuid,
                 )
             }?;
             cur = unsafe {
-                decode_type_41(
+                decode_type_42(
                     cur,
                     child,
                     &raw mut (*out).value.stake_and_hotkey_transferred.destination_netuid,
@@ -2668,16 +2703,16 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.collateral_locked.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.collateral_locked.netuid)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.collateral_locked.hotkey)
             }?;
             cur = unsafe {
-                decode_type_43(cur, child, &raw mut (*out).value.collateral_locked.locked)
+                decode_type_44(cur, child, &raw mut (*out).value.collateral_locked.locked)
             }?;
             cur = unsafe {
-                decode_type_43(cur, child, &raw mut (*out).value.collateral_locked.total_locked)
+                decode_type_44(cur, child, &raw mut (*out).value.collateral_locked.total_locked)
             }?;
             Ok(cur)
         }
@@ -2685,13 +2720,13 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.min_collateral_set.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.min_collateral_set.netuid)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.min_collateral_set.hotkey)
             }?;
             cur = unsafe {
-                decode_type_43(cur, child, &raw mut (*out).value.min_collateral_set.min_locked)
+                decode_type_44(cur, child, &raw mut (*out).value.min_collateral_set.min_locked)
             }?;
             Ok(cur)
         }
@@ -2699,14 +2734,14 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(
+                decode_type_42(
                     cur,
                     child,
                     &raw mut (*out).value.liquid_alpha_consensus_mode_set.field_0,
                 )
             }?;
             cur = unsafe {
-                decode_type_71(
+                decode_type_72(
                     cur,
                     child,
                     &raw mut (*out).value.liquid_alpha_consensus_mode_set.field_1,
@@ -2725,10 +2760,10 @@ pub unsafe fn decode_type_40<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.basket_alpha_written_off.hotkey)
             }?;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.basket_alpha_written_off.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.basket_alpha_written_off.netuid)
             }?;
             cur = unsafe {
-                decode_type_43(cur, child, &raw mut (*out).value.basket_alpha_written_off.alpha)
+                decode_type_44(cur, child, &raw mut (*out).value.basket_alpha_written_off.alpha)
             }?;
             Ok(cur)
         }
@@ -2750,7 +2785,7 @@ pub unsafe fn decode_type_40<'a>(
                 )
             }?;
             cur = unsafe {
-                decode_type_43(
+                decode_type_44(
                     cur,
                     child,
                     &raw mut (*out).value.subnet_lease_dividend_skipped.alpha,
@@ -2769,7 +2804,7 @@ pub unsafe fn decode_type_40<'a>(
                 )
             }?;
             cur = unsafe {
-                decode_type_41(
+                decode_type_42(
                     cur,
                     child,
                     &raw mut (*out).value.share_pool_denominator_reconciled.netuid,
@@ -2783,18 +2818,18 @@ pub unsafe fn decode_type_40<'a>(
             cur =
                 unsafe { decode_type_0(cur, child, &raw mut (*out).value.basket_swapped.hotkey) }?;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.basket_swapped.origin_netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.basket_swapped.origin_netuid)
             }?;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.basket_swapped.destination_netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.basket_swapped.destination_netuid)
             }?;
             cur = unsafe {
-                decode_type_43(cur, child, &raw mut (*out).value.basket_swapped.alpha_sold)
+                decode_type_44(cur, child, &raw mut (*out).value.basket_swapped.alpha_sold)
             }?;
             cur =
                 unsafe { decode_type_6(cur, child, &raw mut (*out).value.basket_swapped.tao_mid) }?;
             cur = unsafe {
-                decode_type_43(cur, child, &raw mut (*out).value.basket_swapped.alpha_bought)
+                decode_type_44(cur, child, &raw mut (*out).value.basket_swapped.alpha_bought)
             }?;
             Ok(cur)
         }
@@ -2856,10 +2891,10 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.epoch_consensus_set.field_0)
+                decode_type_42(cur, child, &raw mut (*out).value.epoch_consensus_set.field_0)
             }?;
             cur = unsafe {
-                decode_type_72(cur, child, &raw mut (*out).value.epoch_consensus_set.field_1)
+                decode_type_73(cur, child, &raw mut (*out).value.epoch_consensus_set.field_1)
             }?;
             Ok(cur)
         }
@@ -2867,20 +2902,20 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.null_uids_pruning_progress.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.null_uids_pruning_progress.netuid)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.null_uids_pruning_progress.target)
+                decode_type_43(cur, child, &raw mut (*out).value.null_uids_pruning_progress.target)
             }?;
             cur = unsafe {
-                decode_type_42(
+                decode_type_43(
                     cur,
                     child,
                     &raw mut (*out).value.null_uids_pruning_progress.remaining,
                 )
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.null_uids_pruning_progress.removed)
+                decode_type_43(cur, child, &raw mut (*out).value.null_uids_pruning_progress.removed)
             }?;
             cur = unsafe {
                 decode_type_4(
@@ -2931,7 +2966,7 @@ pub unsafe fn decode_type_40<'a>(
                 )
             }?;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.hotkey_swap_stake_retained.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.hotkey_swap_stake_retained.netuid)
             }?;
             Ok(cur)
         }
@@ -2939,10 +2974,10 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.subnet_emission_weights_set.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.subnet_emission_weights_set.netuid)
             }?;
             cur = unsafe {
-                decode_type_73(
+                decode_type_74(
                     cur,
                     child,
                     &raw mut (*out).value.subnet_emission_weights_set.weights,
@@ -2957,22 +2992,22 @@ pub unsafe fn decode_type_40<'a>(
         160 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_41(cur, child, &raw mut (*out).value.gamma_minted.netuid) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.gamma_minted.netuid) }?;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.gamma_minted.coldkey) }?;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.gamma_minted.hotkey) }?;
             cur = unsafe {
-                decode_type_74(cur, child, &raw mut (*out).value.gamma_minted.daily_spend_cap)
+                decode_type_75(cur, child, &raw mut (*out).value.gamma_minted.daily_spend_cap)
             }?;
             cur = unsafe { decode_type_6(cur, child, &raw mut (*out).value.gamma_minted.tao) }?;
-            cur = unsafe { decode_type_43(cur, child, &raw mut (*out).value.gamma_minted.alpha) }?;
+            cur = unsafe { decode_type_44(cur, child, &raw mut (*out).value.gamma_minted.alpha) }?;
             cur = unsafe { decode_type_6(cur, child, &raw mut (*out).value.gamma_minted.value) }?;
-            cur = unsafe { decode_type_75(cur, child, &raw mut (*out).value.gamma_minted.gamma) }?;
+            cur = unsafe { decode_type_76(cur, child, &raw mut (*out).value.gamma_minted.gamma) }?;
             Ok(cur)
         }
         161 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_41(cur, child, &raw mut (*out).value.gamma_moved.netuid) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.gamma_moved.netuid) }?;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.gamma_moved.coldkey) }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.gamma_moved.origin_hotkey)
@@ -2980,14 +3015,14 @@ pub unsafe fn decode_type_40<'a>(
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.gamma_moved.destination_hotkey)
             }?;
-            cur = unsafe { decode_type_75(cur, child, &raw mut (*out).value.gamma_moved.amount) }?;
+            cur = unsafe { decode_type_76(cur, child, &raw mut (*out).value.gamma_moved.amount) }?;
             Ok(cur)
         }
         162 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.gamma_deposit_closed.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.gamma_deposit_closed.netuid)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.gamma_deposit_closed.coldkey)
@@ -3001,7 +3036,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.gamma_deposit_spender_set.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.gamma_deposit_spender_set.netuid)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.gamma_deposit_spender_set.coldkey)
@@ -3018,7 +3053,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(
+                decode_type_42(
                     cur,
                     child,
                     &raw mut (*out).value.gamma_deposit_daily_spend_cap_set.netuid,
@@ -3039,7 +3074,7 @@ pub unsafe fn decode_type_40<'a>(
                 )
             }?;
             cur = unsafe {
-                decode_type_74(
+                decode_type_75(
                     cur,
                     child,
                     &raw mut (*out).value.gamma_deposit_daily_spend_cap_set.daily_spend_cap,
@@ -3050,17 +3085,17 @@ pub unsafe fn decode_type_40<'a>(
         165 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_41(cur, child, &raw mut (*out).value.gamma_spent.netuid) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.gamma_spent.netuid) }?;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.gamma_spent.hotkey) }?;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.gamma_spent.service) }?;
-            cur = unsafe { decode_type_75(cur, child, &raw mut (*out).value.gamma_spent.amount) }?;
+            cur = unsafe { decode_type_76(cur, child, &raw mut (*out).value.gamma_spent.amount) }?;
             Ok(cur)
         }
         166 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.gamma_spend_skipped.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.gamma_spend_skipped.netuid)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.gamma_spend_skipped.hotkey)
@@ -3069,7 +3104,7 @@ pub unsafe fn decode_type_40<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.gamma_spend_skipped.spender)
             }?;
             cur = unsafe {
-                decode_type_75(cur, child, &raw mut (*out).value.gamma_spend_skipped.amount)
+                decode_type_76(cur, child, &raw mut (*out).value.gamma_spend_skipped.amount)
             }?;
             cur = unsafe {
                 decode_type_1(cur, child, &raw mut (*out).value.gamma_spend_skipped.reference)
@@ -3082,16 +3117,16 @@ pub unsafe fn decode_type_40<'a>(
         167 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_41(cur, child, &raw mut (*out).value.service_set.netuid) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.service_set.netuid) }?;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.service_set.hotkey) }?;
-            cur = unsafe { decode_type_76(cur, child, &raw mut (*out).value.service_set.url) }?;
+            cur = unsafe { decode_type_77(cur, child, &raw mut (*out).value.service_set.url) }?;
             Ok(cur)
         }
         168 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.service_removed.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.service_removed.netuid)
             }?;
             cur =
                 unsafe { decode_type_0(cur, child, &raw mut (*out).value.service_removed.hotkey) }?;
@@ -3101,10 +3136,10 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.subnet_gamma_emission_set.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.subnet_gamma_emission_set.netuid)
             }?;
             cur = unsafe {
-                decode_type_77(cur, child, &raw mut (*out).value.subnet_gamma_emission_set.shares)
+                decode_type_78(cur, child, &raw mut (*out).value.subnet_gamma_emission_set.shares)
             }?;
             Ok(cur)
         }
@@ -3112,10 +3147,10 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.gamma_emission_minted.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.gamma_emission_minted.netuid)
             }?;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.gamma_emission_minted.target)
+                decode_type_42(cur, child, &raw mut (*out).value.gamma_emission_minted.target)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.gamma_emission_minted.coldkey)
@@ -3124,19 +3159,19 @@ pub unsafe fn decode_type_40<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.gamma_emission_minted.hotkey)
             }?;
             cur = unsafe {
-                decode_type_43(cur, child, &raw mut (*out).value.gamma_emission_minted.alpha_sold)
+                decode_type_44(cur, child, &raw mut (*out).value.gamma_emission_minted.alpha_sold)
             }?;
             cur = unsafe {
                 decode_type_6(cur, child, &raw mut (*out).value.gamma_emission_minted.tao)
             }?;
             cur = unsafe {
-                decode_type_43(cur, child, &raw mut (*out).value.gamma_emission_minted.alpha)
+                decode_type_44(cur, child, &raw mut (*out).value.gamma_emission_minted.alpha)
             }?;
             cur = unsafe {
                 decode_type_6(cur, child, &raw mut (*out).value.gamma_emission_minted.value)
             }?;
             cur = unsafe {
-                decode_type_75(cur, child, &raw mut (*out).value.gamma_emission_minted.gamma)
+                decode_type_76(cur, child, &raw mut (*out).value.gamma_emission_minted.gamma)
             }?;
             Ok(cur)
         }
@@ -3144,7 +3179,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(
+                decode_type_42(
                     cur,
                     child,
                     &raw mut (*out).value.max_timelocked_commits_per_hotkey_set.field_0,
@@ -3163,16 +3198,16 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.mech_weight_delegate_set.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.mech_weight_delegate_set.netuid)
             }?;
             cur = unsafe {
-                decode_type_79(cur, child, &raw mut (*out).value.mech_weight_delegate_set.mecid)
+                decode_type_80(cur, child, &raw mut (*out).value.mech_weight_delegate_set.mecid)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.mech_weight_delegate_set.hotkey)
             }?;
             cur = unsafe {
-                decode_type_80(cur, child, &raw mut (*out).value.mech_weight_delegate_set.delegate)
+                decode_type_81(cur, child, &raw mut (*out).value.mech_weight_delegate_set.delegate)
             }?;
             Ok(cur)
         }
@@ -3180,7 +3215,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.gamma_deposited.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.gamma_deposited.netuid)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.gamma_deposited.coldkey)
@@ -3188,10 +3223,10 @@ pub unsafe fn decode_type_40<'a>(
             cur =
                 unsafe { decode_type_0(cur, child, &raw mut (*out).value.gamma_deposited.hotkey) }?;
             cur = unsafe {
-                decode_type_74(cur, child, &raw mut (*out).value.gamma_deposited.daily_spend_cap)
+                decode_type_75(cur, child, &raw mut (*out).value.gamma_deposited.daily_spend_cap)
             }?;
             cur = unsafe {
-                decode_type_75(cur, child, &raw mut (*out).value.gamma_deposited.amount)
+                decode_type_76(cur, child, &raw mut (*out).value.gamma_deposited.amount)
             }?;
             Ok(cur)
         }
@@ -3199,7 +3234,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.gamma_withdrawn.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.gamma_withdrawn.netuid)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.gamma_withdrawn.coldkey)
@@ -3207,7 +3242,7 @@ pub unsafe fn decode_type_40<'a>(
             cur =
                 unsafe { decode_type_0(cur, child, &raw mut (*out).value.gamma_withdrawn.hotkey) }?;
             cur = unsafe {
-                decode_type_75(cur, child, &raw mut (*out).value.gamma_withdrawn.amount)
+                decode_type_76(cur, child, &raw mut (*out).value.gamma_withdrawn.amount)
             }?;
             Ok(cur)
         }
@@ -3215,7 +3250,7 @@ pub unsafe fn decode_type_40<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.gamma_transferred.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.gamma_transferred.netuid)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.gamma_transferred.origin_coldkey)
@@ -3228,17 +3263,17 @@ pub unsafe fn decode_type_40<'a>(
                 )
             }?;
             cur = unsafe {
-                decode_type_80(cur, child, &raw mut (*out).value.gamma_transferred.origin_hotkey)
+                decode_type_81(cur, child, &raw mut (*out).value.gamma_transferred.origin_hotkey)
             }?;
             cur = unsafe {
-                decode_type_80(
+                decode_type_81(
                     cur,
                     child,
                     &raw mut (*out).value.gamma_transferred.destination_hotkey,
                 )
             }?;
             cur = unsafe {
-                decode_type_75(cur, child, &raw mut (*out).value.gamma_transferred.amount)
+                decode_type_76(cur, child, &raw mut (*out).value.gamma_transferred.amount)
             }?;
             Ok(cur)
         }
@@ -3253,11 +3288,147 @@ pub unsafe fn decode_type_40<'a>(
             }?;
             Ok(cur)
         }
+        177 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_43(rest, child, &raw mut (*out).value.pool_liquidity_tax_bps_set) }
+        }
+        178 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_42(cur, child, &raw mut (*out).value.pool_liquidity_taxed.netuid)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.pool_liquidity_taxed.start_block)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.pool_liquidity_taxed.end_block)
+            }?;
+            cur = unsafe {
+                decode_type_6(cur, child, &raw mut (*out).value.pool_liquidity_taxed.tao_burned)
+            }?;
+            cur = unsafe {
+                decode_type_44(cur, child, &raw mut (*out).value.pool_liquidity_taxed.alpha_burned)
+            }?;
+            Ok(cur)
+        }
+        179 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe {
+                decode_type_7(rest, child, &raw mut (*out).value.staker_yield_half_life_blocks_set)
+            }
+        }
+        180 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_82(rest, child, &raw mut (*out).value.tao_removal_mode_set) }
+        }
+        181 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_42(cur, child, &raw mut (*out).value.staker_yield_sample.netuid)
+            }?;
+            cur = unsafe {
+                decode_type_44(cur, child, &raw mut (*out).value.staker_yield_sample.paid)
+            }?;
+            cur = unsafe {
+                decode_type_44(cur, child, &raw mut (*out).value.staker_yield_sample.stake)
+            }?;
+            cur = unsafe {
+                decode_type_4(cur, child, &raw mut (*out).value.staker_yield_sample.instant_bps)
+            }?;
+            cur = unsafe {
+                decode_type_4(cur, child, &raw mut (*out).value.staker_yield_sample.ema_bps)
+            }?;
+            Ok(cur)
+        }
+        182 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_0(
+                    cur,
+                    child,
+                    &raw mut (*out).value.lending_buy_long_lock_reduced.coldkey,
+                )
+            }?;
+            cur = unsafe {
+                decode_type_0(
+                    cur,
+                    child,
+                    &raw mut (*out).value.lending_buy_long_lock_reduced.hotkey,
+                )
+            }?;
+            cur = unsafe {
+                decode_type_42(
+                    cur,
+                    child,
+                    &raw mut (*out).value.lending_buy_long_lock_reduced.netuid,
+                )
+            }?;
+            cur = unsafe {
+                decode_type_44(
+                    cur,
+                    child,
+                    &raw mut (*out).value.lending_buy_long_lock_reduced.amount,
+                )
+            }?;
+            Ok(cur)
+        }
+        183 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_42(cur, child, &raw mut (*out).value.subnet_owner_remark.netuid)
+            }?;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.subnet_owner_remark.owner)
+            }?;
+            cur = unsafe {
+                decode_type_15(cur, child, &raw mut (*out).value.subnet_owner_remark.remark)
+            }?;
+            Ok(cur)
+        }
+        184 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur =
+                unsafe { decode_type_0(cur, child, &raw mut (*out).value.basket_redeemed.hotkey) }?;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.basket_redeemed.coldkey)
+            }?;
+            cur =
+                unsafe { decode_type_7(cur, child, &raw mut (*out).value.basket_redeemed.shares) }?;
+            cur = unsafe { decode_type_6(cur, child, &raw mut (*out).value.basket_redeemed.tao) }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.basket_redeemed.remaining_shares)
+            }?;
+            Ok(cur)
+        }
+        185 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_0(
+                    cur,
+                    child,
+                    &raw mut (*out).value.coldkey_swap_allowed_from_set.destination_coldkey,
+                )
+            }?;
+            cur = unsafe {
+                decode_type_81(
+                    cur,
+                    child,
+                    &raw mut (*out).value.coldkey_swap_allowed_from_set.source_coldkey,
+                )
+            }?;
+            Ok(cur)
+        }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_41<'a>(
+pub unsafe fn decode_type_42<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::subtensor::weights::NetUid,
@@ -3268,7 +3439,7 @@ pub unsafe fn decode_type_41<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_42<'a>(
+pub unsafe fn decode_type_43<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut u16,
@@ -3279,7 +3450,7 @@ pub unsafe fn decode_type_42<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_43<'a>(
+pub unsafe fn decode_type_44<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAlphaBalance,
@@ -3291,7 +3462,7 @@ pub unsafe fn decode_type_43<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_44<'a>(
+pub unsafe fn decode_type_45<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::subtensor::weights::NetUidStorageIndex,
@@ -3302,7 +3473,7 @@ pub unsafe fn decode_type_44<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_45<'a>(
+pub unsafe fn decode_type_46<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut i16,
@@ -3313,19 +3484,19 @@ pub unsafe fn decode_type_45<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_46<'a>(
+pub unsafe fn decode_type_47<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorPerU16,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).value) }?;
+    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).value) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_47<'a>(
+pub unsafe fn decode_type_48<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorResultUnitDispatchError,
@@ -3345,7 +3516,7 @@ pub unsafe fn decode_type_47<'a>(
     }
 }
 
-pub unsafe fn decode_type_48<'a>(
+pub unsafe fn decode_type_49<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut (),
@@ -3355,7 +3526,7 @@ pub unsafe fn decode_type_48<'a>(
     Ok(input)
 }
 
-pub unsafe fn decode_type_49<'a>(
+pub unsafe fn decode_type_50<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleU64AccountId32Cursor,
@@ -3367,7 +3538,7 @@ pub unsafe fn decode_type_49<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_50(rest, child)?;
+            rest = crate::skip::skip_type_51(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -3376,7 +3547,7 @@ pub unsafe fn decode_type_49<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_50<'a>(
+pub unsafe fn decode_type_51<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleU64AccountId32,
@@ -3389,7 +3560,7 @@ pub unsafe fn decode_type_50<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_51<'a>(
+pub unsafe fn decode_type_52<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorH256Cursor,
@@ -3410,7 +3581,7 @@ pub unsafe fn decode_type_51<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_52<'a>(
+pub unsafe fn decode_type_53<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorNetUidCursor,
@@ -3422,7 +3593,7 @@ pub unsafe fn decode_type_52<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_53(rest, child)?;
+            rest = crate::skip::skip_type_54(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -3431,7 +3602,7 @@ pub unsafe fn decode_type_52<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_53<'a>(
+pub unsafe fn decode_type_54<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::subtensor::weights::NetUid,
@@ -3443,7 +3614,7 @@ pub unsafe fn decode_type_53<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_54<'a>(
+pub unsafe fn decode_type_55<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::evm::H160,
@@ -3454,7 +3625,7 @@ pub unsafe fn decode_type_54<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_55<'a>(
+pub unsafe fn decode_type_56<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 20],
@@ -3466,7 +3637,7 @@ pub unsafe fn decode_type_55<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_56<'a>(
+pub unsafe fn decode_type_57<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptU32,
@@ -3487,7 +3658,7 @@ pub unsafe fn decode_type_56<'a>(
     }
 }
 
-pub unsafe fn decode_type_57<'a>(
+pub unsafe fn decode_type_58<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAlphaBalanceCursor,
@@ -3499,7 +3670,7 @@ pub unsafe fn decode_type_57<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_43(rest, child)?;
+            rest = crate::skip::skip_type_44(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -3508,7 +3679,7 @@ pub unsafe fn decode_type_57<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_58<'a>(
+pub unsafe fn decode_type_59<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubstrateFixedU128,
@@ -3520,7 +3691,7 @@ pub unsafe fn decode_type_58<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_69<'a>(
+pub unsafe fn decode_type_70<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptSubnetIdentityV3,
@@ -3535,13 +3706,13 @@ pub unsafe fn decode_type_69<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_70(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_71(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_70<'a>(
+pub unsafe fn decode_type_71<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubnetIdentityV3,
@@ -3560,7 +3731,7 @@ pub unsafe fn decode_type_70<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_71<'a>(
+pub unsafe fn decode_type_72<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorConsensusMode,
@@ -3576,7 +3747,7 @@ pub unsafe fn decode_type_71<'a>(
     }
 }
 
-pub unsafe fn decode_type_72<'a>(
+pub unsafe fn decode_type_73<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorEpochConsensus,
@@ -3592,7 +3763,7 @@ pub unsafe fn decode_type_72<'a>(
     }
 }
 
-pub unsafe fn decode_type_73<'a>(
+pub unsafe fn decode_type_74<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorU64Cursor,
@@ -3613,7 +3784,7 @@ pub unsafe fn decode_type_73<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_74<'a>(
+pub unsafe fn decode_type_75<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptGammaBalance,
@@ -3628,13 +3799,13 @@ pub unsafe fn decode_type_74<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_75(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_76(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_75<'a>(
+pub unsafe fn decode_type_76<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorGammaBalance,
@@ -3646,7 +3817,7 @@ pub unsafe fn decode_type_75<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_76<'a>(
+pub unsafe fn decode_type_77<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::slice::Slice,
@@ -3655,7 +3826,7 @@ pub unsafe fn decode_type_76<'a>(
     unsafe { decode_type_15(input, child, out) }
 }
 
-pub unsafe fn decode_type_77<'a>(
+pub unsafe fn decode_type_78<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleNetUidU64Cursor,
@@ -3667,7 +3838,7 @@ pub unsafe fn decode_type_77<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_78(rest, child)?;
+            rest = crate::skip::skip_type_79(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -3676,20 +3847,20 @@ pub unsafe fn decode_type_77<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_78<'a>(
+pub unsafe fn decode_type_79<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleNetUidU64,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_41(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).field_0) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_79<'a>(
+pub unsafe fn decode_type_80<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorMechId,
@@ -3701,7 +3872,7 @@ pub unsafe fn decode_type_79<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_80<'a>(
+pub unsafe fn decode_type_81<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptAccountId32,
@@ -3722,7 +3893,23 @@ pub unsafe fn decode_type_80<'a>(
     }
 }
 
-pub unsafe fn decode_type_81<'a>(
+pub unsafe fn decode_type_82<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTaoRemovalMode,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    let _ = depth;
+    match tag {
+        0 | 1 => {
+            unsafe { out.write_unaligned(tag) };
+            Ok(rest)
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_83<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubtensorUtilityEvent,
@@ -3759,7 +3946,7 @@ pub unsafe fn decode_type_81<'a>(
         }
         5 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_47(rest, child, &raw mut (*out).value.dispatched_as) }
+            unsafe { decode_type_48(rest, child, &raw mut (*out).value.dispatched_as) }
         }
         6 => {
             let _ = depth;
@@ -3773,7 +3960,7 @@ pub unsafe fn decode_type_81<'a>(
     }
 }
 
-pub unsafe fn decode_type_82<'a>(
+pub unsafe fn decode_type_84<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSudoEvent,
@@ -3783,12 +3970,12 @@ pub unsafe fn decode_type_82<'a>(
     match tag {
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_47(rest, child, &raw mut (*out).value.sudid) }
+            unsafe { decode_type_48(rest, child, &raw mut (*out).value.sudid) }
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_80(cur, child, &raw mut (*out).value.key_changed.old) }?;
+            cur = unsafe { decode_type_81(cur, child, &raw mut (*out).value.key_changed.old) }?;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.key_changed.new_) }?;
             Ok(cur)
         }
@@ -3798,13 +3985,13 @@ pub unsafe fn decode_type_82<'a>(
         }
         3 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_47(rest, child, &raw mut (*out).value.sudo_as_done) }
+            unsafe { decode_type_48(rest, child, &raw mut (*out).value.sudo_as_done) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_83<'a>(
+pub unsafe fn decode_type_85<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorMultisigEvent,
@@ -3830,7 +4017,7 @@ pub unsafe fn decode_type_83<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.multisig_approval.approving)
             }?;
             cur = unsafe {
-                decode_type_84(cur, child, &raw mut (*out).value.multisig_approval.timepoint)
+                decode_type_86(cur, child, &raw mut (*out).value.multisig_approval.timepoint)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.multisig_approval.multisig)
@@ -3847,7 +4034,7 @@ pub unsafe fn decode_type_83<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.multisig_executed.approving)
             }?;
             cur = unsafe {
-                decode_type_84(cur, child, &raw mut (*out).value.multisig_executed.timepoint)
+                decode_type_86(cur, child, &raw mut (*out).value.multisig_executed.timepoint)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.multisig_executed.multisig)
@@ -3856,7 +4043,7 @@ pub unsafe fn decode_type_83<'a>(
                 decode_type_1(cur, child, &raw mut (*out).value.multisig_executed.call_hash)
             }?;
             cur = unsafe {
-                decode_type_47(cur, child, &raw mut (*out).value.multisig_executed.result)
+                decode_type_48(cur, child, &raw mut (*out).value.multisig_executed.result)
             }?;
             Ok(cur)
         }
@@ -3867,7 +4054,7 @@ pub unsafe fn decode_type_83<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.multisig_cancelled.cancelling)
             }?;
             cur = unsafe {
-                decode_type_84(cur, child, &raw mut (*out).value.multisig_cancelled.timepoint)
+                decode_type_86(cur, child, &raw mut (*out).value.multisig_cancelled.timepoint)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.multisig_cancelled.multisig)
@@ -3896,7 +4083,7 @@ pub unsafe fn decode_type_83<'a>(
     }
 }
 
-pub unsafe fn decode_type_84<'a>(
+pub unsafe fn decode_type_86<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTimepoint,
@@ -3909,7 +4096,7 @@ pub unsafe fn decode_type_84<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_85<'a>(
+pub unsafe fn decode_type_87<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorPreimageEvent,
@@ -3933,7 +4120,7 @@ pub unsafe fn decode_type_85<'a>(
     }
 }
 
-pub unsafe fn decode_type_86<'a>(
+pub unsafe fn decode_type_88<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSchedulerEvent,
@@ -3958,16 +4145,16 @@ pub unsafe fn decode_type_86<'a>(
         2 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_87(cur, child, &raw mut (*out).value.dispatched.task) }?;
-            cur = unsafe { decode_type_88(cur, child, &raw mut (*out).value.dispatched.id) }?;
-            cur = unsafe { decode_type_47(cur, child, &raw mut (*out).value.dispatched.result) }?;
+            cur = unsafe { decode_type_89(cur, child, &raw mut (*out).value.dispatched.task) }?;
+            cur = unsafe { decode_type_90(cur, child, &raw mut (*out).value.dispatched.id) }?;
+            cur = unsafe { decode_type_48(cur, child, &raw mut (*out).value.dispatched.result) }?;
             Ok(cur)
         }
         3 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_87(cur, child, &raw mut (*out).value.retry_set.task) }?;
-            cur = unsafe { decode_type_88(cur, child, &raw mut (*out).value.retry_set.id) }?;
+            cur = unsafe { decode_type_89(cur, child, &raw mut (*out).value.retry_set.task) }?;
+            cur = unsafe { decode_type_90(cur, child, &raw mut (*out).value.retry_set.id) }?;
             cur = unsafe { decode_type_4(cur, child, &raw mut (*out).value.retry_set.period) }?;
             cur = unsafe { decode_type_2(cur, child, &raw mut (*out).value.retry_set.retries) }?;
             Ok(cur)
@@ -3976,41 +4163,41 @@ pub unsafe fn decode_type_86<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur =
-                unsafe { decode_type_87(cur, child, &raw mut (*out).value.retry_cancelled.task) }?;
-            cur = unsafe { decode_type_88(cur, child, &raw mut (*out).value.retry_cancelled.id) }?;
+                unsafe { decode_type_89(cur, child, &raw mut (*out).value.retry_cancelled.task) }?;
+            cur = unsafe { decode_type_90(cur, child, &raw mut (*out).value.retry_cancelled.id) }?;
             Ok(cur)
         }
         5 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur =
-                unsafe { decode_type_87(cur, child, &raw mut (*out).value.call_unavailable.task) }?;
-            cur = unsafe { decode_type_88(cur, child, &raw mut (*out).value.call_unavailable.id) }?;
+                unsafe { decode_type_89(cur, child, &raw mut (*out).value.call_unavailable.task) }?;
+            cur = unsafe { decode_type_90(cur, child, &raw mut (*out).value.call_unavailable.id) }?;
             Ok(cur)
         }
         6 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur =
-                unsafe { decode_type_87(cur, child, &raw mut (*out).value.periodic_failed.task) }?;
-            cur = unsafe { decode_type_88(cur, child, &raw mut (*out).value.periodic_failed.id) }?;
+                unsafe { decode_type_89(cur, child, &raw mut (*out).value.periodic_failed.task) }?;
+            cur = unsafe { decode_type_90(cur, child, &raw mut (*out).value.periodic_failed.id) }?;
             Ok(cur)
         }
         7 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_87(cur, child, &raw mut (*out).value.retry_failed.task) }?;
-            cur = unsafe { decode_type_88(cur, child, &raw mut (*out).value.retry_failed.id) }?;
+            cur = unsafe { decode_type_89(cur, child, &raw mut (*out).value.retry_failed.task) }?;
+            cur = unsafe { decode_type_90(cur, child, &raw mut (*out).value.retry_failed.id) }?;
             Ok(cur)
         }
         8 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_87(cur, child, &raw mut (*out).value.permanently_overweight.task)
+                decode_type_89(cur, child, &raw mut (*out).value.permanently_overweight.task)
             }?;
             cur = unsafe {
-                decode_type_88(cur, child, &raw mut (*out).value.permanently_overweight.id)
+                decode_type_90(cur, child, &raw mut (*out).value.permanently_overweight.id)
             }?;
             Ok(cur)
         }
@@ -4022,7 +4209,7 @@ pub unsafe fn decode_type_86<'a>(
     }
 }
 
-pub unsafe fn decode_type_87<'a>(
+pub unsafe fn decode_type_89<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleU32U32,
@@ -4035,7 +4222,7 @@ pub unsafe fn decode_type_87<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_88<'a>(
+pub unsafe fn decode_type_90<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptBytes32,
@@ -4056,7 +4243,7 @@ pub unsafe fn decode_type_88<'a>(
     }
 }
 
-pub unsafe fn decode_type_89<'a>(
+pub unsafe fn decode_type_91<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubtensorProxyEvent,
@@ -4066,7 +4253,7 @@ pub unsafe fn decode_type_89<'a>(
     match tag {
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_47(rest, child, &raw mut (*out).value.proxy_executed) }
+            unsafe { decode_type_48(rest, child, &raw mut (*out).value.proxy_executed) }
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -4074,10 +4261,10 @@ pub unsafe fn decode_type_89<'a>(
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.pure_created.pure) }?;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.pure_created.who) }?;
             cur = unsafe {
-                decode_type_90(cur, child, &raw mut (*out).value.pure_created.proxy_type)
+                decode_type_92(cur, child, &raw mut (*out).value.pure_created.proxy_type)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.pure_created.disambiguation_index)
+                decode_type_43(cur, child, &raw mut (*out).value.pure_created.disambiguation_index)
             }?;
             Ok(cur)
         }
@@ -4087,10 +4274,10 @@ pub unsafe fn decode_type_89<'a>(
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.pure_killed.pure) }?;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.pure_killed.spawner) }?;
             cur = unsafe {
-                decode_type_90(cur, child, &raw mut (*out).value.pure_killed.proxy_type)
+                decode_type_92(cur, child, &raw mut (*out).value.pure_killed.proxy_type)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.pure_killed.disambiguation_index)
+                decode_type_43(cur, child, &raw mut (*out).value.pure_killed.disambiguation_index)
             }?;
             Ok(cur)
         }
@@ -4110,7 +4297,7 @@ pub unsafe fn decode_type_89<'a>(
             cur =
                 unsafe { decode_type_0(cur, child, &raw mut (*out).value.proxy_added.delegatee) }?;
             cur = unsafe {
-                decode_type_90(cur, child, &raw mut (*out).value.proxy_added.proxy_type)
+                decode_type_92(cur, child, &raw mut (*out).value.proxy_added.proxy_type)
             }?;
             cur = unsafe { decode_type_4(cur, child, &raw mut (*out).value.proxy_added.delay) }?;
             Ok(cur)
@@ -4125,7 +4312,7 @@ pub unsafe fn decode_type_89<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.proxy_removed.delegatee)
             }?;
             cur = unsafe {
-                decode_type_90(cur, child, &raw mut (*out).value.proxy_removed.proxy_type)
+                decode_type_92(cur, child, &raw mut (*out).value.proxy_removed.proxy_type)
             }?;
             cur = unsafe { decode_type_4(cur, child, &raw mut (*out).value.proxy_removed.delay) }?;
             Ok(cur)
@@ -4134,7 +4321,7 @@ pub unsafe fn decode_type_89<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.deposit_poked.who) }?;
-            cur = unsafe { decode_type_91(cur, child, &raw mut (*out).value.deposit_poked.kind) }?;
+            cur = unsafe { decode_type_93(cur, child, &raw mut (*out).value.deposit_poked.kind) }?;
             cur = unsafe {
                 decode_type_6(cur, child, &raw mut (*out).value.deposit_poked.old_deposit)
             }?;
@@ -4160,7 +4347,7 @@ pub unsafe fn decode_type_89<'a>(
     }
 }
 
-pub unsafe fn decode_type_90<'a>(
+pub unsafe fn decode_type_92<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorProxyType,
@@ -4169,7 +4356,7 @@ pub unsafe fn decode_type_90<'a>(
     let _ = depth;
     match tag {
         0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19
-        | 20 | 21 | 22 => {
+        | 20 | 21 | 22 | 23 => {
             unsafe { out.write_unaligned(tag) };
             Ok(rest)
         }
@@ -4177,7 +4364,7 @@ pub unsafe fn decode_type_90<'a>(
     }
 }
 
-pub unsafe fn decode_type_91<'a>(
+pub unsafe fn decode_type_93<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorDepositKind,
@@ -4193,7 +4380,7 @@ pub unsafe fn decode_type_91<'a>(
     }
 }
 
-pub unsafe fn decode_type_92<'a>(
+pub unsafe fn decode_type_94<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorCommitmentsEvent,
@@ -4204,7 +4391,7 @@ pub unsafe fn decode_type_92<'a>(
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_41(cur, child, &raw mut (*out).value.commitment.netuid) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.commitment.netuid) }?;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.commitment.who) }?;
             Ok(cur)
         }
@@ -4212,7 +4399,7 @@ pub unsafe fn decode_type_92<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.timelock_commitment.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.timelock_commitment.netuid)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.timelock_commitment.who)
@@ -4226,7 +4413,7 @@ pub unsafe fn decode_type_92<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.commitment_revealed.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.commitment_revealed.netuid)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.commitment_revealed.who)
@@ -4237,7 +4424,7 @@ pub unsafe fn decode_type_92<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.commitment_reveal_failed.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.commitment_reveal_failed.netuid)
             }?;
             cur = unsafe {
                 decode_type_0(cur, child, &raw mut (*out).value.commitment_reveal_failed.who)
@@ -4250,7 +4437,7 @@ pub unsafe fn decode_type_92<'a>(
                 )
             }?;
             cur = unsafe {
-                decode_type_93(cur, child, &raw mut (*out).value.commitment_reveal_failed.error)
+                decode_type_95(cur, child, &raw mut (*out).value.commitment_reveal_failed.error)
             }?;
             Ok(cur)
         }
@@ -4258,10 +4445,10 @@ pub unsafe fn decode_type_92<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.commitment_burned.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.commitment_burned.netuid)
             }?;
             cur = unsafe {
-                decode_type_79(cur, child, &raw mut (*out).value.commitment_burned.mecid)
+                decode_type_80(cur, child, &raw mut (*out).value.commitment_burned.mecid)
             }?;
             cur = unsafe {
                 decode_type_2(cur, child, &raw mut (*out).value.commitment_burned.channel)
@@ -4275,7 +4462,7 @@ pub unsafe fn decode_type_92<'a>(
             cur =
                 unsafe { decode_type_6(cur, child, &raw mut (*out).value.commitment_burned.tao) }?;
             cur = unsafe {
-                decode_type_43(cur, child, &raw mut (*out).value.commitment_burned.alpha_recycled)
+                decode_type_44(cur, child, &raw mut (*out).value.commitment_burned.alpha_recycled)
             }?;
             cur = unsafe {
                 decode_type_6(cur, child, &raw mut (*out).value.commitment_burned.new_price)
@@ -4291,10 +4478,10 @@ pub unsafe fn decode_type_92<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.channel_commitment_revealed.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.channel_commitment_revealed.netuid)
             }?;
             cur = unsafe {
-                decode_type_79(cur, child, &raw mut (*out).value.channel_commitment_revealed.mecid)
+                decode_type_80(cur, child, &raw mut (*out).value.channel_commitment_revealed.mecid)
             }?;
             cur = unsafe {
                 decode_type_2(cur, child, &raw mut (*out).value.channel_commitment_revealed.channel)
@@ -4308,7 +4495,7 @@ pub unsafe fn decode_type_92<'a>(
     }
 }
 
-pub unsafe fn decode_type_93<'a>(
+pub unsafe fn decode_type_95<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorRevealFailure,
@@ -4324,7 +4511,7 @@ pub unsafe fn decode_type_93<'a>(
     }
 }
 
-pub unsafe fn decode_type_94<'a>(
+pub unsafe fn decode_type_96<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAdminUtilsEvent,
@@ -4336,7 +4523,7 @@ pub unsafe fn decode_type_94<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_95(cur, child, &raw mut (*out).value.precompile_updated.precompile_id)
+                decode_type_97(cur, child, &raw mut (*out).value.precompile_updated.precompile_id)
             }?;
             cur = unsafe {
                 decode_type_10(cur, child, &raw mut (*out).value.precompile_updated.enabled)
@@ -4347,7 +4534,7 @@ pub unsafe fn decode_type_94<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.yuma3_enable_toggled.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.yuma3_enable_toggled.netuid)
             }?;
             cur = unsafe {
                 decode_type_10(cur, child, &raw mut (*out).value.yuma3_enable_toggled.enabled)
@@ -4358,7 +4545,7 @@ pub unsafe fn decode_type_94<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.bonds_reset_toggled.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.bonds_reset_toggled.netuid)
             }?;
             cur = unsafe {
                 decode_type_10(cur, child, &raw mut (*out).value.bonds_reset_toggled.enabled)
@@ -4369,10 +4556,10 @@ pub unsafe fn decode_type_94<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.burn_half_life_set.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.burn_half_life_set.netuid)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.burn_half_life_set.burn_half_life)
+                decode_type_43(cur, child, &raw mut (*out).value.burn_half_life_set.burn_half_life)
             }?;
             Ok(cur)
         }
@@ -4380,10 +4567,10 @@ pub unsafe fn decode_type_94<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.burn_increase_mult_set.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.burn_increase_mult_set.netuid)
             }?;
             cur = unsafe {
-                decode_type_58(
+                decode_type_59(
                     cur,
                     child,
                     &raw mut (*out).value.burn_increase_mult_set.burn_increase_mult,
@@ -4395,7 +4582,7 @@ pub unsafe fn decode_type_94<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.subnet_emission_enabled_set.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.subnet_emission_enabled_set.netuid)
             }?;
             cur = unsafe {
                 decode_type_10(
@@ -4410,10 +4597,10 @@ pub unsafe fn decode_type_94<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.collateral_lock_share_set.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.collateral_lock_share_set.netuid)
             }?;
             cur = unsafe {
-                decode_type_42(
+                decode_type_43(
                     cur,
                     child,
                     &raw mut (*out).value.collateral_lock_share_set.lock_share,
@@ -4425,10 +4612,10 @@ pub unsafe fn decode_type_94<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.collateral_drain_ratio_set.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.collateral_drain_ratio_set.netuid)
             }?;
             cur = unsafe {
-                decode_type_58(
+                decode_type_59(
                     cur,
                     child,
                     &raw mut (*out).value.collateral_drain_ratio_set.drain_ratio,
@@ -4439,7 +4626,7 @@ pub unsafe fn decode_type_94<'a>(
         8 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             unsafe {
-                decode_type_42(rest, child, &raw mut (*out).value.basket_concentration_cap_set)
+                decode_type_43(rest, child, &raw mut (*out).value.basket_concentration_cap_set)
             }
         }
         9 => {
@@ -4460,12 +4647,12 @@ pub unsafe fn decode_type_94<'a>(
         11 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             unsafe {
-                decode_type_42(rest, child, &raw mut (*out).value.basket_daily_turnover_cap_set)
+                decode_type_43(rest, child, &raw mut (*out).value.basket_daily_turnover_cap_set)
             }
         }
         12 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_42(rest, child, &raw mut (*out).value.basket_liquidity_cap_set) }
+            unsafe { decode_type_43(rest, child, &raw mut (*out).value.basket_liquidity_cap_set) }
         }
         13 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -4474,7 +4661,7 @@ pub unsafe fn decode_type_94<'a>(
                 decode_type_7(cur, child, &raw mut (*out).value.basket_claim_dust_set.row_cap_rao)
             }?;
             cur = unsafe {
-                decode_type_42(cur, child, &raw mut (*out).value.basket_claim_dust_set.row_bps)
+                decode_type_43(cur, child, &raw mut (*out).value.basket_claim_dust_set.row_bps)
             }?;
             cur = unsafe {
                 decode_type_7(cur, child, &raw mut (*out).value.basket_claim_dust_set.slice_rao)
@@ -4498,13 +4685,13 @@ pub unsafe fn decode_type_94<'a>(
         }
         16 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_80(rest, child, &raw mut (*out).value.tao_usd_price_oracle_set) }
+            unsafe { decode_type_81(rest, child, &raw mut (*out).value.tao_usd_price_oracle_set) }
         }
         17 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.subnet_gamma_enabled_set.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.subnet_gamma_enabled_set.netuid)
             }?;
             cur = unsafe {
                 decode_type_10(cur, child, &raw mut (*out).value.subnet_gamma_enabled_set.enabled)
@@ -4529,7 +4716,7 @@ pub unsafe fn decode_type_94<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(
+                decode_type_42(
                     cur,
                     child,
                     &raw mut (*out).value.subnet_gamma_emission_whitelisted_set.netuid,
@@ -4547,7 +4734,7 @@ pub unsafe fn decode_type_94<'a>(
         21 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             unsafe {
-                decode_type_42(rest, child, &raw mut (*out).value.basket_trade_max_slippage_bps_set)
+                decode_type_43(rest, child, &raw mut (*out).value.basket_trade_max_slippage_bps_set)
             }
         }
         22 => {
@@ -4559,7 +4746,7 @@ pub unsafe fn decode_type_94<'a>(
         23 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             unsafe {
-                decode_type_96(rest, child, &raw mut (*out).value.basket_trade_price_reference_set)
+                decode_type_98(rest, child, &raw mut (*out).value.basket_trade_price_reference_set)
             }
         }
         24 => {
@@ -4576,21 +4763,152 @@ pub unsafe fn decode_type_94<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.commit_burn_config_set.netuid)
+                decode_type_0(cur, child, &raw mut (*out).value.pq_authority_registered.account)
             }?;
             cur = unsafe {
-                decode_type_79(cur, child, &raw mut (*out).value.commit_burn_config_set.mecid)
+                decode_type_36(cur, child, &raw mut (*out).value.pq_authority_registered.aura)
+            }?;
+            cur = unsafe {
+                decode_type_36(cur, child, &raw mut (*out).value.pq_authority_registered.grandpa)
+            }?;
+            Ok(cur)
+        }
+        26 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_99(
+                    cur,
+                    child,
+                    &raw mut (*out).value.pq_consensus_activated.aura_from_slot,
+                )
+            }?;
+            cur = unsafe {
+                decode_type_7(
+                    cur,
+                    child,
+                    &raw mut (*out).value.pq_consensus_activated.grandpa_from_set_id,
+                )
+            }?;
+            cur = unsafe {
+                decode_type_4(
+                    cur,
+                    child,
+                    &raw mut (*out).value.pq_consensus_activated.grandpa_change_delay,
+                )
+            }?;
+            Ok(cur)
+        }
+        27 => {
+            let _ = depth;
+            Ok(rest)
+        }
+        28 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_99(
+                    cur,
+                    child,
+                    &raw mut (*out).value.pq_consensus_force_activated.aura_from_slot,
+                )
+            }?;
+            cur = unsafe {
+                decode_type_7(
+                    cur,
+                    child,
+                    &raw mut (*out).value.pq_consensus_force_activated.grandpa_from_set_id,
+                )
+            }?;
+            cur = unsafe {
+                decode_type_4(
+                    cur,
+                    child,
+                    &raw mut (*out).value.pq_consensus_force_activated.grandpa_change_delay,
+                )
+            }?;
+            cur = unsafe {
+                decode_type_4(
+                    cur,
+                    child,
+                    &raw mut (*out).value.pq_consensus_force_activated.median_last_finalized,
+                )
+            }?;
+            Ok(cur)
+        }
+        29 => {
+            let _ = depth;
+            Ok(rest)
+        }
+        30 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_36(rest, child, &raw mut (*out).value.pq_authority_removed) }
+        }
+        31 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_42(cur, child, &raw mut (*out).value.commit_burn_config_set.netuid)
+            }?;
+            cur = unsafe {
+                decode_type_80(cur, child, &raw mut (*out).value.commit_burn_config_set.mecid)
             }?;
             cur = unsafe {
                 decode_type_2(cur, child, &raw mut (*out).value.commit_burn_config_set.channel)
             }?;
             Ok(cur)
         }
+        32 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_7(rest, child, &raw mut (*out).value.flow_decay_rate_set) }
+        }
+        33 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_7(rest, child, &raw mut (*out).value.flow_maturity_rate_set) }
+        }
+        34 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_7(rest, child, &raw mut (*out).value.flow_cover_cap_bps_set) }
+        }
+        35 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_7(rest, child, &raw mut (*out).value.flow_short_min_hold_set) }
+        }
+        36 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_7(rest, child, &raw mut (*out).value.flow_pending_cover_bps_set) }
+        }
+        37 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_7(rest, child, &raw mut (*out).value.flow_burn_bonus_bps_set) }
+        }
+        38 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_59(rest, child, &raw mut (*out).value.flow_gate_temperature_set) }
+        }
+        39 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe {
+                decode_type_59(rest, child, &raw mut (*out).value.flow_price_maturity_lambda_set)
+            }
+        }
+        40 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_10(rest, child, &raw mut (*out).value.price_gate_enabled_set) }
+        }
+        41 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_7(rest, child, &raw mut (*out).value.flow_lock_bonus_bps_set) }
+        }
+        42 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_7(rest, child, &raw mut (*out).value.flow_price_liquidity_k_set) }
+        }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_95<'a>(
+pub unsafe fn decode_type_97<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorPrecompileEnum,
@@ -4606,7 +4924,7 @@ pub unsafe fn decode_type_95<'a>(
     }
 }
 
-pub unsafe fn decode_type_96<'a>(
+pub unsafe fn decode_type_98<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBasketTradePriceReference,
@@ -4622,7 +4940,19 @@ pub unsafe fn decode_type_96<'a>(
     }
 }
 
-pub unsafe fn decode_type_97<'a>(
+pub unsafe fn decode_type_99<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorSlot,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).value) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_100<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSafeModeEvent,
@@ -4640,7 +4970,7 @@ pub unsafe fn decode_type_97<'a>(
         }
         2 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_98(rest, child, &raw mut (*out).value.exited) }
+            unsafe { decode_type_101(rest, child, &raw mut (*out).value.exited) }
         }
         3 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -4684,7 +5014,7 @@ pub unsafe fn decode_type_97<'a>(
     }
 }
 
-pub unsafe fn decode_type_98<'a>(
+pub unsafe fn decode_type_101<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSafeModeExitReason,
@@ -4700,7 +5030,7 @@ pub unsafe fn decode_type_98<'a>(
     }
 }
 
-pub unsafe fn decode_type_99<'a>(
+pub unsafe fn decode_type_102<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorEthereumEvent,
@@ -4711,13 +5041,13 @@ pub unsafe fn decode_type_99<'a>(
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_54(cur, child, &raw mut (*out).value.executed.from) }?;
-            cur = unsafe { decode_type_54(cur, child, &raw mut (*out).value.executed.to) }?;
+            cur = unsafe { decode_type_55(cur, child, &raw mut (*out).value.executed.from) }?;
+            cur = unsafe { decode_type_55(cur, child, &raw mut (*out).value.executed.to) }?;
             cur = unsafe {
                 decode_type_14(cur, child, &raw mut (*out).value.executed.transaction_hash)
             }?;
             cur =
-                unsafe { decode_type_100(cur, child, &raw mut (*out).value.executed.exit_reason) }?;
+                unsafe { decode_type_103(cur, child, &raw mut (*out).value.executed.exit_reason) }?;
             cur = unsafe { decode_type_15(cur, child, &raw mut (*out).value.executed.extra_data) }?;
             Ok(cur)
         }
@@ -4725,7 +5055,7 @@ pub unsafe fn decode_type_99<'a>(
     }
 }
 
-pub unsafe fn decode_type_100<'a>(
+pub unsafe fn decode_type_103<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorEvmCoreExitReason,
@@ -4735,25 +5065,25 @@ pub unsafe fn decode_type_100<'a>(
     match tag {
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_101(rest, child, &raw mut (*out).value.succeed) }
+            unsafe { decode_type_104(rest, child, &raw mut (*out).value.succeed) }
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_102(rest, child, &raw mut (*out).value.error) }
+            unsafe { decode_type_105(rest, child, &raw mut (*out).value.error) }
         }
         2 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_106(rest, child, &raw mut (*out).value.revert) }
+            unsafe { decode_type_109(rest, child, &raw mut (*out).value.revert) }
         }
         3 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_107(rest, child, &raw mut (*out).value.fatal) }
+            unsafe { decode_type_110(rest, child, &raw mut (*out).value.fatal) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_101<'a>(
+pub unsafe fn decode_type_104<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorExitSucceed,
@@ -4769,7 +5099,7 @@ pub unsafe fn decode_type_101<'a>(
     }
 }
 
-pub unsafe fn decode_type_102<'a>(
+pub unsafe fn decode_type_105<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorExitError,
@@ -4811,7 +5141,7 @@ pub unsafe fn decode_type_102<'a>(
         }
         15 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_103(rest, child, &raw mut (*out).value.invalid_code) }
+            unsafe { decode_type_106(rest, child, &raw mut (*out).value.invalid_code) }
         }
         8 => {
             let _ = depth;
@@ -4835,7 +5165,7 @@ pub unsafe fn decode_type_102<'a>(
         }
         13 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_104(rest, child, &raw mut (*out).value.other) }
+            unsafe { decode_type_107(rest, child, &raw mut (*out).value.other) }
         }
         14 => {
             let _ = depth;
@@ -4845,7 +5175,7 @@ pub unsafe fn decode_type_102<'a>(
     }
 }
 
-pub unsafe fn decode_type_103<'a>(
+pub unsafe fn decode_type_106<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOpcode,
@@ -4857,16 +5187,16 @@ pub unsafe fn decode_type_103<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_104<'a>(
+pub unsafe fn decode_type_107<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::slice::Slice,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_105(input, child, out) }
+    unsafe { decode_type_108(input, child, out) }
 }
 
-pub unsafe fn decode_type_105<'a>(
+pub unsafe fn decode_type_108<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::slice::Slice,
@@ -4877,7 +5207,7 @@ pub unsafe fn decode_type_105<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_106<'a>(
+pub unsafe fn decode_type_109<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorExitRevert,
@@ -4893,7 +5223,7 @@ pub unsafe fn decode_type_106<'a>(
     }
 }
 
-pub unsafe fn decode_type_107<'a>(
+pub unsafe fn decode_type_110<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorExitFatal,
@@ -4911,17 +5241,17 @@ pub unsafe fn decode_type_107<'a>(
         }
         2 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_102(rest, child, &raw mut (*out).value.call_error_as_fatal) }
+            unsafe { decode_type_105(rest, child, &raw mut (*out).value.call_error_as_fatal) }
         }
         3 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_104(rest, child, &raw mut (*out).value.other) }
+            unsafe { decode_type_107(rest, child, &raw mut (*out).value.other) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_108<'a>(
+pub unsafe fn decode_type_111<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorEvmEvent,
@@ -4931,43 +5261,43 @@ pub unsafe fn decode_type_108<'a>(
     match tag {
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_109(rest, child, &raw mut (*out).value.log) }
+            unsafe { decode_type_112(rest, child, &raw mut (*out).value.log) }
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_54(rest, child, &raw mut (*out).value.created) }
+            unsafe { decode_type_55(rest, child, &raw mut (*out).value.created) }
         }
         2 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_54(rest, child, &raw mut (*out).value.created_failed) }
+            unsafe { decode_type_55(rest, child, &raw mut (*out).value.created_failed) }
         }
         3 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_54(rest, child, &raw mut (*out).value.executed) }
+            unsafe { decode_type_55(rest, child, &raw mut (*out).value.executed) }
         }
         4 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_54(rest, child, &raw mut (*out).value.executed_failed) }
+            unsafe { decode_type_55(rest, child, &raw mut (*out).value.executed_failed) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_109<'a>(
+pub unsafe fn decode_type_112<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorLog,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_54(rest, child, &raw mut (*out).address) }?;
-    rest = unsafe { decode_type_51(rest, child, &raw mut (*out).topics) }?;
+    rest = unsafe { decode_type_55(rest, child, &raw mut (*out).address) }?;
+    rest = unsafe { decode_type_52(rest, child, &raw mut (*out).topics) }?;
     rest = unsafe { decode_type_15(rest, child, &raw mut (*out).data) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_110<'a>(
+pub unsafe fn decode_type_113<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBaseFeeEvent,
@@ -4977,7 +5307,7 @@ pub unsafe fn decode_type_110<'a>(
     match tag {
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_111(rest, child, &raw mut (*out).value.new_base_fee_per_gas) }
+            unsafe { decode_type_114(rest, child, &raw mut (*out).value.new_base_fee_per_gas) }
         }
         1 => {
             let _ = depth;
@@ -4985,13 +5315,13 @@ pub unsafe fn decode_type_110<'a>(
         }
         2 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_113(rest, child, &raw mut (*out).value.new_elasticity) }
+            unsafe { decode_type_116(rest, child, &raw mut (*out).value.new_elasticity) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_111<'a>(
+pub unsafe fn decode_type_114<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::scale::U256,
@@ -5002,7 +5332,7 @@ pub unsafe fn decode_type_111<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_113<'a>(
+pub unsafe fn decode_type_116<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorPermill,
@@ -5014,7 +5344,7 @@ pub unsafe fn decode_type_113<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_114<'a>(
+pub unsafe fn decode_type_117<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorDrandEvent,
@@ -5028,7 +5358,7 @@ pub unsafe fn decode_type_114<'a>(
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_73(rest, child, &raw mut (*out).value.new_pulse) }
+            unsafe { decode_type_74(rest, child, &raw mut (*out).value.new_pulse) }
         }
         2 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -5038,7 +5368,7 @@ pub unsafe fn decode_type_114<'a>(
     }
 }
 
-pub unsafe fn decode_type_115<'a>(
+pub unsafe fn decode_type_118<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorCrowdloanEvent,
@@ -5140,7 +5470,7 @@ pub unsafe fn decode_type_115<'a>(
                 )
             }?;
             cur = unsafe {
-                decode_type_116(
+                decode_type_119(
                     cur,
                     child,
                     &raw mut (*out).value.max_contribution_updated.new_max_contribution,
@@ -5152,7 +5482,7 @@ pub unsafe fn decode_type_115<'a>(
     }
 }
 
-pub unsafe fn decode_type_116<'a>(
+pub unsafe fn decode_type_119<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptTaoBalance,
@@ -5173,7 +5503,7 @@ pub unsafe fn decode_type_116<'a>(
     }
 }
 
-pub unsafe fn decode_type_117<'a>(
+pub unsafe fn decode_type_120<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubtensorSwapEvent,
@@ -5184,15 +5514,19 @@ pub unsafe fn decode_type_117<'a>(
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_41(cur, child, &raw mut (*out).value.fee_rate_set.netuid) }?;
-            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.fee_rate_set.rate) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.fee_rate_set.netuid) }?;
+            cur = unsafe { decode_type_43(cur, child, &raw mut (*out).value.fee_rate_set.rate) }?;
             Ok(cur)
+        }
+        1 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_43(rest, child, &raw mut (*out).value.default_fee_rate_set) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_118<'a>(
+pub unsafe fn decode_type_121<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorContractsEvent,
@@ -5275,7 +5609,7 @@ pub unsafe fn decode_type_118<'a>(
         6 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_119(cur, child, &raw mut (*out).value.called.caller) }?;
+            cur = unsafe { decode_type_122(cur, child, &raw mut (*out).value.called.caller) }?;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.called.contract) }?;
             Ok(cur)
         }
@@ -5346,7 +5680,7 @@ pub unsafe fn decode_type_118<'a>(
     }
 }
 
-pub unsafe fn decode_type_119<'a>(
+pub unsafe fn decode_type_122<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOrigin,
@@ -5366,7 +5700,7 @@ pub unsafe fn decode_type_119<'a>(
     }
 }
 
-pub unsafe fn decode_type_121<'a>(
+pub unsafe fn decode_type_124<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorShieldEvent,
@@ -5446,7 +5780,7 @@ pub unsafe fn decode_type_121<'a>(
     }
 }
 
-pub unsafe fn decode_type_122<'a>(
+pub unsafe fn decode_type_125<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorLimitOrdersEvent,
@@ -5463,9 +5797,9 @@ pub unsafe fn decode_type_122<'a>(
             cur =
                 unsafe { decode_type_0(cur, child, &raw mut (*out).value.order_executed.signer) }?;
             cur =
-                unsafe { decode_type_41(cur, child, &raw mut (*out).value.order_executed.netuid) }?;
+                unsafe { decode_type_42(cur, child, &raw mut (*out).value.order_executed.netuid) }?;
             cur = unsafe {
-                decode_type_123(cur, child, &raw mut (*out).value.order_executed.order_type)
+                decode_type_126(cur, child, &raw mut (*out).value.order_executed.order_type)
             }?;
             cur = unsafe {
                 decode_type_7(cur, child, &raw mut (*out).value.order_executed.amount_in)
@@ -5499,10 +5833,10 @@ pub unsafe fn decode_type_122<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_41(cur, child, &raw mut (*out).value.group_execution_summary.netuid)
+                decode_type_42(cur, child, &raw mut (*out).value.group_execution_summary.netuid)
             }?;
             cur = unsafe {
-                decode_type_124(cur, child, &raw mut (*out).value.group_execution_summary.net_side)
+                decode_type_127(cur, child, &raw mut (*out).value.group_execution_summary.net_side)
             }?;
             cur = unsafe {
                 decode_type_7(cur, child, &raw mut (*out).value.group_execution_summary.net_amount)
@@ -5539,7 +5873,7 @@ pub unsafe fn decode_type_122<'a>(
                 decode_type_0(cur, child, &raw mut (*out).value.linked_output_recorded.signer)
             }?;
             cur = unsafe {
-                decode_type_125(cur, child, &raw mut (*out).value.linked_output_recorded.asset)
+                decode_type_128(cur, child, &raw mut (*out).value.linked_output_recorded.asset)
             }?;
             cur = unsafe {
                 decode_type_7(cur, child, &raw mut (*out).value.linked_output_recorded.total)
@@ -5592,7 +5926,7 @@ pub unsafe fn decode_type_122<'a>(
     }
 }
 
-pub unsafe fn decode_type_123<'a>(
+pub unsafe fn decode_type_126<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOrderType,
@@ -5608,7 +5942,7 @@ pub unsafe fn decode_type_123<'a>(
     }
 }
 
-pub unsafe fn decode_type_124<'a>(
+pub unsafe fn decode_type_127<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOrderSide,
@@ -5624,7 +5958,7 @@ pub unsafe fn decode_type_124<'a>(
     }
 }
 
-pub unsafe fn decode_type_125<'a>(
+pub unsafe fn decode_type_128<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorLinkedAsset,
@@ -5639,7 +5973,7 @@ pub unsafe fn decode_type_125<'a>(
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_41(cur, child, &raw mut (*out).value.alpha.netuid) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.alpha.netuid) }?;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.alpha.hotkey) }?;
             Ok(cur)
         }
@@ -5647,7 +5981,7 @@ pub unsafe fn decode_type_125<'a>(
     }
 }
 
-pub unsafe fn decode_type_126<'a>(
+pub unsafe fn decode_type_129<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorHashedAccountsEvent,
@@ -5695,7 +6029,872 @@ pub unsafe fn decode_type_126<'a>(
     }
 }
 
-pub unsafe fn decode_type_127<'a>(
+pub unsafe fn decode_type_130<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorPqKeysEvent,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    unsafe { (&raw mut (*out).kind).write_unaligned(tag) };
+    match tag {
+        0 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.pq_key_bound.account) }?;
+            cur =
+                unsafe { decode_type_131(cur, child, &raw mut (*out).value.pq_key_bound.scheme) }?;
+            Ok(cur)
+        }
+        1 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur =
+                unsafe { decode_type_55(cur, child, &raw mut (*out).value.pq_h160_bound.address) }?;
+            cur =
+                unsafe { decode_type_0(cur, child, &raw mut (*out).value.pq_h160_bound.account) }?;
+            cur =
+                unsafe { decode_type_131(cur, child, &raw mut (*out).value.pq_h160_bound.scheme) }?;
+            Ok(cur)
+        }
+        2 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_10(rest, child, &raw mut (*out).value.ec_freeze_changed) }
+        }
+        3 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.pq_commitment_bound.account)
+            }?;
+            cur = unsafe {
+                decode_type_132(cur, child, &raw mut (*out).value.pq_commitment_bound.commitment)
+            }?;
+            Ok(cur)
+        }
+        4 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_55(cur, child, &raw mut (*out).value.pq_h160_commitment_bound.address)
+            }?;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.pq_h160_commitment_bound.account)
+            }?;
+            cur = unsafe {
+                decode_type_132(
+                    cur,
+                    child,
+                    &raw mut (*out).value.pq_h160_commitment_bound.commitment,
+                )
+            }?;
+            Ok(cur)
+        }
+        5 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.pq_key_revealed.account)
+            }?;
+            cur = unsafe {
+                decode_type_131(cur, child, &raw mut (*out).value.pq_key_revealed.scheme)
+            }?;
+            Ok(cur)
+        }
+        6 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_55(cur, child, &raw mut (*out).value.pq_h160_key_revealed.address)
+            }?;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.pq_h160_key_revealed.account)
+            }?;
+            cur = unsafe {
+                decode_type_131(cur, child, &raw mut (*out).value.pq_h160_key_revealed.scheme)
+            }?;
+            Ok(cur)
+        }
+        7 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.pq_key_recovered.account)
+            }?;
+            cur = unsafe {
+                decode_type_131(cur, child, &raw mut (*out).value.pq_key_recovered.scheme)
+            }?;
+            Ok(cur)
+        }
+        8 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_55(cur, child, &raw mut (*out).value.pq_h160_recovered.address)
+            }?;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.pq_h160_recovered.account)
+            }?;
+            cur = unsafe {
+                decode_type_131(cur, child, &raw mut (*out).value.pq_h160_recovered.scheme)
+            }?;
+            Ok(cur)
+        }
+        9 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.account_migrated.account)
+            }?;
+            cur = unsafe {
+                decode_type_134(cur, child, &raw mut (*out).value.account_migrated.scheme)
+            }?;
+            cur = unsafe {
+                decode_type_1(cur, child, &raw mut (*out).value.account_migrated.initial_commitment)
+            }?;
+            Ok(cur)
+        }
+        10 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur =
+                unsafe { decode_type_55(cur, child, &raw mut (*out).value.h160_migrated.address) }?;
+            cur =
+                unsafe { decode_type_0(cur, child, &raw mut (*out).value.h160_migrated.account) }?;
+            cur =
+                unsafe { decode_type_134(cur, child, &raw mut (*out).value.h160_migrated.scheme) }?;
+            cur = unsafe {
+                decode_type_1(cur, child, &raw mut (*out).value.h160_migrated.initial_commitment)
+            }?;
+            Ok(cur)
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_131<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorPqScheme,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    let _ = depth;
+    match tag {
+        0 | 1 | 2 => {
+            unsafe { out.write_unaligned(tag) };
+            Ok(rest)
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_132<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorKeyCommitment,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_133(rest, child, &raw mut (*out).alg) }?;
+    rest = unsafe { decode_type_14(rest, child, &raw mut (*out).hash) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_133<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorKeyAlg,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    let _ = depth;
+    match tag {
+        0 | 1 | 2 | 3 => {
+            unsafe { out.write_unaligned(tag) };
+            Ok(rest)
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_134<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorScheme,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    let _ = depth;
+    match tag {
+        1 | 3 => {
+            unsafe { out.write_unaligned(tag) };
+            Ok(rest)
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_135<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorLendingEvent,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    unsafe { (&raw mut (*out).kind).write_unaligned(tag) };
+    match tag {
+        0 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_10(rest, child, &raw mut (*out).value.is_shorting_enabled_set) }
+        }
+        1 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur =
+                unsafe { decode_type_136(cur, child, &raw mut (*out).value.short_params_set.old) }?;
+            cur = unsafe {
+                decode_type_136(cur, child, &raw mut (*out).value.short_params_set.new_)
+            }?;
+            Ok(cur)
+        }
+        2 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_137(cur, child, &raw mut (*out).value.lending_params_set.old)
+            }?;
+            cur = unsafe {
+                decode_type_137(cur, child, &raw mut (*out).value.lending_params_set.new_)
+            }?;
+            Ok(cur)
+        }
+        3 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.position_opened.who) }?;
+            cur = unsafe {
+                decode_type_42(cur, child, &raw mut (*out).value.position_opened.netuid)
+            }?;
+            cur = unsafe { decode_type_7(cur, child, &raw mut (*out).value.position_opened.q) }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.position_opened.proceeds)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.position_opened.collateral)
+            }?;
+            Ok(cur)
+        }
+        4 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.position_closed.who) }?;
+            cur = unsafe {
+                decode_type_42(cur, child, &raw mut (*out).value.position_closed.netuid)
+            }?;
+            cur =
+                unsafe { decode_type_7(cur, child, &raw mut (*out).value.position_closed.alpha) }?;
+            cur = unsafe { decode_type_7(cur, child, &raw mut (*out).value.position_closed.cost) }?;
+            cur =
+                unsafe { decode_type_7(cur, child, &raw mut (*out).value.position_closed.refund) }?;
+            Ok(cur)
+        }
+        5 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.interest_charged.who) }?;
+            cur = unsafe {
+                decode_type_42(cur, child, &raw mut (*out).value.interest_charged.netuid)
+            }?;
+            cur = unsafe { decode_type_7(cur, child, &raw mut (*out).value.interest_charged.tao) }?;
+            cur = unsafe {
+                decode_type_4(cur, child, &raw mut (*out).value.interest_charged.rate_bps)
+            }?;
+            Ok(cur)
+        }
+        6 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.short_defaulted.who) }?;
+            cur = unsafe {
+                decode_type_42(cur, child, &raw mut (*out).value.short_defaulted.netuid)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.short_defaulted.alpha_bought)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.short_defaulted.tao_spent)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.short_defaulted.tao_to_pool)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.short_defaulted.residual_alpha)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.short_defaulted.residual_burned)
+            }?;
+            Ok(cur)
+        }
+        7 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.short_expired.who) }?;
+            cur =
+                unsafe { decode_type_42(cur, child, &raw mut (*out).value.short_expired.netuid) }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.short_expired.alpha_bought)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.short_expired.tao_spent)
+            }?;
+            cur = unsafe { decode_type_7(cur, child, &raw mut (*out).value.short_expired.refund) }?;
+            Ok(cur)
+        }
+        8 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.short_overdue.who) }?;
+            cur =
+                unsafe { decode_type_42(cur, child, &raw mut (*out).value.short_overdue.netuid) }?;
+            Ok(cur)
+        }
+        9 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.short_settled_on_dissolution.who)
+            }?;
+            cur = unsafe {
+                decode_type_42(
+                    cur,
+                    child,
+                    &raw mut (*out).value.short_settled_on_dissolution.netuid,
+                )
+            }?;
+            cur = unsafe {
+                decode_type_59(cur, child, &raw mut (*out).value.short_settled_on_dissolution.price)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.short_settled_on_dissolution.paid)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.short_settled_on_dissolution.refund)
+            }?;
+            Ok(cur)
+        }
+        10 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.position_rekeyed.old) }?;
+            cur =
+                unsafe { decode_type_0(cur, child, &raw mut (*out).value.position_rekeyed.new_) }?;
+            cur = unsafe {
+                decode_type_42(cur, child, &raw mut (*out).value.position_rekeyed.netuid)
+            }?;
+            Ok(cur)
+        }
+        11 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_10(rest, child, &raw mut (*out).value.is_longing_enabled_set) }
+        }
+        12 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_10(rest, child, &raw mut (*out).value.is_buy_longing_enabled_set) }
+        }
+        13 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.buy_long_opened.who) }?;
+            cur = unsafe {
+                decode_type_42(cur, child, &raw mut (*out).value.buy_long_opened.netuid)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.buy_long_opened.lifted_tao)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.buy_long_opened.lifted_alpha)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.buy_long_opened.collateral_locked)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.buy_long_opened.alpha_bought)
+            }?;
+            Ok(cur)
+        }
+        14 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.buy_long_closed.who) }?;
+            cur = unsafe {
+                decode_type_42(cur, child, &raw mut (*out).value.buy_long_closed.netuid)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.buy_long_closed.lifted_tao)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.buy_long_closed.alpha_sold)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.buy_long_closed.collateral_returned)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.buy_long_closed.interest_burned)
+            }?;
+            Ok(cur)
+        }
+        15 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur =
+                unsafe { decode_type_0(cur, child, &raw mut (*out).value.buy_long_defaulted.who) }?;
+            cur = unsafe {
+                decode_type_42(cur, child, &raw mut (*out).value.buy_long_defaulted.netuid)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.buy_long_defaulted.lifted_tao)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.buy_long_defaulted.lifted_alpha)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.buy_long_defaulted.alpha_kept)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.buy_long_defaulted.alpha_refunded)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.buy_long_defaulted.tao_burned)
+            }?;
+            Ok(cur)
+        }
+        16 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.buy_long_expired.who) }?;
+            cur = unsafe {
+                decode_type_42(cur, child, &raw mut (*out).value.buy_long_expired.netuid)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.buy_long_expired.lifted_tao)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.buy_long_expired.lifted_alpha)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.buy_long_expired.alpha_kept)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.buy_long_expired.alpha_refunded)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.buy_long_expired.tao_burned)
+            }?;
+            Ok(cur)
+        }
+        17 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur =
+                unsafe { decode_type_138(cur, child, &raw mut (*out).value.long_params_set.old) }?;
+            cur =
+                unsafe { decode_type_138(cur, child, &raw mut (*out).value.long_params_set.new_) }?;
+            Ok(cur)
+        }
+        18 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_139(rest, child, &raw mut (*out).value.short_funding_set) }
+        }
+        19 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_4(
+                    cur,
+                    child,
+                    &raw mut (*out).value.short_yield_per_root_proportion_set.old,
+                )
+            }?;
+            cur = unsafe {
+                decode_type_4(
+                    cur,
+                    child,
+                    &raw mut (*out).value.short_yield_per_root_proportion_set.new_,
+                )
+            }?;
+            Ok(cur)
+        }
+        20 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_4(
+                    cur,
+                    child,
+                    &raw mut (*out).value.long_yield_per_root_proportion_set.old,
+                )
+            }?;
+            cur = unsafe {
+                decode_type_4(
+                    cur,
+                    child,
+                    &raw mut (*out).value.long_yield_per_root_proportion_set.new_,
+                )
+            }?;
+            Ok(cur)
+        }
+        21 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.short_lifted.who) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.short_lifted.netuid) }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.short_lifted.lifted_tao)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.short_lifted.lifted_alpha)
+            }?;
+            Ok(cur)
+        }
+        22 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.short_lift_returned.who)
+            }?;
+            cur = unsafe {
+                decode_type_42(cur, child, &raw mut (*out).value.short_lift_returned.netuid)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.short_lift_returned.lifted_tao)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.short_lift_returned.alpha_returned)
+            }?;
+            Ok(cur)
+        }
+        23 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_0(
+                    cur,
+                    child,
+                    &raw mut (*out).value.collateral_returned_to_owner_hotkey.who,
+                )
+            }?;
+            cur = unsafe {
+                decode_type_42(
+                    cur,
+                    child,
+                    &raw mut (*out).value.collateral_returned_to_owner_hotkey.netuid,
+                )
+            }?;
+            cur = unsafe {
+                decode_type_0(
+                    cur,
+                    child,
+                    &raw mut (*out).value.collateral_returned_to_owner_hotkey.hotkey,
+                )
+            }?;
+            cur = unsafe {
+                decode_type_0(
+                    cur,
+                    child,
+                    &raw mut (*out).value.collateral_returned_to_owner_hotkey.owner_hotkey,
+                )
+            }?;
+            cur = unsafe {
+                decode_type_7(
+                    cur,
+                    child,
+                    &raw mut (*out).value.collateral_returned_to_owner_hotkey.alpha,
+                )
+            }?;
+            Ok(cur)
+        }
+        24 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.collateral_return_refused.who)
+            }?;
+            cur = unsafe {
+                decode_type_42(cur, child, &raw mut (*out).value.collateral_return_refused.netuid)
+            }?;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.collateral_return_refused.hotkey)
+            }?;
+            Ok(cur)
+        }
+        25 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.long_opened.who) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.long_opened.netuid) }?;
+            cur =
+                unsafe { decode_type_7(cur, child, &raw mut (*out).value.long_opened.lifted_tao) }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.long_opened.lifted_alpha)
+            }?;
+            cur =
+                unsafe { decode_type_7(cur, child, &raw mut (*out).value.long_opened.collateral) }?;
+            Ok(cur)
+        }
+        26 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.long_closed.who) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.long_closed.netuid) }?;
+            cur =
+                unsafe { decode_type_7(cur, child, &raw mut (*out).value.long_closed.lifted_tao) }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.long_closed.lifted_alpha)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.long_closed.interest_burned)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.long_closed.collateral_returned)
+            }?;
+            Ok(cur)
+        }
+        27 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.long_interest_charged.who)
+            }?;
+            cur = unsafe {
+                decode_type_42(cur, child, &raw mut (*out).value.long_interest_charged.netuid)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.long_interest_charged.burned)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.long_interest_charged.alpha_sold)
+            }?;
+            cur = unsafe {
+                decode_type_4(cur, child, &raw mut (*out).value.long_interest_charged.rate_bps)
+            }?;
+            Ok(cur)
+        }
+        28 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.long_defaulted.who) }?;
+            cur =
+                unsafe { decode_type_42(cur, child, &raw mut (*out).value.long_defaulted.netuid) }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.long_defaulted.lifted_tao)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.long_defaulted.lifted_alpha)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.long_defaulted.alpha_kept)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.long_defaulted.alpha_refunded)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.long_defaulted.tao_burned)
+            }?;
+            Ok(cur)
+        }
+        29 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.long_expired.who) }?;
+            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.long_expired.netuid) }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.long_expired.lifted_tao)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.long_expired.lifted_alpha)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.long_expired.alpha_kept)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.long_expired.alpha_refunded)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.long_expired.tao_burned)
+            }?;
+            Ok(cur)
+        }
+        30 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.long_settled_on_dissolution.who)
+            }?;
+            cur = unsafe {
+                decode_type_42(cur, child, &raw mut (*out).value.long_settled_on_dissolution.netuid)
+            }?;
+            cur = unsafe {
+                decode_type_59(cur, child, &raw mut (*out).value.long_settled_on_dissolution.price)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.long_settled_on_dissolution.paid)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.long_settled_on_dissolution.refund)
+            }?;
+            Ok(cur)
+        }
+        31 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.short_squeeze_burned.who)
+            }?;
+            cur = unsafe {
+                decode_type_42(cur, child, &raw mut (*out).value.short_squeeze_burned.netuid)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.short_squeeze_burned.tao)
+            }?;
+            Ok(cur)
+        }
+        32 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.short_root_collateral_locked.who)
+            }?;
+            cur = unsafe {
+                decode_type_42(
+                    cur,
+                    child,
+                    &raw mut (*out).value.short_root_collateral_locked.netuid,
+                )
+            }?;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.short_root_collateral_locked.hotkey)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.short_root_collateral_locked.locked)
+            }?;
+            Ok(cur)
+        }
+        33 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.short_root_collateral_drawn.who)
+            }?;
+            cur = unsafe {
+                decode_type_42(cur, child, &raw mut (*out).value.short_root_collateral_drawn.netuid)
+            }?;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.short_root_collateral_drawn.hotkey)
+            }?;
+            cur = unsafe {
+                decode_type_7(cur, child, &raw mut (*out).value.short_root_collateral_drawn.drawn)
+            }?;
+            Ok(cur)
+        }
+        34 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            let mut cur = rest;
+            cur = unsafe {
+                decode_type_0(cur, child, &raw mut (*out).value.short_root_collateral_released.who)
+            }?;
+            cur = unsafe {
+                decode_type_42(
+                    cur,
+                    child,
+                    &raw mut (*out).value.short_root_collateral_released.netuid,
+                )
+            }?;
+            cur = unsafe {
+                decode_type_0(
+                    cur,
+                    child,
+                    &raw mut (*out).value.short_root_collateral_released.hotkey,
+                )
+            }?;
+            cur = unsafe {
+                decode_type_7(
+                    cur,
+                    child,
+                    &raw mut (*out).value.short_root_collateral_released.released,
+                )
+            }?;
+            Ok(cur)
+        }
+        35 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe {
+                decode_type_4(rest, child, &raw mut (*out).value.max_positions_per_holder_set)
+            }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_136<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorShortParams,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).cover_bps) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).max_short_share_bps) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).max_short_duration_blocks) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_137<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorLendingParams,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).min_notional) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).apr_bps) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).yield_margin_bps) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).rate_cap_bps) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).charge_interval_blocks) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_138<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorLongParams,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).dump_cover_bps) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).max_long_share_bps) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).max_long_duration_blocks) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).apr_bps) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).rate_cap_bps) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_139<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorShortKind,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    let _ = depth;
+    match tag {
+        0 | 1 => {
+            unsafe { out.write_unaligned(tag) };
+            Ok(rest)
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_140<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorPhase,
@@ -5719,7 +6918,7 @@ pub unsafe fn decode_type_127<'a>(
     }
 }
 
-pub unsafe fn decode_type_128<'a>(
+pub unsafe fn decode_type_141<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleU32U32Cursor,
@@ -5731,7 +6930,7 @@ pub unsafe fn decode_type_128<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_87(rest, child)?;
+            rest = crate::skip::skip_type_89(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -5740,20 +6939,20 @@ pub unsafe fn decode_type_128<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_129<'a>(
+pub unsafe fn decode_type_142<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorLastRuntimeUpgradeInfo,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_130(rest, child, &raw mut (*out).spec_version) }?;
-    rest = unsafe { decode_type_104(rest, child, &raw mut (*out).spec_name) }?;
+    rest = unsafe { decode_type_143(rest, child, &raw mut (*out).spec_version) }?;
+    rest = unsafe { decode_type_107(rest, child, &raw mut (*out).spec_name) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_130<'a>(
+pub unsafe fn decode_type_143<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut u32,
@@ -5765,7 +6964,7 @@ pub unsafe fn decode_type_130<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_131<'a>(
+pub unsafe fn decode_type_144<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorCodeUpgradeAuthorization,
@@ -5778,7 +6977,7 @@ pub unsafe fn decode_type_131<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_135<'a>(
+pub unsafe fn decode_type_148<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBytesCursor,
@@ -5795,11 +6994,11 @@ pub unsafe fn decode_type_135<'a>(
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530033u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530036u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_136<'a>(
+pub unsafe fn decode_type_149<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBlockWeights,
@@ -5808,26 +7007,26 @@ pub unsafe fn decode_type_136<'a>(
     let mut rest = input;
     rest = unsafe { decode_type_12(rest, child, &raw mut (*out).base_block) }?;
     rest = unsafe { decode_type_12(rest, child, &raw mut (*out).max_block) }?;
-    rest = unsafe { decode_type_137(rest, child, &raw mut (*out).per_class) }?;
+    rest = unsafe { decode_type_150(rest, child, &raw mut (*out).per_class) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_137<'a>(
+pub unsafe fn decode_type_150<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorPerDispatchClassWeightsPerClass,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_138(rest, child, &raw mut (*out).normal) }?;
-    rest = unsafe { decode_type_138(rest, child, &raw mut (*out).operational) }?;
-    rest = unsafe { decode_type_138(rest, child, &raw mut (*out).mandatory) }?;
+    rest = unsafe { decode_type_151(rest, child, &raw mut (*out).normal) }?;
+    rest = unsafe { decode_type_151(rest, child, &raw mut (*out).operational) }?;
+    rest = unsafe { decode_type_151(rest, child, &raw mut (*out).mandatory) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_138<'a>(
+pub unsafe fn decode_type_151<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorWeightsPerClass,
@@ -5835,14 +7034,14 @@ pub unsafe fn decode_type_138<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_12(rest, child, &raw mut (*out).base_extrinsic) }?;
-    rest = unsafe { decode_type_139(rest, child, &raw mut (*out).max_extrinsic) }?;
-    rest = unsafe { decode_type_139(rest, child, &raw mut (*out).max_total) }?;
-    rest = unsafe { decode_type_139(rest, child, &raw mut (*out).reserved) }?;
+    rest = unsafe { decode_type_152(rest, child, &raw mut (*out).max_extrinsic) }?;
+    rest = unsafe { decode_type_152(rest, child, &raw mut (*out).max_total) }?;
+    rest = unsafe { decode_type_152(rest, child, &raw mut (*out).reserved) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_139<'a>(
+pub unsafe fn decode_type_152<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptWeight,
@@ -5863,19 +7062,19 @@ pub unsafe fn decode_type_139<'a>(
     }
 }
 
-pub unsafe fn decode_type_140<'a>(
+pub unsafe fn decode_type_153<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBlockLength,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_141(rest, child, &raw mut (*out).max) }?;
+    rest = unsafe { decode_type_154(rest, child, &raw mut (*out).max) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_141<'a>(
+pub unsafe fn decode_type_154<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorPerDispatchClassU32,
@@ -5889,7 +7088,7 @@ pub unsafe fn decode_type_141<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_142<'a>(
+pub unsafe fn decode_type_155<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorRuntimeDbWeight,
@@ -5902,35 +7101,35 @@ pub unsafe fn decode_type_142<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_143<'a>(
+pub unsafe fn decode_type_156<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorRuntimeVersion,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_104(rest, child, &raw mut (*out).spec_name) }?;
-    rest = unsafe { decode_type_104(rest, child, &raw mut (*out).impl_name) }?;
+    rest = unsafe { decode_type_107(rest, child, &raw mut (*out).spec_name) }?;
+    rest = unsafe { decode_type_107(rest, child, &raw mut (*out).impl_name) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).authoring_version) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).spec_version) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).impl_version) }?;
-    rest = unsafe { decode_type_144(rest, child, &raw mut (*out).apis) }?;
+    rest = unsafe { decode_type_157(rest, child, &raw mut (*out).apis) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).transaction_version) }?;
     rest = unsafe { decode_type_2(rest, child, &raw mut (*out).system_version) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_144<'a>(
+pub unsafe fn decode_type_157<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleBytes8U32Cursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_145(input, child, out) }
+    unsafe { decode_type_158(input, child, out) }
 }
 
-pub unsafe fn decode_type_145<'a>(
+pub unsafe fn decode_type_158<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleBytes8U32Cursor,
@@ -5942,7 +7141,7 @@ pub unsafe fn decode_type_145<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_146(rest, child)?;
+            rest = crate::skip::skip_type_159(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -5951,20 +7150,20 @@ pub unsafe fn decode_type_145<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_146<'a>(
+pub unsafe fn decode_type_159<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleBytes8U32,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_147(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_160(rest, child, &raw mut (*out).field_0) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_147<'a>(
+pub unsafe fn decode_type_160<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 8],
@@ -5976,7 +7175,7 @@ pub unsafe fn decode_type_147<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_148<'a>(
+pub unsafe fn decode_type_161<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSystemError,
@@ -5992,7 +7191,7 @@ pub unsafe fn decode_type_148<'a>(
     }
 }
 
-pub unsafe fn decode_type_157<'a>(
+pub unsafe fn decode_type_171<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 64],
@@ -6004,7 +7203,7 @@ pub unsafe fn decode_type_157<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_166<'a>(
+pub unsafe fn decode_type_182<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTaoBalance,
@@ -6016,7 +7215,7 @@ pub unsafe fn decode_type_166<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_167<'a>(
+pub unsafe fn decode_type_183<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAccountId32Cursor,
@@ -6037,7 +7236,7 @@ pub unsafe fn decode_type_167<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_170<'a>(
+pub unsafe fn decode_type_186<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorU16Cursor,
@@ -6049,7 +7248,7 @@ pub unsafe fn decode_type_170<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_42(rest, child)?;
+            rest = crate::skip::skip_type_43(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -6058,7 +7257,7 @@ pub unsafe fn decode_type_170<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_172<'a>(
+pub unsafe fn decode_type_188<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleU16U16Cursor,
@@ -6070,29 +7269,29 @@ pub unsafe fn decode_type_172<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_173(rest, child)?;
+            rest = crate::skip::skip_type_189(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353003Au32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353003Fu32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_173<'a>(
+pub unsafe fn decode_type_189<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleU16U16,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_174<'a>(
+pub unsafe fn decode_type_190<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut u16,
@@ -6104,7 +7303,7 @@ pub unsafe fn decode_type_174<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_175<'a>(
+pub unsafe fn decode_type_191<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorU64Cursor,
@@ -6121,11 +7320,11 @@ pub unsafe fn decode_type_175<'a>(
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530045u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353004Au32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_176<'a>(
+pub unsafe fn decode_type_192<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::slice::Slice,
@@ -6134,7 +7333,7 @@ pub unsafe fn decode_type_176<'a>(
     unsafe { decode_type_15(input, child, out) }
 }
 
-pub unsafe fn decode_type_178<'a>(
+pub unsafe fn decode_type_194<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptNetUid,
@@ -6149,13 +7348,13 @@ pub unsafe fn decode_type_178<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_41(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_42(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_179<'a>(
+pub unsafe fn decode_type_195<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 65],
@@ -6167,7 +7366,7 @@ pub unsafe fn decode_type_179<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_180<'a>(
+pub unsafe fn decode_type_196<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorPercent,
@@ -6179,7 +7378,7 @@ pub unsafe fn decode_type_180<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_182<'a>(
+pub unsafe fn decode_type_198<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorNetUidCursor,
@@ -6191,7 +7390,7 @@ pub unsafe fn decode_type_182<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_41(rest, child)?;
+            rest = crate::skip::skip_type_42(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -6200,7 +7399,28 @@ pub unsafe fn decode_type_182<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_188<'a>(
+pub unsafe fn decode_type_202<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptU64,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_7(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_205<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOriginCaller,
@@ -6210,17 +7430,17 @@ pub unsafe fn decode_type_188<'a>(
     match tag {
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_189(rest, child, &raw mut (*out).value.system) }
+            unsafe { decode_type_206(rest, child, &raw mut (*out).value.system) }
         }
         21 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_190(rest, child, &raw mut (*out).value.ethereum) }
+            unsafe { decode_type_207(rest, child, &raw mut (*out).value.ethereum) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_189<'a>(
+pub unsafe fn decode_type_206<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorDispatchRawOrigin,
@@ -6248,7 +7468,7 @@ pub unsafe fn decode_type_189<'a>(
     }
 }
 
-pub unsafe fn decode_type_190<'a>(
+pub unsafe fn decode_type_207<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorEthereumRawOrigin,
@@ -6258,13 +7478,13 @@ pub unsafe fn decode_type_190<'a>(
     match tag {
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_54(rest, child, &raw mut (*out).value.ethereum_transaction) }
+            unsafe { decode_type_55(rest, child, &raw mut (*out).value.ethereum_transaction) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_196<'a>(
+pub unsafe fn decode_type_213<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptTupleU32U32,
@@ -6279,34 +7499,34 @@ pub unsafe fn decode_type_196<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_87(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_89(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_200<'a>(
+pub unsafe fn decode_type_217<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorCommitmentInfoView,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_201(rest, child, &raw mut (*out).fields) }?;
+    rest = unsafe { decode_type_218(rest, child, &raw mut (*out).fields) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_201<'a>(
+pub unsafe fn decode_type_218<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorDataCursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_328(input, child, out) }
+    unsafe { decode_type_345(input, child, out) }
 }
 
-pub unsafe fn decode_type_202<'a>(
+pub unsafe fn decode_type_219<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorData,
@@ -6324,15 +7544,15 @@ pub unsafe fn decode_type_202<'a>(
         }
         2 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_204(rest, child, &raw mut (*out).value.raw1) }
+            unsafe { decode_type_221(rest, child, &raw mut (*out).value.raw1) }
         }
         3 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_205(rest, child, &raw mut (*out).value.raw2) }
+            unsafe { decode_type_222(rest, child, &raw mut (*out).value.raw2) }
         }
         4 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_206(rest, child, &raw mut (*out).value.raw3) }
+            unsafe { decode_type_223(rest, child, &raw mut (*out).value.raw3) }
         }
         5 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -6340,111 +7560,111 @@ pub unsafe fn decode_type_202<'a>(
         }
         6 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_207(rest, child, &raw mut (*out).value.raw5) }
+            unsafe { decode_type_224(rest, child, &raw mut (*out).value.raw5) }
         }
         7 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_208(rest, child, &raw mut (*out).value.raw6) }
+            unsafe { decode_type_225(rest, child, &raw mut (*out).value.raw6) }
         }
         8 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_209(rest, child, &raw mut (*out).value.raw7) }
+            unsafe { decode_type_226(rest, child, &raw mut (*out).value.raw7) }
         }
         9 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_147(rest, child, &raw mut (*out).value.raw8) }
+            unsafe { decode_type_160(rest, child, &raw mut (*out).value.raw8) }
         }
         10 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_210(rest, child, &raw mut (*out).value.raw9) }
+            unsafe { decode_type_227(rest, child, &raw mut (*out).value.raw9) }
         }
         11 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_211(rest, child, &raw mut (*out).value.raw10) }
+            unsafe { decode_type_228(rest, child, &raw mut (*out).value.raw10) }
         }
         12 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_212(rest, child, &raw mut (*out).value.raw11) }
+            unsafe { decode_type_229(rest, child, &raw mut (*out).value.raw11) }
         }
         13 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_213(rest, child, &raw mut (*out).value.raw12) }
+            unsafe { decode_type_230(rest, child, &raw mut (*out).value.raw12) }
         }
         14 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_214(rest, child, &raw mut (*out).value.raw13) }
+            unsafe { decode_type_231(rest, child, &raw mut (*out).value.raw13) }
         }
         15 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_215(rest, child, &raw mut (*out).value.raw14) }
+            unsafe { decode_type_232(rest, child, &raw mut (*out).value.raw14) }
         }
         16 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_216(rest, child, &raw mut (*out).value.raw15) }
+            unsafe { decode_type_233(rest, child, &raw mut (*out).value.raw15) }
         }
         17 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_217(rest, child, &raw mut (*out).value.raw16) }
+            unsafe { decode_type_234(rest, child, &raw mut (*out).value.raw16) }
         }
         18 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_218(rest, child, &raw mut (*out).value.raw17) }
+            unsafe { decode_type_235(rest, child, &raw mut (*out).value.raw17) }
         }
         19 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_219(rest, child, &raw mut (*out).value.raw18) }
+            unsafe { decode_type_236(rest, child, &raw mut (*out).value.raw18) }
         }
         20 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_220(rest, child, &raw mut (*out).value.raw19) }
+            unsafe { decode_type_237(rest, child, &raw mut (*out).value.raw19) }
         }
         21 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_55(rest, child, &raw mut (*out).value.raw20) }
+            unsafe { decode_type_56(rest, child, &raw mut (*out).value.raw20) }
         }
         22 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_221(rest, child, &raw mut (*out).value.raw21) }
+            unsafe { decode_type_238(rest, child, &raw mut (*out).value.raw21) }
         }
         23 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_222(rest, child, &raw mut (*out).value.raw22) }
+            unsafe { decode_type_239(rest, child, &raw mut (*out).value.raw22) }
         }
         24 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_223(rest, child, &raw mut (*out).value.raw23) }
+            unsafe { decode_type_240(rest, child, &raw mut (*out).value.raw23) }
         }
         25 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_224(rest, child, &raw mut (*out).value.raw24) }
+            unsafe { decode_type_241(rest, child, &raw mut (*out).value.raw24) }
         }
         26 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_225(rest, child, &raw mut (*out).value.raw25) }
+            unsafe { decode_type_242(rest, child, &raw mut (*out).value.raw25) }
         }
         27 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_226(rest, child, &raw mut (*out).value.raw26) }
+            unsafe { decode_type_243(rest, child, &raw mut (*out).value.raw26) }
         }
         28 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_227(rest, child, &raw mut (*out).value.raw27) }
+            unsafe { decode_type_244(rest, child, &raw mut (*out).value.raw27) }
         }
         29 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_228(rest, child, &raw mut (*out).value.raw28) }
+            unsafe { decode_type_245(rest, child, &raw mut (*out).value.raw28) }
         }
         30 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_229(rest, child, &raw mut (*out).value.raw29) }
+            unsafe { decode_type_246(rest, child, &raw mut (*out).value.raw29) }
         }
         31 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_230(rest, child, &raw mut (*out).value.raw30) }
+            unsafe { decode_type_247(rest, child, &raw mut (*out).value.raw30) }
         }
         32 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_231(rest, child, &raw mut (*out).value.raw31) }
+            unsafe { decode_type_248(rest, child, &raw mut (*out).value.raw31) }
         }
         33 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -6452,387 +7672,387 @@ pub unsafe fn decode_type_202<'a>(
         }
         34 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_232(rest, child, &raw mut (*out).value.raw33) }
+            unsafe { decode_type_249(rest, child, &raw mut (*out).value.raw33) }
         }
         35 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_233(rest, child, &raw mut (*out).value.raw34) }
+            unsafe { decode_type_250(rest, child, &raw mut (*out).value.raw34) }
         }
         36 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_234(rest, child, &raw mut (*out).value.raw35) }
+            unsafe { decode_type_251(rest, child, &raw mut (*out).value.raw35) }
         }
         37 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_235(rest, child, &raw mut (*out).value.raw36) }
+            unsafe { decode_type_252(rest, child, &raw mut (*out).value.raw36) }
         }
         38 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_236(rest, child, &raw mut (*out).value.raw37) }
+            unsafe { decode_type_253(rest, child, &raw mut (*out).value.raw37) }
         }
         39 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_237(rest, child, &raw mut (*out).value.raw38) }
+            unsafe { decode_type_254(rest, child, &raw mut (*out).value.raw38) }
         }
         40 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_238(rest, child, &raw mut (*out).value.raw39) }
+            unsafe { decode_type_255(rest, child, &raw mut (*out).value.raw39) }
         }
         41 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_239(rest, child, &raw mut (*out).value.raw40) }
+            unsafe { decode_type_256(rest, child, &raw mut (*out).value.raw40) }
         }
         42 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_240(rest, child, &raw mut (*out).value.raw41) }
+            unsafe { decode_type_257(rest, child, &raw mut (*out).value.raw41) }
         }
         43 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_241(rest, child, &raw mut (*out).value.raw42) }
+            unsafe { decode_type_258(rest, child, &raw mut (*out).value.raw42) }
         }
         44 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_242(rest, child, &raw mut (*out).value.raw43) }
+            unsafe { decode_type_259(rest, child, &raw mut (*out).value.raw43) }
         }
         45 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_243(rest, child, &raw mut (*out).value.raw44) }
+            unsafe { decode_type_260(rest, child, &raw mut (*out).value.raw44) }
         }
         46 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_244(rest, child, &raw mut (*out).value.raw45) }
+            unsafe { decode_type_261(rest, child, &raw mut (*out).value.raw45) }
         }
         47 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_245(rest, child, &raw mut (*out).value.raw46) }
+            unsafe { decode_type_262(rest, child, &raw mut (*out).value.raw46) }
         }
         48 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_246(rest, child, &raw mut (*out).value.raw47) }
+            unsafe { decode_type_263(rest, child, &raw mut (*out).value.raw47) }
         }
         49 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_247(rest, child, &raw mut (*out).value.raw48) }
+            unsafe { decode_type_264(rest, child, &raw mut (*out).value.raw48) }
         }
         50 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_248(rest, child, &raw mut (*out).value.raw49) }
+            unsafe { decode_type_265(rest, child, &raw mut (*out).value.raw49) }
         }
         51 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_249(rest, child, &raw mut (*out).value.raw50) }
+            unsafe { decode_type_266(rest, child, &raw mut (*out).value.raw50) }
         }
         52 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_250(rest, child, &raw mut (*out).value.raw51) }
+            unsafe { decode_type_267(rest, child, &raw mut (*out).value.raw51) }
         }
         53 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_251(rest, child, &raw mut (*out).value.raw52) }
+            unsafe { decode_type_268(rest, child, &raw mut (*out).value.raw52) }
         }
         54 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_252(rest, child, &raw mut (*out).value.raw53) }
+            unsafe { decode_type_269(rest, child, &raw mut (*out).value.raw53) }
         }
         55 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_253(rest, child, &raw mut (*out).value.raw54) }
+            unsafe { decode_type_270(rest, child, &raw mut (*out).value.raw54) }
         }
         56 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_254(rest, child, &raw mut (*out).value.raw55) }
+            unsafe { decode_type_271(rest, child, &raw mut (*out).value.raw55) }
         }
         57 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_255(rest, child, &raw mut (*out).value.raw56) }
+            unsafe { decode_type_272(rest, child, &raw mut (*out).value.raw56) }
         }
         58 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_256(rest, child, &raw mut (*out).value.raw57) }
+            unsafe { decode_type_273(rest, child, &raw mut (*out).value.raw57) }
         }
         59 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_257(rest, child, &raw mut (*out).value.raw58) }
+            unsafe { decode_type_274(rest, child, &raw mut (*out).value.raw58) }
         }
         60 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_258(rest, child, &raw mut (*out).value.raw59) }
+            unsafe { decode_type_275(rest, child, &raw mut (*out).value.raw59) }
         }
         61 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_259(rest, child, &raw mut (*out).value.raw60) }
+            unsafe { decode_type_276(rest, child, &raw mut (*out).value.raw60) }
         }
         62 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_260(rest, child, &raw mut (*out).value.raw61) }
+            unsafe { decode_type_277(rest, child, &raw mut (*out).value.raw61) }
         }
         63 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_261(rest, child, &raw mut (*out).value.raw62) }
+            unsafe { decode_type_278(rest, child, &raw mut (*out).value.raw62) }
         }
         64 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_262(rest, child, &raw mut (*out).value.raw63) }
+            unsafe { decode_type_279(rest, child, &raw mut (*out).value.raw63) }
         }
         65 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_157(rest, child, &raw mut (*out).value.raw64) }
+            unsafe { decode_type_171(rest, child, &raw mut (*out).value.raw64) }
         }
         66 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_179(rest, child, &raw mut (*out).value.raw65) }
+            unsafe { decode_type_195(rest, child, &raw mut (*out).value.raw65) }
         }
         67 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_263(rest, child, &raw mut (*out).value.raw66) }
+            unsafe { decode_type_280(rest, child, &raw mut (*out).value.raw66) }
         }
         68 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_264(rest, child, &raw mut (*out).value.raw67) }
+            unsafe { decode_type_281(rest, child, &raw mut (*out).value.raw67) }
         }
         69 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_265(rest, child, &raw mut (*out).value.raw68) }
+            unsafe { decode_type_282(rest, child, &raw mut (*out).value.raw68) }
         }
         70 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_266(rest, child, &raw mut (*out).value.raw69) }
+            unsafe { decode_type_283(rest, child, &raw mut (*out).value.raw69) }
         }
         71 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_267(rest, child, &raw mut (*out).value.raw70) }
+            unsafe { decode_type_284(rest, child, &raw mut (*out).value.raw70) }
         }
         72 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_268(rest, child, &raw mut (*out).value.raw71) }
+            unsafe { decode_type_285(rest, child, &raw mut (*out).value.raw71) }
         }
         73 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_269(rest, child, &raw mut (*out).value.raw72) }
+            unsafe { decode_type_286(rest, child, &raw mut (*out).value.raw72) }
         }
         74 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_270(rest, child, &raw mut (*out).value.raw73) }
+            unsafe { decode_type_287(rest, child, &raw mut (*out).value.raw73) }
         }
         75 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_271(rest, child, &raw mut (*out).value.raw74) }
+            unsafe { decode_type_288(rest, child, &raw mut (*out).value.raw74) }
         }
         76 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_272(rest, child, &raw mut (*out).value.raw75) }
+            unsafe { decode_type_289(rest, child, &raw mut (*out).value.raw75) }
         }
         77 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_273(rest, child, &raw mut (*out).value.raw76) }
+            unsafe { decode_type_290(rest, child, &raw mut (*out).value.raw76) }
         }
         78 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_274(rest, child, &raw mut (*out).value.raw77) }
+            unsafe { decode_type_291(rest, child, &raw mut (*out).value.raw77) }
         }
         79 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_275(rest, child, &raw mut (*out).value.raw78) }
+            unsafe { decode_type_292(rest, child, &raw mut (*out).value.raw78) }
         }
         80 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_276(rest, child, &raw mut (*out).value.raw79) }
+            unsafe { decode_type_293(rest, child, &raw mut (*out).value.raw79) }
         }
         81 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_277(rest, child, &raw mut (*out).value.raw80) }
+            unsafe { decode_type_294(rest, child, &raw mut (*out).value.raw80) }
         }
         82 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_278(rest, child, &raw mut (*out).value.raw81) }
+            unsafe { decode_type_295(rest, child, &raw mut (*out).value.raw81) }
         }
         83 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_279(rest, child, &raw mut (*out).value.raw82) }
+            unsafe { decode_type_296(rest, child, &raw mut (*out).value.raw82) }
         }
         84 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_280(rest, child, &raw mut (*out).value.raw83) }
+            unsafe { decode_type_297(rest, child, &raw mut (*out).value.raw83) }
         }
         85 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_281(rest, child, &raw mut (*out).value.raw84) }
+            unsafe { decode_type_298(rest, child, &raw mut (*out).value.raw84) }
         }
         86 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_282(rest, child, &raw mut (*out).value.raw85) }
+            unsafe { decode_type_299(rest, child, &raw mut (*out).value.raw85) }
         }
         87 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_283(rest, child, &raw mut (*out).value.raw86) }
+            unsafe { decode_type_300(rest, child, &raw mut (*out).value.raw86) }
         }
         88 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_284(rest, child, &raw mut (*out).value.raw87) }
+            unsafe { decode_type_301(rest, child, &raw mut (*out).value.raw87) }
         }
         89 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_285(rest, child, &raw mut (*out).value.raw88) }
+            unsafe { decode_type_302(rest, child, &raw mut (*out).value.raw88) }
         }
         90 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_286(rest, child, &raw mut (*out).value.raw89) }
+            unsafe { decode_type_303(rest, child, &raw mut (*out).value.raw89) }
         }
         91 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_287(rest, child, &raw mut (*out).value.raw90) }
+            unsafe { decode_type_304(rest, child, &raw mut (*out).value.raw90) }
         }
         92 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_288(rest, child, &raw mut (*out).value.raw91) }
+            unsafe { decode_type_305(rest, child, &raw mut (*out).value.raw91) }
         }
         93 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_289(rest, child, &raw mut (*out).value.raw92) }
+            unsafe { decode_type_306(rest, child, &raw mut (*out).value.raw92) }
         }
         94 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_290(rest, child, &raw mut (*out).value.raw93) }
+            unsafe { decode_type_307(rest, child, &raw mut (*out).value.raw93) }
         }
         95 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_291(rest, child, &raw mut (*out).value.raw94) }
+            unsafe { decode_type_308(rest, child, &raw mut (*out).value.raw94) }
         }
         96 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_292(rest, child, &raw mut (*out).value.raw95) }
+            unsafe { decode_type_309(rest, child, &raw mut (*out).value.raw95) }
         }
         97 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_293(rest, child, &raw mut (*out).value.raw96) }
+            unsafe { decode_type_310(rest, child, &raw mut (*out).value.raw96) }
         }
         98 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_294(rest, child, &raw mut (*out).value.raw97) }
+            unsafe { decode_type_311(rest, child, &raw mut (*out).value.raw97) }
         }
         99 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_295(rest, child, &raw mut (*out).value.raw98) }
+            unsafe { decode_type_312(rest, child, &raw mut (*out).value.raw98) }
         }
         100 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_296(rest, child, &raw mut (*out).value.raw99) }
+            unsafe { decode_type_313(rest, child, &raw mut (*out).value.raw99) }
         }
         101 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_297(rest, child, &raw mut (*out).value.raw100) }
+            unsafe { decode_type_314(rest, child, &raw mut (*out).value.raw100) }
         }
         102 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_298(rest, child, &raw mut (*out).value.raw101) }
+            unsafe { decode_type_315(rest, child, &raw mut (*out).value.raw101) }
         }
         103 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_299(rest, child, &raw mut (*out).value.raw102) }
+            unsafe { decode_type_316(rest, child, &raw mut (*out).value.raw102) }
         }
         104 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_300(rest, child, &raw mut (*out).value.raw103) }
+            unsafe { decode_type_317(rest, child, &raw mut (*out).value.raw103) }
         }
         105 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_301(rest, child, &raw mut (*out).value.raw104) }
+            unsafe { decode_type_318(rest, child, &raw mut (*out).value.raw104) }
         }
         106 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_302(rest, child, &raw mut (*out).value.raw105) }
+            unsafe { decode_type_319(rest, child, &raw mut (*out).value.raw105) }
         }
         107 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_303(rest, child, &raw mut (*out).value.raw106) }
+            unsafe { decode_type_320(rest, child, &raw mut (*out).value.raw106) }
         }
         108 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_304(rest, child, &raw mut (*out).value.raw107) }
+            unsafe { decode_type_321(rest, child, &raw mut (*out).value.raw107) }
         }
         109 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_305(rest, child, &raw mut (*out).value.raw108) }
+            unsafe { decode_type_322(rest, child, &raw mut (*out).value.raw108) }
         }
         110 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_306(rest, child, &raw mut (*out).value.raw109) }
+            unsafe { decode_type_323(rest, child, &raw mut (*out).value.raw109) }
         }
         111 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_307(rest, child, &raw mut (*out).value.raw110) }
+            unsafe { decode_type_324(rest, child, &raw mut (*out).value.raw110) }
         }
         112 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_308(rest, child, &raw mut (*out).value.raw111) }
+            unsafe { decode_type_325(rest, child, &raw mut (*out).value.raw111) }
         }
         113 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_309(rest, child, &raw mut (*out).value.raw112) }
+            unsafe { decode_type_326(rest, child, &raw mut (*out).value.raw112) }
         }
         114 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_310(rest, child, &raw mut (*out).value.raw113) }
+            unsafe { decode_type_327(rest, child, &raw mut (*out).value.raw113) }
         }
         115 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_311(rest, child, &raw mut (*out).value.raw114) }
+            unsafe { decode_type_328(rest, child, &raw mut (*out).value.raw114) }
         }
         116 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_312(rest, child, &raw mut (*out).value.raw115) }
+            unsafe { decode_type_329(rest, child, &raw mut (*out).value.raw115) }
         }
         117 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_313(rest, child, &raw mut (*out).value.raw116) }
+            unsafe { decode_type_330(rest, child, &raw mut (*out).value.raw116) }
         }
         118 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_314(rest, child, &raw mut (*out).value.raw117) }
+            unsafe { decode_type_331(rest, child, &raw mut (*out).value.raw117) }
         }
         119 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_315(rest, child, &raw mut (*out).value.raw118) }
+            unsafe { decode_type_332(rest, child, &raw mut (*out).value.raw118) }
         }
         120 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_316(rest, child, &raw mut (*out).value.raw119) }
+            unsafe { decode_type_333(rest, child, &raw mut (*out).value.raw119) }
         }
         121 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_317(rest, child, &raw mut (*out).value.raw120) }
+            unsafe { decode_type_334(rest, child, &raw mut (*out).value.raw120) }
         }
         122 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_318(rest, child, &raw mut (*out).value.raw121) }
+            unsafe { decode_type_335(rest, child, &raw mut (*out).value.raw121) }
         }
         123 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_319(rest, child, &raw mut (*out).value.raw122) }
+            unsafe { decode_type_336(rest, child, &raw mut (*out).value.raw122) }
         }
         124 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_320(rest, child, &raw mut (*out).value.raw123) }
+            unsafe { decode_type_337(rest, child, &raw mut (*out).value.raw123) }
         }
         125 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_321(rest, child, &raw mut (*out).value.raw124) }
+            unsafe { decode_type_338(rest, child, &raw mut (*out).value.raw124) }
         }
         126 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_322(rest, child, &raw mut (*out).value.raw125) }
+            unsafe { decode_type_339(rest, child, &raw mut (*out).value.raw125) }
         }
         127 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_323(rest, child, &raw mut (*out).value.raw126) }
+            unsafe { decode_type_340(rest, child, &raw mut (*out).value.raw126) }
         }
         128 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_324(rest, child, &raw mut (*out).value.raw127) }
+            unsafe { decode_type_341(rest, child, &raw mut (*out).value.raw127) }
         }
         129 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_325(rest, child, &raw mut (*out).value.raw128) }
+            unsafe { decode_type_342(rest, child, &raw mut (*out).value.raw128) }
         }
         130 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -6854,7 +8074,7 @@ pub unsafe fn decode_type_202<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_326(cur, child, &raw mut (*out).value.timelock_encrypted.encrypted)
+                decode_type_343(cur, child, &raw mut (*out).value.timelock_encrypted.encrypted)
             }?;
             cur = unsafe {
                 decode_type_7(cur, child, &raw mut (*out).value.timelock_encrypted.reveal_round)
@@ -6867,13 +8087,13 @@ pub unsafe fn decode_type_202<'a>(
         }
         136 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_327(rest, child, &raw mut (*out).value.big_raw) }
+            unsafe { decode_type_344(rest, child, &raw mut (*out).value.big_raw) }
         }
         137 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_326(cur, child, &raw mut (*out).value.timelock_reveal_failed.encrypted)
+                decode_type_343(cur, child, &raw mut (*out).value.timelock_reveal_failed.encrypted)
             }?;
             cur = unsafe {
                 decode_type_7(cur, child, &raw mut (*out).value.timelock_reveal_failed.reveal_round)
@@ -6884,7 +8104,7 @@ pub unsafe fn decode_type_202<'a>(
     }
 }
 
-pub unsafe fn decode_type_204<'a>(
+pub unsafe fn decode_type_221<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 1],
@@ -6896,7 +8116,7 @@ pub unsafe fn decode_type_204<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_205<'a>(
+pub unsafe fn decode_type_222<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 2],
@@ -6908,7 +8128,7 @@ pub unsafe fn decode_type_205<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_206<'a>(
+pub unsafe fn decode_type_223<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 3],
@@ -6920,7 +8140,7 @@ pub unsafe fn decode_type_206<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_207<'a>(
+pub unsafe fn decode_type_224<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 5],
@@ -6932,7 +8152,7 @@ pub unsafe fn decode_type_207<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_208<'a>(
+pub unsafe fn decode_type_225<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 6],
@@ -6944,7 +8164,7 @@ pub unsafe fn decode_type_208<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_209<'a>(
+pub unsafe fn decode_type_226<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 7],
@@ -6956,7 +8176,7 @@ pub unsafe fn decode_type_209<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_210<'a>(
+pub unsafe fn decode_type_227<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 9],
@@ -6968,7 +8188,7 @@ pub unsafe fn decode_type_210<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_211<'a>(
+pub unsafe fn decode_type_228<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 10],
@@ -6980,7 +8200,7 @@ pub unsafe fn decode_type_211<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_212<'a>(
+pub unsafe fn decode_type_229<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 11],
@@ -6992,7 +8212,7 @@ pub unsafe fn decode_type_212<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_213<'a>(
+pub unsafe fn decode_type_230<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 12],
@@ -7004,7 +8224,7 @@ pub unsafe fn decode_type_213<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_214<'a>(
+pub unsafe fn decode_type_231<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 13],
@@ -7016,7 +8236,7 @@ pub unsafe fn decode_type_214<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_215<'a>(
+pub unsafe fn decode_type_232<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 14],
@@ -7028,7 +8248,7 @@ pub unsafe fn decode_type_215<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_216<'a>(
+pub unsafe fn decode_type_233<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 15],
@@ -7040,7 +8260,7 @@ pub unsafe fn decode_type_216<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_217<'a>(
+pub unsafe fn decode_type_234<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 16],
@@ -7052,7 +8272,7 @@ pub unsafe fn decode_type_217<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_218<'a>(
+pub unsafe fn decode_type_235<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 17],
@@ -7064,7 +8284,7 @@ pub unsafe fn decode_type_218<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_219<'a>(
+pub unsafe fn decode_type_236<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 18],
@@ -7076,7 +8296,7 @@ pub unsafe fn decode_type_219<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_220<'a>(
+pub unsafe fn decode_type_237<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 19],
@@ -7088,7 +8308,7 @@ pub unsafe fn decode_type_220<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_221<'a>(
+pub unsafe fn decode_type_238<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 21],
@@ -7100,7 +8320,7 @@ pub unsafe fn decode_type_221<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_222<'a>(
+pub unsafe fn decode_type_239<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 22],
@@ -7112,7 +8332,7 @@ pub unsafe fn decode_type_222<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_223<'a>(
+pub unsafe fn decode_type_240<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 23],
@@ -7124,7 +8344,7 @@ pub unsafe fn decode_type_223<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_224<'a>(
+pub unsafe fn decode_type_241<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 24],
@@ -7136,7 +8356,7 @@ pub unsafe fn decode_type_224<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_225<'a>(
+pub unsafe fn decode_type_242<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 25],
@@ -7148,7 +8368,7 @@ pub unsafe fn decode_type_225<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_226<'a>(
+pub unsafe fn decode_type_243<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 26],
@@ -7160,7 +8380,7 @@ pub unsafe fn decode_type_226<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_227<'a>(
+pub unsafe fn decode_type_244<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 27],
@@ -7172,7 +8392,7 @@ pub unsafe fn decode_type_227<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_228<'a>(
+pub unsafe fn decode_type_245<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 28],
@@ -7184,7 +8404,7 @@ pub unsafe fn decode_type_228<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_229<'a>(
+pub unsafe fn decode_type_246<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 29],
@@ -7196,7 +8416,7 @@ pub unsafe fn decode_type_229<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_230<'a>(
+pub unsafe fn decode_type_247<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 30],
@@ -7208,7 +8428,7 @@ pub unsafe fn decode_type_230<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_231<'a>(
+pub unsafe fn decode_type_248<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 31],
@@ -7220,7 +8440,7 @@ pub unsafe fn decode_type_231<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_232<'a>(
+pub unsafe fn decode_type_249<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 33],
@@ -7232,7 +8452,7 @@ pub unsafe fn decode_type_232<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_233<'a>(
+pub unsafe fn decode_type_250<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 34],
@@ -7244,7 +8464,7 @@ pub unsafe fn decode_type_233<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_234<'a>(
+pub unsafe fn decode_type_251<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 35],
@@ -7256,7 +8476,7 @@ pub unsafe fn decode_type_234<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_235<'a>(
+pub unsafe fn decode_type_252<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 36],
@@ -7268,7 +8488,7 @@ pub unsafe fn decode_type_235<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_236<'a>(
+pub unsafe fn decode_type_253<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 37],
@@ -7280,7 +8500,7 @@ pub unsafe fn decode_type_236<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_237<'a>(
+pub unsafe fn decode_type_254<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 38],
@@ -7292,7 +8512,7 @@ pub unsafe fn decode_type_237<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_238<'a>(
+pub unsafe fn decode_type_255<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 39],
@@ -7304,7 +8524,7 @@ pub unsafe fn decode_type_238<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_239<'a>(
+pub unsafe fn decode_type_256<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 40],
@@ -7316,7 +8536,7 @@ pub unsafe fn decode_type_239<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_240<'a>(
+pub unsafe fn decode_type_257<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 41],
@@ -7328,7 +8548,7 @@ pub unsafe fn decode_type_240<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_241<'a>(
+pub unsafe fn decode_type_258<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 42],
@@ -7340,7 +8560,7 @@ pub unsafe fn decode_type_241<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_242<'a>(
+pub unsafe fn decode_type_259<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 43],
@@ -7352,7 +8572,7 @@ pub unsafe fn decode_type_242<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_243<'a>(
+pub unsafe fn decode_type_260<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 44],
@@ -7364,7 +8584,7 @@ pub unsafe fn decode_type_243<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_244<'a>(
+pub unsafe fn decode_type_261<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 45],
@@ -7376,7 +8596,7 @@ pub unsafe fn decode_type_244<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_245<'a>(
+pub unsafe fn decode_type_262<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 46],
@@ -7388,7 +8608,7 @@ pub unsafe fn decode_type_245<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_246<'a>(
+pub unsafe fn decode_type_263<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 47],
@@ -7400,7 +8620,7 @@ pub unsafe fn decode_type_246<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_247<'a>(
+pub unsafe fn decode_type_264<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 48],
@@ -7412,7 +8632,7 @@ pub unsafe fn decode_type_247<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_248<'a>(
+pub unsafe fn decode_type_265<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 49],
@@ -7424,7 +8644,7 @@ pub unsafe fn decode_type_248<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_249<'a>(
+pub unsafe fn decode_type_266<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 50],
@@ -7436,7 +8656,7 @@ pub unsafe fn decode_type_249<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_250<'a>(
+pub unsafe fn decode_type_267<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 51],
@@ -7448,7 +8668,7 @@ pub unsafe fn decode_type_250<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_251<'a>(
+pub unsafe fn decode_type_268<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 52],
@@ -7460,7 +8680,7 @@ pub unsafe fn decode_type_251<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_252<'a>(
+pub unsafe fn decode_type_269<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 53],
@@ -7472,7 +8692,7 @@ pub unsafe fn decode_type_252<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_253<'a>(
+pub unsafe fn decode_type_270<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 54],
@@ -7484,7 +8704,7 @@ pub unsafe fn decode_type_253<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_254<'a>(
+pub unsafe fn decode_type_271<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 55],
@@ -7496,7 +8716,7 @@ pub unsafe fn decode_type_254<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_255<'a>(
+pub unsafe fn decode_type_272<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 56],
@@ -7508,7 +8728,7 @@ pub unsafe fn decode_type_255<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_256<'a>(
+pub unsafe fn decode_type_273<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 57],
@@ -7520,7 +8740,7 @@ pub unsafe fn decode_type_256<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_257<'a>(
+pub unsafe fn decode_type_274<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 58],
@@ -7532,7 +8752,7 @@ pub unsafe fn decode_type_257<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_258<'a>(
+pub unsafe fn decode_type_275<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 59],
@@ -7544,7 +8764,7 @@ pub unsafe fn decode_type_258<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_259<'a>(
+pub unsafe fn decode_type_276<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 60],
@@ -7556,7 +8776,7 @@ pub unsafe fn decode_type_259<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_260<'a>(
+pub unsafe fn decode_type_277<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 61],
@@ -7568,7 +8788,7 @@ pub unsafe fn decode_type_260<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_261<'a>(
+pub unsafe fn decode_type_278<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 62],
@@ -7580,7 +8800,7 @@ pub unsafe fn decode_type_261<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_262<'a>(
+pub unsafe fn decode_type_279<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 63],
@@ -7592,7 +8812,7 @@ pub unsafe fn decode_type_262<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_263<'a>(
+pub unsafe fn decode_type_280<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 66],
@@ -7604,7 +8824,7 @@ pub unsafe fn decode_type_263<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_264<'a>(
+pub unsafe fn decode_type_281<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 67],
@@ -7616,7 +8836,7 @@ pub unsafe fn decode_type_264<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_265<'a>(
+pub unsafe fn decode_type_282<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 68],
@@ -7628,7 +8848,7 @@ pub unsafe fn decode_type_265<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_266<'a>(
+pub unsafe fn decode_type_283<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 69],
@@ -7640,7 +8860,7 @@ pub unsafe fn decode_type_266<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_267<'a>(
+pub unsafe fn decode_type_284<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 70],
@@ -7652,7 +8872,7 @@ pub unsafe fn decode_type_267<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_268<'a>(
+pub unsafe fn decode_type_285<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 71],
@@ -7664,7 +8884,7 @@ pub unsafe fn decode_type_268<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_269<'a>(
+pub unsafe fn decode_type_286<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 72],
@@ -7676,7 +8896,7 @@ pub unsafe fn decode_type_269<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_270<'a>(
+pub unsafe fn decode_type_287<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 73],
@@ -7688,7 +8908,7 @@ pub unsafe fn decode_type_270<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_271<'a>(
+pub unsafe fn decode_type_288<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 74],
@@ -7700,7 +8920,7 @@ pub unsafe fn decode_type_271<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_272<'a>(
+pub unsafe fn decode_type_289<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 75],
@@ -7712,7 +8932,7 @@ pub unsafe fn decode_type_272<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_273<'a>(
+pub unsafe fn decode_type_290<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 76],
@@ -7724,7 +8944,7 @@ pub unsafe fn decode_type_273<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_274<'a>(
+pub unsafe fn decode_type_291<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 77],
@@ -7736,7 +8956,7 @@ pub unsafe fn decode_type_274<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_275<'a>(
+pub unsafe fn decode_type_292<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 78],
@@ -7748,7 +8968,7 @@ pub unsafe fn decode_type_275<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_276<'a>(
+pub unsafe fn decode_type_293<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 79],
@@ -7760,7 +8980,7 @@ pub unsafe fn decode_type_276<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_277<'a>(
+pub unsafe fn decode_type_294<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 80],
@@ -7772,7 +8992,7 @@ pub unsafe fn decode_type_277<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_278<'a>(
+pub unsafe fn decode_type_295<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 81],
@@ -7784,7 +9004,7 @@ pub unsafe fn decode_type_278<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_279<'a>(
+pub unsafe fn decode_type_296<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 82],
@@ -7796,7 +9016,7 @@ pub unsafe fn decode_type_279<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_280<'a>(
+pub unsafe fn decode_type_297<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 83],
@@ -7808,7 +9028,7 @@ pub unsafe fn decode_type_280<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_281<'a>(
+pub unsafe fn decode_type_298<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 84],
@@ -7820,7 +9040,7 @@ pub unsafe fn decode_type_281<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_282<'a>(
+pub unsafe fn decode_type_299<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 85],
@@ -7832,7 +9052,7 @@ pub unsafe fn decode_type_282<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_283<'a>(
+pub unsafe fn decode_type_300<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 86],
@@ -7844,7 +9064,7 @@ pub unsafe fn decode_type_283<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_284<'a>(
+pub unsafe fn decode_type_301<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 87],
@@ -7856,7 +9076,7 @@ pub unsafe fn decode_type_284<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_285<'a>(
+pub unsafe fn decode_type_302<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 88],
@@ -7868,7 +9088,7 @@ pub unsafe fn decode_type_285<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_286<'a>(
+pub unsafe fn decode_type_303<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 89],
@@ -7880,7 +9100,7 @@ pub unsafe fn decode_type_286<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_287<'a>(
+pub unsafe fn decode_type_304<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 90],
@@ -7892,7 +9112,7 @@ pub unsafe fn decode_type_287<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_288<'a>(
+pub unsafe fn decode_type_305<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 91],
@@ -7904,7 +9124,7 @@ pub unsafe fn decode_type_288<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_289<'a>(
+pub unsafe fn decode_type_306<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 92],
@@ -7916,7 +9136,7 @@ pub unsafe fn decode_type_289<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_290<'a>(
+pub unsafe fn decode_type_307<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 93],
@@ -7928,7 +9148,7 @@ pub unsafe fn decode_type_290<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_291<'a>(
+pub unsafe fn decode_type_308<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 94],
@@ -7940,7 +9160,7 @@ pub unsafe fn decode_type_291<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_292<'a>(
+pub unsafe fn decode_type_309<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 95],
@@ -7952,7 +9172,7 @@ pub unsafe fn decode_type_292<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_293<'a>(
+pub unsafe fn decode_type_310<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 96],
@@ -7964,7 +9184,7 @@ pub unsafe fn decode_type_293<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_294<'a>(
+pub unsafe fn decode_type_311<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 97],
@@ -7976,7 +9196,7 @@ pub unsafe fn decode_type_294<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_295<'a>(
+pub unsafe fn decode_type_312<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 98],
@@ -7988,7 +9208,7 @@ pub unsafe fn decode_type_295<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_296<'a>(
+pub unsafe fn decode_type_313<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 99],
@@ -8000,7 +9220,7 @@ pub unsafe fn decode_type_296<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_297<'a>(
+pub unsafe fn decode_type_314<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 100],
@@ -8012,7 +9232,7 @@ pub unsafe fn decode_type_297<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_298<'a>(
+pub unsafe fn decode_type_315<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 101],
@@ -8024,7 +9244,7 @@ pub unsafe fn decode_type_298<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_299<'a>(
+pub unsafe fn decode_type_316<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 102],
@@ -8036,7 +9256,7 @@ pub unsafe fn decode_type_299<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_300<'a>(
+pub unsafe fn decode_type_317<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 103],
@@ -8048,7 +9268,7 @@ pub unsafe fn decode_type_300<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_301<'a>(
+pub unsafe fn decode_type_318<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 104],
@@ -8060,7 +9280,7 @@ pub unsafe fn decode_type_301<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_302<'a>(
+pub unsafe fn decode_type_319<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 105],
@@ -8072,7 +9292,7 @@ pub unsafe fn decode_type_302<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_303<'a>(
+pub unsafe fn decode_type_320<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 106],
@@ -8084,7 +9304,7 @@ pub unsafe fn decode_type_303<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_304<'a>(
+pub unsafe fn decode_type_321<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 107],
@@ -8096,7 +9316,7 @@ pub unsafe fn decode_type_304<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_305<'a>(
+pub unsafe fn decode_type_322<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 108],
@@ -8108,7 +9328,7 @@ pub unsafe fn decode_type_305<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_306<'a>(
+pub unsafe fn decode_type_323<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 109],
@@ -8120,7 +9340,7 @@ pub unsafe fn decode_type_306<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_307<'a>(
+pub unsafe fn decode_type_324<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 110],
@@ -8132,7 +9352,7 @@ pub unsafe fn decode_type_307<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_308<'a>(
+pub unsafe fn decode_type_325<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 111],
@@ -8144,7 +9364,7 @@ pub unsafe fn decode_type_308<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_309<'a>(
+pub unsafe fn decode_type_326<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 112],
@@ -8156,7 +9376,7 @@ pub unsafe fn decode_type_309<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_310<'a>(
+pub unsafe fn decode_type_327<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 113],
@@ -8168,7 +9388,7 @@ pub unsafe fn decode_type_310<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_311<'a>(
+pub unsafe fn decode_type_328<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 114],
@@ -8180,7 +9400,7 @@ pub unsafe fn decode_type_311<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_312<'a>(
+pub unsafe fn decode_type_329<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 115],
@@ -8192,7 +9412,7 @@ pub unsafe fn decode_type_312<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_313<'a>(
+pub unsafe fn decode_type_330<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 116],
@@ -8204,7 +9424,7 @@ pub unsafe fn decode_type_313<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_314<'a>(
+pub unsafe fn decode_type_331<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 117],
@@ -8216,7 +9436,7 @@ pub unsafe fn decode_type_314<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_315<'a>(
+pub unsafe fn decode_type_332<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 118],
@@ -8228,7 +9448,7 @@ pub unsafe fn decode_type_315<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_316<'a>(
+pub unsafe fn decode_type_333<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 119],
@@ -8240,7 +9460,7 @@ pub unsafe fn decode_type_316<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_317<'a>(
+pub unsafe fn decode_type_334<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 120],
@@ -8252,7 +9472,7 @@ pub unsafe fn decode_type_317<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_318<'a>(
+pub unsafe fn decode_type_335<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 121],
@@ -8264,7 +9484,7 @@ pub unsafe fn decode_type_318<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_319<'a>(
+pub unsafe fn decode_type_336<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 122],
@@ -8276,7 +9496,7 @@ pub unsafe fn decode_type_319<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_320<'a>(
+pub unsafe fn decode_type_337<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 123],
@@ -8288,7 +9508,7 @@ pub unsafe fn decode_type_320<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_321<'a>(
+pub unsafe fn decode_type_338<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 124],
@@ -8300,7 +9520,7 @@ pub unsafe fn decode_type_321<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_322<'a>(
+pub unsafe fn decode_type_339<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 125],
@@ -8312,7 +9532,7 @@ pub unsafe fn decode_type_322<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_323<'a>(
+pub unsafe fn decode_type_340<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 126],
@@ -8324,7 +9544,7 @@ pub unsafe fn decode_type_323<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_324<'a>(
+pub unsafe fn decode_type_341<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 127],
@@ -8336,7 +9556,7 @@ pub unsafe fn decode_type_324<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_325<'a>(
+pub unsafe fn decode_type_342<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 128],
@@ -8348,7 +9568,7 @@ pub unsafe fn decode_type_325<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_326<'a>(
+pub unsafe fn decode_type_343<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::slice::Slice,
@@ -8357,7 +9577,7 @@ pub unsafe fn decode_type_326<'a>(
     unsafe { decode_type_15(input, child, out) }
 }
 
-pub unsafe fn decode_type_327<'a>(
+pub unsafe fn decode_type_344<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::slice::Slice,
@@ -8366,7 +9586,7 @@ pub unsafe fn decode_type_327<'a>(
     unsafe { decode_type_15(input, child, out) }
 }
 
-pub unsafe fn decode_type_328<'a>(
+pub unsafe fn decode_type_345<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorDataCursor,
@@ -8378,7 +9598,7 @@ pub unsafe fn decode_type_328<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_202(rest, child)?;
+            rest = crate::skip::skip_type_219(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -8387,31 +9607,10 @@ pub unsafe fn decode_type_328<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_330<'a>(
+pub unsafe fn decode_type_349<'a>(
     input: &'a [u8],
     depth: Depth,
-    out: *mut crate::types::BtSubtensorAppSr25519PublicCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_332(input, child, out) }
-}
-
-pub unsafe fn decode_type_331<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorAppSr25519Public,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_1(rest, child, &raw mut (*out).value) }?;
-    let _ = (child, out);
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_332<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorAppSr25519PublicCursor,
+    out: *mut crate::types::BtSubtensorTupleSpConsensusGrandpaPublicU64Cursor,
 ) -> Result<&'a [u8], DecodeError> {
     let (len, items_start) =
         bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
@@ -8420,7 +9619,62 @@ pub unsafe fn decode_type_332<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_331(rest, child)?;
+            rest = crate::skip::skip_type_350(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530039u32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_350<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleSpConsensusGrandpaPublicU64,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_351(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).field_1) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_351<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorSpConsensusGrandpaPublic,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_1(rest, child, &raw mut (*out).value) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_352<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorPqAuthorityIdCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    unsafe { decode_type_353(input, child, out) }
+}
+
+pub unsafe fn decode_type_353<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorPqAuthorityIdCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_36(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -8429,7 +9683,7 @@ pub unsafe fn decode_type_332<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_333<'a>(
+pub unsafe fn decode_type_354<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorRecycleOrBurnEnum,
@@ -8445,19 +9699,19 @@ pub unsafe fn decode_type_333<'a>(
     }
 }
 
-pub unsafe fn decode_type_334<'a>(
+pub unsafe fn decode_type_355<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorFixedI128,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_335(rest, child, &raw mut (*out).bits) }?;
+    rest = unsafe { decode_type_356(rest, child, &raw mut (*out).bits) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_335<'a>(
+pub unsafe fn decode_type_356<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::scale::I128,
@@ -8468,15 +9722,27 @@ pub unsafe fn decode_type_335<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_337<'a>(
+pub unsafe fn decode_type_358<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorFixedI128,
 ) -> Result<&'a [u8], DecodeError> {
-    unsafe { decode_type_334(input, depth, out) }
+    unsafe { decode_type_355(input, depth, out) }
 }
 
-pub unsafe fn decode_type_344<'a>(
+pub unsafe fn decode_type_367<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorFixedPointFixedU128,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_9(rest, child, &raw mut (*out).value) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_370<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTransactionV3View,
@@ -8486,43 +9752,43 @@ pub unsafe fn decode_type_344<'a>(
     match tag {
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_345(rest, child, &raw mut (*out).value.legacy) }
+            unsafe { decode_type_371(rest, child, &raw mut (*out).value.legacy) }
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_349(rest, child, &raw mut (*out).value.eip2930) }
+            unsafe { decode_type_375(rest, child, &raw mut (*out).value.eip2930) }
         }
         2 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_353(rest, child, &raw mut (*out).value.eip1559) }
+            unsafe { decode_type_379(rest, child, &raw mut (*out).value.eip1559) }
         }
         3 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_354(rest, child, &raw mut (*out).value.eip7702) }
+            unsafe { decode_type_380(rest, child, &raw mut (*out).value.eip7702) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_345<'a>(
+pub unsafe fn decode_type_371<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorLegacyTransaction,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).nonce) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).gas_price) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).gas_limit) }?;
-    rest = unsafe { decode_type_346(rest, child, &raw mut (*out).action) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).value) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).nonce) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).gas_price) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).gas_limit) }?;
+    rest = unsafe { decode_type_372(rest, child, &raw mut (*out).action) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).value) }?;
     rest = unsafe { decode_type_15(rest, child, &raw mut (*out).input) }?;
-    rest = unsafe { decode_type_347(rest, child, &raw mut (*out).signature) }?;
+    rest = unsafe { decode_type_373(rest, child, &raw mut (*out).signature) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_346<'a>(
+pub unsafe fn decode_type_372<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTransactionAction,
@@ -8532,7 +9798,7 @@ pub unsafe fn decode_type_346<'a>(
     match tag {
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_54(rest, child, &raw mut (*out).value.call) }
+            unsafe { decode_type_55(rest, child, &raw mut (*out).value.call) }
         }
         1 => {
             let _ = depth;
@@ -8542,21 +9808,21 @@ pub unsafe fn decode_type_346<'a>(
     }
 }
 
-pub unsafe fn decode_type_347<'a>(
+pub unsafe fn decode_type_373<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorLegacyTransactionSignature,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_348(rest, child, &raw mut (*out).v) }?;
+    rest = unsafe { decode_type_374(rest, child, &raw mut (*out).v) }?;
     rest = unsafe { decode_type_14(rest, child, &raw mut (*out).r) }?;
     rest = unsafe { decode_type_14(rest, child, &raw mut (*out).s) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_348<'a>(
+pub unsafe fn decode_type_374<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTransactionRecoveryId,
@@ -8568,7 +9834,7 @@ pub unsafe fn decode_type_348<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_349<'a>(
+pub unsafe fn decode_type_375<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorEip2930TransactionView,
@@ -8576,19 +9842,19 @@ pub unsafe fn decode_type_349<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).chain_id) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).nonce) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).gas_price) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).gas_limit) }?;
-    rest = unsafe { decode_type_346(rest, child, &raw mut (*out).action) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).value) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).nonce) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).gas_price) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).gas_limit) }?;
+    rest = unsafe { decode_type_372(rest, child, &raw mut (*out).action) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).value) }?;
     rest = unsafe { decode_type_15(rest, child, &raw mut (*out).input) }?;
-    rest = unsafe { decode_type_350(rest, child, &raw mut (*out).access_list) }?;
-    rest = unsafe { decode_type_352(rest, child, &raw mut (*out).signature) }?;
+    rest = unsafe { decode_type_376(rest, child, &raw mut (*out).access_list) }?;
+    rest = unsafe { decode_type_378(rest, child, &raw mut (*out).signature) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_350<'a>(
+pub unsafe fn decode_type_376<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAccessListItemViewCursor,
@@ -8600,29 +9866,29 @@ pub unsafe fn decode_type_350<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_351(rest, child)?;
+            rest = crate::skip::skip_type_377(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530025u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530027u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_351<'a>(
+pub unsafe fn decode_type_377<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAccessListItemView,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_54(rest, child, &raw mut (*out).address) }?;
-    rest = unsafe { decode_type_51(rest, child, &raw mut (*out).storage_keys) }?;
+    rest = unsafe { decode_type_55(rest, child, &raw mut (*out).address) }?;
+    rest = unsafe { decode_type_52(rest, child, &raw mut (*out).storage_keys) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_352<'a>(
+pub unsafe fn decode_type_378<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorEip2930TransactionSignature,
@@ -8636,7 +9902,7 @@ pub unsafe fn decode_type_352<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_353<'a>(
+pub unsafe fn decode_type_379<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorEip1559TransactionView,
@@ -8644,20 +9910,20 @@ pub unsafe fn decode_type_353<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).chain_id) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).nonce) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).max_priority_fee_per_gas) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).max_fee_per_gas) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).gas_limit) }?;
-    rest = unsafe { decode_type_346(rest, child, &raw mut (*out).action) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).value) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).nonce) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).max_priority_fee_per_gas) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).max_fee_per_gas) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).gas_limit) }?;
+    rest = unsafe { decode_type_372(rest, child, &raw mut (*out).action) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).value) }?;
     rest = unsafe { decode_type_15(rest, child, &raw mut (*out).input) }?;
-    rest = unsafe { decode_type_350(rest, child, &raw mut (*out).access_list) }?;
-    rest = unsafe { decode_type_352(rest, child, &raw mut (*out).signature) }?;
+    rest = unsafe { decode_type_376(rest, child, &raw mut (*out).access_list) }?;
+    rest = unsafe { decode_type_378(rest, child, &raw mut (*out).signature) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_354<'a>(
+pub unsafe fn decode_type_380<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorEip7702TransactionView,
@@ -8665,21 +9931,21 @@ pub unsafe fn decode_type_354<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).chain_id) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).nonce) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).max_priority_fee_per_gas) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).max_fee_per_gas) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).gas_limit) }?;
-    rest = unsafe { decode_type_346(rest, child, &raw mut (*out).destination) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).value) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).nonce) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).max_priority_fee_per_gas) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).max_fee_per_gas) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).gas_limit) }?;
+    rest = unsafe { decode_type_372(rest, child, &raw mut (*out).destination) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).value) }?;
     rest = unsafe { decode_type_15(rest, child, &raw mut (*out).data) }?;
-    rest = unsafe { decode_type_350(rest, child, &raw mut (*out).access_list) }?;
-    rest = unsafe { decode_type_355(rest, child, &raw mut (*out).authorization_list) }?;
-    rest = unsafe { decode_type_352(rest, child, &raw mut (*out).signature) }?;
+    rest = unsafe { decode_type_376(rest, child, &raw mut (*out).access_list) }?;
+    rest = unsafe { decode_type_381(rest, child, &raw mut (*out).authorization_list) }?;
+    rest = unsafe { decode_type_378(rest, child, &raw mut (*out).signature) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_355<'a>(
+pub unsafe fn decode_type_381<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAuthorizationListItemCursor,
@@ -8691,16 +9957,16 @@ pub unsafe fn decode_type_355<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_356(rest, child)?;
+            rest = crate::skip::skip_type_382(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530026u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530028u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_356<'a>(
+pub unsafe fn decode_type_382<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAuthorizationListItem,
@@ -8708,14 +9974,14 @@ pub unsafe fn decode_type_356<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).chain_id) }?;
-    rest = unsafe { decode_type_54(rest, child, &raw mut (*out).address) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).nonce) }?;
-    rest = unsafe { decode_type_357(rest, child, &raw mut (*out).signature) }?;
+    rest = unsafe { decode_type_55(rest, child, &raw mut (*out).address) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).nonce) }?;
+    rest = unsafe { decode_type_383(rest, child, &raw mut (*out).signature) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_357<'a>(
+pub unsafe fn decode_type_383<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorMalleableTransactionSignature,
@@ -8729,7 +9995,7 @@ pub unsafe fn decode_type_357<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_362<'a>(
+pub unsafe fn decode_type_388<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorH160Cursor,
@@ -8741,16 +10007,16 @@ pub unsafe fn decode_type_362<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_54(rest, child)?;
+            rest = crate::skip::skip_type_55(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353002Cu32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353002Eu32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_368<'a>(
+pub unsafe fn decode_type_394<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorPulse,
@@ -8758,13 +10024,13 @@ pub unsafe fn decode_type_368<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).round) }?;
-    rest = unsafe { decode_type_369(rest, child, &raw mut (*out).randomness) }?;
-    rest = unsafe { decode_type_370(rest, child, &raw mut (*out).signature) }?;
+    rest = unsafe { decode_type_395(rest, child, &raw mut (*out).randomness) }?;
+    rest = unsafe { decode_type_396(rest, child, &raw mut (*out).signature) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_369<'a>(
+pub unsafe fn decode_type_395<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::slice::Slice,
@@ -8773,7 +10039,7 @@ pub unsafe fn decode_type_369<'a>(
     unsafe { decode_type_15(input, child, out) }
 }
 
-pub unsafe fn decode_type_370<'a>(
+pub unsafe fn decode_type_396<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::slice::Slice,
@@ -8782,25 +10048,34 @@ pub unsafe fn decode_type_370<'a>(
     unsafe { decode_type_15(input, child, out) }
 }
 
-pub unsafe fn decode_type_374<'a>(
+pub unsafe fn decode_type_400<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut bittensor_c::slice::Slice,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    unsafe { decode_type_15(input, child, out) }
+}
+
+pub unsafe fn decode_type_403<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBeaconConfiguration,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_375(rest, child, &raw mut (*out).public_key) }?;
+    rest = unsafe { decode_type_404(rest, child, &raw mut (*out).public_key) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).period) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).genesis_time) }?;
-    rest = unsafe { decode_type_369(rest, child, &raw mut (*out).hash) }?;
-    rest = unsafe { decode_type_369(rest, child, &raw mut (*out).group_hash) }?;
-    rest = unsafe { decode_type_369(rest, child, &raw mut (*out).scheme_id) }?;
-    rest = unsafe { decode_type_376(rest, child, &raw mut (*out).metadata) }?;
+    rest = unsafe { decode_type_395(rest, child, &raw mut (*out).hash) }?;
+    rest = unsafe { decode_type_395(rest, child, &raw mut (*out).group_hash) }?;
+    rest = unsafe { decode_type_395(rest, child, &raw mut (*out).scheme_id) }?;
+    rest = unsafe { decode_type_405(rest, child, &raw mut (*out).metadata) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_375<'a>(
+pub unsafe fn decode_type_404<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::slice::Slice,
@@ -8809,19 +10084,19 @@ pub unsafe fn decode_type_375<'a>(
     unsafe { decode_type_15(input, child, out) }
 }
 
-pub unsafe fn decode_type_376<'a>(
+pub unsafe fn decode_type_405<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorMetadata,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_369(rest, child, &raw mut (*out).beacon_id) }?;
+    rest = unsafe { decode_type_395(rest, child, &raw mut (*out).beacon_id) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_383<'a>(
+pub unsafe fn decode_type_412<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut i64,
@@ -8832,7 +10107,7 @@ pub unsafe fn decode_type_383<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_385<'a>(
+pub unsafe fn decode_type_414<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptTaoBalance,
@@ -8847,13 +10122,13 @@ pub unsafe fn decode_type_385<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_166(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_182(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_386<'a>(
+pub unsafe fn decode_type_415<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorDeterminism,
@@ -8869,7 +10144,7 @@ pub unsafe fn decode_type_386<'a>(
     }
 }
 
-pub unsafe fn decode_type_389<'a>(
+pub unsafe fn decode_type_418<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::slice::Slice,
@@ -8878,7 +10153,7 @@ pub unsafe fn decode_type_389<'a>(
     unsafe { decode_type_15(input, child, out) }
 }
 
-pub unsafe fn decode_type_390<'a>(
+pub unsafe fn decode_type_419<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::slice::Slice,
@@ -8887,7 +10162,7 @@ pub unsafe fn decode_type_390<'a>(
     unsafe { decode_type_15(input, child, out) }
 }
 
-pub unsafe fn decode_type_396<'a>(
+pub unsafe fn decode_type_425<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorPerbill,
@@ -8899,28 +10174,7 @@ pub unsafe fn decode_type_396<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_404<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorOptU64,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    match tag {
-        0 => {
-            let _ = depth;
-            unsafe { (&raw mut (*out).present).write_unaligned(0) };
-            Ok(rest)
-        }
-        1 => {
-            unsafe { (&raw mut (*out).present).write_unaligned(1) };
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_7(rest, child, &raw mut (*out).value) }
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_408<'a>(
+pub unsafe fn decode_type_436<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubtensorHashedDescriptor,
@@ -8928,29 +10182,13 @@ pub unsafe fn decode_type_408<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_2(rest, child, &raw mut (*out).version) }?;
-    rest = unsafe { decode_type_409(rest, child, &raw mut (*out).scheme) }?;
+    rest = unsafe { decode_type_134(rest, child, &raw mut (*out).scheme) }?;
     rest = unsafe { decode_type_1(rest, child, &raw mut (*out).initial_commitment) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_409<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorScheme,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    let _ = depth;
-    match tag {
-        1 | 3 => {
-            unsafe { out.write_unaligned(tag) };
-            Ok(rest)
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_410<'a>(
+pub unsafe fn decode_type_437<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorMldsaDescriptor,
@@ -8959,12 +10197,12 @@ pub unsafe fn decode_type_410<'a>(
     let mut rest = input;
     rest = unsafe { decode_type_2(rest, child, &raw mut (*out).version) }?;
     rest = unsafe { decode_type_2(rest, child, &raw mut (*out).algorithm) }?;
-    rest = unsafe { decode_type_157(rest, child, &raw mut (*out).initial_commitment) }?;
+    rest = unsafe { decode_type_171(rest, child, &raw mut (*out).initial_commitment) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_411<'a>(
+pub unsafe fn decode_type_438<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorDerivedDescriptorView,
@@ -8975,16 +10213,16 @@ pub unsafe fn decode_type_411<'a>(
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.multisig.threshold) }?;
+            cur = unsafe { decode_type_43(cur, child, &raw mut (*out).value.multisig.threshold) }?;
             cur =
-                unsafe { decode_type_412(cur, child, &raw mut (*out).value.multisig.signatories) }?;
+                unsafe { decode_type_439(cur, child, &raw mut (*out).value.multisig.signatories) }?;
             Ok(cur)
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.derivative.parent) }?;
-            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.derivative.index) }?;
+            cur = unsafe { decode_type_43(cur, child, &raw mut (*out).value.derivative.index) }?;
             Ok(cur)
         }
         2 => {
@@ -8992,9 +10230,9 @@ pub unsafe fn decode_type_411<'a>(
             let mut cur = rest;
             cur = unsafe { decode_type_0(cur, child, &raw mut (*out).value.pure_proxy.spawner) }?;
             cur = unsafe {
-                decode_type_369(cur, child, &raw mut (*out).value.pure_proxy.proxy_type)
+                decode_type_395(cur, child, &raw mut (*out).value.pure_proxy.proxy_type)
             }?;
-            cur = unsafe { decode_type_42(cur, child, &raw mut (*out).value.pure_proxy.index) }?;
+            cur = unsafe { decode_type_43(cur, child, &raw mut (*out).value.pure_proxy.index) }?;
             cur = unsafe { decode_type_4(cur, child, &raw mut (*out).value.pure_proxy.height) }?;
             cur = unsafe {
                 decode_type_4(cur, child, &raw mut (*out).value.pure_proxy.extrinsic_index)
@@ -9005,16 +10243,16 @@ pub unsafe fn decode_type_411<'a>(
     }
 }
 
-pub unsafe fn decode_type_412<'a>(
+pub unsafe fn decode_type_439<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAccountId32Cursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_167(input, child, out) }
+    unsafe { decode_type_183(input, child, out) }
 }
 
-pub unsafe fn decode_type_415<'a>(
+pub unsafe fn decode_type_447<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSpRuntimeHeaderView,
@@ -9022,7 +10260,7 @@ pub unsafe fn decode_type_415<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_14(rest, child, &raw mut (*out).parent_hash) }?;
-    rest = unsafe { decode_type_130(rest, child, &raw mut (*out).number) }?;
+    rest = unsafe { decode_type_143(rest, child, &raw mut (*out).number) }?;
     rest = unsafe { decode_type_14(rest, child, &raw mut (*out).state_root) }?;
     rest = unsafe { decode_type_14(rest, child, &raw mut (*out).extrinsics_root) }?;
     rest = unsafe { decode_type_16(rest, child, &raw mut (*out).digest) }?;
@@ -9030,19 +10268,19 @@ pub unsafe fn decode_type_415<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_416<'a>(
+pub unsafe fn decode_type_448<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorFpSelfContainedUncheckedExtrinsic,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_436(rest, child, &raw mut (*out).value) }?;
+    rest = unsafe { decode_type_469(rest, child, &raw mut (*out).value) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_436<'a>(
+pub unsafe fn decode_type_469<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSpRuntimeUncheckedExtrinsic,
@@ -9054,7 +10292,7 @@ pub unsafe fn decode_type_436<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_437<'a>(
+pub unsafe fn decode_type_470<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorFpSelfContainedUncheckedExtrinsicCursor,
@@ -9066,37 +10304,38 @@ pub unsafe fn decode_type_437<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_416(rest, child)?;
+            rest = crate::skip::skip_type_448(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530030u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530033u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_438<'a>(
+pub unsafe fn decode_type_471<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorH256Cursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_51(input, child, out) }
+    unsafe { decode_type_52(input, child, out) }
 }
 
-pub unsafe fn decode_type_439<'a>(
+pub unsafe fn decode_type_472<'a>(
     input: &'a [u8],
     depth: Depth,
-    out: *mut crate::types::BtSubtensorSlot,
+    out: *mut crate::types::BtSubtensorTupleSlotPqAuthorityIdCursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).value) }?;
+    rest = unsafe { decode_type_99(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_352(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_440<'a>(
+pub unsafe fn decode_type_473<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorStoredState,
@@ -9134,7 +10373,7 @@ pub unsafe fn decode_type_440<'a>(
     }
 }
 
-pub unsafe fn decode_type_441<'a>(
+pub unsafe fn decode_type_474<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorStoredPendingChange,
@@ -9143,22 +10382,22 @@ pub unsafe fn decode_type_441<'a>(
     let mut rest = input;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).scheduled_at) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).delay) }?;
-    rest = unsafe { decode_type_442(rest, child, &raw mut (*out).next_authorities) }?;
-    rest = unsafe { decode_type_56(rest, child, &raw mut (*out).forced) }?;
+    rest = unsafe { decode_type_475(rest, child, &raw mut (*out).next_authorities) }?;
+    rest = unsafe { decode_type_57(rest, child, &raw mut (*out).forced) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_442<'a>(
+pub unsafe fn decode_type_475<'a>(
     input: &'a [u8],
     depth: Depth,
-    out: *mut crate::types::BtSubtensorTupleSpConsensusGrandpaPublicU64Cursor,
+    out: *mut crate::types::BtSubtensorTuplePqAuthorityIdU64Cursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     unsafe { decode_type_34(input, child, out) }
 }
 
-pub unsafe fn decode_type_443<'a>(
+pub unsafe fn decode_type_476<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorGrandpaError,
@@ -9174,30 +10413,30 @@ pub unsafe fn decode_type_443<'a>(
     }
 }
 
-pub unsafe fn decode_type_444<'a>(
+pub unsafe fn decode_type_477<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBalanceLockCursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_447(input, child, out) }
+    unsafe { decode_type_480(input, child, out) }
 }
 
-pub unsafe fn decode_type_445<'a>(
+pub unsafe fn decode_type_478<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBalanceLock,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_147(rest, child, &raw mut (*out).id) }?;
+    rest = unsafe { decode_type_160(rest, child, &raw mut (*out).id) }?;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).amount) }?;
-    rest = unsafe { decode_type_446(rest, child, &raw mut (*out).reasons) }?;
+    rest = unsafe { decode_type_479(rest, child, &raw mut (*out).reasons) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_446<'a>(
+pub unsafe fn decode_type_479<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorReasons,
@@ -9213,7 +10452,7 @@ pub unsafe fn decode_type_446<'a>(
     }
 }
 
-pub unsafe fn decode_type_447<'a>(
+pub unsafe fn decode_type_480<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBalanceLockCursor,
@@ -9225,7 +10464,7 @@ pub unsafe fn decode_type_447<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_445(rest, child)?;
+            rest = crate::skip::skip_type_478(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -9234,29 +10473,29 @@ pub unsafe fn decode_type_447<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_448<'a>(
+pub unsafe fn decode_type_481<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorReserveDataCursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_450(input, child, out) }
+    unsafe { decode_type_483(input, child, out) }
 }
 
-pub unsafe fn decode_type_449<'a>(
+pub unsafe fn decode_type_482<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorReserveData,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_147(rest, child, &raw mut (*out).id) }?;
+    rest = unsafe { decode_type_160(rest, child, &raw mut (*out).id) }?;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).amount) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_450<'a>(
+pub unsafe fn decode_type_483<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorReserveDataCursor,
@@ -9268,7 +10507,7 @@ pub unsafe fn decode_type_450<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_449(rest, child)?;
+            rest = crate::skip::skip_type_482(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -9277,29 +10516,29 @@ pub unsafe fn decode_type_450<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_451<'a>(
+pub unsafe fn decode_type_484<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorIdAmountRuntimeHoldReasonCursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_457(input, child, out) }
+    unsafe { decode_type_490(input, child, out) }
 }
 
-pub unsafe fn decode_type_452<'a>(
+pub unsafe fn decode_type_485<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorIdAmountRuntimeHoldReason,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_453(rest, child, &raw mut (*out).id) }?;
+    rest = unsafe { decode_type_486(rest, child, &raw mut (*out).id) }?;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).amount) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_453<'a>(
+pub unsafe fn decode_type_486<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorRuntimeHoldReason,
@@ -9309,21 +10548,21 @@ pub unsafe fn decode_type_453<'a>(
     match tag {
         14 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_454(rest, child, &raw mut (*out).value.preimage) }
+            unsafe { decode_type_487(rest, child, &raw mut (*out).value.preimage) }
         }
         20 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_455(rest, child, &raw mut (*out).value.safe_mode) }
+            unsafe { decode_type_488(rest, child, &raw mut (*out).value.safe_mode) }
         }
         29 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_456(rest, child, &raw mut (*out).value.contracts) }
+            unsafe { decode_type_489(rest, child, &raw mut (*out).value.contracts) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_454<'a>(
+pub unsafe fn decode_type_487<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorPreimageHoldReason,
@@ -9339,7 +10578,7 @@ pub unsafe fn decode_type_454<'a>(
     }
 }
 
-pub unsafe fn decode_type_455<'a>(
+pub unsafe fn decode_type_488<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSafeModeHoldReason,
@@ -9355,7 +10594,7 @@ pub unsafe fn decode_type_455<'a>(
     }
 }
 
-pub unsafe fn decode_type_456<'a>(
+pub unsafe fn decode_type_489<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorContractsHoldReason,
@@ -9371,7 +10610,7 @@ pub unsafe fn decode_type_456<'a>(
     }
 }
 
-pub unsafe fn decode_type_457<'a>(
+pub unsafe fn decode_type_490<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorIdAmountRuntimeHoldReasonCursor,
@@ -9383,7 +10622,7 @@ pub unsafe fn decode_type_457<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_452(rest, child)?;
+            rest = crate::skip::skip_type_485(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -9392,29 +10631,29 @@ pub unsafe fn decode_type_457<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_458<'a>(
+pub unsafe fn decode_type_491<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorIdAmountRuntimeFreezeReasonCursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_461(input, child, out) }
+    unsafe { decode_type_494(input, child, out) }
 }
 
-pub unsafe fn decode_type_459<'a>(
+pub unsafe fn decode_type_492<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorIdAmountRuntimeFreezeReason,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_460(rest, child, &raw mut (*out).id) }?;
+    rest = unsafe { decode_type_493(rest, child, &raw mut (*out).id) }?;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).amount) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_460<'a>(
+pub unsafe fn decode_type_493<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorRuntimeFreezeReason,
@@ -9423,7 +10662,7 @@ pub unsafe fn decode_type_460<'a>(
     Err(DecodeError::Malformed)
 }
 
-pub unsafe fn decode_type_461<'a>(
+pub unsafe fn decode_type_494<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorIdAmountRuntimeFreezeReasonCursor,
@@ -9435,7 +10674,7 @@ pub unsafe fn decode_type_461<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_459(rest, child)?;
+            rest = crate::skip::skip_type_492(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -9444,7 +10683,7 @@ pub unsafe fn decode_type_461<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_462<'a>(
+pub unsafe fn decode_type_495<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBalancesError,
@@ -9460,19 +10699,7 @@ pub unsafe fn decode_type_462<'a>(
     }
 }
 
-pub unsafe fn decode_type_463<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorFixedPointFixedU128,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_9(rest, child, &raw mut (*out).value) }?;
-    let _ = (child, out);
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_464<'a>(
+pub unsafe fn decode_type_496<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorReleases,
@@ -9488,33 +10715,33 @@ pub unsafe fn decode_type_464<'a>(
     }
 }
 
-pub unsafe fn decode_type_465<'a>(
+pub unsafe fn decode_type_497<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleNetUidAccountId32,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_41(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).field_0) }?;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_468<'a>(
+pub unsafe fn decode_type_500<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleTupleU64AccountId32CursorU64,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_49(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_50(rest, child, &raw mut (*out).field_0) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_469<'a>(
+pub unsafe fn decode_type_501<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorDeferredBasketState,
@@ -9522,22 +10749,22 @@ pub unsafe fn decode_type_469<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).generation) }?;
-    rest = unsafe { decode_type_337(rest, child, &raw mut (*out).rate) }?;
+    rest = unsafe { decode_type_358(rest, child, &raw mut (*out).rate) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).debt_count) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_470<'a>(
+pub unsafe fn decode_type_502<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleNetUidDeferredBasketDebtCursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_472(input, child, out) }
+    unsafe { decode_type_504(input, child, out) }
 }
 
-pub unsafe fn decode_type_471<'a>(
+pub unsafe fn decode_type_503<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorDeferredBasketDebt,
@@ -9545,21 +10772,21 @@ pub unsafe fn decode_type_471<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).generation) }?;
-    rest = unsafe { decode_type_337(rest, child, &raw mut (*out).amount) }?;
+    rest = unsafe { decode_type_358(rest, child, &raw mut (*out).amount) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_472<'a>(
+pub unsafe fn decode_type_504<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleNetUidDeferredBasketDebtCursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_473(input, child, out) }
+    unsafe { decode_type_505(input, child, out) }
 }
 
-pub unsafe fn decode_type_473<'a>(
+pub unsafe fn decode_type_505<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleNetUidDeferredBasketDebtCursor,
@@ -9571,7 +10798,7 @@ pub unsafe fn decode_type_473<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_474(rest, child)?;
+            rest = crate::skip::skip_type_506(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -9580,42 +10807,42 @@ pub unsafe fn decode_type_473<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_474<'a>(
+pub unsafe fn decode_type_506<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleNetUidDeferredBasketDebt,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_41(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_471(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_503(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_476<'a>(
+pub unsafe fn decode_type_508<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorDeferredBasketConversion,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_337(rest, child, &raw mut (*out).shares_per_alpha) }?;
-    rest = unsafe { decode_type_337(rest, child, &raw mut (*out).cash_per_alpha) }?;
+    rest = unsafe { decode_type_358(rest, child, &raw mut (*out).shares_per_alpha) }?;
+    rest = unsafe { decode_type_358(rest, child, &raw mut (*out).cash_per_alpha) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).debt_count) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_477<'a>(
+pub unsafe fn decode_type_509<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubstrateFixedU128,
 ) -> Result<&'a [u8], DecodeError> {
-    unsafe { decode_type_58(input, depth, out) }
+    unsafe { decode_type_59(input, depth, out) }
 }
 
-pub unsafe fn decode_type_478<'a>(
+pub unsafe fn decode_type_510<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleU32H256,
@@ -9628,7 +10855,7 @@ pub unsafe fn decode_type_478<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_479<'a>(
+pub unsafe fn decode_type_511<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSafeFloat,
@@ -9636,26 +10863,26 @@ pub unsafe fn decode_type_479<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_9(rest, child, &raw mut (*out).mantissa) }?;
-    rest = unsafe { decode_type_383(rest, child, &raw mut (*out).exponent) }?;
+    rest = unsafe { decode_type_412(rest, child, &raw mut (*out).exponent) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_482<'a>(
+pub unsafe fn decode_type_514<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorLockState,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).locked_mass) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).conviction) }?;
+    rest = unsafe { decode_type_44(rest, child, &raw mut (*out).locked_mass) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).conviction) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).last_update) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_484<'a>(
+pub unsafe fn decode_type_516<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptBytes,
@@ -9676,7 +10903,7 @@ pub unsafe fn decode_type_484<'a>(
     }
 }
 
-pub unsafe fn decode_type_485<'a>(
+pub unsafe fn decode_type_517<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleU64FixedI128,
@@ -9684,21 +10911,75 @@ pub unsafe fn decode_type_485<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_337(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_358(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_486<'a>(
+pub unsafe fn decode_type_518<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleU64SubstrateFixedU128,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).field_1) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_519<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleU64TupleSubstrateFixedU128SubstrateFixedU128,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_520(rest, child, &raw mut (*out).field_1) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_520<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleSubstrateFixedU128SubstrateFixedU128,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).field_1) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_521<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorUnmatured,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_520(rest, child, &raw mut (*out).last) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).withheld) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).covers) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).new_covers) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_522<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorU64Cursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_73(input, child, out) }
+    unsafe { decode_type_74(input, child, out) }
 }
 
-pub unsafe fn decode_type_489<'a>(
+pub unsafe fn decode_type_525<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubnetLifecycleState,
@@ -9714,36 +10995,36 @@ pub unsafe fn decode_type_489<'a>(
     }
 }
 
-pub unsafe fn decode_type_490<'a>(
+pub unsafe fn decode_type_526<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleU16U16,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_491<'a>(
+pub unsafe fn decode_type_527<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorDissolveCleanupStatus,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_41(rest, child, &raw mut (*out).netuid) }?;
-    rest = unsafe { decode_type_492(rest, child, &raw mut (*out).phase) }?;
-    rest = unsafe { decode_type_484(rest, child, &raw mut (*out).last_key) }?;
-    rest = unsafe { decode_type_493(rest, child, &raw mut (*out).subnet_total_alpha_value) }?;
-    rest = unsafe { decode_type_493(rest, child, &raw mut (*out).subnet_distributed_tao) }?;
+    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).netuid) }?;
+    rest = unsafe { decode_type_528(rest, child, &raw mut (*out).phase) }?;
+    rest = unsafe { decode_type_516(rest, child, &raw mut (*out).last_key) }?;
+    rest = unsafe { decode_type_529(rest, child, &raw mut (*out).subnet_total_alpha_value) }?;
+    rest = unsafe { decode_type_529(rest, child, &raw mut (*out).subnet_distributed_tao) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_492<'a>(
+pub unsafe fn decode_type_528<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorDissolveCleanupPhase,
@@ -9760,7 +11041,7 @@ pub unsafe fn decode_type_492<'a>(
     }
 }
 
-pub unsafe fn decode_type_493<'a>(
+pub unsafe fn decode_type_529<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptU128,
@@ -9781,7 +11062,7 @@ pub unsafe fn decode_type_493<'a>(
     }
 }
 
-pub unsafe fn decode_type_494<'a>(
+pub unsafe fn decode_type_530<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorNetworkRegistrationInfoCursor,
@@ -9793,7 +11074,7 @@ pub unsafe fn decode_type_494<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_495(rest, child)?;
+            rest = crate::skip::skip_type_531(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -9802,7 +11083,7 @@ pub unsafe fn decode_type_494<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_495<'a>(
+pub unsafe fn decode_type_531<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorNetworkRegistrationInfo,
@@ -9811,17 +11092,17 @@ pub unsafe fn decode_type_495<'a>(
     let mut rest = input;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).coldkey) }?;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).hotkey) }?;
-    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).mechid) }?;
-    rest = unsafe { decode_type_69(rest, child, &raw mut (*out).identity) }?;
+    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).mechid) }?;
+    rest = unsafe { decode_type_70(rest, child, &raw mut (*out).identity) }?;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).lock_amount) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).median_subnet_alpha_price) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).median_subnet_alpha_price) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).registration_block) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).lock_id) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_496<'a>(
+pub unsafe fn decode_type_532<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleAccountId32TaoBalance,
@@ -9834,7 +11115,7 @@ pub unsafe fn decode_type_496<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_498<'a>(
+pub unsafe fn decode_type_534<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleAccountId32U64U64Cursor,
@@ -9846,7 +11127,7 @@ pub unsafe fn decode_type_498<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_499(rest, child)?;
+            rest = crate::skip::skip_type_535(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -9855,7 +11136,7 @@ pub unsafe fn decode_type_498<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_499<'a>(
+pub unsafe fn decode_type_535<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleAccountId32U64U64,
@@ -9869,7 +11150,7 @@ pub unsafe fn decode_type_499<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_500<'a>(
+pub unsafe fn decode_type_536<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBoolCursor,
@@ -9890,7 +11171,7 @@ pub unsafe fn decode_type_500<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_501<'a>(
+pub unsafe fn decode_type_537<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorPerU16Cursor,
@@ -9902,7 +11183,7 @@ pub unsafe fn decode_type_501<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_46(rest, child)?;
+            rest = crate::skip::skip_type_47(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -9911,7 +11192,7 @@ pub unsafe fn decode_type_501<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_503<'a>(
+pub unsafe fn decode_type_539<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleU16U16Cursor,
@@ -9923,7 +11204,7 @@ pub unsafe fn decode_type_503<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_490(rest, child)?;
+            rest = crate::skip::skip_type_526(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -9932,7 +11213,7 @@ pub unsafe fn decode_type_503<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_504<'a>(
+pub unsafe fn decode_type_540<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAxonInfo,
@@ -9942,7 +11223,7 @@ pub unsafe fn decode_type_504<'a>(
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).block) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).version) }?;
     rest = unsafe { decode_type_9(rest, child, &raw mut (*out).ip) }?;
-    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).port) }?;
+    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).port) }?;
     rest = unsafe { decode_type_2(rest, child, &raw mut (*out).ip_type) }?;
     rest = unsafe { decode_type_2(rest, child, &raw mut (*out).protocol) }?;
     rest = unsafe { decode_type_2(rest, child, &raw mut (*out).placeholder1) }?;
@@ -9951,20 +11232,20 @@ pub unsafe fn decode_type_504<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_505<'a>(
+pub unsafe fn decode_type_541<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorNeuronCertificate,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_506(rest, child, &raw mut (*out).public_key) }?;
+    rest = unsafe { decode_type_542(rest, child, &raw mut (*out).public_key) }?;
     rest = unsafe { decode_type_2(rest, child, &raw mut (*out).algorithm) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_506<'a>(
+pub unsafe fn decode_type_542<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::slice::Slice,
@@ -9973,7 +11254,7 @@ pub unsafe fn decode_type_506<'a>(
     unsafe { decode_type_15(input, child, out) }
 }
 
-pub unsafe fn decode_type_507<'a>(
+pub unsafe fn decode_type_543<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorPrometheusInfo,
@@ -9983,25 +11264,25 @@ pub unsafe fn decode_type_507<'a>(
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).block) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).version) }?;
     rest = unsafe { decode_type_9(rest, child, &raw mut (*out).ip) }?;
-    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).port) }?;
+    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).port) }?;
     rest = unsafe { decode_type_2(rest, child, &raw mut (*out).ip_type) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_508<'a>(
+pub unsafe fn decode_type_544<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorServiceInfo,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_76(rest, child, &raw mut (*out).url) }?;
+    rest = unsafe { decode_type_77(rest, child, &raw mut (*out).url) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_509<'a>(
+pub unsafe fn decode_type_545<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorChainIdentityV2,
@@ -10019,7 +11300,21 @@ pub unsafe fn decode_type_509<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_512<'a>(
+pub unsafe fn decode_type_547<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleU64TaoBalanceAlphaBalance,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_44(rest, child, &raw mut (*out).field_2) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_549<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleH256U64U64U64Cursor,
@@ -10031,7 +11326,7 @@ pub unsafe fn decode_type_512<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_513(rest, child)?;
+            rest = crate::skip::skip_type_550(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -10040,7 +11335,7 @@ pub unsafe fn decode_type_512<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_513<'a>(
+pub unsafe fn decode_type_550<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleH256U64U64U64,
@@ -10055,7 +11350,7 @@ pub unsafe fn decode_type_513<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_515<'a>(
+pub unsafe fn decode_type_552<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleAccountId32U64BytesU64Cursor,
@@ -10067,7 +11362,7 @@ pub unsafe fn decode_type_515<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_516(rest, child)?;
+            rest = crate::skip::skip_type_553(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -10076,7 +11371,7 @@ pub unsafe fn decode_type_515<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_516<'a>(
+pub unsafe fn decode_type_553<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleAccountId32U64BytesU64,
@@ -10085,13 +11380,13 @@ pub unsafe fn decode_type_516<'a>(
     let mut rest = input;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).field_0) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).field_1) }?;
-    rest = unsafe { decode_type_176(rest, child, &raw mut (*out).field_2) }?;
+    rest = unsafe { decode_type_192(rest, child, &raw mut (*out).field_2) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).field_3) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_517<'a>(
+pub unsafe fn decode_type_554<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleAccountId32BytesU64Cursor,
@@ -10103,7 +11398,7 @@ pub unsafe fn decode_type_517<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_518(rest, child)?;
+            rest = crate::skip::skip_type_555(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -10112,7 +11407,7 @@ pub unsafe fn decode_type_517<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_518<'a>(
+pub unsafe fn decode_type_555<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleAccountId32BytesU64,
@@ -10120,13 +11415,13 @@ pub unsafe fn decode_type_518<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_176(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_192(rest, child, &raw mut (*out).field_1) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).field_2) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_519<'a>(
+pub unsafe fn decode_type_556<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleU64U64,
@@ -10139,7 +11434,7 @@ pub unsafe fn decode_type_519<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_520<'a>(
+pub unsafe fn decode_type_557<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleU64U32,
@@ -10152,7 +11447,7 @@ pub unsafe fn decode_type_520<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_521<'a>(
+pub unsafe fn decode_type_558<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleU64U32OptRootClaimHotkeyWork,
@@ -10161,12 +11456,12 @@ pub unsafe fn decode_type_521<'a>(
     let mut rest = input;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).field_0) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).field_1) }?;
-    rest = unsafe { decode_type_522(rest, child, &raw mut (*out).field_2) }?;
+    rest = unsafe { decode_type_559(rest, child, &raw mut (*out).field_2) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_522<'a>(
+pub unsafe fn decode_type_559<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptRootClaimHotkeyWork,
@@ -10181,13 +11476,13 @@ pub unsafe fn decode_type_522<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_523(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_560(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_523<'a>(
+pub unsafe fn decode_type_560<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorRootClaimHotkeyWork,
@@ -10201,16 +11496,16 @@ pub unsafe fn decode_type_523<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_524<'a>(
+pub unsafe fn decode_type_561<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleNetUidFixedI128Cursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_525(input, child, out) }
+    unsafe { decode_type_562(input, child, out) }
 }
 
-pub unsafe fn decode_type_525<'a>(
+pub unsafe fn decode_type_562<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleNetUidFixedI128Cursor,
@@ -10222,7 +11517,7 @@ pub unsafe fn decode_type_525<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_526(rest, child)?;
+            rest = crate::skip::skip_type_563(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -10231,49 +11526,49 @@ pub unsafe fn decode_type_525<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_526<'a>(
+pub unsafe fn decode_type_563<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleNetUidFixedI128,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_41(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_334(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_355(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_527<'a>(
+pub unsafe fn decode_type_564<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBetaBaselineOf,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).price_divisor) }?;
-    rest = unsafe { decode_type_334(rest, child, &raw mut (*out).rate0) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).tr_splice) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).price_divisor) }?;
+    rest = unsafe { decode_type_355(rest, child, &raw mut (*out).rate0) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).tr_splice) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).first_block) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_528<'a>(
+pub unsafe fn decode_type_565<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBetaIndexSnapshotOf,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).bag_level) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).stake_level) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).bag_level) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).stake_level) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).block) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_529<'a>(
+pub unsafe fn decode_type_566<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBetaIndexSweepOf,
@@ -10282,13 +11577,13 @@ pub unsafe fn decode_type_529<'a>(
     let mut rest = input;
     rest = unsafe { decode_type_15(rest, child, &raw mut (*out).cursor) }?;
     rest = unsafe { decode_type_9(rest, child, &raw mut (*out).weight_sum) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).rel_bag_sum) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).rel_stake_sum) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).rel_bag_sum) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).rel_stake_sum) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_530<'a>(
+pub unsafe fn decode_type_567<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBetaIndexFundSampleOf,
@@ -10296,48 +11591,48 @@ pub unsafe fn decode_type_530<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).nav) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).display) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).stake) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).display) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).stake) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_531<'a>(
+pub unsafe fn decode_type_568<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleH160U64,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_54(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_55(rest, child, &raw mut (*out).field_0) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_533<'a>(
+pub unsafe fn decode_type_570<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleU16U64Cursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_535(input, child, out) }
+    unsafe { decode_type_572(input, child, out) }
 }
 
-pub unsafe fn decode_type_534<'a>(
+pub unsafe fn decode_type_571<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleU16U64,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).field_0) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_535<'a>(
+pub unsafe fn decode_type_572<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleU16U64Cursor,
@@ -10349,7 +11644,7 @@ pub unsafe fn decode_type_535<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_534(rest, child)?;
+            rest = crate::skip::skip_type_571(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -10358,7 +11653,7 @@ pub unsafe fn decode_type_535<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_536<'a>(
+pub unsafe fn decode_type_573<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubnetLease,
@@ -10368,39 +11663,39 @@ pub unsafe fn decode_type_536<'a>(
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).beneficiary) }?;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).coldkey) }?;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).hotkey) }?;
-    rest = unsafe { decode_type_180(rest, child, &raw mut (*out).emissions_share) }?;
-    rest = unsafe { decode_type_56(rest, child, &raw mut (*out).end_block) }?;
-    rest = unsafe { decode_type_41(rest, child, &raw mut (*out).netuid) }?;
+    rest = unsafe { decode_type_196(rest, child, &raw mut (*out).emissions_share) }?;
+    rest = unsafe { decode_type_57(rest, child, &raw mut (*out).end_block) }?;
+    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).netuid) }?;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).cost) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_538<'a>(
+pub unsafe fn decode_type_575<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorMinerCollateralState,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).locked) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).drain_ratio) }?;
-    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).min_locked) }?;
-    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).earned) }?;
+    rest = unsafe { decode_type_44(rest, child, &raw mut (*out).locked) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).drain_ratio) }?;
+    rest = unsafe { decode_type_44(rest, child, &raw mut (*out).min_locked) }?;
+    rest = unsafe { decode_type_44(rest, child, &raw mut (*out).earned) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_539<'a>(
+pub unsafe fn decode_type_576<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAccountId32Cursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_167(input, child, out) }
+    unsafe { decode_type_183(input, child, out) }
 }
 
-pub unsafe fn decode_type_541<'a>(
+pub unsafe fn decode_type_578<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptU16,
@@ -10415,27 +11710,27 @@ pub unsafe fn decode_type_541<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_42(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_43(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_542<'a>(
+pub unsafe fn decode_type_579<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorPendingMechWeightDelegateMove,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).uid) }?;
+    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).uid) }?;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).destination) }?;
-    rest = unsafe { decode_type_80(rest, child, &raw mut (*out).delegate) }?;
+    rest = unsafe { decode_type_81(rest, child, &raw mut (*out).delegate) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_546<'a>(
+pub unsafe fn decode_type_583<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorGammaDeposit,
@@ -10443,13 +11738,13 @@ pub unsafe fn decode_type_546<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).coldkey) }?;
-    rest = unsafe { decode_type_75(rest, child, &raw mut (*out).balance) }?;
-    rest = unsafe { decode_type_547(rest, child, &raw mut (*out).daily_spend_cap) }?;
+    rest = unsafe { decode_type_76(rest, child, &raw mut (*out).balance) }?;
+    rest = unsafe { decode_type_584(rest, child, &raw mut (*out).daily_spend_cap) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_547<'a>(
+pub unsafe fn decode_type_584<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptGammaDailySpendCap,
@@ -10464,57 +11759,57 @@ pub unsafe fn decode_type_547<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_548(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_585(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_548<'a>(
+pub unsafe fn decode_type_585<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorGammaDailySpendCap,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_75(rest, child, &raw mut (*out).cap) }?;
-    rest = unsafe { decode_type_549(rest, child, &raw mut (*out).bucket) }?;
+    rest = unsafe { decode_type_76(rest, child, &raw mut (*out).cap) }?;
+    rest = unsafe { decode_type_586(rest, child, &raw mut (*out).bucket) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_549<'a>(
+pub unsafe fn decode_type_586<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleGammaBalanceU64,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_75(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_76(rest, child, &raw mut (*out).field_0) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_550<'a>(
+pub unsafe fn decode_type_587<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAccountId32Cursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_167(input, child, out) }
+    unsafe { decode_type_183(input, child, out) }
 }
 
-pub unsafe fn decode_type_551<'a>(
+pub unsafe fn decode_type_588<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleNetUidU64Cursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_77(input, child, out) }
+    unsafe { decode_type_78(input, child, out) }
 }
 
-pub unsafe fn decode_type_553<'a>(
+pub unsafe fn decode_type_590<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTaoUsdPriceState,
@@ -10528,19 +11823,19 @@ pub unsafe fn decode_type_553<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_554<'a>(
+pub unsafe fn decode_type_591<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorPalletId,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_147(rest, child, &raw mut (*out).value) }?;
+    rest = unsafe { decode_type_160(rest, child, &raw mut (*out).value) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_555<'a>(
+pub unsafe fn decode_type_592<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubtensorError,
@@ -10561,7 +11856,8 @@ pub unsafe fn decode_type_555<'a>(
         | 160 | 161 | 162 | 163 | 164 | 165 | 166 | 167 | 168 | 169 | 170 | 171 | 172 | 173
         | 174 | 175 | 176 | 177 | 178 | 179 | 180 | 181 | 182 | 183 | 184 | 185 | 186 | 187
         | 188 | 189 | 190 | 191 | 192 | 193 | 194 | 195 | 196 | 197 | 198 | 199 | 200 | 201
-        | 202 | 203 | 204 | 205 | 206 | 207 | 208 | 209 | 210 => {
+        | 202 | 203 | 204 | 205 | 206 | 207 | 208 | 209 | 210 | 211 | 212 | 213 | 214 | 215
+        | 216 | 217 | 218 => {
             unsafe { out.write_unaligned(tag) };
             Ok(rest)
         }
@@ -10569,7 +11865,7 @@ pub unsafe fn decode_type_555<'a>(
     }
 }
 
-pub unsafe fn decode_type_556<'a>(
+pub unsafe fn decode_type_593<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubtensorUtilityError,
@@ -10585,7 +11881,7 @@ pub unsafe fn decode_type_556<'a>(
     }
 }
 
-pub unsafe fn decode_type_557<'a>(
+pub unsafe fn decode_type_594<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSudoError,
@@ -10601,31 +11897,31 @@ pub unsafe fn decode_type_557<'a>(
     }
 }
 
-pub unsafe fn decode_type_559<'a>(
+pub unsafe fn decode_type_596<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorMultisig,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_84(rest, child, &raw mut (*out).when) }?;
+    rest = unsafe { decode_type_86(rest, child, &raw mut (*out).when) }?;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).deposit) }?;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).depositor) }?;
-    rest = unsafe { decode_type_560(rest, child, &raw mut (*out).approvals) }?;
+    rest = unsafe { decode_type_597(rest, child, &raw mut (*out).approvals) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_560<'a>(
+pub unsafe fn decode_type_597<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAccountId32Cursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_167(input, child, out) }
+    unsafe { decode_type_183(input, child, out) }
 }
 
-pub unsafe fn decode_type_561<'a>(
+pub unsafe fn decode_type_598<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorMultisigError,
@@ -10641,7 +11937,7 @@ pub unsafe fn decode_type_561<'a>(
     }
 }
 
-pub unsafe fn decode_type_562<'a>(
+pub unsafe fn decode_type_599<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOldRequestStatus,
@@ -10653,23 +11949,23 @@ pub unsafe fn decode_type_562<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur =
-                unsafe { decode_type_496(cur, child, &raw mut (*out).value.unrequested.deposit) }?;
+                unsafe { decode_type_532(cur, child, &raw mut (*out).value.unrequested.deposit) }?;
             cur = unsafe { decode_type_4(cur, child, &raw mut (*out).value.unrequested.len) }?;
             Ok(cur)
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_563(cur, child, &raw mut (*out).value.requested.deposit) }?;
+            cur = unsafe { decode_type_600(cur, child, &raw mut (*out).value.requested.deposit) }?;
             cur = unsafe { decode_type_4(cur, child, &raw mut (*out).value.requested.count) }?;
-            cur = unsafe { decode_type_56(cur, child, &raw mut (*out).value.requested.len) }?;
+            cur = unsafe { decode_type_57(cur, child, &raw mut (*out).value.requested.len) }?;
             Ok(cur)
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_563<'a>(
+pub unsafe fn decode_type_600<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptTupleAccountId32TaoBalance,
@@ -10684,13 +11980,13 @@ pub unsafe fn decode_type_563<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_496(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_532(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_564<'a>(
+pub unsafe fn decode_type_601<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorRequestStatus,
@@ -10701,7 +11997,7 @@ pub unsafe fn decode_type_564<'a>(
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
-            cur = unsafe { decode_type_566(cur, child, &raw mut (*out).value.unrequested.ticket) }?;
+            cur = unsafe { decode_type_603(cur, child, &raw mut (*out).value.unrequested.ticket) }?;
             cur = unsafe { decode_type_4(cur, child, &raw mut (*out).value.unrequested.len) }?;
             Ok(cur)
         }
@@ -10709,17 +12005,17 @@ pub unsafe fn decode_type_564<'a>(
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
             let mut cur = rest;
             cur = unsafe {
-                decode_type_567(cur, child, &raw mut (*out).value.requested.maybe_ticket)
+                decode_type_604(cur, child, &raw mut (*out).value.requested.maybe_ticket)
             }?;
             cur = unsafe { decode_type_4(cur, child, &raw mut (*out).value.requested.count) }?;
-            cur = unsafe { decode_type_56(cur, child, &raw mut (*out).value.requested.maybe_len) }?;
+            cur = unsafe { decode_type_57(cur, child, &raw mut (*out).value.requested.maybe_len) }?;
             Ok(cur)
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_565<'a>(
+pub unsafe fn decode_type_602<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorHoldConsideration,
@@ -10731,7 +12027,7 @@ pub unsafe fn decode_type_565<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_566<'a>(
+pub unsafe fn decode_type_603<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleAccountId32HoldConsideration,
@@ -10739,12 +12035,12 @@ pub unsafe fn decode_type_566<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_565(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_602(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_567<'a>(
+pub unsafe fn decode_type_604<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptTupleAccountId32HoldConsideration,
@@ -10759,13 +12055,13 @@ pub unsafe fn decode_type_567<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_566(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_603(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_569<'a>(
+pub unsafe fn decode_type_606<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::slice::Slice,
@@ -10774,7 +12070,7 @@ pub unsafe fn decode_type_569<'a>(
     unsafe { decode_type_15(input, child, out) }
 }
 
-pub unsafe fn decode_type_570<'a>(
+pub unsafe fn decode_type_607<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorPreimageError,
@@ -10790,16 +12086,16 @@ pub unsafe fn decode_type_570<'a>(
     }
 }
 
-pub unsafe fn decode_type_571<'a>(
+pub unsafe fn decode_type_608<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptScheduledCursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_576(input, child, out) }
+    unsafe { decode_type_613(input, child, out) }
 }
 
-pub unsafe fn decode_type_572<'a>(
+pub unsafe fn decode_type_609<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptScheduled,
@@ -10814,29 +12110,29 @@ pub unsafe fn decode_type_572<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_573(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_610(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_573<'a>(
+pub unsafe fn decode_type_610<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorScheduled,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_88(rest, child, &raw mut (*out).maybe_id) }?;
+    rest = unsafe { decode_type_90(rest, child, &raw mut (*out).maybe_id) }?;
     rest = unsafe { decode_type_2(rest, child, &raw mut (*out).priority) }?;
-    rest = unsafe { decode_type_574(rest, child, &raw mut (*out).call) }?;
-    rest = unsafe { decode_type_196(rest, child, &raw mut (*out).maybe_periodic) }?;
-    rest = unsafe { decode_type_188(rest, child, &raw mut (*out).origin) }?;
+    rest = unsafe { decode_type_611(rest, child, &raw mut (*out).call) }?;
+    rest = unsafe { decode_type_213(rest, child, &raw mut (*out).maybe_periodic) }?;
+    rest = unsafe { decode_type_205(rest, child, &raw mut (*out).origin) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_574<'a>(
+pub unsafe fn decode_type_611<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBounded,
@@ -10850,7 +12146,7 @@ pub unsafe fn decode_type_574<'a>(
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_575(rest, child, &raw mut (*out).value.inline_) }
+            unsafe { decode_type_612(rest, child, &raw mut (*out).value.inline_) }
         }
         2 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -10863,7 +12159,7 @@ pub unsafe fn decode_type_574<'a>(
     }
 }
 
-pub unsafe fn decode_type_575<'a>(
+pub unsafe fn decode_type_612<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::slice::Slice,
@@ -10872,7 +12168,7 @@ pub unsafe fn decode_type_575<'a>(
     unsafe { decode_type_15(input, child, out) }
 }
 
-pub unsafe fn decode_type_576<'a>(
+pub unsafe fn decode_type_613<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptScheduledCursor,
@@ -10884,7 +12180,7 @@ pub unsafe fn decode_type_576<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_572(rest, child)?;
+            rest = crate::skip::skip_type_609(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -10893,7 +12189,7 @@ pub unsafe fn decode_type_576<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_577<'a>(
+pub unsafe fn decode_type_614<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorRetryConfig,
@@ -10907,7 +12203,7 @@ pub unsafe fn decode_type_577<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_578<'a>(
+pub unsafe fn decode_type_615<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSchedulerError,
@@ -10923,29 +12219,29 @@ pub unsafe fn decode_type_578<'a>(
     }
 }
 
-pub unsafe fn decode_type_579<'a>(
+pub unsafe fn decode_type_616<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleProxyDefinitionCursorTaoBalance,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_580(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_617(rest, child, &raw mut (*out).field_0) }?;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_580<'a>(
+pub unsafe fn decode_type_617<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorProxyDefinitionCursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_582(input, child, out) }
+    unsafe { decode_type_619(input, child, out) }
 }
 
-pub unsafe fn decode_type_581<'a>(
+pub unsafe fn decode_type_618<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorProxyDefinition,
@@ -10953,13 +12249,13 @@ pub unsafe fn decode_type_581<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).delegate) }?;
-    rest = unsafe { decode_type_90(rest, child, &raw mut (*out).proxy_type) }?;
+    rest = unsafe { decode_type_92(rest, child, &raw mut (*out).proxy_type) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).delay) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_582<'a>(
+pub unsafe fn decode_type_619<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorProxyDefinitionCursor,
@@ -10971,7 +12267,7 @@ pub unsafe fn decode_type_582<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_581(rest, child)?;
+            rest = crate::skip::skip_type_618(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -10980,29 +12276,29 @@ pub unsafe fn decode_type_582<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_583<'a>(
+pub unsafe fn decode_type_620<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleAnnouncementCursorTaoBalance,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_584(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_621(rest, child, &raw mut (*out).field_0) }?;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_584<'a>(
+pub unsafe fn decode_type_621<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAnnouncementCursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_586(input, child, out) }
+    unsafe { decode_type_623(input, child, out) }
 }
 
-pub unsafe fn decode_type_585<'a>(
+pub unsafe fn decode_type_622<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAnnouncement,
@@ -11016,7 +12312,7 @@ pub unsafe fn decode_type_585<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_586<'a>(
+pub unsafe fn decode_type_623<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAnnouncementCursor,
@@ -11028,7 +12324,7 @@ pub unsafe fn decode_type_586<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_585(rest, child)?;
+            rest = crate::skip::skip_type_622(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -11037,7 +12333,7 @@ pub unsafe fn decode_type_586<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_587<'a>(
+pub unsafe fn decode_type_624<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubtensorProxyError,
@@ -11053,16 +12349,16 @@ pub unsafe fn decode_type_587<'a>(
     }
 }
 
-pub unsafe fn decode_type_588<'a>(
+pub unsafe fn decode_type_625<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleNetUidAccountId32Cursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_589(input, child, out) }
+    unsafe { decode_type_626(input, child, out) }
 }
 
-pub unsafe fn decode_type_589<'a>(
+pub unsafe fn decode_type_626<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleNetUidAccountId32Cursor,
@@ -11074,7 +12370,7 @@ pub unsafe fn decode_type_589<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_465(rest, child)?;
+            rest = crate::skip::skip_type_497(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -11083,7 +12379,7 @@ pub unsafe fn decode_type_589<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_594<'a>(
+pub unsafe fn decode_type_631<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorRegistration,
@@ -11092,12 +12388,12 @@ pub unsafe fn decode_type_594<'a>(
     let mut rest = input;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).deposit) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).block) }?;
-    rest = unsafe { decode_type_200(rest, child, &raw mut (*out).info) }?;
+    rest = unsafe { decode_type_217(rest, child, &raw mut (*out).info) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_595<'a>(
+pub unsafe fn decode_type_632<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleBytesU64Cursor,
@@ -11109,7 +12405,7 @@ pub unsafe fn decode_type_595<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_596(rest, child)?;
+            rest = crate::skip::skip_type_633(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
@@ -11118,7 +12414,7 @@ pub unsafe fn decode_type_595<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_596<'a>(
+pub unsafe fn decode_type_633<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleBytesU64,
@@ -11131,7 +12427,7 @@ pub unsafe fn decode_type_596<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_597<'a>(
+pub unsafe fn decode_type_634<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorUsageTracker,
@@ -11144,7 +12440,7 @@ pub unsafe fn decode_type_597<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_599<'a>(
+pub unsafe fn decode_type_636<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorCommitBurnParameters,
@@ -11155,14 +12451,14 @@ pub unsafe fn decode_type_599<'a>(
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).burn) }?;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).min_burn) }?;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).max_burn) }?;
-    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).half_life) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).increase_mult) }?;
+    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).half_life) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).increase_mult) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).last_update_block) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_600<'a>(
+pub unsafe fn decode_type_637<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorCommitmentsError,
@@ -11178,7 +12474,155 @@ pub unsafe fn decode_type_600<'a>(
     }
 }
 
-pub unsafe fn decode_type_601<'a>(
+pub unsafe fn decode_type_638<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorPqAuthorityRegistrationCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    unsafe { decode_type_640(input, child, out) }
+}
+
+pub unsafe fn decode_type_639<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorPqAuthorityRegistration,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).account) }?;
+    rest = unsafe { decode_type_36(rest, child, &raw mut (*out).aura) }?;
+    rest = unsafe { decode_type_36(rest, child, &raw mut (*out).grandpa) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_640<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorPqAuthorityRegistrationCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_639(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530025u32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_641<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleOptSlotOptU64,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_642(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_202(rest, child, &raw mut (*out).field_1) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_642<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptSlot,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_99(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_643<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleSlotTuplePqAuthorityIdAccountId32Cursor,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_99(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_644(rest, child, &raw mut (*out).field_1) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_644<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTuplePqAuthorityIdAccountId32Cursor,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    unsafe { decode_type_646(input, child, out) }
+}
+
+pub unsafe fn decode_type_645<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTuplePqAuthorityIdAccountId32,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_36(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).field_1) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_646<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTuplePqAuthorityIdAccountId32Cursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_645(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530026u32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_647<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleU32TuplePqAuthorityIdU64CursorBool,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_34(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).field_2) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_648<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAdminUtilsError,
@@ -11186,7 +12630,8 @@ pub unsafe fn decode_type_601<'a>(
     let ([tag], rest) = support::take_chunk::<1>(input)?;
     let _ = depth;
     match tag {
-        0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 => {
+        0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19
+        | 20 | 21 | 22 | 23 | 24 | 25 => {
             unsafe { out.write_unaligned(tag) };
             Ok(rest)
         }
@@ -11194,7 +12639,7 @@ pub unsafe fn decode_type_601<'a>(
     }
 }
 
-pub unsafe fn decode_type_603<'a>(
+pub unsafe fn decode_type_650<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSafeModeError,
@@ -11210,21 +12655,21 @@ pub unsafe fn decode_type_603<'a>(
     }
 }
 
-pub unsafe fn decode_type_604<'a>(
+pub unsafe fn decode_type_651<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleTransactionV3ViewTransactionStatusReceiptV4,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_344(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_605(rest, child, &raw mut (*out).field_1) }?;
-    rest = unsafe { decode_type_610(rest, child, &raw mut (*out).field_2) }?;
+    rest = unsafe { decode_type_370(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_652(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_657(rest, child, &raw mut (*out).field_2) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_605<'a>(
+pub unsafe fn decode_type_652<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTransactionStatus,
@@ -11233,16 +12678,16 @@ pub unsafe fn decode_type_605<'a>(
     let mut rest = input;
     rest = unsafe { decode_type_14(rest, child, &raw mut (*out).transaction_hash) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).transaction_index) }?;
-    rest = unsafe { decode_type_54(rest, child, &raw mut (*out).from) }?;
-    rest = unsafe { decode_type_606(rest, child, &raw mut (*out).to) }?;
-    rest = unsafe { decode_type_606(rest, child, &raw mut (*out).contract_address) }?;
-    rest = unsafe { decode_type_607(rest, child, &raw mut (*out).logs) }?;
-    rest = unsafe { decode_type_608(rest, child, &raw mut (*out).logs_bloom) }?;
+    rest = unsafe { decode_type_55(rest, child, &raw mut (*out).from) }?;
+    rest = unsafe { decode_type_653(rest, child, &raw mut (*out).to) }?;
+    rest = unsafe { decode_type_653(rest, child, &raw mut (*out).contract_address) }?;
+    rest = unsafe { decode_type_654(rest, child, &raw mut (*out).logs) }?;
+    rest = unsafe { decode_type_655(rest, child, &raw mut (*out).logs_bloom) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_606<'a>(
+pub unsafe fn decode_type_653<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptH160,
@@ -11257,13 +12702,13 @@ pub unsafe fn decode_type_606<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_54(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_55(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_607<'a>(
+pub unsafe fn decode_type_654<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorLogCursor,
@@ -11275,28 +12720,28 @@ pub unsafe fn decode_type_607<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_109(rest, child)?;
+            rest = crate::skip::skip_type_112(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530027u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530029u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_608<'a>(
+pub unsafe fn decode_type_655<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBloom,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_609(rest, child, &raw mut (*out).value) }?;
+    rest = unsafe { decode_type_656(rest, child, &raw mut (*out).value) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_609<'a>(
+pub unsafe fn decode_type_656<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u8; 256],
@@ -11308,7 +12753,7 @@ pub unsafe fn decode_type_609<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_610<'a>(
+pub unsafe fn decode_type_657<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorReceiptV4,
@@ -11318,25 +12763,25 @@ pub unsafe fn decode_type_610<'a>(
     match tag {
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_611(rest, child, &raw mut (*out).value.legacy) }
+            unsafe { decode_type_658(rest, child, &raw mut (*out).value.legacy) }
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_611(rest, child, &raw mut (*out).value.eip2930) }
+            unsafe { decode_type_658(rest, child, &raw mut (*out).value.eip2930) }
         }
         2 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_611(rest, child, &raw mut (*out).value.eip1559) }
+            unsafe { decode_type_658(rest, child, &raw mut (*out).value.eip1559) }
         }
         3 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_611(rest, child, &raw mut (*out).value.eip7702) }
+            unsafe { decode_type_658(rest, child, &raw mut (*out).value.eip7702) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_611<'a>(
+pub unsafe fn decode_type_658<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorEip658ReceiptData,
@@ -11344,28 +12789,28 @@ pub unsafe fn decode_type_611<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_2(rest, child, &raw mut (*out).status_code) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).used_gas) }?;
-    rest = unsafe { decode_type_608(rest, child, &raw mut (*out).logs_bloom) }?;
-    rest = unsafe { decode_type_607(rest, child, &raw mut (*out).logs) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).used_gas) }?;
+    rest = unsafe { decode_type_655(rest, child, &raw mut (*out).logs_bloom) }?;
+    rest = unsafe { decode_type_654(rest, child, &raw mut (*out).logs) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_612<'a>(
+pub unsafe fn decode_type_659<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorEthereumBlock,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_613(rest, child, &raw mut (*out).header) }?;
-    rest = unsafe { decode_type_615(rest, child, &raw mut (*out).transactions) }?;
-    rest = unsafe { decode_type_616(rest, child, &raw mut (*out).ommers) }?;
+    rest = unsafe { decode_type_660(rest, child, &raw mut (*out).header) }?;
+    rest = unsafe { decode_type_662(rest, child, &raw mut (*out).transactions) }?;
+    rest = unsafe { decode_type_663(rest, child, &raw mut (*out).ommers) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_613<'a>(
+pub unsafe fn decode_type_660<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorEthereumHeader,
@@ -11374,36 +12819,36 @@ pub unsafe fn decode_type_613<'a>(
     let mut rest = input;
     rest = unsafe { decode_type_14(rest, child, &raw mut (*out).parent_hash) }?;
     rest = unsafe { decode_type_14(rest, child, &raw mut (*out).ommers_hash) }?;
-    rest = unsafe { decode_type_54(rest, child, &raw mut (*out).beneficiary) }?;
+    rest = unsafe { decode_type_55(rest, child, &raw mut (*out).beneficiary) }?;
     rest = unsafe { decode_type_14(rest, child, &raw mut (*out).state_root) }?;
     rest = unsafe { decode_type_14(rest, child, &raw mut (*out).transactions_root) }?;
     rest = unsafe { decode_type_14(rest, child, &raw mut (*out).receipts_root) }?;
-    rest = unsafe { decode_type_608(rest, child, &raw mut (*out).logs_bloom) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).difficulty) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).number) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).gas_limit) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).gas_used) }?;
+    rest = unsafe { decode_type_655(rest, child, &raw mut (*out).logs_bloom) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).difficulty) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).number) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).gas_limit) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).gas_used) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).timestamp) }?;
     rest = unsafe { decode_type_15(rest, child, &raw mut (*out).extra_data) }?;
     rest = unsafe { decode_type_14(rest, child, &raw mut (*out).mix_hash) }?;
-    rest = unsafe { decode_type_614(rest, child, &raw mut (*out).nonce) }?;
+    rest = unsafe { decode_type_661(rest, child, &raw mut (*out).nonce) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_614<'a>(
+pub unsafe fn decode_type_661<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorH64,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_147(rest, child, &raw mut (*out).value) }?;
+    rest = unsafe { decode_type_160(rest, child, &raw mut (*out).value) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_615<'a>(
+pub unsafe fn decode_type_662<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTransactionV3ViewCursor,
@@ -11415,16 +12860,16 @@ pub unsafe fn decode_type_615<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_344(rest, child)?;
+            rest = crate::skip::skip_type_370(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530028u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353002Au32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_616<'a>(
+pub unsafe fn decode_type_663<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorEthereumHeaderCursor,
@@ -11436,16 +12881,16 @@ pub unsafe fn decode_type_616<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_613(rest, child)?;
+            rest = crate::skip::skip_type_660(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530029u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353002Bu32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_617<'a>(
+pub unsafe fn decode_type_664<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorReceiptV4Cursor,
@@ -11457,16 +12902,16 @@ pub unsafe fn decode_type_617<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_610(rest, child)?;
+            rest = crate::skip::skip_type_657(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353002Au32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353002Cu32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_618<'a>(
+pub unsafe fn decode_type_665<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTransactionStatusCursor,
@@ -11478,16 +12923,16 @@ pub unsafe fn decode_type_618<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_605(rest, child)?;
+            rest = crate::skip::skip_type_652(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353002Bu32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353002Du32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_619<'a>(
+pub unsafe fn decode_type_666<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorEthereumError,
@@ -11503,7 +12948,7 @@ pub unsafe fn decode_type_619<'a>(
     }
 }
 
-pub unsafe fn decode_type_620<'a>(
+pub unsafe fn decode_type_667<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorCodeMetadata,
@@ -11516,7 +12961,7 @@ pub unsafe fn decode_type_620<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_622<'a>(
+pub unsafe fn decode_type_669<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorEvmError,
@@ -11532,7 +12977,7 @@ pub unsafe fn decode_type_622<'a>(
     }
 }
 
-pub unsafe fn decode_type_623<'a>(
+pub unsafe fn decode_type_670<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorDrandError,
@@ -11548,7 +12993,7 @@ pub unsafe fn decode_type_623<'a>(
     }
 }
 
-pub unsafe fn decode_type_624<'a>(
+pub unsafe fn decode_type_671<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorCrowdloanInfo,
@@ -11562,15 +13007,15 @@ pub unsafe fn decode_type_624<'a>(
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).cap) }?;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).funds_account) }?;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).raised) }?;
-    rest = unsafe { decode_type_80(rest, child, &raw mut (*out).target_address) }?;
-    rest = unsafe { decode_type_625(rest, child, &raw mut (*out).call) }?;
+    rest = unsafe { decode_type_81(rest, child, &raw mut (*out).target_address) }?;
+    rest = unsafe { decode_type_672(rest, child, &raw mut (*out).call) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).finalized) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).contributors_count) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_625<'a>(
+pub unsafe fn decode_type_672<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptBounded,
@@ -11585,13 +13030,13 @@ pub unsafe fn decode_type_625<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_574(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_611(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_626<'a>(
+pub unsafe fn decode_type_673<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorCrowdloanError,
@@ -11600,7 +13045,7 @@ pub unsafe fn decode_type_626<'a>(
     let _ = depth;
     match tag {
         0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19
-        | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 => {
+        | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 => {
             unsafe { out.write_unaligned(tag) };
             Ok(rest)
         }
@@ -11608,19 +13053,19 @@ pub unsafe fn decode_type_626<'a>(
     }
 }
 
-pub unsafe fn decode_type_627<'a>(
+pub unsafe fn decode_type_674<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBalancer,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_628(rest, child, &raw mut (*out).quote) }?;
+    rest = unsafe { decode_type_675(rest, child, &raw mut (*out).quote) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_628<'a>(
+pub unsafe fn decode_type_675<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorPerquintill,
@@ -11632,7 +13077,7 @@ pub unsafe fn decode_type_628<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_629<'a>(
+pub unsafe fn decode_type_676<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorNonZeroU64,
@@ -11644,7 +13089,7 @@ pub unsafe fn decode_type_629<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_630<'a>(
+pub unsafe fn decode_type_677<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubtensorSwapError,
@@ -11660,7 +13105,7 @@ pub unsafe fn decode_type_630<'a>(
     }
 }
 
-pub unsafe fn decode_type_631<'a>(
+pub unsafe fn decode_type_678<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::slice::Slice,
@@ -11669,7 +13114,7 @@ pub unsafe fn decode_type_631<'a>(
     unsafe { decode_type_15(input, child, out) }
 }
 
-pub unsafe fn decode_type_632<'a>(
+pub unsafe fn decode_type_679<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorCodeInfo,
@@ -11677,52 +13122,52 @@ pub unsafe fn decode_type_632<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).owner) }?;
-    rest = unsafe { decode_type_166(rest, child, &raw mut (*out).deposit) }?;
+    rest = unsafe { decode_type_182(rest, child, &raw mut (*out).deposit) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).refcount) }?;
-    rest = unsafe { decode_type_386(rest, child, &raw mut (*out).determinism) }?;
+    rest = unsafe { decode_type_415(rest, child, &raw mut (*out).determinism) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).code_len) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_633<'a>(
+pub unsafe fn decode_type_680<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorContractInfo,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_575(rest, child, &raw mut (*out).trie_id) }?;
+    rest = unsafe { decode_type_612(rest, child, &raw mut (*out).trie_id) }?;
     rest = unsafe { decode_type_14(rest, child, &raw mut (*out).code_hash) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).storage_bytes) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).storage_items) }?;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).storage_byte_deposit) }?;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).storage_item_deposit) }?;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).storage_base_deposit) }?;
-    rest = unsafe { decode_type_634(rest, child, &raw mut (*out).delegate_dependencies) }?;
+    rest = unsafe { decode_type_681(rest, child, &raw mut (*out).delegate_dependencies) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_634<'a>(
+pub unsafe fn decode_type_681<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleH256TaoBalanceCursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_635(input, child, out) }
+    unsafe { decode_type_682(input, child, out) }
 }
 
-pub unsafe fn decode_type_635<'a>(
+pub unsafe fn decode_type_682<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleH256TaoBalanceCursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_636(input, child, out) }
+    unsafe { decode_type_683(input, child, out) }
 }
 
-pub unsafe fn decode_type_636<'a>(
+pub unsafe fn decode_type_683<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleH256TaoBalanceCursor,
@@ -11734,16 +13179,16 @@ pub unsafe fn decode_type_636<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_637(rest, child)?;
+            rest = crate::skip::skip_type_684(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353002Du32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353002Fu32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_637<'a>(
+pub unsafe fn decode_type_684<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleH256TaoBalance,
@@ -11756,7 +13201,7 @@ pub unsafe fn decode_type_637<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_638<'a>(
+pub unsafe fn decode_type_685<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorDeletionQueueManager,
@@ -11769,20 +13214,20 @@ pub unsafe fn decode_type_638<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_639<'a>(
+pub unsafe fn decode_type_686<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSchedule,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_640(rest, child, &raw mut (*out).limits) }?;
-    rest = unsafe { decode_type_641(rest, child, &raw mut (*out).instruction_weights) }?;
+    rest = unsafe { decode_type_687(rest, child, &raw mut (*out).limits) }?;
+    rest = unsafe { decode_type_688(rest, child, &raw mut (*out).instruction_weights) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_640<'a>(
+pub unsafe fn decode_type_687<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorLimits,
@@ -11800,7 +13245,7 @@ pub unsafe fn decode_type_640<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_641<'a>(
+pub unsafe fn decode_type_688<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorInstructionWeights,
@@ -11812,7 +13257,7 @@ pub unsafe fn decode_type_641<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_642<'a>(
+pub unsafe fn decode_type_689<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut (),
@@ -11822,19 +13267,19 @@ pub unsafe fn decode_type_642<'a>(
     Ok(input)
 }
 
-pub unsafe fn decode_type_649<'a>(
+pub unsafe fn decode_type_696<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorApiVersion,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).value) }?;
+    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).value) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_650<'a>(
+pub unsafe fn decode_type_697<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorContractsError,
@@ -11851,7 +13296,7 @@ pub unsafe fn decode_type_650<'a>(
     }
 }
 
-pub unsafe fn decode_type_651<'a>(
+pub unsafe fn decode_type_698<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorPendingExtrinsic,
@@ -11859,13 +13304,13 @@ pub unsafe fn decode_type_651<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).who) }?;
-    rest = unsafe { decode_type_390(rest, child, &raw mut (*out).encrypted_call) }?;
+    rest = unsafe { decode_type_419(rest, child, &raw mut (*out).encrypted_call) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).submitted_at) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_652<'a>(
+pub unsafe fn decode_type_699<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorShieldError,
@@ -11881,7 +13326,7 @@ pub unsafe fn decode_type_652<'a>(
     }
 }
 
-pub unsafe fn decode_type_653<'a>(
+pub unsafe fn decode_type_700<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOrderStatus,
@@ -11905,29 +13350,29 @@ pub unsafe fn decode_type_653<'a>(
     }
 }
 
-pub unsafe fn decode_type_654<'a>(
+pub unsafe fn decode_type_701<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAccountOrderApprovals,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_404(rest, child, &raw mut (*out).highest_nonce) }?;
-    rest = unsafe { decode_type_655(rest, child, &raw mut (*out).orders) }?;
+    rest = unsafe { decode_type_202(rest, child, &raw mut (*out).highest_nonce) }?;
+    rest = unsafe { decode_type_702(rest, child, &raw mut (*out).orders) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_655<'a>(
+pub unsafe fn decode_type_702<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleU64OrderApprovalCursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_658(input, child, out) }
+    unsafe { decode_type_705(input, child, out) }
 }
 
-pub unsafe fn decode_type_656<'a>(
+pub unsafe fn decode_type_703<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOrderApproval,
@@ -11935,14 +13380,14 @@ pub unsafe fn decode_type_656<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_14(rest, child, &raw mut (*out).id) }?;
-    rest = unsafe { decode_type_157(rest, child, &raw mut (*out).commitment) }?;
+    rest = unsafe { decode_type_171(rest, child, &raw mut (*out).commitment) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).expiry) }?;
-    rest = unsafe { decode_type_657(rest, child, &raw mut (*out).status) }?;
+    rest = unsafe { decode_type_704(rest, child, &raw mut (*out).status) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_657<'a>(
+pub unsafe fn decode_type_704<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptOrderStatus,
@@ -11957,22 +13402,22 @@ pub unsafe fn decode_type_657<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_653(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_700(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_658<'a>(
+pub unsafe fn decode_type_705<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleU64OrderApprovalCursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_659(input, child, out) }
+    unsafe { decode_type_706(input, child, out) }
 }
 
-pub unsafe fn decode_type_659<'a>(
+pub unsafe fn decode_type_706<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleU64OrderApprovalCursor,
@@ -11984,16 +13429,16 @@ pub unsafe fn decode_type_659<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_660(rest, child)?;
+            rest = crate::skip::skip_type_707(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353002Eu32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530030u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_660<'a>(
+pub unsafe fn decode_type_707<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleU64OrderApproval,
@@ -12001,12 +13446,12 @@ pub unsafe fn decode_type_660<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_656(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_703(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_661<'a>(
+pub unsafe fn decode_type_708<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorLinkedOutput,
@@ -12014,14 +13459,14 @@ pub unsafe fn decode_type_661<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).signer) }?;
-    rest = unsafe { decode_type_125(rest, child, &raw mut (*out).asset) }?;
+    rest = unsafe { decode_type_128(rest, child, &raw mut (*out).asset) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).total) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).expires_at) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_662<'a>(
+pub unsafe fn decode_type_709<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorLimitOrdersError,
@@ -12038,50 +13483,64 @@ pub unsafe fn decode_type_662<'a>(
     }
 }
 
-pub unsafe fn decode_type_663<'a>(
+pub unsafe fn decode_type_710<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAccountRecord,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_408(rest, child, &raw mut (*out).descriptor) }?;
+    rest = unsafe { decode_type_436(rest, child, &raw mut (*out).descriptor) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).generation) }?;
     rest = unsafe { decode_type_1(rest, child, &raw mut (*out).commitment) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_664<'a>(
+pub unsafe fn decode_type_711<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorMlDsaAccountRecord,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_410(rest, child, &raw mut (*out).descriptor) }?;
+    rest = unsafe { decode_type_437(rest, child, &raw mut (*out).descriptor) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).generation) }?;
-    rest = unsafe { decode_type_157(rest, child, &raw mut (*out).commitment) }?;
+    rest = unsafe { decode_type_171(rest, child, &raw mut (*out).commitment) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_665<'a>(
+pub unsafe fn decode_type_712<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorDerivedAuthorityRecord,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_411(rest, child, &raw mut (*out).descriptor) }?;
-    rest = unsafe { decode_type_412(rest, child, &raw mut (*out).pq_dependencies) }?;
+    rest = unsafe { decode_type_438(rest, child, &raw mut (*out).descriptor) }?;
+    rest = unsafe { decode_type_439(rest, child, &raw mut (*out).pq_dependencies) }?;
     rest = unsafe { decode_type_2(rest, child, &raw mut (*out).depth) }?;
     rest = unsafe { decode_type_4(rest, child, &raw mut (*out).nodes) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_666<'a>(
+pub unsafe fn decode_type_713<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleU8OptAccountId32Bool,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_2(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_81(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).field_2) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_714<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorHashedAccountsError,
@@ -12097,7 +13556,297 @@ pub unsafe fn decode_type_666<'a>(
     }
 }
 
-pub unsafe fn decode_type_667<'a>(
+pub unsafe fn decode_type_715<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorBoundPqKey,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_131(rest, child, &raw mut (*out).scheme) }?;
+    rest = unsafe { decode_type_400(rest, child, &raw mut (*out).public_) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_716<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorH160IndexProgress,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    unsafe { (&raw mut (*out).kind).write_unaligned(tag) };
+    match tag {
+        0 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_653(rest, child, &raw mut (*out).value.revealed) }
+        }
+        1 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_653(rest, child, &raw mut (*out).value.rotating) }
+        }
+        2 => {
+            let _ = depth;
+            Ok(rest)
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_717<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorPqKeysError,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    let _ = depth;
+    match tag {
+        0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19
+        | 20 | 21 => {
+            unsafe { out.write_unaligned(tag) };
+            Ok(rest)
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_718<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorPosition,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).q) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).proceeds) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).collateral) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).opened_at) }?;
+    rest = unsafe { decode_type_719(rest, child, &raw mut (*out).accrual) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).charge_by) }?;
+    rest = unsafe { decode_type_139(rest, child, &raw mut (*out).kind) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).lifted_tao) }?;
+    rest = unsafe { decode_type_202(rest, child, &raw mut (*out).interest_base) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_719<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorAccrual,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_720(rest, child, &raw mut (*out).seen) }?;
+    rest = unsafe { decode_type_9(rest, child, &raw mut (*out).remainder) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).due) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_720<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorDebtSums,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).base) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).stretched) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).capped) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_721<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorShortRootLock,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).hotkey) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).locked) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_722<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorLongPosition,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).lifted_tao) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).lifted_alpha) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).collateral) }?;
+    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).hotkey) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).opened_at) }?;
+    rest = unsafe { decode_type_723(rest, child, &raw mut (*out).accrual) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).charge_by) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_723<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorLongAccrual,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_724(rest, child, &raw mut (*out).seen) }?;
+    rest = unsafe { decode_type_9(rest, child, &raw mut (*out).remainder) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_724<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorRateSums,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_9(rest, child, &raw mut (*out).base) }?;
+    rest = unsafe { decode_type_9(rest, child, &raw mut (*out).cap) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_725<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleAccountId32LockState,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_514(rest, child, &raw mut (*out).field_1) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_726<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleSideNetUidCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    unsafe { decode_type_729(input, child, out) }
+}
+
+pub unsafe fn decode_type_727<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleSideNetUid,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_728(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).field_1) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_728<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorSide,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    let _ = depth;
+    match tag {
+        0 | 1 | 2 => {
+            unsafe { out.write_unaligned(tag) };
+            Ok(rest)
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_729<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleSideNetUidCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_727(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530031u32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_730<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorDebtIndex,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_720(rest, child, &raw mut (*out).sums) }?;
+    rest = unsafe { decode_type_724(rest, child, &raw mut (*out).rates) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).at) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_731<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorBlockStartPool,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).at) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).tao) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).alpha) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).spot) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_736<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleBytes8Bytes8,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_160(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_160(rest, child, &raw mut (*out).field_1) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_737<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorLendingError,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    let _ = depth;
+    match tag {
+        0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19
+        | 20 | 21 => {
+            unsafe { out.write_unaligned(tag) };
+            Ok(rest)
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_738<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorExtrinsicInclusionMode,
@@ -12113,7 +13862,7 @@ pub unsafe fn decode_type_667<'a>(
     }
 }
 
-pub unsafe fn decode_type_668<'a>(
+pub unsafe fn decode_type_739<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOpaqueMetadata,
@@ -12125,7 +13874,7 @@ pub unsafe fn decode_type_668<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_669<'a>(
+pub unsafe fn decode_type_740<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptOpaqueMetadata,
@@ -12140,13 +13889,13 @@ pub unsafe fn decode_type_669<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_668(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_739(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_670<'a>(
+pub unsafe fn decode_type_741<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorU32Cursor,
@@ -12163,11 +13912,11 @@ pub unsafe fn decode_type_670<'a>(
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353002Fu32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530032u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_671<'a>(
+pub unsafe fn decode_type_742<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorResultResultUnitDispatchErrorTransactionValidityError,
@@ -12177,17 +13926,17 @@ pub unsafe fn decode_type_671<'a>(
     match tag {
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_47(rest, child, &raw mut (*out).value.ok) }
+            unsafe { decode_type_48(rest, child, &raw mut (*out).value.ok) }
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_672(rest, child, &raw mut (*out).value.err) }
+            unsafe { decode_type_743(rest, child, &raw mut (*out).value.err) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_672<'a>(
+pub unsafe fn decode_type_743<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTransactionValidityError,
@@ -12197,17 +13946,17 @@ pub unsafe fn decode_type_672<'a>(
     match tag {
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_673(rest, child, &raw mut (*out).value.invalid) }
+            unsafe { decode_type_744(rest, child, &raw mut (*out).value.invalid) }
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_674(rest, child, &raw mut (*out).value.unknown) }
+            unsafe { decode_type_745(rest, child, &raw mut (*out).value.unknown) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_673<'a>(
+pub unsafe fn decode_type_744<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorInvalidTransaction,
@@ -12271,7 +14020,7 @@ pub unsafe fn decode_type_673<'a>(
     }
 }
 
-pub unsafe fn decode_type_674<'a>(
+pub unsafe fn decode_type_745<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorUnknownTransaction,
@@ -12295,28 +14044,28 @@ pub unsafe fn decode_type_674<'a>(
     }
 }
 
-pub unsafe fn decode_type_675<'a>(
+pub unsafe fn decode_type_746<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorInherentDataView,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_676(rest, child, &raw mut (*out).data) }?;
+    rest = unsafe { decode_type_747(rest, child, &raw mut (*out).data) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_676<'a>(
+pub unsafe fn decode_type_747<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleBytes8BytesCursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_677(input, child, out) }
+    unsafe { decode_type_748(input, child, out) }
 }
 
-pub unsafe fn decode_type_677<'a>(
+pub unsafe fn decode_type_748<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleBytes8BytesCursor,
@@ -12328,29 +14077,29 @@ pub unsafe fn decode_type_677<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_678(rest, child)?;
+            rest = crate::skip::skip_type_749(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530031u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530034u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_678<'a>(
+pub unsafe fn decode_type_749<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleBytes8Bytes,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_147(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_160(rest, child, &raw mut (*out).field_0) }?;
     rest = unsafe { decode_type_15(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_679<'a>(
+pub unsafe fn decode_type_750<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorCheckInherentsResult,
@@ -12359,12 +14108,12 @@ pub unsafe fn decode_type_679<'a>(
     let mut rest = input;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).okay) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).fatal_error) }?;
-    rest = unsafe { decode_type_675(rest, child, &raw mut (*out).errors) }?;
+    rest = unsafe { decode_type_746(rest, child, &raw mut (*out).errors) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_680<'a>(
+pub unsafe fn decode_type_751<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorResultUnitStr,
@@ -12378,13 +14127,13 @@ pub unsafe fn decode_type_680<'a>(
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_105(rest, child, &raw mut (*out).value.err) }
+            unsafe { decode_type_108(rest, child, &raw mut (*out).value.err) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_682<'a>(
+pub unsafe fn decode_type_753<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorStrCursor,
@@ -12396,16 +14145,16 @@ pub unsafe fn decode_type_682<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_105(rest, child)?;
+            rest = crate::skip::skip_type_108(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530032u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530035u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_684<'a>(
+pub unsafe fn decode_type_755<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorResultValidTransactionTransactionValidityError,
@@ -12415,17 +14164,17 @@ pub unsafe fn decode_type_684<'a>(
     match tag {
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_685(rest, child, &raw mut (*out).value.ok) }
+            unsafe { decode_type_756(rest, child, &raw mut (*out).value.ok) }
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_672(rest, child, &raw mut (*out).value.err) }
+            unsafe { decode_type_743(rest, child, &raw mut (*out).value.err) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_685<'a>(
+pub unsafe fn decode_type_756<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorValidTransaction,
@@ -12433,15 +14182,15 @@ pub unsafe fn decode_type_685<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).priority) }?;
-    rest = unsafe { decode_type_135(rest, child, &raw mut (*out).requires_) }?;
-    rest = unsafe { decode_type_135(rest, child, &raw mut (*out).provides) }?;
+    rest = unsafe { decode_type_148(rest, child, &raw mut (*out).requires_) }?;
+    rest = unsafe { decode_type_148(rest, child, &raw mut (*out).provides) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).longevity) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).propagate) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_686<'a>(
+pub unsafe fn decode_type_757<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSlotDuration,
@@ -12453,7 +14202,74 @@ pub unsafe fn decode_type_686<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_687<'a>(
+pub unsafe fn decode_type_758<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorAppSr25519PublicCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_759(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530037u32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_759<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorAppSr25519Public,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_1(rest, child, &raw mut (*out).value) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_760<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptTupleSlotBytesCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_761(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_761<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleSlotBytesCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_99(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_148(rest, child, &raw mut (*out).field_1) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_762<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptTupleBytesKeyTypeIdCursor,
@@ -12468,13 +14284,13 @@ pub unsafe fn decode_type_687<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_688(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_763(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_688<'a>(
+pub unsafe fn decode_type_763<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleBytesKeyTypeIdCursor,
@@ -12486,16 +14302,16 @@ pub unsafe fn decode_type_688<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_689(rest, child)?;
+            rest = crate::skip::skip_type_764(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530034u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530038u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_689<'a>(
+pub unsafe fn decode_type_764<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleBytesKeyTypeId,
@@ -12503,12 +14319,12 @@ pub unsafe fn decode_type_689<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_15(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_690(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_765(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_690<'a>(
+pub unsafe fn decode_type_765<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorKeyTypeId,
@@ -12520,7 +14336,7 @@ pub unsafe fn decode_type_690<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_691<'a>(
+pub unsafe fn decode_type_766<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOpaqueValue,
@@ -12532,7 +14348,7 @@ pub unsafe fn decode_type_691<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_692<'a>(
+pub unsafe fn decode_type_767<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptUnit,
@@ -12553,7 +14369,7 @@ pub unsafe fn decode_type_692<'a>(
     }
 }
 
-pub unsafe fn decode_type_693<'a>(
+pub unsafe fn decode_type_768<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptOpaqueValue,
@@ -12568,13 +14384,13 @@ pub unsafe fn decode_type_693<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_691(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_766(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_694<'a>(
+pub unsafe fn decode_type_769<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorRuntimeDispatchInfo,
@@ -12588,20 +14404,20 @@ pub unsafe fn decode_type_694<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_695<'a>(
+pub unsafe fn decode_type_770<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorFeeDetails,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_696(rest, child, &raw mut (*out).inclusion_fee) }?;
+    rest = unsafe { decode_type_771(rest, child, &raw mut (*out).inclusion_fee) }?;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).tip) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_696<'a>(
+pub unsafe fn decode_type_771<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptInclusionFee,
@@ -12616,13 +14432,13 @@ pub unsafe fn decode_type_696<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_697(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_772(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_697<'a>(
+pub unsafe fn decode_type_772<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorInclusionFee,
@@ -12636,20 +14452,20 @@ pub unsafe fn decode_type_697<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_698<'a>(
+pub unsafe fn decode_type_773<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBasic,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).balance) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).nonce) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).balance) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).nonce) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_701<'a>(
+pub unsafe fn decode_type_776<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorResultExecutionInfoV2BytesDispatchError,
@@ -12659,7 +14475,7 @@ pub unsafe fn decode_type_701<'a>(
     match tag {
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_702(rest, child, &raw mut (*out).value.ok) }
+            unsafe { decode_type_777(rest, child, &raw mut (*out).value.ok) }
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -12669,36 +14485,36 @@ pub unsafe fn decode_type_701<'a>(
     }
 }
 
-pub unsafe fn decode_type_702<'a>(
+pub unsafe fn decode_type_777<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorExecutionInfoV2Bytes,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_100(rest, child, &raw mut (*out).exit_reason) }?;
+    rest = unsafe { decode_type_103(rest, child, &raw mut (*out).exit_reason) }?;
     rest = unsafe { decode_type_15(rest, child, &raw mut (*out).value) }?;
-    rest = unsafe { decode_type_703(rest, child, &raw mut (*out).used_gas) }?;
-    rest = unsafe { decode_type_704(rest, child, &raw mut (*out).weight_info) }?;
-    rest = unsafe { decode_type_607(rest, child, &raw mut (*out).logs) }?;
+    rest = unsafe { decode_type_778(rest, child, &raw mut (*out).used_gas) }?;
+    rest = unsafe { decode_type_779(rest, child, &raw mut (*out).weight_info) }?;
+    rest = unsafe { decode_type_654(rest, child, &raw mut (*out).logs) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_703<'a>(
+pub unsafe fn decode_type_778<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorUsedGas,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).standard) }?;
-    rest = unsafe { decode_type_111(rest, child, &raw mut (*out).effective) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).standard) }?;
+    rest = unsafe { decode_type_114(rest, child, &raw mut (*out).effective) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_704<'a>(
+pub unsafe fn decode_type_779<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptWeightInfo,
@@ -12713,28 +14529,28 @@ pub unsafe fn decode_type_704<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_705(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_780(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_705<'a>(
+pub unsafe fn decode_type_780<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorWeightInfo,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_404(rest, child, &raw mut (*out).ref_time_limit) }?;
-    rest = unsafe { decode_type_404(rest, child, &raw mut (*out).proof_size_limit) }?;
-    rest = unsafe { decode_type_404(rest, child, &raw mut (*out).ref_time_usage) }?;
-    rest = unsafe { decode_type_404(rest, child, &raw mut (*out).proof_size_usage) }?;
+    rest = unsafe { decode_type_202(rest, child, &raw mut (*out).ref_time_limit) }?;
+    rest = unsafe { decode_type_202(rest, child, &raw mut (*out).proof_size_limit) }?;
+    rest = unsafe { decode_type_202(rest, child, &raw mut (*out).ref_time_usage) }?;
+    rest = unsafe { decode_type_202(rest, child, &raw mut (*out).proof_size_usage) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_706<'a>(
+pub unsafe fn decode_type_781<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorResultExecutionInfoV2H160DispatchError,
@@ -12744,7 +14560,7 @@ pub unsafe fn decode_type_706<'a>(
     match tag {
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_707(rest, child, &raw mut (*out).value.ok) }
+            unsafe { decode_type_782(rest, child, &raw mut (*out).value.ok) }
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -12754,23 +14570,23 @@ pub unsafe fn decode_type_706<'a>(
     }
 }
 
-pub unsafe fn decode_type_707<'a>(
+pub unsafe fn decode_type_782<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorExecutionInfoV2H160,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_100(rest, child, &raw mut (*out).exit_reason) }?;
-    rest = unsafe { decode_type_54(rest, child, &raw mut (*out).value) }?;
-    rest = unsafe { decode_type_703(rest, child, &raw mut (*out).used_gas) }?;
-    rest = unsafe { decode_type_704(rest, child, &raw mut (*out).weight_info) }?;
-    rest = unsafe { decode_type_607(rest, child, &raw mut (*out).logs) }?;
+    rest = unsafe { decode_type_103(rest, child, &raw mut (*out).exit_reason) }?;
+    rest = unsafe { decode_type_55(rest, child, &raw mut (*out).value) }?;
+    rest = unsafe { decode_type_778(rest, child, &raw mut (*out).used_gas) }?;
+    rest = unsafe { decode_type_779(rest, child, &raw mut (*out).weight_info) }?;
+    rest = unsafe { decode_type_654(rest, child, &raw mut (*out).logs) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_708<'a>(
+pub unsafe fn decode_type_783<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptEthereumBlock,
@@ -12785,13 +14601,13 @@ pub unsafe fn decode_type_708<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_612(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_659(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_709<'a>(
+pub unsafe fn decode_type_784<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptReceiptV4Cursor,
@@ -12806,13 +14622,13 @@ pub unsafe fn decode_type_709<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_617(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_664(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_710<'a>(
+pub unsafe fn decode_type_785<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptTransactionStatusCursor,
@@ -12827,27 +14643,27 @@ pub unsafe fn decode_type_710<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_618(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_665(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_711<'a>(
+pub unsafe fn decode_type_786<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleOptEthereumBlockOptReceiptV4CursorOptTransactionStatusCursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_708(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_709(rest, child, &raw mut (*out).field_1) }?;
-    rest = unsafe { decode_type_710(rest, child, &raw mut (*out).field_2) }?;
+    rest = unsafe { decode_type_783(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_784(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_785(rest, child, &raw mut (*out).field_2) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_712<'a>(
+pub unsafe fn decode_type_787<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptPermill,
@@ -12862,26 +14678,26 @@ pub unsafe fn decode_type_712<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_113(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_116(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_713<'a>(
+pub unsafe fn decode_type_788<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleOptEthereumBlockOptTransactionStatusCursor,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_708(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_710(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_783(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_785(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_714<'a>(
+pub unsafe fn decode_type_789<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorContractResultExecReturnValueDispatchError,
@@ -12890,15 +14706,15 @@ pub unsafe fn decode_type_714<'a>(
     let mut rest = input;
     rest = unsafe { decode_type_12(rest, child, &raw mut (*out).gas_consumed) }?;
     rest = unsafe { decode_type_12(rest, child, &raw mut (*out).gas_required) }?;
-    rest = unsafe { decode_type_718(rest, child, &raw mut (*out).storage_deposit) }?;
+    rest = unsafe { decode_type_793(rest, child, &raw mut (*out).storage_deposit) }?;
     rest = unsafe { decode_type_15(rest, child, &raw mut (*out).debug_message) }?;
-    rest = unsafe { decode_type_715(rest, child, &raw mut (*out).result) }?;
-    rest = unsafe { decode_type_719(rest, child, &raw mut (*out).events) }?;
+    rest = unsafe { decode_type_790(rest, child, &raw mut (*out).result) }?;
+    rest = unsafe { decode_type_794(rest, child, &raw mut (*out).events) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_715<'a>(
+pub unsafe fn decode_type_790<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorResultExecReturnValueDispatchError,
@@ -12908,7 +14724,7 @@ pub unsafe fn decode_type_715<'a>(
     match tag {
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_716(rest, child, &raw mut (*out).value.ok) }
+            unsafe { decode_type_791(rest, child, &raw mut (*out).value.ok) }
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -12918,20 +14734,20 @@ pub unsafe fn decode_type_715<'a>(
     }
 }
 
-pub unsafe fn decode_type_716<'a>(
+pub unsafe fn decode_type_791<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorExecReturnValue,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_717(rest, child, &raw mut (*out).flags) }?;
+    rest = unsafe { decode_type_792(rest, child, &raw mut (*out).flags) }?;
     rest = unsafe { decode_type_15(rest, child, &raw mut (*out).data) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_717<'a>(
+pub unsafe fn decode_type_792<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorReturnFlags,
@@ -12943,7 +14759,7 @@ pub unsafe fn decode_type_717<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_718<'a>(
+pub unsafe fn decode_type_793<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorStorageDeposit,
@@ -12963,7 +14779,7 @@ pub unsafe fn decode_type_718<'a>(
     }
 }
 
-pub unsafe fn decode_type_719<'a>(
+pub unsafe fn decode_type_794<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptEventRecordCursor,
@@ -12978,13 +14794,13 @@ pub unsafe fn decode_type_719<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_720(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_795(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_720<'a>(
+pub unsafe fn decode_type_795<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorEventRecordCursor,
@@ -13005,7 +14821,7 @@ pub unsafe fn decode_type_720<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_722<'a>(
+pub unsafe fn decode_type_797<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorContractResultInstantiateReturnValueDispatchError,
@@ -13014,15 +14830,15 @@ pub unsafe fn decode_type_722<'a>(
     let mut rest = input;
     rest = unsafe { decode_type_12(rest, child, &raw mut (*out).gas_consumed) }?;
     rest = unsafe { decode_type_12(rest, child, &raw mut (*out).gas_required) }?;
-    rest = unsafe { decode_type_718(rest, child, &raw mut (*out).storage_deposit) }?;
+    rest = unsafe { decode_type_793(rest, child, &raw mut (*out).storage_deposit) }?;
     rest = unsafe { decode_type_15(rest, child, &raw mut (*out).debug_message) }?;
-    rest = unsafe { decode_type_723(rest, child, &raw mut (*out).result) }?;
-    rest = unsafe { decode_type_719(rest, child, &raw mut (*out).events) }?;
+    rest = unsafe { decode_type_798(rest, child, &raw mut (*out).result) }?;
+    rest = unsafe { decode_type_794(rest, child, &raw mut (*out).events) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_723<'a>(
+pub unsafe fn decode_type_798<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorResultInstantiateReturnValueDispatchError,
@@ -13032,7 +14848,7 @@ pub unsafe fn decode_type_723<'a>(
     match tag {
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_724(rest, child, &raw mut (*out).value.ok) }
+            unsafe { decode_type_799(rest, child, &raw mut (*out).value.ok) }
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -13042,20 +14858,20 @@ pub unsafe fn decode_type_723<'a>(
     }
 }
 
-pub unsafe fn decode_type_724<'a>(
+pub unsafe fn decode_type_799<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorInstantiateReturnValue,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_716(rest, child, &raw mut (*out).result) }?;
+    rest = unsafe { decode_type_791(rest, child, &raw mut (*out).result) }?;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).account_id) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_725<'a>(
+pub unsafe fn decode_type_800<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorResultCodeUploadReturnValueDispatchError,
@@ -13065,7 +14881,7 @@ pub unsafe fn decode_type_725<'a>(
     match tag {
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_726(rest, child, &raw mut (*out).value.ok) }
+            unsafe { decode_type_801(rest, child, &raw mut (*out).value.ok) }
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -13075,7 +14891,7 @@ pub unsafe fn decode_type_725<'a>(
     }
 }
 
-pub unsafe fn decode_type_726<'a>(
+pub unsafe fn decode_type_801<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorCodeUploadReturnValue,
@@ -13088,7 +14904,7 @@ pub unsafe fn decode_type_726<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_727<'a>(
+pub unsafe fn decode_type_802<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorResultOptBytesContractAccessError,
@@ -13098,17 +14914,17 @@ pub unsafe fn decode_type_727<'a>(
     match tag {
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_484(rest, child, &raw mut (*out).value.ok) }
+            unsafe { decode_type_516(rest, child, &raw mut (*out).value.ok) }
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_728(rest, child, &raw mut (*out).value.err) }
+            unsafe { decode_type_803(rest, child, &raw mut (*out).value.err) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_728<'a>(
+pub unsafe fn decode_type_803<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorContractAccessError,
@@ -13124,7 +14940,7 @@ pub unsafe fn decode_type_728<'a>(
     }
 }
 
-pub unsafe fn decode_type_729<'a>(
+pub unsafe fn decode_type_804<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorDelegateInfoCursor,
@@ -13136,16 +14952,16 @@ pub unsafe fn decode_type_729<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_730(rest, child)?;
+            rest = crate::skip::skip_type_805(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530037u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353003Cu32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_730<'a>(
+pub unsafe fn decode_type_805<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorDelegateInfo,
@@ -13153,18 +14969,18 @@ pub unsafe fn decode_type_730<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).delegate_ss58) }?;
-    rest = unsafe { decode_type_731(rest, child, &raw mut (*out).take) }?;
-    rest = unsafe { decode_type_732(rest, child, &raw mut (*out).nominators) }?;
+    rest = unsafe { decode_type_806(rest, child, &raw mut (*out).take) }?;
+    rest = unsafe { decode_type_807(rest, child, &raw mut (*out).nominators) }?;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).owner_ss58) }?;
-    rest = unsafe { decode_type_52(rest, child, &raw mut (*out).registrations) }?;
-    rest = unsafe { decode_type_52(rest, child, &raw mut (*out).validator_permits) }?;
+    rest = unsafe { decode_type_53(rest, child, &raw mut (*out).registrations) }?;
+    rest = unsafe { decode_type_53(rest, child, &raw mut (*out).validator_permits) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).return_per_1000) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).total_daily_return) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_731<'a>(
+pub unsafe fn decode_type_806<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorPerU16,
@@ -13176,7 +14992,7 @@ pub unsafe fn decode_type_731<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_732<'a>(
+pub unsafe fn decode_type_807<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleAccountId32TupleNetUidU64CursorCursor,
@@ -13188,16 +15004,16 @@ pub unsafe fn decode_type_732<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_733(rest, child)?;
+            rest = crate::skip::skip_type_808(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530036u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353003Bu32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_733<'a>(
+pub unsafe fn decode_type_808<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleAccountId32TupleNetUidU64Cursor,
@@ -13205,12 +15021,12 @@ pub unsafe fn decode_type_733<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_734(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_809(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_734<'a>(
+pub unsafe fn decode_type_809<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleNetUidU64Cursor,
@@ -13222,29 +15038,29 @@ pub unsafe fn decode_type_734<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_735(rest, child)?;
+            rest = crate::skip::skip_type_810(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530035u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353003Au32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_735<'a>(
+pub unsafe fn decode_type_810<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleNetUidU64,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_53(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_54(rest, child, &raw mut (*out).field_0) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_736<'a>(
+pub unsafe fn decode_type_811<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptDelegateInfo,
@@ -13259,13 +15075,13 @@ pub unsafe fn decode_type_736<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_730(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_805(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_737<'a>(
+pub unsafe fn decode_type_812<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleDelegateInfoTupleNetUidAlphaBalanceCursor,
@@ -13277,42 +15093,42 @@ pub unsafe fn decode_type_737<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_738(rest, child)?;
+            rest = crate::skip::skip_type_813(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530038u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353003Du32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_738<'a>(
+pub unsafe fn decode_type_813<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleDelegateInfoTupleNetUidAlphaBalance,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_730(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_739(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_805(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_814(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_739<'a>(
+pub unsafe fn decode_type_814<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleNetUidAlphaBalance,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_53(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_740(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_54(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_815(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_740<'a>(
+pub unsafe fn decode_type_815<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAlphaBalance,
@@ -13324,7 +15140,7 @@ pub unsafe fn decode_type_740<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_741<'a>(
+pub unsafe fn decode_type_816<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorNeuronInfoCursor,
@@ -13336,16 +15152,16 @@ pub unsafe fn decode_type_741<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_742(rest, child)?;
+            rest = crate::skip::skip_type_817(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353003Bu32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530040u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_742<'a>(
+pub unsafe fn decode_type_817<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorNeuronInfo,
@@ -13354,29 +15170,29 @@ pub unsafe fn decode_type_742<'a>(
     let mut rest = input;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).hotkey) }?;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).coldkey) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).uid) }?;
-    rest = unsafe { decode_type_53(rest, child, &raw mut (*out).netuid) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).uid) }?;
+    rest = unsafe { decode_type_54(rest, child, &raw mut (*out).netuid) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).active) }?;
-    rest = unsafe { decode_type_504(rest, child, &raw mut (*out).axon_info) }?;
-    rest = unsafe { decode_type_507(rest, child, &raw mut (*out).prometheus_info) }?;
-    rest = unsafe { decode_type_743(rest, child, &raw mut (*out).stake) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).rank) }?;
-    rest = unsafe { decode_type_740(rest, child, &raw mut (*out).emission) }?;
-    rest = unsafe { decode_type_731(rest, child, &raw mut (*out).incentive) }?;
-    rest = unsafe { decode_type_731(rest, child, &raw mut (*out).consensus) }?;
-    rest = unsafe { decode_type_731(rest, child, &raw mut (*out).trust) }?;
-    rest = unsafe { decode_type_731(rest, child, &raw mut (*out).validator_trust) }?;
-    rest = unsafe { decode_type_731(rest, child, &raw mut (*out).dividends) }?;
+    rest = unsafe { decode_type_540(rest, child, &raw mut (*out).axon_info) }?;
+    rest = unsafe { decode_type_543(rest, child, &raw mut (*out).prometheus_info) }?;
+    rest = unsafe { decode_type_818(rest, child, &raw mut (*out).stake) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).rank) }?;
+    rest = unsafe { decode_type_815(rest, child, &raw mut (*out).emission) }?;
+    rest = unsafe { decode_type_806(rest, child, &raw mut (*out).incentive) }?;
+    rest = unsafe { decode_type_806(rest, child, &raw mut (*out).consensus) }?;
+    rest = unsafe { decode_type_806(rest, child, &raw mut (*out).trust) }?;
+    rest = unsafe { decode_type_806(rest, child, &raw mut (*out).validator_trust) }?;
+    rest = unsafe { decode_type_806(rest, child, &raw mut (*out).dividends) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).last_update) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).validator_permit) }?;
-    rest = unsafe { decode_type_172(rest, child, &raw mut (*out).weights) }?;
-    rest = unsafe { decode_type_172(rest, child, &raw mut (*out).bonds) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).pruning_score) }?;
+    rest = unsafe { decode_type_188(rest, child, &raw mut (*out).weights) }?;
+    rest = unsafe { decode_type_188(rest, child, &raw mut (*out).bonds) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).pruning_score) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_743<'a>(
+pub unsafe fn decode_type_818<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleAccountId32AlphaBalanceCursor,
@@ -13388,16 +15204,16 @@ pub unsafe fn decode_type_743<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_744(rest, child)?;
+            rest = crate::skip::skip_type_819(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530039u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353003Eu32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_744<'a>(
+pub unsafe fn decode_type_819<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleAccountId32AlphaBalance,
@@ -13405,12 +15221,12 @@ pub unsafe fn decode_type_744<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_740(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_815(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_745<'a>(
+pub unsafe fn decode_type_820<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptNeuronInfo,
@@ -13425,13 +15241,13 @@ pub unsafe fn decode_type_745<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_742(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_817(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_746<'a>(
+pub unsafe fn decode_type_821<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorNeuronInfoLiteCursor,
@@ -13443,16 +15259,16 @@ pub unsafe fn decode_type_746<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_747(rest, child)?;
+            rest = crate::skip::skip_type_822(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353003Cu32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530041u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_747<'a>(
+pub unsafe fn decode_type_822<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorNeuronInfoLite,
@@ -13461,27 +15277,27 @@ pub unsafe fn decode_type_747<'a>(
     let mut rest = input;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).hotkey) }?;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).coldkey) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).uid) }?;
-    rest = unsafe { decode_type_53(rest, child, &raw mut (*out).netuid) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).uid) }?;
+    rest = unsafe { decode_type_54(rest, child, &raw mut (*out).netuid) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).active) }?;
-    rest = unsafe { decode_type_504(rest, child, &raw mut (*out).axon_info) }?;
-    rest = unsafe { decode_type_507(rest, child, &raw mut (*out).prometheus_info) }?;
-    rest = unsafe { decode_type_743(rest, child, &raw mut (*out).stake) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).rank) }?;
-    rest = unsafe { decode_type_740(rest, child, &raw mut (*out).emission) }?;
-    rest = unsafe { decode_type_731(rest, child, &raw mut (*out).incentive) }?;
-    rest = unsafe { decode_type_731(rest, child, &raw mut (*out).consensus) }?;
-    rest = unsafe { decode_type_731(rest, child, &raw mut (*out).trust) }?;
-    rest = unsafe { decode_type_731(rest, child, &raw mut (*out).validator_trust) }?;
-    rest = unsafe { decode_type_731(rest, child, &raw mut (*out).dividends) }?;
+    rest = unsafe { decode_type_540(rest, child, &raw mut (*out).axon_info) }?;
+    rest = unsafe { decode_type_543(rest, child, &raw mut (*out).prometheus_info) }?;
+    rest = unsafe { decode_type_818(rest, child, &raw mut (*out).stake) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).rank) }?;
+    rest = unsafe { decode_type_815(rest, child, &raw mut (*out).emission) }?;
+    rest = unsafe { decode_type_806(rest, child, &raw mut (*out).incentive) }?;
+    rest = unsafe { decode_type_806(rest, child, &raw mut (*out).consensus) }?;
+    rest = unsafe { decode_type_806(rest, child, &raw mut (*out).trust) }?;
+    rest = unsafe { decode_type_806(rest, child, &raw mut (*out).validator_trust) }?;
+    rest = unsafe { decode_type_806(rest, child, &raw mut (*out).dividends) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).last_update) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).validator_permit) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).pruning_score) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).pruning_score) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_748<'a>(
+pub unsafe fn decode_type_823<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptNeuronInfoLite,
@@ -13496,13 +15312,13 @@ pub unsafe fn decode_type_748<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_747(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_822(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_749<'a>(
+pub unsafe fn decode_type_824<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptSubnetInfo,
@@ -13517,42 +15333,42 @@ pub unsafe fn decode_type_749<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_750(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_825(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_750<'a>(
+pub unsafe fn decode_type_825<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubnetInfo,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_53(rest, child, &raw mut (*out).netuid) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).rho) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).kappa) }?;
+    rest = unsafe { decode_type_54(rest, child, &raw mut (*out).netuid) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).rho) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).kappa) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).difficulty) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).immunity_period) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).max_allowed_validators) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).min_allowed_weights) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).max_weights_limit) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).scaling_law_power) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).subnetwork_n) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).max_allowed_uids) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).immunity_period) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).max_allowed_validators) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).min_allowed_weights) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).max_weights_limit) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).scaling_law_power) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).subnetwork_n) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).max_allowed_uids) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).blocks_since_last_step) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).tempo) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).network_modality) }?;
-    rest = unsafe { decode_type_751(rest, child, &raw mut (*out).network_connect) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).tempo) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).network_modality) }?;
+    rest = unsafe { decode_type_826(rest, child, &raw mut (*out).network_connect) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).emission_values) }?;
-    rest = unsafe { decode_type_166(rest, child, &raw mut (*out).burn) }?;
+    rest = unsafe { decode_type_182(rest, child, &raw mut (*out).burn) }?;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).owner) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_751<'a>(
+pub unsafe fn decode_type_826<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorU16Array2Cursor,
@@ -13564,16 +15380,16 @@ pub unsafe fn decode_type_751<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_752(rest, child)?;
+            rest = crate::skip::skip_type_827(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353003Du32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530042u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_752<'a>(
+pub unsafe fn decode_type_827<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut [u16; 2],
@@ -13582,12 +15398,12 @@ pub unsafe fn decode_type_752<'a>(
     let mut rest = input;
     let base = out.cast::<u16>();
     for index in 0..2usize {
-        rest = unsafe { decode_type_42(rest, child, base.add(index)) }?;
+        rest = unsafe { decode_type_43(rest, child, base.add(index)) }?;
     }
     Ok(rest)
 }
 
-pub unsafe fn decode_type_753<'a>(
+pub unsafe fn decode_type_828<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptSubnetInfoCursor,
@@ -13599,16 +15415,16 @@ pub unsafe fn decode_type_753<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_749(rest, child)?;
+            rest = crate::skip::skip_type_824(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353003Eu32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530043u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_754<'a>(
+pub unsafe fn decode_type_829<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptSubnetInfov2,
@@ -13623,43 +15439,43 @@ pub unsafe fn decode_type_754<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_755(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_830(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_755<'a>(
+pub unsafe fn decode_type_830<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubnetInfov2,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_53(rest, child, &raw mut (*out).netuid) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).rho) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).kappa) }?;
+    rest = unsafe { decode_type_54(rest, child, &raw mut (*out).netuid) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).rho) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).kappa) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).difficulty) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).immunity_period) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).max_allowed_validators) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).min_allowed_weights) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).max_weights_limit) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).scaling_law_power) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).subnetwork_n) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).max_allowed_uids) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).immunity_period) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).max_allowed_validators) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).min_allowed_weights) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).max_weights_limit) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).scaling_law_power) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).subnetwork_n) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).max_allowed_uids) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).blocks_since_last_step) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).tempo) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).network_modality) }?;
-    rest = unsafe { decode_type_751(rest, child, &raw mut (*out).network_connect) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).tempo) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).network_modality) }?;
+    rest = unsafe { decode_type_826(rest, child, &raw mut (*out).network_connect) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).emission_value) }?;
-    rest = unsafe { decode_type_166(rest, child, &raw mut (*out).burn) }?;
+    rest = unsafe { decode_type_182(rest, child, &raw mut (*out).burn) }?;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).owner) }?;
-    rest = unsafe { decode_type_69(rest, child, &raw mut (*out).identity) }?;
+    rest = unsafe { decode_type_70(rest, child, &raw mut (*out).identity) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_756<'a>(
+pub unsafe fn decode_type_831<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptSubnetInfov2Cursor,
@@ -13671,16 +15487,16 @@ pub unsafe fn decode_type_756<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_754(rest, child)?;
+            rest = crate::skip::skip_type_829(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353003Fu32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530044u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_757<'a>(
+pub unsafe fn decode_type_832<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptSubnetHyperparams,
@@ -13695,51 +15511,51 @@ pub unsafe fn decode_type_757<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_758(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_833(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_758<'a>(
+pub unsafe fn decode_type_833<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubnetHyperparams,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).rho) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).kappa) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).immunity_period) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).min_allowed_weights) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).max_weights_limit) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).tempo) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).rho) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).kappa) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).immunity_period) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).min_allowed_weights) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).max_weights_limit) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).tempo) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).min_difficulty) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).max_difficulty) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).weights_version) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).weights_rate_limit) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).adjustment_interval) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).adjustment_interval) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).activity_cutoff) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).registration_allowed) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).target_regs_per_interval) }?;
-    rest = unsafe { decode_type_166(rest, child, &raw mut (*out).min_burn) }?;
-    rest = unsafe { decode_type_166(rest, child, &raw mut (*out).max_burn) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).target_regs_per_interval) }?;
+    rest = unsafe { decode_type_182(rest, child, &raw mut (*out).min_burn) }?;
+    rest = unsafe { decode_type_182(rest, child, &raw mut (*out).max_burn) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).bonds_moving_avg) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).max_regs_per_block) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).max_regs_per_block) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).serving_rate_limit) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).max_validators) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).max_validators) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).adjustment_alpha) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).difficulty) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).commit_reveal_period) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).commit_reveal_weights_enabled) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).alpha_high) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).alpha_low) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).alpha_high) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).alpha_low) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).liquid_alpha_enabled) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_759<'a>(
+pub unsafe fn decode_type_834<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptSubnetHyperparamsV2,
@@ -13754,48 +15570,48 @@ pub unsafe fn decode_type_759<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_760(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_835(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_760<'a>(
+pub unsafe fn decode_type_835<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubnetHyperparamsV2,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).rho) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).kappa) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).immunity_period) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).min_allowed_weights) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).max_weights_limit) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).tempo) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).rho) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).kappa) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).immunity_period) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).min_allowed_weights) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).max_weights_limit) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).tempo) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).min_difficulty) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).max_difficulty) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).weights_version) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).weights_rate_limit) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).adjustment_interval) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).adjustment_interval) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).activity_cutoff) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).registration_allowed) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).target_regs_per_interval) }?;
-    rest = unsafe { decode_type_166(rest, child, &raw mut (*out).min_burn) }?;
-    rest = unsafe { decode_type_166(rest, child, &raw mut (*out).max_burn) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).target_regs_per_interval) }?;
+    rest = unsafe { decode_type_182(rest, child, &raw mut (*out).min_burn) }?;
+    rest = unsafe { decode_type_182(rest, child, &raw mut (*out).max_burn) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).bonds_moving_avg) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).max_regs_per_block) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).max_regs_per_block) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).serving_rate_limit) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).max_validators) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).max_validators) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).adjustment_alpha) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).difficulty) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).commit_reveal_period) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).commit_reveal_weights_enabled) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).alpha_high) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).alpha_low) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).alpha_high) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).alpha_low) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).liquid_alpha_enabled) }?;
-    rest = unsafe { decode_type_761(rest, child, &raw mut (*out).alpha_sigmoid_steepness) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).yuma_version) }?;
+    rest = unsafe { decode_type_836(rest, child, &raw mut (*out).alpha_sigmoid_steepness) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).yuma_version) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).subnet_is_active) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).transfers_enabled) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).bonds_reset_enabled) }?;
@@ -13804,19 +15620,19 @@ pub unsafe fn decode_type_760<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_761<'a>(
+pub unsafe fn decode_type_836<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorFixedI64,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_383(rest, child, &raw mut (*out).bits) }?;
+    rest = unsafe { decode_type_412(rest, child, &raw mut (*out).bits) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_762<'a>(
+pub unsafe fn decode_type_837<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptDynamicInfoCursor,
@@ -13828,16 +15644,16 @@ pub unsafe fn decode_type_762<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_763(rest, child)?;
+            rest = crate::skip::skip_type_838(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530041u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530046u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_763<'a>(
+pub unsafe fn decode_type_838<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptDynamicInfo,
@@ -13852,45 +15668,45 @@ pub unsafe fn decode_type_763<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_764(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_839(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_764<'a>(
+pub unsafe fn decode_type_839<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorDynamicInfo,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_53(rest, child, &raw mut (*out).netuid) }?;
+    rest = unsafe { decode_type_54(rest, child, &raw mut (*out).netuid) }?;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).owner_hotkey) }?;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).owner_coldkey) }?;
-    rest = unsafe { decode_type_765(rest, child, &raw mut (*out).subnet_name) }?;
-    rest = unsafe { decode_type_765(rest, child, &raw mut (*out).token_symbol) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).tempo) }?;
+    rest = unsafe { decode_type_840(rest, child, &raw mut (*out).subnet_name) }?;
+    rest = unsafe { decode_type_840(rest, child, &raw mut (*out).token_symbol) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).tempo) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).last_step) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).blocks_since_last_step) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).emission) }?;
-    rest = unsafe { decode_type_740(rest, child, &raw mut (*out).alpha_in) }?;
-    rest = unsafe { decode_type_740(rest, child, &raw mut (*out).alpha_out) }?;
-    rest = unsafe { decode_type_166(rest, child, &raw mut (*out).tao_in) }?;
-    rest = unsafe { decode_type_740(rest, child, &raw mut (*out).alpha_out_emission) }?;
-    rest = unsafe { decode_type_740(rest, child, &raw mut (*out).alpha_in_emission) }?;
-    rest = unsafe { decode_type_166(rest, child, &raw mut (*out).tao_in_emission) }?;
-    rest = unsafe { decode_type_740(rest, child, &raw mut (*out).pending_alpha_emission) }?;
-    rest = unsafe { decode_type_166(rest, child, &raw mut (*out).pending_root_emission) }?;
-    rest = unsafe { decode_type_767(rest, child, &raw mut (*out).subnet_volume) }?;
+    rest = unsafe { decode_type_815(rest, child, &raw mut (*out).alpha_in) }?;
+    rest = unsafe { decode_type_815(rest, child, &raw mut (*out).alpha_out) }?;
+    rest = unsafe { decode_type_182(rest, child, &raw mut (*out).tao_in) }?;
+    rest = unsafe { decode_type_815(rest, child, &raw mut (*out).alpha_out_emission) }?;
+    rest = unsafe { decode_type_815(rest, child, &raw mut (*out).alpha_in_emission) }?;
+    rest = unsafe { decode_type_182(rest, child, &raw mut (*out).tao_in_emission) }?;
+    rest = unsafe { decode_type_815(rest, child, &raw mut (*out).pending_alpha_emission) }?;
+    rest = unsafe { decode_type_182(rest, child, &raw mut (*out).pending_root_emission) }?;
+    rest = unsafe { decode_type_842(rest, child, &raw mut (*out).subnet_volume) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).network_registered_at) }?;
-    rest = unsafe { decode_type_69(rest, child, &raw mut (*out).subnet_identity) }?;
-    rest = unsafe { decode_type_334(rest, child, &raw mut (*out).moving_price) }?;
+    rest = unsafe { decode_type_70(rest, child, &raw mut (*out).subnet_identity) }?;
+    rest = unsafe { decode_type_355(rest, child, &raw mut (*out).moving_price) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_765<'a>(
+pub unsafe fn decode_type_840<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorU8Cursor,
@@ -13902,16 +15718,16 @@ pub unsafe fn decode_type_765<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_766(rest, child)?;
+            rest = crate::skip::skip_type_841(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530040u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530045u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_766<'a>(
+pub unsafe fn decode_type_841<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut u8,
@@ -13923,7 +15739,7 @@ pub unsafe fn decode_type_766<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_767<'a>(
+pub unsafe fn decode_type_842<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut bittensor_c::scale::U128,
@@ -13937,7 +15753,7 @@ pub unsafe fn decode_type_767<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_768<'a>(
+pub unsafe fn decode_type_843<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptMetagraphCursor,
@@ -13949,16 +15765,16 @@ pub unsafe fn decode_type_768<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_769(rest, child)?;
+            rest = crate::skip::skip_type_844(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353004Au32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353004Fu32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_769<'a>(
+pub unsafe fn decode_type_844<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptMetagraph,
@@ -13973,99 +15789,99 @@ pub unsafe fn decode_type_769<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_770(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_845(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_770<'a>(
+pub unsafe fn decode_type_845<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorMetagraph,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_53(rest, child, &raw mut (*out).netuid) }?;
-    rest = unsafe { decode_type_765(rest, child, &raw mut (*out).name) }?;
-    rest = unsafe { decode_type_765(rest, child, &raw mut (*out).symbol) }?;
-    rest = unsafe { decode_type_69(rest, child, &raw mut (*out).identity) }?;
+    rest = unsafe { decode_type_54(rest, child, &raw mut (*out).netuid) }?;
+    rest = unsafe { decode_type_840(rest, child, &raw mut (*out).name) }?;
+    rest = unsafe { decode_type_840(rest, child, &raw mut (*out).symbol) }?;
+    rest = unsafe { decode_type_70(rest, child, &raw mut (*out).identity) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).network_registered_at) }?;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).owner_hotkey) }?;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).owner_coldkey) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).block) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).tempo) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).tempo) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).last_step) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).blocks_since_last_step) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).subnet_emission) }?;
-    rest = unsafe { decode_type_740(rest, child, &raw mut (*out).alpha_in) }?;
-    rest = unsafe { decode_type_740(rest, child, &raw mut (*out).alpha_out) }?;
-    rest = unsafe { decode_type_166(rest, child, &raw mut (*out).tao_in) }?;
-    rest = unsafe { decode_type_740(rest, child, &raw mut (*out).alpha_out_emission) }?;
-    rest = unsafe { decode_type_740(rest, child, &raw mut (*out).alpha_in_emission) }?;
-    rest = unsafe { decode_type_166(rest, child, &raw mut (*out).tao_in_emission) }?;
-    rest = unsafe { decode_type_740(rest, child, &raw mut (*out).pending_alpha_emission) }?;
-    rest = unsafe { decode_type_166(rest, child, &raw mut (*out).pending_root_emission) }?;
-    rest = unsafe { decode_type_767(rest, child, &raw mut (*out).subnet_volume) }?;
-    rest = unsafe { decode_type_334(rest, child, &raw mut (*out).moving_price) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).rho) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).kappa) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).min_allowed_weights) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).max_weights_limit) }?;
+    rest = unsafe { decode_type_815(rest, child, &raw mut (*out).alpha_in) }?;
+    rest = unsafe { decode_type_815(rest, child, &raw mut (*out).alpha_out) }?;
+    rest = unsafe { decode_type_182(rest, child, &raw mut (*out).tao_in) }?;
+    rest = unsafe { decode_type_815(rest, child, &raw mut (*out).alpha_out_emission) }?;
+    rest = unsafe { decode_type_815(rest, child, &raw mut (*out).alpha_in_emission) }?;
+    rest = unsafe { decode_type_182(rest, child, &raw mut (*out).tao_in_emission) }?;
+    rest = unsafe { decode_type_815(rest, child, &raw mut (*out).pending_alpha_emission) }?;
+    rest = unsafe { decode_type_182(rest, child, &raw mut (*out).pending_root_emission) }?;
+    rest = unsafe { decode_type_842(rest, child, &raw mut (*out).subnet_volume) }?;
+    rest = unsafe { decode_type_355(rest, child, &raw mut (*out).moving_price) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).rho) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).kappa) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).min_allowed_weights) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).max_weights_limit) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).weights_version) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).weights_rate_limit) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).activity_cutoff) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).max_validators) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).num_uids) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).max_uids) }?;
-    rest = unsafe { decode_type_166(rest, child, &raw mut (*out).burn) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).max_validators) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).num_uids) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).max_uids) }?;
+    rest = unsafe { decode_type_182(rest, child, &raw mut (*out).burn) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).difficulty) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).registration_allowed) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).pow_registration_allowed) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).immunity_period) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).immunity_period) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).min_difficulty) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).max_difficulty) }?;
-    rest = unsafe { decode_type_166(rest, child, &raw mut (*out).min_burn) }?;
-    rest = unsafe { decode_type_166(rest, child, &raw mut (*out).max_burn) }?;
+    rest = unsafe { decode_type_182(rest, child, &raw mut (*out).min_burn) }?;
+    rest = unsafe { decode_type_182(rest, child, &raw mut (*out).max_burn) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).adjustment_alpha) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).adjustment_interval) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).target_regs_per_interval) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).max_regs_per_block) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).adjustment_interval) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).target_regs_per_interval) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).max_regs_per_block) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).serving_rate_limit) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).commit_reveal_weights_enabled) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).commit_reveal_period) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).liquid_alpha_enabled) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).alpha_high) }?;
-    rest = unsafe { decode_type_174(rest, child, &raw mut (*out).alpha_low) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).alpha_high) }?;
+    rest = unsafe { decode_type_190(rest, child, &raw mut (*out).alpha_low) }?;
     rest = unsafe { decode_type_13(rest, child, &raw mut (*out).bonds_moving_avg) }?;
-    rest = unsafe { decode_type_167(rest, child, &raw mut (*out).hotkeys) }?;
-    rest = unsafe { decode_type_167(rest, child, &raw mut (*out).coldkeys) }?;
-    rest = unsafe { decode_type_771(rest, child, &raw mut (*out).identities) }?;
-    rest = unsafe { decode_type_773(rest, child, &raw mut (*out).axons) }?;
-    rest = unsafe { decode_type_500(rest, child, &raw mut (*out).active) }?;
-    rest = unsafe { decode_type_500(rest, child, &raw mut (*out).validator_permit) }?;
-    rest = unsafe { decode_type_774(rest, child, &raw mut (*out).pruning_score) }?;
-    rest = unsafe { decode_type_175(rest, child, &raw mut (*out).last_update) }?;
-    rest = unsafe { decode_type_775(rest, child, &raw mut (*out).emission) }?;
-    rest = unsafe { decode_type_776(rest, child, &raw mut (*out).dividends) }?;
-    rest = unsafe { decode_type_776(rest, child, &raw mut (*out).incentives) }?;
-    rest = unsafe { decode_type_776(rest, child, &raw mut (*out).consensus) }?;
-    rest = unsafe { decode_type_776(rest, child, &raw mut (*out).trust) }?;
-    rest = unsafe { decode_type_774(rest, child, &raw mut (*out).rank) }?;
-    rest = unsafe { decode_type_175(rest, child, &raw mut (*out).block_at_registration) }?;
-    rest = unsafe { decode_type_775(rest, child, &raw mut (*out).alpha_stake) }?;
-    rest = unsafe { decode_type_777(rest, child, &raw mut (*out).tao_stake) }?;
-    rest = unsafe { decode_type_777(rest, child, &raw mut (*out).total_stake) }?;
-    rest = unsafe { decode_type_778(rest, child, &raw mut (*out).tao_dividends_per_hotkey) }?;
-    rest = unsafe { decode_type_743(rest, child, &raw mut (*out).alpha_dividends_per_hotkey) }?;
-    rest = unsafe { decode_type_775(rest, child, &raw mut (*out).collateral_locked) }?;
-    rest = unsafe { decode_type_775(rest, child, &raw mut (*out).collateral_min) }?;
-    rest = unsafe { decode_type_775(rest, child, &raw mut (*out).collateral_earned) }?;
+    rest = unsafe { decode_type_183(rest, child, &raw mut (*out).hotkeys) }?;
+    rest = unsafe { decode_type_183(rest, child, &raw mut (*out).coldkeys) }?;
+    rest = unsafe { decode_type_846(rest, child, &raw mut (*out).identities) }?;
+    rest = unsafe { decode_type_848(rest, child, &raw mut (*out).axons) }?;
+    rest = unsafe { decode_type_536(rest, child, &raw mut (*out).active) }?;
+    rest = unsafe { decode_type_536(rest, child, &raw mut (*out).validator_permit) }?;
+    rest = unsafe { decode_type_849(rest, child, &raw mut (*out).pruning_score) }?;
+    rest = unsafe { decode_type_191(rest, child, &raw mut (*out).last_update) }?;
+    rest = unsafe { decode_type_850(rest, child, &raw mut (*out).emission) }?;
+    rest = unsafe { decode_type_851(rest, child, &raw mut (*out).dividends) }?;
+    rest = unsafe { decode_type_851(rest, child, &raw mut (*out).incentives) }?;
+    rest = unsafe { decode_type_851(rest, child, &raw mut (*out).consensus) }?;
+    rest = unsafe { decode_type_851(rest, child, &raw mut (*out).trust) }?;
+    rest = unsafe { decode_type_849(rest, child, &raw mut (*out).rank) }?;
+    rest = unsafe { decode_type_191(rest, child, &raw mut (*out).block_at_registration) }?;
+    rest = unsafe { decode_type_850(rest, child, &raw mut (*out).alpha_stake) }?;
+    rest = unsafe { decode_type_852(rest, child, &raw mut (*out).tao_stake) }?;
+    rest = unsafe { decode_type_852(rest, child, &raw mut (*out).total_stake) }?;
+    rest = unsafe { decode_type_853(rest, child, &raw mut (*out).tao_dividends_per_hotkey) }?;
+    rest = unsafe { decode_type_818(rest, child, &raw mut (*out).alpha_dividends_per_hotkey) }?;
+    rest = unsafe { decode_type_850(rest, child, &raw mut (*out).collateral_locked) }?;
+    rest = unsafe { decode_type_850(rest, child, &raw mut (*out).collateral_min) }?;
+    rest = unsafe { decode_type_850(rest, child, &raw mut (*out).collateral_earned) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_771<'a>(
+pub unsafe fn decode_type_846<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptChainIdentityV2Cursor,
@@ -14077,16 +15893,16 @@ pub unsafe fn decode_type_771<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_772(rest, child)?;
+            rest = crate::skip::skip_type_847(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530042u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530047u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_772<'a>(
+pub unsafe fn decode_type_847<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptChainIdentityV2,
@@ -14101,13 +15917,13 @@ pub unsafe fn decode_type_772<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_509(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_545(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_773<'a>(
+pub unsafe fn decode_type_848<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAxonInfoCursor,
@@ -14119,16 +15935,16 @@ pub unsafe fn decode_type_773<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_504(rest, child)?;
+            rest = crate::skip::skip_type_540(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530043u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530048u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_774<'a>(
+pub unsafe fn decode_type_849<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorU16Cursor,
@@ -14140,16 +15956,16 @@ pub unsafe fn decode_type_774<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_174(rest, child)?;
+            rest = crate::skip::skip_type_190(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530044u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530049u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_775<'a>(
+pub unsafe fn decode_type_850<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAlphaBalanceCursor,
@@ -14161,16 +15977,16 @@ pub unsafe fn decode_type_775<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_740(rest, child)?;
+            rest = crate::skip::skip_type_815(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530046u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353004Bu32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_776<'a>(
+pub unsafe fn decode_type_851<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorPerU16Cursor,
@@ -14182,16 +15998,16 @@ pub unsafe fn decode_type_776<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_731(rest, child)?;
+            rest = crate::skip::skip_type_806(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530047u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353004Cu32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_777<'a>(
+pub unsafe fn decode_type_852<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTaoBalanceCursor,
@@ -14203,16 +16019,16 @@ pub unsafe fn decode_type_777<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_166(rest, child)?;
+            rest = crate::skip::skip_type_182(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530048u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353004Du32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_778<'a>(
+pub unsafe fn decode_type_853<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleAccountId32TaoBalanceCursor,
@@ -14224,16 +16040,16 @@ pub unsafe fn decode_type_778<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_779(rest, child)?;
+            rest = crate::skip::skip_type_854(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530049u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353004Eu32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_779<'a>(
+pub unsafe fn decode_type_854<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleAccountId32TaoBalance,
@@ -14241,12 +16057,12 @@ pub unsafe fn decode_type_779<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_166(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_182(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_780<'a>(
+pub unsafe fn decode_type_855<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptSubnetState,
@@ -14261,42 +16077,42 @@ pub unsafe fn decode_type_780<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_781(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_856(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_781<'a>(
+pub unsafe fn decode_type_856<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubnetState,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_53(rest, child, &raw mut (*out).netuid) }?;
-    rest = unsafe { decode_type_167(rest, child, &raw mut (*out).hotkeys) }?;
-    rest = unsafe { decode_type_167(rest, child, &raw mut (*out).coldkeys) }?;
-    rest = unsafe { decode_type_500(rest, child, &raw mut (*out).active) }?;
-    rest = unsafe { decode_type_500(rest, child, &raw mut (*out).validator_permit) }?;
-    rest = unsafe { decode_type_774(rest, child, &raw mut (*out).pruning_score) }?;
-    rest = unsafe { decode_type_175(rest, child, &raw mut (*out).last_update) }?;
-    rest = unsafe { decode_type_775(rest, child, &raw mut (*out).emission) }?;
-    rest = unsafe { decode_type_776(rest, child, &raw mut (*out).dividends) }?;
-    rest = unsafe { decode_type_776(rest, child, &raw mut (*out).incentives) }?;
-    rest = unsafe { decode_type_776(rest, child, &raw mut (*out).consensus) }?;
-    rest = unsafe { decode_type_776(rest, child, &raw mut (*out).trust) }?;
-    rest = unsafe { decode_type_774(rest, child, &raw mut (*out).rank) }?;
-    rest = unsafe { decode_type_175(rest, child, &raw mut (*out).block_at_registration) }?;
-    rest = unsafe { decode_type_775(rest, child, &raw mut (*out).alpha_stake) }?;
-    rest = unsafe { decode_type_777(rest, child, &raw mut (*out).tao_stake) }?;
-    rest = unsafe { decode_type_777(rest, child, &raw mut (*out).total_stake) }?;
-    rest = unsafe { decode_type_782(rest, child, &raw mut (*out).emission_history) }?;
+    rest = unsafe { decode_type_54(rest, child, &raw mut (*out).netuid) }?;
+    rest = unsafe { decode_type_183(rest, child, &raw mut (*out).hotkeys) }?;
+    rest = unsafe { decode_type_183(rest, child, &raw mut (*out).coldkeys) }?;
+    rest = unsafe { decode_type_536(rest, child, &raw mut (*out).active) }?;
+    rest = unsafe { decode_type_536(rest, child, &raw mut (*out).validator_permit) }?;
+    rest = unsafe { decode_type_849(rest, child, &raw mut (*out).pruning_score) }?;
+    rest = unsafe { decode_type_191(rest, child, &raw mut (*out).last_update) }?;
+    rest = unsafe { decode_type_850(rest, child, &raw mut (*out).emission) }?;
+    rest = unsafe { decode_type_851(rest, child, &raw mut (*out).dividends) }?;
+    rest = unsafe { decode_type_851(rest, child, &raw mut (*out).incentives) }?;
+    rest = unsafe { decode_type_851(rest, child, &raw mut (*out).consensus) }?;
+    rest = unsafe { decode_type_851(rest, child, &raw mut (*out).trust) }?;
+    rest = unsafe { decode_type_849(rest, child, &raw mut (*out).rank) }?;
+    rest = unsafe { decode_type_191(rest, child, &raw mut (*out).block_at_registration) }?;
+    rest = unsafe { decode_type_850(rest, child, &raw mut (*out).alpha_stake) }?;
+    rest = unsafe { decode_type_852(rest, child, &raw mut (*out).tao_stake) }?;
+    rest = unsafe { decode_type_852(rest, child, &raw mut (*out).total_stake) }?;
+    rest = unsafe { decode_type_857(rest, child, &raw mut (*out).emission_history) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_782<'a>(
+pub unsafe fn decode_type_857<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAlphaBalanceCursorCursor,
@@ -14308,16 +16124,16 @@ pub unsafe fn decode_type_782<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_775(rest, child)?;
+            rest = crate::skip::skip_type_850(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353004Bu32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530050u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_783<'a>(
+pub unsafe fn decode_type_858<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptSelectiveMetagraph,
@@ -14332,101 +16148,101 @@ pub unsafe fn decode_type_783<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_784(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_859(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_784<'a>(
+pub unsafe fn decode_type_859<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSelectiveMetagraph,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_53(rest, child, &raw mut (*out).netuid) }?;
-    rest = unsafe { decode_type_785(rest, child, &raw mut (*out).name) }?;
-    rest = unsafe { decode_type_785(rest, child, &raw mut (*out).symbol) }?;
-    rest = unsafe { decode_type_786(rest, child, &raw mut (*out).identity) }?;
-    rest = unsafe { decode_type_787(rest, child, &raw mut (*out).network_registered_at) }?;
-    rest = unsafe { decode_type_80(rest, child, &raw mut (*out).owner_hotkey) }?;
-    rest = unsafe { decode_type_80(rest, child, &raw mut (*out).owner_coldkey) }?;
-    rest = unsafe { decode_type_787(rest, child, &raw mut (*out).block) }?;
-    rest = unsafe { decode_type_788(rest, child, &raw mut (*out).tempo) }?;
-    rest = unsafe { decode_type_787(rest, child, &raw mut (*out).last_step) }?;
-    rest = unsafe { decode_type_787(rest, child, &raw mut (*out).blocks_since_last_step) }?;
-    rest = unsafe { decode_type_787(rest, child, &raw mut (*out).subnet_emission) }?;
-    rest = unsafe { decode_type_789(rest, child, &raw mut (*out).alpha_in) }?;
-    rest = unsafe { decode_type_789(rest, child, &raw mut (*out).alpha_out) }?;
-    rest = unsafe { decode_type_385(rest, child, &raw mut (*out).tao_in) }?;
-    rest = unsafe { decode_type_789(rest, child, &raw mut (*out).alpha_out_emission) }?;
-    rest = unsafe { decode_type_789(rest, child, &raw mut (*out).alpha_in_emission) }?;
-    rest = unsafe { decode_type_385(rest, child, &raw mut (*out).tao_in_emission) }?;
-    rest = unsafe { decode_type_789(rest, child, &raw mut (*out).pending_alpha_emission) }?;
-    rest = unsafe { decode_type_385(rest, child, &raw mut (*out).pending_root_emission) }?;
-    rest = unsafe { decode_type_790(rest, child, &raw mut (*out).subnet_volume) }?;
-    rest = unsafe { decode_type_791(rest, child, &raw mut (*out).moving_price) }?;
-    rest = unsafe { decode_type_788(rest, child, &raw mut (*out).rho) }?;
-    rest = unsafe { decode_type_788(rest, child, &raw mut (*out).kappa) }?;
-    rest = unsafe { decode_type_788(rest, child, &raw mut (*out).min_allowed_weights) }?;
-    rest = unsafe { decode_type_788(rest, child, &raw mut (*out).max_weights_limit) }?;
-    rest = unsafe { decode_type_787(rest, child, &raw mut (*out).weights_version) }?;
-    rest = unsafe { decode_type_787(rest, child, &raw mut (*out).weights_rate_limit) }?;
-    rest = unsafe { decode_type_787(rest, child, &raw mut (*out).activity_cutoff) }?;
-    rest = unsafe { decode_type_788(rest, child, &raw mut (*out).max_validators) }?;
-    rest = unsafe { decode_type_788(rest, child, &raw mut (*out).num_uids) }?;
-    rest = unsafe { decode_type_788(rest, child, &raw mut (*out).max_uids) }?;
-    rest = unsafe { decode_type_385(rest, child, &raw mut (*out).burn) }?;
-    rest = unsafe { decode_type_787(rest, child, &raw mut (*out).difficulty) }?;
-    rest = unsafe { decode_type_792(rest, child, &raw mut (*out).registration_allowed) }?;
-    rest = unsafe { decode_type_792(rest, child, &raw mut (*out).pow_registration_allowed) }?;
-    rest = unsafe { decode_type_788(rest, child, &raw mut (*out).immunity_period) }?;
-    rest = unsafe { decode_type_787(rest, child, &raw mut (*out).min_difficulty) }?;
-    rest = unsafe { decode_type_787(rest, child, &raw mut (*out).max_difficulty) }?;
-    rest = unsafe { decode_type_385(rest, child, &raw mut (*out).min_burn) }?;
-    rest = unsafe { decode_type_385(rest, child, &raw mut (*out).max_burn) }?;
-    rest = unsafe { decode_type_787(rest, child, &raw mut (*out).adjustment_alpha) }?;
-    rest = unsafe { decode_type_788(rest, child, &raw mut (*out).adjustment_interval) }?;
-    rest = unsafe { decode_type_788(rest, child, &raw mut (*out).target_regs_per_interval) }?;
-    rest = unsafe { decode_type_788(rest, child, &raw mut (*out).max_regs_per_block) }?;
-    rest = unsafe { decode_type_787(rest, child, &raw mut (*out).serving_rate_limit) }?;
-    rest = unsafe { decode_type_792(rest, child, &raw mut (*out).commit_reveal_weights_enabled) }?;
-    rest = unsafe { decode_type_787(rest, child, &raw mut (*out).commit_reveal_period) }?;
-    rest = unsafe { decode_type_792(rest, child, &raw mut (*out).liquid_alpha_enabled) }?;
-    rest = unsafe { decode_type_788(rest, child, &raw mut (*out).alpha_high) }?;
-    rest = unsafe { decode_type_788(rest, child, &raw mut (*out).alpha_low) }?;
-    rest = unsafe { decode_type_787(rest, child, &raw mut (*out).bonds_moving_avg) }?;
-    rest = unsafe { decode_type_793(rest, child, &raw mut (*out).hotkeys) }?;
-    rest = unsafe { decode_type_793(rest, child, &raw mut (*out).coldkeys) }?;
-    rest = unsafe { decode_type_794(rest, child, &raw mut (*out).identities) }?;
-    rest = unsafe { decode_type_795(rest, child, &raw mut (*out).axons) }?;
-    rest = unsafe { decode_type_796(rest, child, &raw mut (*out).active) }?;
-    rest = unsafe { decode_type_796(rest, child, &raw mut (*out).validator_permit) }?;
-    rest = unsafe { decode_type_797(rest, child, &raw mut (*out).pruning_score) }?;
-    rest = unsafe { decode_type_798(rest, child, &raw mut (*out).last_update) }?;
-    rest = unsafe { decode_type_799(rest, child, &raw mut (*out).emission) }?;
-    rest = unsafe { decode_type_800(rest, child, &raw mut (*out).dividends) }?;
-    rest = unsafe { decode_type_800(rest, child, &raw mut (*out).incentives) }?;
-    rest = unsafe { decode_type_800(rest, child, &raw mut (*out).consensus) }?;
-    rest = unsafe { decode_type_800(rest, child, &raw mut (*out).trust) }?;
-    rest = unsafe { decode_type_797(rest, child, &raw mut (*out).rank) }?;
-    rest = unsafe { decode_type_798(rest, child, &raw mut (*out).block_at_registration) }?;
-    rest = unsafe { decode_type_799(rest, child, &raw mut (*out).alpha_stake) }?;
-    rest = unsafe { decode_type_801(rest, child, &raw mut (*out).tao_stake) }?;
-    rest = unsafe { decode_type_801(rest, child, &raw mut (*out).total_stake) }?;
-    rest = unsafe { decode_type_802(rest, child, &raw mut (*out).tao_dividends_per_hotkey) }?;
-    rest = unsafe { decode_type_803(rest, child, &raw mut (*out).alpha_dividends_per_hotkey) }?;
-    rest = unsafe { decode_type_797(rest, child, &raw mut (*out).validators) }?;
-    rest = unsafe { decode_type_804(rest, child, &raw mut (*out).commitments) }?;
-    rest = unsafe { decode_type_799(rest, child, &raw mut (*out).collateral_locked) }?;
-    rest = unsafe { decode_type_799(rest, child, &raw mut (*out).collateral_min) }?;
-    rest = unsafe { decode_type_799(rest, child, &raw mut (*out).collateral_earned) }?;
+    rest = unsafe { decode_type_54(rest, child, &raw mut (*out).netuid) }?;
+    rest = unsafe { decode_type_860(rest, child, &raw mut (*out).name) }?;
+    rest = unsafe { decode_type_860(rest, child, &raw mut (*out).symbol) }?;
+    rest = unsafe { decode_type_861(rest, child, &raw mut (*out).identity) }?;
+    rest = unsafe { decode_type_862(rest, child, &raw mut (*out).network_registered_at) }?;
+    rest = unsafe { decode_type_81(rest, child, &raw mut (*out).owner_hotkey) }?;
+    rest = unsafe { decode_type_81(rest, child, &raw mut (*out).owner_coldkey) }?;
+    rest = unsafe { decode_type_862(rest, child, &raw mut (*out).block) }?;
+    rest = unsafe { decode_type_863(rest, child, &raw mut (*out).tempo) }?;
+    rest = unsafe { decode_type_862(rest, child, &raw mut (*out).last_step) }?;
+    rest = unsafe { decode_type_862(rest, child, &raw mut (*out).blocks_since_last_step) }?;
+    rest = unsafe { decode_type_862(rest, child, &raw mut (*out).subnet_emission) }?;
+    rest = unsafe { decode_type_864(rest, child, &raw mut (*out).alpha_in) }?;
+    rest = unsafe { decode_type_864(rest, child, &raw mut (*out).alpha_out) }?;
+    rest = unsafe { decode_type_414(rest, child, &raw mut (*out).tao_in) }?;
+    rest = unsafe { decode_type_864(rest, child, &raw mut (*out).alpha_out_emission) }?;
+    rest = unsafe { decode_type_864(rest, child, &raw mut (*out).alpha_in_emission) }?;
+    rest = unsafe { decode_type_414(rest, child, &raw mut (*out).tao_in_emission) }?;
+    rest = unsafe { decode_type_864(rest, child, &raw mut (*out).pending_alpha_emission) }?;
+    rest = unsafe { decode_type_414(rest, child, &raw mut (*out).pending_root_emission) }?;
+    rest = unsafe { decode_type_865(rest, child, &raw mut (*out).subnet_volume) }?;
+    rest = unsafe { decode_type_866(rest, child, &raw mut (*out).moving_price) }?;
+    rest = unsafe { decode_type_863(rest, child, &raw mut (*out).rho) }?;
+    rest = unsafe { decode_type_863(rest, child, &raw mut (*out).kappa) }?;
+    rest = unsafe { decode_type_863(rest, child, &raw mut (*out).min_allowed_weights) }?;
+    rest = unsafe { decode_type_863(rest, child, &raw mut (*out).max_weights_limit) }?;
+    rest = unsafe { decode_type_862(rest, child, &raw mut (*out).weights_version) }?;
+    rest = unsafe { decode_type_862(rest, child, &raw mut (*out).weights_rate_limit) }?;
+    rest = unsafe { decode_type_862(rest, child, &raw mut (*out).activity_cutoff) }?;
+    rest = unsafe { decode_type_863(rest, child, &raw mut (*out).max_validators) }?;
+    rest = unsafe { decode_type_863(rest, child, &raw mut (*out).num_uids) }?;
+    rest = unsafe { decode_type_863(rest, child, &raw mut (*out).max_uids) }?;
+    rest = unsafe { decode_type_414(rest, child, &raw mut (*out).burn) }?;
+    rest = unsafe { decode_type_862(rest, child, &raw mut (*out).difficulty) }?;
+    rest = unsafe { decode_type_867(rest, child, &raw mut (*out).registration_allowed) }?;
+    rest = unsafe { decode_type_867(rest, child, &raw mut (*out).pow_registration_allowed) }?;
+    rest = unsafe { decode_type_863(rest, child, &raw mut (*out).immunity_period) }?;
+    rest = unsafe { decode_type_862(rest, child, &raw mut (*out).min_difficulty) }?;
+    rest = unsafe { decode_type_862(rest, child, &raw mut (*out).max_difficulty) }?;
+    rest = unsafe { decode_type_414(rest, child, &raw mut (*out).min_burn) }?;
+    rest = unsafe { decode_type_414(rest, child, &raw mut (*out).max_burn) }?;
+    rest = unsafe { decode_type_862(rest, child, &raw mut (*out).adjustment_alpha) }?;
+    rest = unsafe { decode_type_863(rest, child, &raw mut (*out).adjustment_interval) }?;
+    rest = unsafe { decode_type_863(rest, child, &raw mut (*out).target_regs_per_interval) }?;
+    rest = unsafe { decode_type_863(rest, child, &raw mut (*out).max_regs_per_block) }?;
+    rest = unsafe { decode_type_862(rest, child, &raw mut (*out).serving_rate_limit) }?;
+    rest = unsafe { decode_type_867(rest, child, &raw mut (*out).commit_reveal_weights_enabled) }?;
+    rest = unsafe { decode_type_862(rest, child, &raw mut (*out).commit_reveal_period) }?;
+    rest = unsafe { decode_type_867(rest, child, &raw mut (*out).liquid_alpha_enabled) }?;
+    rest = unsafe { decode_type_863(rest, child, &raw mut (*out).alpha_high) }?;
+    rest = unsafe { decode_type_863(rest, child, &raw mut (*out).alpha_low) }?;
+    rest = unsafe { decode_type_862(rest, child, &raw mut (*out).bonds_moving_avg) }?;
+    rest = unsafe { decode_type_868(rest, child, &raw mut (*out).hotkeys) }?;
+    rest = unsafe { decode_type_868(rest, child, &raw mut (*out).coldkeys) }?;
+    rest = unsafe { decode_type_869(rest, child, &raw mut (*out).identities) }?;
+    rest = unsafe { decode_type_870(rest, child, &raw mut (*out).axons) }?;
+    rest = unsafe { decode_type_871(rest, child, &raw mut (*out).active) }?;
+    rest = unsafe { decode_type_871(rest, child, &raw mut (*out).validator_permit) }?;
+    rest = unsafe { decode_type_872(rest, child, &raw mut (*out).pruning_score) }?;
+    rest = unsafe { decode_type_873(rest, child, &raw mut (*out).last_update) }?;
+    rest = unsafe { decode_type_874(rest, child, &raw mut (*out).emission) }?;
+    rest = unsafe { decode_type_875(rest, child, &raw mut (*out).dividends) }?;
+    rest = unsafe { decode_type_875(rest, child, &raw mut (*out).incentives) }?;
+    rest = unsafe { decode_type_875(rest, child, &raw mut (*out).consensus) }?;
+    rest = unsafe { decode_type_875(rest, child, &raw mut (*out).trust) }?;
+    rest = unsafe { decode_type_872(rest, child, &raw mut (*out).rank) }?;
+    rest = unsafe { decode_type_873(rest, child, &raw mut (*out).block_at_registration) }?;
+    rest = unsafe { decode_type_874(rest, child, &raw mut (*out).alpha_stake) }?;
+    rest = unsafe { decode_type_876(rest, child, &raw mut (*out).tao_stake) }?;
+    rest = unsafe { decode_type_876(rest, child, &raw mut (*out).total_stake) }?;
+    rest = unsafe { decode_type_877(rest, child, &raw mut (*out).tao_dividends_per_hotkey) }?;
+    rest = unsafe { decode_type_878(rest, child, &raw mut (*out).alpha_dividends_per_hotkey) }?;
+    rest = unsafe { decode_type_872(rest, child, &raw mut (*out).validators) }?;
+    rest = unsafe { decode_type_879(rest, child, &raw mut (*out).commitments) }?;
+    rest = unsafe { decode_type_874(rest, child, &raw mut (*out).collateral_locked) }?;
+    rest = unsafe { decode_type_874(rest, child, &raw mut (*out).collateral_min) }?;
+    rest = unsafe { decode_type_874(rest, child, &raw mut (*out).collateral_earned) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_785<'a>(
+pub unsafe fn decode_type_860<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptU8Cursor,
@@ -14441,13 +16257,13 @@ pub unsafe fn decode_type_785<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_765(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_840(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_786<'a>(
+pub unsafe fn decode_type_861<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptOptSubnetIdentityV3,
@@ -14462,13 +16278,13 @@ pub unsafe fn decode_type_786<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_69(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_70(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_787<'a>(
+pub unsafe fn decode_type_862<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptU64,
@@ -14489,7 +16305,7 @@ pub unsafe fn decode_type_787<'a>(
     }
 }
 
-pub unsafe fn decode_type_788<'a>(
+pub unsafe fn decode_type_863<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptU16,
@@ -14504,13 +16320,13 @@ pub unsafe fn decode_type_788<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_174(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_190(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_789<'a>(
+pub unsafe fn decode_type_864<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptAlphaBalance,
@@ -14525,13 +16341,13 @@ pub unsafe fn decode_type_789<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_740(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_815(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_790<'a>(
+pub unsafe fn decode_type_865<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptU128,
@@ -14546,13 +16362,13 @@ pub unsafe fn decode_type_790<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_767(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_842(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_791<'a>(
+pub unsafe fn decode_type_866<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptFixedI128,
@@ -14567,13 +16383,13 @@ pub unsafe fn decode_type_791<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_334(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_355(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_792<'a>(
+pub unsafe fn decode_type_867<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptBool,
@@ -14594,7 +16410,7 @@ pub unsafe fn decode_type_792<'a>(
     }
 }
 
-pub unsafe fn decode_type_793<'a>(
+pub unsafe fn decode_type_868<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptAccountId32Cursor,
@@ -14609,13 +16425,13 @@ pub unsafe fn decode_type_793<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_167(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_183(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_794<'a>(
+pub unsafe fn decode_type_869<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptOptChainIdentityV2Cursor,
@@ -14630,978 +16446,16 @@ pub unsafe fn decode_type_794<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_771(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_846(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_795<'a>(
+pub unsafe fn decode_type_870<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptAxonInfoCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    match tag {
-        0 => {
-            let _ = depth;
-            unsafe { (&raw mut (*out).present).write_unaligned(0) };
-            Ok(rest)
-        }
-        1 => {
-            unsafe { (&raw mut (*out).present).write_unaligned(1) };
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_773(rest, child, &raw mut (*out).value) }
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_796<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorOptBoolCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    match tag {
-        0 => {
-            let _ = depth;
-            unsafe { (&raw mut (*out).present).write_unaligned(0) };
-            Ok(rest)
-        }
-        1 => {
-            unsafe { (&raw mut (*out).present).write_unaligned(1) };
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_500(rest, child, &raw mut (*out).value) }
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_797<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorOptU16Cursor,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    match tag {
-        0 => {
-            let _ = depth;
-            unsafe { (&raw mut (*out).present).write_unaligned(0) };
-            Ok(rest)
-        }
-        1 => {
-            unsafe { (&raw mut (*out).present).write_unaligned(1) };
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_774(rest, child, &raw mut (*out).value) }
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_798<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorOptU64Cursor,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    match tag {
-        0 => {
-            let _ = depth;
-            unsafe { (&raw mut (*out).present).write_unaligned(0) };
-            Ok(rest)
-        }
-        1 => {
-            unsafe { (&raw mut (*out).present).write_unaligned(1) };
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_175(rest, child, &raw mut (*out).value) }
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_799<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorOptAlphaBalanceCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    match tag {
-        0 => {
-            let _ = depth;
-            unsafe { (&raw mut (*out).present).write_unaligned(0) };
-            Ok(rest)
-        }
-        1 => {
-            unsafe { (&raw mut (*out).present).write_unaligned(1) };
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_775(rest, child, &raw mut (*out).value) }
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_800<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorOptPerU16Cursor,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    match tag {
-        0 => {
-            let _ = depth;
-            unsafe { (&raw mut (*out).present).write_unaligned(0) };
-            Ok(rest)
-        }
-        1 => {
-            unsafe { (&raw mut (*out).present).write_unaligned(1) };
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_776(rest, child, &raw mut (*out).value) }
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_801<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorOptTaoBalanceCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    match tag {
-        0 => {
-            let _ = depth;
-            unsafe { (&raw mut (*out).present).write_unaligned(0) };
-            Ok(rest)
-        }
-        1 => {
-            unsafe { (&raw mut (*out).present).write_unaligned(1) };
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_777(rest, child, &raw mut (*out).value) }
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_802<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorOptTupleAccountId32TaoBalanceCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    match tag {
-        0 => {
-            let _ = depth;
-            unsafe { (&raw mut (*out).present).write_unaligned(0) };
-            Ok(rest)
-        }
-        1 => {
-            unsafe { (&raw mut (*out).present).write_unaligned(1) };
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_778(rest, child, &raw mut (*out).value) }
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_803<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorOptTupleAccountId32AlphaBalanceCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    match tag {
-        0 => {
-            let _ = depth;
-            unsafe { (&raw mut (*out).present).write_unaligned(0) };
-            Ok(rest)
-        }
-        1 => {
-            unsafe { (&raw mut (*out).present).write_unaligned(1) };
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_743(rest, child, &raw mut (*out).value) }
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_804<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorOptTupleAccountId32U8CursorCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    match tag {
-        0 => {
-            let _ = depth;
-            unsafe { (&raw mut (*out).present).write_unaligned(0) };
-            Ok(rest)
-        }
-        1 => {
-            unsafe { (&raw mut (*out).present).write_unaligned(1) };
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_805(rest, child, &raw mut (*out).value) }
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_805<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorTupleAccountId32U8CursorCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let (len, items_start) =
-        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
-    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
-    let mut rest = items_start;
-    if count > 0 {
-        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-        for _ in 0..count {
-            rest = crate::skip::skip_type_806(rest, child)?;
-        }
-    }
-    let consumed = items_start.len().saturating_sub(rest.len());
-    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353004Cu32, count, slice)) };
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_806<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorTupleAccountId32U8Cursor,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_765(rest, child, &raw mut (*out).field_1) }?;
-    let _ = (child, out);
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_807<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorOptHyperparamEntryCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    match tag {
-        0 => {
-            let _ = depth;
-            unsafe { (&raw mut (*out).present).write_unaligned(0) };
-            Ok(rest)
-        }
-        1 => {
-            unsafe { (&raw mut (*out).present).write_unaligned(1) };
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_808(rest, child, &raw mut (*out).value) }
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_808<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorHyperparamEntryCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let (len, items_start) =
-        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
-    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
-    let mut rest = items_start;
-    if count > 0 {
-        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-        for _ in 0..count {
-            rest = crate::skip::skip_type_809(rest, child)?;
-        }
-    }
-    let consumed = items_start.len().saturating_sub(rest.len());
-    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353004Du32, count, slice)) };
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_809<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorHyperparamEntry,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_15(rest, child, &raw mut (*out).name) }?;
-    rest = unsafe { decode_type_810(rest, child, &raw mut (*out).value) }?;
-    let _ = (child, out);
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_810<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorHyperparamValue,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    unsafe { (&raw mut (*out).kind).write_unaligned(tag) };
-    match tag {
-        0 => {
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_10(rest, child, &raw mut (*out).value.bool_) }
-        }
-        1 => {
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_174(rest, child, &raw mut (*out).value.u16) }
-        }
-        2 => {
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_130(rest, child, &raw mut (*out).value.u32) }
-        }
-        3 => {
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_13(rest, child, &raw mut (*out).value.u64) }
-        }
-        4 => {
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_767(rest, child, &raw mut (*out).value.u128) }
-        }
-        5 => {
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_166(rest, child, &raw mut (*out).value.tao_balance) }
-        }
-        6 => {
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_761(rest, child, &raw mut (*out).value.i32_f32) }
-        }
-        7 => {
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_58(rest, child, &raw mut (*out).value.u64_f64) }
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_811<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorOptSubnetEmissionWeightsInfo,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    match tag {
-        0 => {
-            let _ = depth;
-            unsafe { (&raw mut (*out).present).write_unaligned(0) };
-            Ok(rest)
-        }
-        1 => {
-            unsafe { (&raw mut (*out).present).write_unaligned(1) };
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_812(rest, child, &raw mut (*out).value) }
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_812<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorSubnetEmissionWeightsInfo,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_53(rest, child, &raw mut (*out).netuid) }?;
-    rest = unsafe { decode_type_175(rest, child, &raw mut (*out).weights) }?;
-    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).burn) }?;
-    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).recycle) }?;
-    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).owner) }?;
-    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).validator) }?;
-    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).miner) }?;
-    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).root_baseline_share) }?;
-    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).root_share) }?;
-    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).created_via_lease) }?;
-    let _ = (child, out);
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_813<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorOptSubnetEmissionWeightsInfoV2,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    match tag {
-        0 => {
-            let _ = depth;
-            unsafe { (&raw mut (*out).present).write_unaligned(0) };
-            Ok(rest)
-        }
-        1 => {
-            unsafe { (&raw mut (*out).present).write_unaligned(1) };
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_814(rest, child, &raw mut (*out).value) }
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_814<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorSubnetEmissionWeightsInfoV2,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_53(rest, child, &raw mut (*out).netuid) }?;
-    rest = unsafe { decode_type_175(rest, child, &raw mut (*out).weights) }?;
-    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).burn) }?;
-    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).recycle) }?;
-    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).owner) }?;
-    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).validator) }?;
-    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).miner) }?;
-    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).root_baseline_share) }?;
-    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).root_share) }?;
-    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).created_via_lease) }?;
-    rest = unsafe { decode_type_734(rest, child, &raw mut (*out).gamma_shares) }?;
-    let _ = (child, out);
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_815<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorStakeInfoCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let (len, items_start) =
-        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
-    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
-    let mut rest = items_start;
-    if count > 0 {
-        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-        for _ in 0..count {
-            rest = crate::skip::skip_type_816(rest, child)?;
-        }
-    }
-    let consumed = items_start.len().saturating_sub(rest.len());
-    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353004Eu32, count, slice)) };
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_816<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorStakeInfo,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).hotkey) }?;
-    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).coldkey) }?;
-    rest = unsafe { decode_type_53(rest, child, &raw mut (*out).netuid) }?;
-    rest = unsafe { decode_type_740(rest, child, &raw mut (*out).stake) }?;
-    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).locked) }?;
-    rest = unsafe { decode_type_740(rest, child, &raw mut (*out).emission) }?;
-    rest = unsafe { decode_type_166(rest, child, &raw mut (*out).tao_emission) }?;
-    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).drain) }?;
-    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).is_registered) }?;
-    let _ = (child, out);
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_817<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorTupleAccountId32StakeInfoCursorCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let (len, items_start) =
-        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
-    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
-    let mut rest = items_start;
-    if count > 0 {
-        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-        for _ in 0..count {
-            rest = crate::skip::skip_type_818(rest, child)?;
-        }
-    }
-    let consumed = items_start.len().saturating_sub(rest.len());
-    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353004Fu32, count, slice)) };
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_818<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorTupleAccountId32StakeInfoCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_815(rest, child, &raw mut (*out).field_1) }?;
-    let _ = (child, out);
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_819<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorOptStakeInfo,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    match tag {
-        0 => {
-            let _ = depth;
-            unsafe { (&raw mut (*out).present).write_unaligned(0) };
-            Ok(rest)
-        }
-        1 => {
-            unsafe { (&raw mut (*out).present).write_unaligned(1) };
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_816(rest, child, &raw mut (*out).value) }
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_821<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorTupleAccountId32TupleNetUidStakeAvailabilityCursorCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_826(input, child, out) }
-}
-
-pub unsafe fn decode_type_822<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorTupleNetUidStakeAvailabilityCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    unsafe { decode_type_824(input, child, out) }
-}
-
-pub unsafe fn decode_type_823<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorStakeAvailability,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_740(rest, child, &raw mut (*out).total) }?;
-    rest = unsafe { decode_type_740(rest, child, &raw mut (*out).locked) }?;
-    rest = unsafe { decode_type_740(rest, child, &raw mut (*out).available) }?;
-    let _ = (child, out);
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_824<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorTupleNetUidStakeAvailabilityCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let (len, items_start) =
-        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
-    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
-    let mut rest = items_start;
-    if count > 0 {
-        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-        for _ in 0..count {
-            rest = crate::skip::skip_type_825(rest, child)?;
-        }
-    }
-    let consumed = items_start.len().saturating_sub(rest.len());
-    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530050u32, count, slice)) };
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_825<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorTupleNetUidStakeAvailability,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_41(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_823(rest, child, &raw mut (*out).field_1) }?;
-    let _ = (child, out);
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_826<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorTupleAccountId32TupleNetUidStakeAvailabilityCursorCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let (len, items_start) =
-        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
-    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
-    let mut rest = items_start;
-    if count > 0 {
-        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-        for _ in 0..count {
-            rest = crate::skip::skip_type_827(rest, child)?;
-        }
-    }
-    let consumed = items_start.len().saturating_sub(rest.len());
-    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530051u32, count, slice)) };
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_827<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorTupleAccountId32TupleNetUidStakeAvailabilityCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_822(rest, child, &raw mut (*out).field_1) }?;
-    let _ = (child, out);
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_829<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorOptLockState,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    match tag {
-        0 => {
-            let _ = depth;
-            unsafe { (&raw mut (*out).present).write_unaligned(0) };
-            Ok(rest)
-        }
-        1 => {
-            unsafe { (&raw mut (*out).present).write_unaligned(1) };
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_482(rest, child, &raw mut (*out).value) }
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_830<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorOptCommitBurnParameters,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    match tag {
-        0 => {
-            let _ = depth;
-            unsafe { (&raw mut (*out).present).write_unaligned(0) };
-            Ok(rest)
-        }
-        1 => {
-            unsafe { (&raw mut (*out).present).write_unaligned(1) };
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_599(rest, child, &raw mut (*out).value) }
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_831<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorTupleNetUidAlphaBalanceTaoBalanceCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let (len, items_start) =
-        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
-    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
-    let mut rest = items_start;
-    if count > 0 {
-        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-        for _ in 0..count {
-            rest = crate::skip::skip_type_832(rest, child)?;
-        }
-    }
-    let consumed = items_start.len().saturating_sub(rest.len());
-    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530052u32, count, slice)) };
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_832<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorTupleNetUidAlphaBalanceTaoBalance,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_41(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).field_1) }?;
-    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).field_2) }?;
-    let _ = (child, out);
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_833<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorBasketSummary,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).hotkey) }?;
-    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).nav_tao) }?;
-    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).spot_nav_tao) }?;
-    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).shares) }?;
-    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).deposited_tao) }?;
-    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).redeemed_tao) }?;
-    rest = unsafe { decode_type_834(rest, child, &raw mut (*out).holdings) }?;
-    let _ = (child, out);
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_834<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorBasketHoldingCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let (len, items_start) =
-        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
-    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
-    let mut rest = items_start;
-    if count > 0 {
-        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-        for _ in 0..count {
-            rest = crate::skip::skip_type_835(rest, child)?;
-        }
-    }
-    let consumed = items_start.len().saturating_sub(rest.len());
-    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530053u32, count, slice)) };
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_835<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorBasketHolding,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_41(rest, child, &raw mut (*out).netuid) }?;
-    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).alpha) }?;
-    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).spot_tao) }?;
-    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).realizable_tao) }?;
-    let _ = (child, out);
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_836<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorBasketSummaryCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let (len, items_start) =
-        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
-    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
-    let mut rest = items_start;
-    if count > 0 {
-        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-        for _ in 0..count {
-            rest = crate::skip::skip_type_833(rest, child)?;
-        }
-    }
-    let consumed = items_start.len().saturating_sub(rest.len());
-    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530054u32, count, slice)) };
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_837<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorTupleAccountId32U64TaoBalanceCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let (len, items_start) =
-        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
-    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
-    let mut rest = items_start;
-    if count > 0 {
-        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-        for _ in 0..count {
-            rest = crate::skip::skip_type_838(rest, child)?;
-        }
-    }
-    let consumed = items_start.len().saturating_sub(rest.len());
-    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530055u32, count, slice)) };
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_838<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorTupleAccountId32U64TaoBalance,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).field_1) }?;
-    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).field_2) }?;
-    let _ = (child, out);
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_839<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorOptBasketPosition,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    match tag {
-        0 => {
-            let _ = depth;
-            unsafe { (&raw mut (*out).present).write_unaligned(0) };
-            Ok(rest)
-        }
-        1 => {
-            unsafe { (&raw mut (*out).present).write_unaligned(1) };
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_840(rest, child, &raw mut (*out).value) }
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_840<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorBasketPosition,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).hotkey) }?;
-    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).beta) }?;
-    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).beta_total) }?;
-    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).nav_tao) }?;
-    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).value_tao) }?;
-    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).spot_value_tao) }?;
-    let _ = (child, out);
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_841<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorBasketPositionCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let (len, items_start) =
-        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
-    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
-    let mut rest = items_start;
-    if count > 0 {
-        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-        for _ in 0..count {
-            rest = crate::skip::skip_type_840(rest, child)?;
-        }
-    }
-    let consumed = items_start.len().saturating_sub(rest.len());
-    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530056u32, count, slice)) };
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_842<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorOptBetaPricing,
-) -> Result<&'a [u8], DecodeError> {
-    let ([tag], rest) = support::take_chunk::<1>(input)?;
-    match tag {
-        0 => {
-            let _ = depth;
-            unsafe { (&raw mut (*out).present).write_unaligned(0) };
-            Ok(rest)
-        }
-        1 => {
-            unsafe { (&raw mut (*out).present).write_unaligned(1) };
-            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_843(rest, child, &raw mut (*out).value) }
-        }
-        _ => Err(DecodeError::Malformed),
-    }
-}
-
-pub unsafe fn decode_type_843<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorBetaPricing,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).hotkey) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).spot_price) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).display_price) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).stake_price) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).staker_yield) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).staker_twr) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).bag_index) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).stake_index) }?;
-    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).first_block) }?;
-    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).provisional) }?;
-    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).spot_nav_tao) }?;
-    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).shares) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).display_shares) }?;
-    let _ = (child, out);
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_844<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorBetaPricingPage,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_845(rest, child, &raw mut (*out).pricing) }?;
-    rest = unsafe { decode_type_80(rest, child, &raw mut (*out).next) }?;
-    let _ = (child, out);
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_845<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorBetaPricingCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let (len, items_start) =
-        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
-    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
-    let mut rest = items_start;
-    if count > 0 {
-        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-        for _ in 0..count {
-            rest = crate::skip::skip_type_843(rest, child)?;
-        }
-    }
-    let consumed = items_start.len().saturating_sub(rest.len());
-    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530057u32, count, slice)) };
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_846<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorTupleSubstrateFixedU128SubstrateFixedU128,
-) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).field_1) }?;
-    let _ = (child, out);
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_847<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorOptBetaPosition,
 ) -> Result<&'a [u8], DecodeError> {
     let ([tag], rest) = support::take_chunk::<1>(input)?;
     match tag {
@@ -15619,65 +16473,115 @@ pub unsafe fn decode_type_847<'a>(
     }
 }
 
-pub unsafe fn decode_type_848<'a>(
+pub unsafe fn decode_type_871<'a>(
     input: &'a [u8],
     depth: Depth,
-    out: *mut crate::types::BtSubtensorBetaPosition,
+    out: *mut crate::types::BtSubtensorOptBoolCursor,
 ) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).hotkey) }?;
-    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).beta) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).display_beta) }?;
-    rest = unsafe { decode_type_58(rest, child, &raw mut (*out).display_price) }?;
-    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).value_tao) }?;
-    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).spot_value_tao) }?;
-    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).provisional) }?;
-    let _ = (child, out);
-    Ok(rest)
-}
-
-pub unsafe fn decode_type_849<'a>(
-    input: &'a [u8],
-    depth: Depth,
-    out: *mut crate::types::BtSubtensorBetaPositionCursor,
-) -> Result<&'a [u8], DecodeError> {
-    let (len, items_start) =
-        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
-    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
-    let mut rest = items_start;
-    if count > 0 {
-        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-        for _ in 0..count {
-            rest = crate::skip::skip_type_848(rest, child)?;
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
         }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_536(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
     }
-    let consumed = items_start.len().saturating_sub(rest.len());
-    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530058u32, count, slice)) };
-    Ok(rest)
 }
 
-pub unsafe fn decode_type_850<'a>(
+pub unsafe fn decode_type_872<'a>(
     input: &'a [u8],
     depth: Depth,
-    out: *mut crate::types::BtSubtensorBasketTradingStatus,
+    out: *mut crate::types::BtSubtensorOptU16Cursor,
 ) -> Result<&'a [u8], DecodeError> {
-    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-    let mut rest = input;
-    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).enabled) }?;
-    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).frozen) }?;
-    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).refill_blocks) }?;
-    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).tao_available) }?;
-    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).budget_tao) }?;
-    let _ = (child, out);
-    Ok(rest)
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_849(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
 }
 
-pub unsafe fn decode_type_851<'a>(
+pub unsafe fn decode_type_873<'a>(
     input: &'a [u8],
     depth: Depth,
-    out: *mut crate::types::BtSubtensorOptBasketClaimPreview,
+    out: *mut crate::types::BtSubtensorOptU64Cursor,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_191(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_874<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptAlphaBalanceCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_850(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_875<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptPerU16Cursor,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_851(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_876<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptTaoBalanceCursor,
 ) -> Result<&'a [u8], DecodeError> {
     let ([tag], rest) = support::take_chunk::<1>(input)?;
     match tag {
@@ -15695,7 +16599,1047 @@ pub unsafe fn decode_type_851<'a>(
     }
 }
 
-pub unsafe fn decode_type_852<'a>(
+pub unsafe fn decode_type_877<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptTupleAccountId32TaoBalanceCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_853(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_878<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptTupleAccountId32AlphaBalanceCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_818(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_879<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptTupleAccountId32U8CursorCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_880(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_880<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleAccountId32U8CursorCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_881(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530051u32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_881<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleAccountId32U8Cursor,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_840(rest, child, &raw mut (*out).field_1) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_882<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptHyperparamEntryCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_883(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_883<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorHyperparamEntryCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_884(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530052u32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_884<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorHyperparamEntry,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_15(rest, child, &raw mut (*out).name) }?;
+    rest = unsafe { decode_type_885(rest, child, &raw mut (*out).value) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_885<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorHyperparamValue,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    unsafe { (&raw mut (*out).kind).write_unaligned(tag) };
+    match tag {
+        0 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_10(rest, child, &raw mut (*out).value.bool_) }
+        }
+        1 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_190(rest, child, &raw mut (*out).value.u16) }
+        }
+        2 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_143(rest, child, &raw mut (*out).value.u32) }
+        }
+        3 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_13(rest, child, &raw mut (*out).value.u64) }
+        }
+        4 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_842(rest, child, &raw mut (*out).value.u128) }
+        }
+        5 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_182(rest, child, &raw mut (*out).value.tao_balance) }
+        }
+        6 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_836(rest, child, &raw mut (*out).value.i32_f32) }
+        }
+        7 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_59(rest, child, &raw mut (*out).value.u64_f64) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_886<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptSubnetEmissionWeightsInfo,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_887(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_887<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorSubnetEmissionWeightsInfo,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_54(rest, child, &raw mut (*out).netuid) }?;
+    rest = unsafe { decode_type_191(rest, child, &raw mut (*out).weights) }?;
+    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).burn) }?;
+    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).recycle) }?;
+    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).owner) }?;
+    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).validator) }?;
+    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).miner) }?;
+    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).root_baseline_share) }?;
+    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).root_share) }?;
+    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).created_via_lease) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_888<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptSubnetEmissionWeightsInfoV2,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_889(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_889<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorSubnetEmissionWeightsInfoV2,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_54(rest, child, &raw mut (*out).netuid) }?;
+    rest = unsafe { decode_type_191(rest, child, &raw mut (*out).weights) }?;
+    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).burn) }?;
+    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).recycle) }?;
+    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).owner) }?;
+    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).validator) }?;
+    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).miner) }?;
+    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).root_baseline_share) }?;
+    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).root_share) }?;
+    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).created_via_lease) }?;
+    rest = unsafe { decode_type_809(rest, child, &raw mut (*out).gamma_shares) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_890<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleOptU64BoolI128U128I128,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_202(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_356(rest, child, &raw mut (*out).field_2) }?;
+    rest = unsafe { decode_type_9(rest, child, &raw mut (*out).field_3) }?;
+    rest = unsafe { decode_type_356(rest, child, &raw mut (*out).field_4) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_891<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleNetUidI128U128I128U16Cursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_892(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530053u32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_892<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleNetUidI128U128I128U16,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_356(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_9(rest, child, &raw mut (*out).field_2) }?;
+    rest = unsafe { decode_type_356(rest, child, &raw mut (*out).field_3) }?;
+    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).field_4) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_893<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptEmissionGateInfo,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_894(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_894<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorEmissionGateInfo,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).netuid) }?;
+    rest = unsafe { decode_type_9(rest, child, &raw mut (*out).raw_price) }?;
+    rest = unsafe { decode_type_9(rest, child, &raw mut (*out).unmatured_u) }?;
+    rest = unsafe { decode_type_9(rest, child, &raw mut (*out).initial_funding_u) }?;
+    rest = unsafe { decode_type_9(rest, child, &raw mut (*out).effective_price) }?;
+    rest = unsafe { decode_type_9(rest, child, &raw mut (*out).price_gate_mult) }?;
+    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).flow_rank) }?;
+    rest = unsafe { decode_type_9(rest, child, &raw mut (*out).flow_gate_mult) }?;
+    rest = unsafe { decode_type_9(rest, child, &raw mut (*out).final_weight) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_895<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorEmissionGateInfoCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_894(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530054u32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_896<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorFlowParams,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_202(rest, child, &raw mut (*out).start_block) }?;
+    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).price_gate_enabled) }?;
+    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).flow_gate_enabled) }?;
+    rest = unsafe { decode_type_9(rest, child, &raw mut (*out).price_maturity_lambda) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).decay_rate) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).maturity_rate) }?;
+    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).bar_rank) }?;
+    rest = unsafe { decode_type_9(rest, child, &raw mut (*out).bar_quantile) }?;
+    rest = unsafe { decode_type_9(rest, child, &raw mut (*out).gate_exponent) }?;
+    rest = unsafe { decode_type_9(rest, child, &raw mut (*out).temperature) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).burn_bonus_bps) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).flow_lock_bonus_bps) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).short_min_hold) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).cover_cap_bps) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).pending_cover_bps) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_897<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorStakeInfoCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_898(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530055u32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_898<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorStakeInfo,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).hotkey) }?;
+    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).coldkey) }?;
+    rest = unsafe { decode_type_54(rest, child, &raw mut (*out).netuid) }?;
+    rest = unsafe { decode_type_815(rest, child, &raw mut (*out).stake) }?;
+    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).locked) }?;
+    rest = unsafe { decode_type_815(rest, child, &raw mut (*out).emission) }?;
+    rest = unsafe { decode_type_182(rest, child, &raw mut (*out).tao_emission) }?;
+    rest = unsafe { decode_type_13(rest, child, &raw mut (*out).drain) }?;
+    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).is_registered) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_899<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleAccountId32StakeInfoCursorCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_900(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530056u32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_900<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleAccountId32StakeInfoCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_897(rest, child, &raw mut (*out).field_1) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_901<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptStakeInfo,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_898(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_903<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleAccountId32TupleNetUidStakeAvailabilityCursorCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    unsafe { decode_type_908(input, child, out) }
+}
+
+pub unsafe fn decode_type_904<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleNetUidStakeAvailabilityCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    unsafe { decode_type_906(input, child, out) }
+}
+
+pub unsafe fn decode_type_905<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorStakeAvailability,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_815(rest, child, &raw mut (*out).total) }?;
+    rest = unsafe { decode_type_815(rest, child, &raw mut (*out).locked) }?;
+    rest = unsafe { decode_type_815(rest, child, &raw mut (*out).available) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_906<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleNetUidStakeAvailabilityCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_907(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530057u32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_907<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleNetUidStakeAvailability,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_905(rest, child, &raw mut (*out).field_1) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_908<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleAccountId32TupleNetUidStakeAvailabilityCursorCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_909(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530058u32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_909<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleAccountId32TupleNetUidStakeAvailabilityCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_904(rest, child, &raw mut (*out).field_1) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_911<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptLockState,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_514(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_912<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptCommitBurnParameters,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_636(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_913<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleNetUidAlphaBalanceTaoBalanceCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_914(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530059u32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_914<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleNetUidAlphaBalanceTaoBalance,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_44(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).field_2) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_915<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorBasketSummary,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).hotkey) }?;
+    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).nav_tao) }?;
+    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).spot_nav_tao) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).shares) }?;
+    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).deposited_tao) }?;
+    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).redeemed_tao) }?;
+    rest = unsafe { decode_type_916(rest, child, &raw mut (*out).holdings) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_916<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorBasketHoldingCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_917(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353005Au32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_917<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorBasketHolding,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).netuid) }?;
+    rest = unsafe { decode_type_44(rest, child, &raw mut (*out).alpha) }?;
+    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).spot_tao) }?;
+    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).realizable_tao) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_918<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorBasketSummaryCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_915(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353005Bu32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_919<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleAccountId32U64TaoBalanceCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_920(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353005Cu32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_920<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorTupleAccountId32U64TaoBalance,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).field_2) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_921<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptBasketPosition,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_922(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_922<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorBasketPosition,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).hotkey) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).beta) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).beta_total) }?;
+    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).nav_tao) }?;
+    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).value_tao) }?;
+    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).spot_value_tao) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_923<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorBasketPositionCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_922(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353005Du32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_924<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptBetaPricing,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_925(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_925<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorBetaPricing,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).hotkey) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).spot_price) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).display_price) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).stake_price) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).staker_yield) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).staker_twr) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).bag_index) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).stake_index) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).first_block) }?;
+    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).provisional) }?;
+    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).spot_nav_tao) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).shares) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).display_shares) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_926<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorBetaPricingPage,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_927(rest, child, &raw mut (*out).pricing) }?;
+    rest = unsafe { decode_type_81(rest, child, &raw mut (*out).next) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_927<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorBetaPricingCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_925(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353005Eu32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_928<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptBetaPosition,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_929(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_929<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorBetaPosition,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).hotkey) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).beta) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).display_beta) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).display_price) }?;
+    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).value_tao) }?;
+    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).spot_value_tao) }?;
+    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).provisional) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_930<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorBetaPositionCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_929(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353005Fu32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_931<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorBasketTradingStatus,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).enabled) }?;
+    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).frozen) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).refill_blocks) }?;
+    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).tao_available) }?;
+    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).budget_tao) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_932<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptBasketClaimPreview,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_933(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_933<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBasketClaimPreview,
@@ -15716,7 +17660,7 @@ pub unsafe fn decode_type_852<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_853<'a>(
+pub unsafe fn decode_type_934<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBasketClaimPreviewCursor,
@@ -15728,16 +17672,58 @@ pub unsafe fn decode_type_853<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_852(rest, child)?;
+            rest = crate::skip::skip_type_933(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530059u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530060u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_854<'a>(
+pub unsafe fn decode_type_935<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptBasketRedeemPreview,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_936(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_936<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorBasketRedeemPreview,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).hotkey) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).owed_shares) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).shares) }?;
+    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).gross_tao) }?;
+    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).redeemable_tao) }?;
+    rest = unsafe { decode_type_6(rest, child, &raw mut (*out).forfeited_tao_est) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).rows) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).rows_to_sell) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).dust_rows) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).swept) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_937<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptGammaDepositInfo,
@@ -15752,28 +17738,28 @@ pub unsafe fn decode_type_854<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_855(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_938(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_855<'a>(
+pub unsafe fn decode_type_938<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorGammaDepositInfo,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_41(rest, child, &raw mut (*out).netuid) }?;
+    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).netuid) }?;
     rest = unsafe { decode_type_0(rest, child, &raw mut (*out).hotkey) }?;
-    rest = unsafe { decode_type_546(rest, child, &raw mut (*out).deposit) }?;
-    rest = unsafe { decode_type_75(rest, child, &raw mut (*out).spendable) }?;
+    rest = unsafe { decode_type_583(rest, child, &raw mut (*out).deposit) }?;
+    rest = unsafe { decode_type_76(rest, child, &raw mut (*out).spendable) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_856<'a>(
+pub unsafe fn decode_type_939<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorGammaDepositInfoCursor,
@@ -15785,16 +17771,16 @@ pub unsafe fn decode_type_856<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_855(rest, child)?;
+            rest = crate::skip::skip_type_938(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353005Au32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530061u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_857<'a>(
+pub unsafe fn decode_type_940<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorResultTupleAlphaBalanceTaoBalanceGammaBalanceDispatchError,
@@ -15804,7 +17790,7 @@ pub unsafe fn decode_type_857<'a>(
     match tag {
         0 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_858(rest, child, &raw mut (*out).value.ok) }
+            unsafe { decode_type_941(rest, child, &raw mut (*out).value.ok) }
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
@@ -15814,21 +17800,21 @@ pub unsafe fn decode_type_857<'a>(
     }
 }
 
-pub unsafe fn decode_type_858<'a>(
+pub unsafe fn decode_type_941<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleAlphaBalanceTaoBalanceGammaBalance,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_44(rest, child, &raw mut (*out).field_0) }?;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).field_1) }?;
-    rest = unsafe { decode_type_75(rest, child, &raw mut (*out).field_2) }?;
+    rest = unsafe { decode_type_76(rest, child, &raw mut (*out).field_2) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_859<'a>(
+pub unsafe fn decode_type_942<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleNetUidGammaBalanceCursor,
@@ -15840,29 +17826,29 @@ pub unsafe fn decode_type_859<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_860(rest, child)?;
+            rest = crate::skip::skip_type_943(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353005Bu32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530062u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_860<'a>(
+pub unsafe fn decode_type_943<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleNetUidGammaBalance,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_41(rest, child, &raw mut (*out).field_0) }?;
-    rest = unsafe { decode_type_75(rest, child, &raw mut (*out).field_1) }?;
+    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_76(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_861<'a>(
+pub unsafe fn decode_type_944<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorProxyTypeInfoCursor,
@@ -15874,16 +17860,16 @@ pub unsafe fn decode_type_861<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_862(rest, child)?;
+            rest = crate::skip::skip_type_945(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353005Cu32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530063u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_862<'a>(
+pub unsafe fn decode_type_945<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorProxyTypeInfo,
@@ -15897,7 +17883,7 @@ pub unsafe fn decode_type_862<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_863<'a>(
+pub unsafe fn decode_type_946<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorProxyFilterInfoCursor,
@@ -15909,16 +17895,16 @@ pub unsafe fn decode_type_863<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_864(rest, child)?;
+            rest = crate::skip::skip_type_947(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353005Eu32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530065u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_864<'a>(
+pub unsafe fn decode_type_947<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorProxyFilterInfo,
@@ -15928,12 +17914,12 @@ pub unsafe fn decode_type_864<'a>(
     rest = unsafe { decode_type_2(rest, child, &raw mut (*out).proxy_type) }?;
     rest = unsafe { decode_type_15(rest, child, &raw mut (*out).name) }?;
     rest = unsafe { decode_type_10(rest, child, &raw mut (*out).deprecated) }?;
-    rest = unsafe { decode_type_865(rest, child, &raw mut (*out).filter_mode) }?;
+    rest = unsafe { decode_type_948(rest, child, &raw mut (*out).filter_mode) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_865<'a>(
+pub unsafe fn decode_type_948<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorFilterMode,
@@ -15947,13 +17933,13 @@ pub unsafe fn decode_type_865<'a>(
         }
         1 => {
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_866(rest, child, &raw mut (*out).value.allow) }
+            unsafe { decode_type_949(rest, child, &raw mut (*out).value.allow) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_866<'a>(
+pub unsafe fn decode_type_949<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorCallInfoCursor,
@@ -15965,16 +17951,16 @@ pub unsafe fn decode_type_866<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_867(rest, child)?;
+            rest = crate::skip::skip_type_950(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353005Du32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530064u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_867<'a>(
+pub unsafe fn decode_type_950<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorCallInfo,
@@ -15985,12 +17971,12 @@ pub unsafe fn decode_type_867<'a>(
     rest = unsafe { decode_type_2(rest, child, &raw mut (*out).pallet_index) }?;
     rest = unsafe { decode_type_15(rest, child, &raw mut (*out).call_name) }?;
     rest = unsafe { decode_type_2(rest, child, &raw mut (*out).call_index) }?;
-    rest = unsafe { decode_type_868(rest, child, &raw mut (*out).constraint) }?;
+    rest = unsafe { decode_type_951(rest, child, &raw mut (*out).constraint) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_868<'a>(
+pub unsafe fn decode_type_951<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptCallConstraint,
@@ -16005,13 +17991,13 @@ pub unsafe fn decode_type_868<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_869(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_952(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_869<'a>(
+pub unsafe fn decode_type_952<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorCallConstraint,
@@ -16047,7 +18033,7 @@ pub unsafe fn decode_type_869<'a>(
     }
 }
 
-pub unsafe fn decode_type_870<'a>(
+pub unsafe fn decode_type_953<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBabeConfiguration,
@@ -16056,15 +18042,15 @@ pub unsafe fn decode_type_870<'a>(
     let mut rest = input;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).slot_duration) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).epoch_length) }?;
-    rest = unsafe { decode_type_519(rest, child, &raw mut (*out).c) }?;
-    rest = unsafe { decode_type_871(rest, child, &raw mut (*out).authorities) }?;
+    rest = unsafe { decode_type_556(rest, child, &raw mut (*out).c) }?;
+    rest = unsafe { decode_type_954(rest, child, &raw mut (*out).authorities) }?;
     rest = unsafe { decode_type_1(rest, child, &raw mut (*out).randomness) }?;
-    rest = unsafe { decode_type_874(rest, child, &raw mut (*out).allowed_slots) }?;
+    rest = unsafe { decode_type_957(rest, child, &raw mut (*out).allowed_slots) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_871<'a>(
+pub unsafe fn decode_type_954<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleSpConsensusBabePublicU64Cursor,
@@ -16076,29 +18062,29 @@ pub unsafe fn decode_type_871<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_872(rest, child)?;
+            rest = crate::skip::skip_type_955(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x4353005Fu32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530066u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_872<'a>(
+pub unsafe fn decode_type_955<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorTupleSpConsensusBabePublicU64,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_873(rest, child, &raw mut (*out).field_0) }?;
+    rest = unsafe { decode_type_956(rest, child, &raw mut (*out).field_0) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).field_1) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_873<'a>(
+pub unsafe fn decode_type_956<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSpConsensusBabePublic,
@@ -16110,7 +18096,7 @@ pub unsafe fn decode_type_873<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_874<'a>(
+pub unsafe fn decode_type_957<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorAllowedSlots,
@@ -16126,7 +18112,7 @@ pub unsafe fn decode_type_874<'a>(
     }
 }
 
-pub unsafe fn decode_type_875<'a>(
+pub unsafe fn decode_type_958<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorEpoch,
@@ -16134,29 +18120,29 @@ pub unsafe fn decode_type_875<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).epoch_index) }?;
-    rest = unsafe { decode_type_439(rest, child, &raw mut (*out).start_slot) }?;
+    rest = unsafe { decode_type_99(rest, child, &raw mut (*out).start_slot) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).duration) }?;
-    rest = unsafe { decode_type_871(rest, child, &raw mut (*out).authorities) }?;
+    rest = unsafe { decode_type_954(rest, child, &raw mut (*out).authorities) }?;
     rest = unsafe { decode_type_1(rest, child, &raw mut (*out).randomness) }?;
-    rest = unsafe { decode_type_876(rest, child, &raw mut (*out).config) }?;
+    rest = unsafe { decode_type_959(rest, child, &raw mut (*out).config) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_876<'a>(
+pub unsafe fn decode_type_959<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorBabeEpochConfiguration,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_519(rest, child, &raw mut (*out).c) }?;
-    rest = unsafe { decode_type_874(rest, child, &raw mut (*out).allowed_slots) }?;
+    rest = unsafe { decode_type_556(rest, child, &raw mut (*out).c) }?;
+    rest = unsafe { decode_type_957(rest, child, &raw mut (*out).allowed_slots) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_877<'a>(
+pub unsafe fn decode_type_960<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptOpaqueKeyOwnershipProof,
@@ -16171,13 +18157,13 @@ pub unsafe fn decode_type_877<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_878(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_961(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_878<'a>(
+pub unsafe fn decode_type_961<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOpaqueKeyOwnershipProof,
@@ -16189,7 +18175,456 @@ pub unsafe fn decode_type_878<'a>(
     Ok(rest)
 }
 
-pub unsafe fn decode_type_880<'a>(
+pub unsafe fn decode_type_963<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorParamsView,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).is_shorting_enabled) }?;
+    rest = unsafe { decode_type_136(rest, child, &raw mut (*out).short_) }?;
+    rest = unsafe { decode_type_137(rest, child, &raw mut (*out).lending) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_964<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptMarketViewV1,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_965(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_965<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorMarketViewV1,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).pool_tao) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).pool_alpha) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).spot_price) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).synthetic_outstanding) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).residual_alpha) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).short_proceeds_total) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).cap_room) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).staker_yield_bps) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).base_rate_bps) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).long_lift_total) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).long_cap_room) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).long_base_rate_bps) }?;
+    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).in_emission_set) }?;
+    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).is_dissolving) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_966<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptMarketView,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_967(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_967<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorMarketView,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).pool_tao) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).pool_alpha) }?;
+    rest = unsafe { decode_type_59(rest, child, &raw mut (*out).spot_price) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).synthetic_outstanding) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).residual_alpha) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).short_proceeds_total) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).cap_room) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).staker_yield_bps) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).base_rate_bps) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).long_lift_total) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).long_cap_room) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).long_staker_yield_bps) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).long_base_rate_bps) }?;
+    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).in_emission_set) }?;
+    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).is_dissolving) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_968<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptPositionView,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_969(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_969<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorPositionView,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).netuid) }?;
+    rest = unsafe { decode_type_718(rest, child, &raw mut (*out).position) }?;
+    rest = unsafe { decode_type_0(rest, child, &raw mut (*out).custody) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).notional) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).rate_bps) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).ends_from) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).ends_by) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_970<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorPositionViewCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_969(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530067u32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_971<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorResultOpenQuoteDispatchError,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    unsafe { (&raw mut (*out).kind).write_unaligned(tag) };
+    match tag {
+        0 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_972(rest, child, &raw mut (*out).value.ok) }
+        }
+        1 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_27(rest, child, &raw mut (*out).value.err) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_972<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOpenQuote,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).proceeds) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).notional) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).cover) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).min_collateral) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_973<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorResultCloseQuoteDispatchError,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    unsafe { (&raw mut (*out).kind).write_unaligned(tag) };
+    match tag {
+        0 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_974(rest, child, &raw mut (*out).value.ok) }
+        }
+        1 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_27(rest, child, &raw mut (*out).value.err) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_974<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorCloseQuote,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).interest) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).cost) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).refund) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_975<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorLongParamsView,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).is_longing_enabled) }?;
+    rest = unsafe { decode_type_10(rest, child, &raw mut (*out).is_buy_longing_enabled) }?;
+    rest = unsafe { decode_type_138(rest, child, &raw mut (*out).long_) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_976<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorOptLongPositionView,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    match tag {
+        0 => {
+            let _ = depth;
+            unsafe { (&raw mut (*out).present).write_unaligned(0) };
+            Ok(rest)
+        }
+        1 => {
+            unsafe { (&raw mut (*out).present).write_unaligned(1) };
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_977(rest, child, &raw mut (*out).value) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_977<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorLongPositionView,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).netuid) }?;
+    rest = unsafe { decode_type_722(rest, child, &raw mut (*out).position) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).sale_value) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).rate_bps) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).ends_from) }?;
+    rest = unsafe { decode_type_4(rest, child, &raw mut (*out).ends_by) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_978<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorLongPositionViewCursor,
+) -> Result<&'a [u8], DecodeError> {
+    let (len, items_start) =
+        bittensor_scale::sequence::decode_length(input).map_err(|_| DecodeError::Malformed)?;
+    let count = u32::try_from(len).map_err(|_| DecodeError::Malformed)?;
+    let mut rest = items_start;
+    if count > 0 {
+        let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+        for _ in 0..count {
+            rest = crate::skip::skip_type_977(rest, child)?;
+        }
+    }
+    let consumed = items_start.len().saturating_sub(rest.len());
+    let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530068u32, count, slice)) };
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_979<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorResultLongOpenQuoteDispatchError,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    unsafe { (&raw mut (*out).kind).write_unaligned(tag) };
+    match tag {
+        0 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_980(rest, child, &raw mut (*out).value.ok) }
+        }
+        1 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_27(rest, child, &raw mut (*out).value.err) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_980<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorLongOpenQuote,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).lifted_alpha) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).required_alpha) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_981<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorResultLongCloseQuoteDispatchError,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    unsafe { (&raw mut (*out).kind).write_unaligned(tag) };
+    match tag {
+        0 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_982(rest, child, &raw mut (*out).value.ok) }
+        }
+        1 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_27(rest, child, &raw mut (*out).value.err) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_982<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorLongCloseQuote,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).interest_burned) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).alpha_sold) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).lifted_tao) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).lifted_alpha) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).collateral_returned) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_983<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorResultBuyLongOpenQuoteDispatchError,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    unsafe { (&raw mut (*out).kind).write_unaligned(tag) };
+    match tag {
+        0 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_984(rest, child, &raw mut (*out).value.ok) }
+        }
+        1 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_27(rest, child, &raw mut (*out).value.err) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_984<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorBuyLongOpenQuote,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).lifted_alpha) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).required_alpha) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).alpha_bought) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_985<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorResultBuyLongCloseQuoteDispatchError,
+) -> Result<&'a [u8], DecodeError> {
+    let ([tag], rest) = support::take_chunk::<1>(input)?;
+    unsafe { (&raw mut (*out).kind).write_unaligned(tag) };
+    match tag {
+        0 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_986(rest, child, &raw mut (*out).value.ok) }
+        }
+        1 => {
+            let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+            unsafe { decode_type_27(rest, child, &raw mut (*out).value.err) }
+        }
+        _ => Err(DecodeError::Malformed),
+    }
+}
+
+pub unsafe fn decode_type_986<'a>(
+    input: &'a [u8],
+    depth: Depth,
+    out: *mut crate::types::BtSubtensorBuyLongCloseQuote,
+) -> Result<&'a [u8], DecodeError> {
+    let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
+    let mut rest = input;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).interest_burned) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).interest_alpha_sold) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).lifted_tao) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).alpha_sold) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).lifted_alpha) }?;
+    rest = unsafe { decode_type_7(rest, child, &raw mut (*out).collateral_returned) }?;
+    let _ = (child, out);
+    Ok(rest)
+}
+
+pub unsafe fn decode_type_987<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubnetPriceCursor,
@@ -16201,29 +18636,29 @@ pub unsafe fn decode_type_880<'a>(
     if count > 0 {
         let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
         for _ in 0..count {
-            rest = crate::skip::skip_type_881(rest, child)?;
+            rest = crate::skip::skip_type_988(rest, child)?;
         }
     }
     let consumed = items_start.len().saturating_sub(rest.len());
     let slice = items_start.get(..consumed).ok_or(DecodeError::Malformed)?;
-    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530060u32, count, slice)) };
+    unsafe { out.write_unaligned(support::SeqCursor::new(0x43530069u32, count, slice)) };
     Ok(rest)
 }
 
-pub unsafe fn decode_type_881<'a>(
+pub unsafe fn decode_type_988<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSubnetPrice,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_41(rest, child, &raw mut (*out).netuid) }?;
+    rest = unsafe { decode_type_42(rest, child, &raw mut (*out).netuid) }?;
     rest = unsafe { decode_type_7(rest, child, &raw mut (*out).price) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_882<'a>(
+pub unsafe fn decode_type_989<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorSimSwapResult,
@@ -16231,16 +18666,16 @@ pub unsafe fn decode_type_882<'a>(
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).tao_amount) }?;
-    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).alpha_amount) }?;
+    rest = unsafe { decode_type_44(rest, child, &raw mut (*out).alpha_amount) }?;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).tao_fee) }?;
-    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).alpha_fee) }?;
+    rest = unsafe { decode_type_44(rest, child, &raw mut (*out).alpha_fee) }?;
     rest = unsafe { decode_type_6(rest, child, &raw mut (*out).tao_slippage) }?;
-    rest = unsafe { decode_type_43(rest, child, &raw mut (*out).alpha_slippage) }?;
+    rest = unsafe { decode_type_44(rest, child, &raw mut (*out).alpha_slippage) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_883<'a>(
+pub unsafe fn decode_type_990<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptShieldedTransaction,
@@ -16255,28 +18690,28 @@ pub unsafe fn decode_type_883<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_884(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_991(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }
 }
 
-pub unsafe fn decode_type_884<'a>(
+pub unsafe fn decode_type_991<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorShieldedTransaction,
 ) -> Result<&'a [u8], DecodeError> {
     let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
     let mut rest = input;
-    rest = unsafe { decode_type_217(rest, child, &raw mut (*out).key_hash) }?;
+    rest = unsafe { decode_type_234(rest, child, &raw mut (*out).key_hash) }?;
     rest = unsafe { decode_type_15(rest, child, &raw mut (*out).kem_ct) }?;
     rest = unsafe { decode_type_15(rest, child, &raw mut (*out).aead_ct) }?;
-    rest = unsafe { decode_type_224(rest, child, &raw mut (*out).nonce) }?;
+    rest = unsafe { decode_type_241(rest, child, &raw mut (*out).nonce) }?;
     let _ = (child, out);
     Ok(rest)
 }
 
-pub unsafe fn decode_type_885<'a>(
+pub unsafe fn decode_type_992<'a>(
     input: &'a [u8],
     depth: Depth,
     out: *mut crate::types::BtSubtensorOptFpSelfContainedUncheckedExtrinsic,
@@ -16291,7 +18726,7 @@ pub unsafe fn decode_type_885<'a>(
         1 => {
             unsafe { (&raw mut (*out).present).write_unaligned(1) };
             let child = depth.descend().map_err(|_| DecodeError::NestingTooDeep)?;
-            unsafe { decode_type_416(rest, child, &raw mut (*out).value) }
+            unsafe { decode_type_448(rest, child, &raw mut (*out).value) }
         }
         _ => Err(DecodeError::Malformed),
     }

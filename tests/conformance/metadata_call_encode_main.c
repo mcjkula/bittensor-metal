@@ -10,7 +10,6 @@ BtStatus metadata_add_stake_encode(
     size_t *out_written);
 
 int main(int argc, char **argv) {
-  uint8_t encoded[524288];
   if (argc != 2) {
     return 1;
   }
@@ -18,8 +17,24 @@ int main(int argc, char **argv) {
   if (file == NULL) {
     return 1;
   }
-  const size_t encoded_len = fread(encoded, 1u, sizeof(encoded), file);
-  if (fclose(file) != 0 || encoded_len == 0u || encoded_len == sizeof(encoded)) {
+  if (fseek(file, 0, SEEK_END) != 0) {
+    (void)fclose(file);
+    return 1;
+  }
+  const long file_size = ftell(file);
+  if (file_size <= 0 || fseek(file, 0, SEEK_SET) != 0) {
+    (void)fclose(file);
+    return 1;
+  }
+  const size_t expected_len = (size_t)file_size;
+  uint8_t *encoded = (uint8_t *)malloc(expected_len);
+  if (encoded == NULL) {
+    (void)fclose(file);
+    return 1;
+  }
+  const size_t encoded_len = fread(encoded, 1u, expected_len, file);
+  if (fclose(file) != 0 || encoded_len != expected_len) {
+    free(encoded);
     return 1;
   }
 
@@ -32,10 +47,12 @@ int main(int argc, char **argv) {
       &required,
       &metadata);
   if (status != BT_STATUS_INSUFFICIENT_WORKSPACE) {
+    free(encoded);
     return 1;
   }
   uint8_t *workspace = (uint8_t *)malloc(required);
   if (workspace == NULL) {
+    free(encoded);
     return 1;
   }
   const BtMutSlice workspace_slice = {workspace, required};
@@ -53,6 +70,7 @@ int main(int argc, char **argv) {
     output = (uint8_t *)malloc(output_required);
     if (output == NULL) {
       free(workspace);
+      free(encoded);
       return 1;
     }
     const BtMutSlice output_slice = {output, output_required};
@@ -70,5 +88,6 @@ int main(int argc, char **argv) {
   }
   free(output);
   free(workspace);
+  free(encoded);
   return status == BT_STATUS_OK ? 0 : 1;
 }

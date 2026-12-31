@@ -33,16 +33,17 @@ For `node-subtensor`, default options derive the C stem `subtensor` and base
 package name `bittensor-node-subtensor`:
 
 - `bittensor_subtensor.h` — typed C11/C++17 header (includes `bittensor.h`)
-- `interface/` (`bittensor-node-subtensor`) — standalone `#![no_std]`, `#![forbid(unsafe_code)]` Rust package (72 files) with its own `Cargo.toml`
+- `interface/` (`bittensor-node-subtensor`) — standalone `#![no_std]`, `#![forbid(unsafe_code)]` Rust package (76 files) with its own `Cargo.toml`
 - `c/` (`bittensor-node-subtensor-c`) — standalone package defining generated C exports
 - `link_root/` (`bittensor-node-subtensor-link-root`) — standalone static-library root bundling base and generated exports
 
-- **Pinned fixture:** `metadata/subtensor.scale` is `node-subtensor` Release 499
-  (`spec_version: 499`, `transaction_version: 2`, `463,315` B, `887` types,
-  `29` pallets, `473` storage entries, `13` extensions, RFC-0078 digest
-  `dcef2e368f985b65aedd843aa5e2fb9fc35ac4fd767b8eedd81d09d1475e713f`), producing
-  **1,888** generated C exports (**2,343** combined with the **455** base
-  exports) and all **369** pallet calls in `bittensor-node-subtensor`.
+- **Pinned fixture:** `metadata/subtensor.scale` is `node-subtensor` Finney
+  mainnet spec `607` (`spec_version: 607`, `transaction_version: 3`,
+  `542,765` B, `994` types, `32` pallets, `588` storage entries, `14`
+  extensions, RFC-0078 digest
+  `916027197bbc2040c9c723a2eac651e4899d59a8860f5f99659a6871a3cad752`), producing
+  **2,278** generated C exports (**2,742** combined with the **464** base
+  exports) and all **439** pallet calls in `bittensor-node-subtensor`.
 - **C prefixes:** functions `bt_<stem>_*`, types `Bt<Stem>*`, macros
   `BT_<STEM>_*` (for `node-subtensor`: `bt_subtensor_*`, `BtSubtensor*`,
   `BT_SUBTENSOR_*`).
@@ -67,7 +68,7 @@ let mut wire = [0_u8; AddStake::ENCODED_BYTES];
 let written = call.encode_into(&mut wire)?;
 ```
 
-`bittensor-node-subtensor` exports `calls` (all 369 calls plus
+`bittensor-node-subtensor` exports `calls` (all 439 calls plus
 `calls::RuntimeCall`), `extensions::TransactionExtensions`, `extrinsic`
 (`encode_bare`, `encode_signed_{ed25519,sr25519,ecdsa}`,
 `encode_signed_raw_address_{ed25519,sr25519,ecdsa}`,

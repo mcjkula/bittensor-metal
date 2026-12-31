@@ -19,7 +19,7 @@ int versioned_order_kat(const BtMetadata *metadata) {
     BtAccountId32 signer;
     memcpy(signer.bytes, row->signer.ptr, 32u);
     const BtMetadataProofTypeInput proof_type_input = {
-        394u, row->encoded, 9u, BT_LIT("TAO")};
+        423u, row->encoded, 9u, BT_LIT("TAO")};
     OK(bt_metadata_proof_value_encode(metadata, &proof_type_input,
         (BtScratch){scratch, scratch_size}, &required, BT_MUT_ARRAY(envelope), &envelope_len, digest));
     CHECK(memcmp(digest, metadata_digest, 32u) == 0);

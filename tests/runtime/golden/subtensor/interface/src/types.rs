@@ -124,9 +124,11 @@ pub use crate::calls::ethereum::Call as EthereumCall;
 pub use crate::calls::evm::PalletCall as EvmCall;
 pub use crate::calls::grandpa::Call as GrandpaCall;
 pub use crate::calls::hashed_accounts::Call as HashedAccountsCall;
+pub use crate::calls::lending::Call as LendingCall;
 pub use crate::calls::limit_orders::Call as LimitOrdersCall;
 pub use crate::calls::mev_shield::Call as ShieldCall;
 pub use crate::calls::multisig::Call as MultisigCall;
+pub use crate::calls::pq_keys::Call as PqKeysCall;
 pub use crate::calls::preimage::Call as PreimageCall;
 pub use crate::calls::proxy::Call as SubtensorProxyCall;
 pub use crate::calls::safe_mode::Call as SafeModeCall;
@@ -249,7 +251,7 @@ pub enum RuntimeEvent<'a> {
     Scheduler(crate::types::SchedulerEvent),
     Proxy(crate::types::SubtensorProxyEvent),
     Commitments(crate::types::CommitmentsEvent),
-    AdminUtils(crate::types::AdminUtilsEvent),
+    AdminUtils(crate::types::AdminUtilsEvent<'a>),
     SafeMode(crate::types::SafeModeEvent),
     Ethereum(crate::types::EthereumEvent<'a>),
     Evm(crate::types::EvmEvent<'a>),
@@ -261,6 +263,8 @@ pub enum RuntimeEvent<'a> {
     MevShield(crate::types::ShieldEvent),
     LimitOrders(crate::types::LimitOrdersEvent),
     HashedAccounts(crate::types::HashedAccountsEvent),
+    PqKeys(crate::types::PqKeysEvent),
+    Lending(crate::types::LendingEvent),
 }
 
 /// `frame_system::pallet::Event`.
@@ -403,26 +407,27 @@ pub enum TrieError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GrandpaEvent<'a> {
     NewAuthorities {
-        authority_set: crate::cursor::Cursor<'a, (crate::types::SpConsensusGrandpaPublic, u64)>,
+        authority_set: crate::cursor::Cursor<'a, (crate::types::PqAuthorityId<'a>, u64)>,
     },
     Paused,
     Resumed,
 }
 
-/// `sp_consensus_grandpa::app::Public`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct SpConsensusGrandpaPublic(pub [u8; 32]);
-
-impl From<[u8; 32]> for SpConsensusGrandpaPublic {
-    fn from(value: [u8; 32]) -> Self {
-        Self(value)
-    }
+/// `subtensor_pq_consensus::PqAuthorityId`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PqAuthorityId<'a> {
+    Legacy([u8; 32]),
+    Pq { scheme: crate::types::ConsensusSchemeId, public: &'a [u8] },
 }
 
-impl From<SpConsensusGrandpaPublic> for [u8; 32] {
-    fn from(value: SpConsensusGrandpaPublic) -> Self {
-        value.0
-    }
+/// `subtensor_pq_consensus::ConsensusSchemeId`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum ConsensusSchemeId {
+    SlhDsaShake128S = 1,
+    MlDsa44 = 2,
+    MlDsa65 = 3,
+    MlDsa87 = 4,
 }
 
 /// `pallet_balances::pallet::Event`.
@@ -1110,6 +1115,51 @@ pub enum SubtensorEvent<'a> {
         coldkey: crate::types::AccountId32,
         hotkey: crate::types::AccountId32,
     },
+    PoolLiquidityTaxBpsSet {
+        bps: u16,
+    },
+    PoolLiquidityTaxed {
+        netuid: crate::types::NetUid,
+        start_block: u64,
+        end_block: u64,
+        tao_burned: crate::types::TaoBalance,
+        alpha_burned: crate::types::AlphaBalance,
+    },
+    StakerYieldHalfLifeBlocksSet {
+        blocks: u64,
+    },
+    TaoRemovalModeSet {
+        mode: crate::types::TaoRemovalMode,
+    },
+    StakerYieldSample {
+        netuid: crate::types::NetUid,
+        paid: crate::types::AlphaBalance,
+        stake: crate::types::AlphaBalance,
+        instant_bps: u32,
+        ema_bps: u32,
+    },
+    LendingBuyLongLockReduced {
+        coldkey: crate::types::AccountId32,
+        hotkey: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        amount: crate::types::AlphaBalance,
+    },
+    SubnetOwnerRemark {
+        netuid: crate::types::NetUid,
+        owner: crate::types::AccountId32,
+        remark: &'a [u8],
+    },
+    BasketRedeemed {
+        hotkey: crate::types::AccountId32,
+        coldkey: crate::types::AccountId32,
+        shares: u64,
+        tao: crate::types::TaoBalance,
+        remaining_shares: u64,
+    },
+    ColdkeySwapAllowedFromSet {
+        destination_coldkey: crate::types::AccountId32,
+        source_coldkey: Option<crate::types::AccountId32>,
+    },
 }
 
 /// `subtensor_runtime_common::currency::AlphaBalance`.
@@ -1210,6 +1260,14 @@ impl From<MechId> for u8 {
     fn from(value: MechId) -> Self {
         value.0
     }
+}
+
+/// `pallet_subtensor::pallet::TaoRemovalMode`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum TaoRemovalMode {
+    Burn = 0,
+    Recycle = 1,
 }
 
 /// `pallet_subtensor_utility::pallet::Event`.
@@ -1406,6 +1464,7 @@ pub enum ProxyType {
     Weights = 20,
     Lock = 21,
     GammaSpend = 22,
+    Lending = 23,
 }
 
 /// `pallet_subtensor_proxy::DepositKind`.
@@ -1472,7 +1531,7 @@ pub enum RevealFailure {
 
 /// `pallet_admin_utils::pallet::Event`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AdminUtilsEvent {
+pub enum AdminUtilsEvent<'a> {
     PrecompileUpdated {
         precompile_id: crate::types::PrecompileEnum,
         enabled: bool,
@@ -1562,10 +1621,64 @@ pub enum AdminUtilsEvent {
     SubnetEmissionWeightsRateLimitSet {
         rate_limit: u64,
     },
+    PqAuthorityRegistered {
+        account: crate::types::AccountId32,
+        aura: crate::types::PqAuthorityId<'a>,
+        grandpa: crate::types::PqAuthorityId<'a>,
+    },
+    PqConsensusActivated {
+        aura_from_slot: crate::types::Slot,
+        grandpa_from_set_id: u64,
+        grandpa_change_delay: u32,
+    },
+    PqConsensusActivationCancelled,
+    PqConsensusForceActivated {
+        aura_from_slot: crate::types::Slot,
+        grandpa_from_set_id: u64,
+        grandpa_change_delay: u32,
+        median_last_finalized: u32,
+    },
+    PqAuthorityRegistrationsCleared,
+    PqAuthorityRemoved {
+        aura: crate::types::PqAuthorityId<'a>,
+    },
     CommitBurnConfigSet {
         netuid: crate::types::NetUid,
         mecid: crate::types::MechId,
         channel: u8,
+    },
+    FlowDecayRateSet {
+        blocks: u64,
+    },
+    FlowMaturityRateSet {
+        value: u64,
+    },
+    FlowCoverCapBpsSet {
+        value: u64,
+    },
+    FlowShortMinHoldSet {
+        value: u64,
+    },
+    FlowPendingCoverBpsSet {
+        value: u64,
+    },
+    FlowBurnBonusBpsSet {
+        value: u64,
+    },
+    FlowGateTemperatureSet {
+        value: crate::types::SubstrateFixedU128,
+    },
+    FlowPriceMaturityLambdaSet {
+        value: crate::types::SubstrateFixedU128,
+    },
+    PriceGateEnabledSet {
+        enabled: bool,
+    },
+    FlowLockBonusBpsSet {
+        value: u64,
+    },
+    FlowPriceLiquidityKSet {
+        value: u64,
     },
 }
 
@@ -1600,6 +1713,22 @@ pub enum PrecompileEnum {
 pub enum BasketTradePriceReference {
     SpotOnly = 0,
     StrictestEmaAndSpot = 1,
+}
+
+/// `sp_consensus_slots::Slot`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Slot(pub u64);
+
+impl From<u64> for Slot {
+    fn from(value: u64) -> Self {
+        Self(value)
+    }
+}
+
+impl From<Slot> for u64 {
+    fn from(value: Slot) -> Self {
+        value.0
+    }
 }
 
 /// `pallet_safe_mode::pallet::Event`.
@@ -1809,6 +1938,7 @@ pub enum CrowdloanEvent {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SubtensorSwapEvent {
     FeeRateSet { netuid: crate::types::NetUid, rate: u16 },
+    DefaultFeeRateSet { rate: u16 },
 }
 
 /// `pallet_contracts::pallet::Event`.
@@ -1982,6 +2112,351 @@ pub enum HashedAccountsEvent {
     },
 }
 
+/// `pallet_pq_keys::pallet::Event`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PqKeysEvent {
+    PqKeyBound {
+        account: crate::types::AccountId32,
+        scheme: crate::types::PqScheme,
+    },
+    PqH160Bound {
+        address: crate::types::H160,
+        account: crate::types::AccountId32,
+        scheme: crate::types::PqScheme,
+    },
+    EcFreezeChanged {
+        frozen: bool,
+    },
+    PqCommitmentBound {
+        account: crate::types::AccountId32,
+        commitment: crate::types::KeyCommitment,
+    },
+    PqH160CommitmentBound {
+        address: crate::types::H160,
+        account: crate::types::AccountId32,
+        commitment: crate::types::KeyCommitment,
+    },
+    PqKeyRevealed {
+        account: crate::types::AccountId32,
+        scheme: crate::types::PqScheme,
+    },
+    PqH160KeyRevealed {
+        address: crate::types::H160,
+        account: crate::types::AccountId32,
+        scheme: crate::types::PqScheme,
+    },
+    PqKeyRecovered {
+        account: crate::types::AccountId32,
+        scheme: crate::types::PqScheme,
+    },
+    PqH160Recovered {
+        address: crate::types::H160,
+        account: crate::types::AccountId32,
+        scheme: crate::types::PqScheme,
+    },
+    AccountMigrated {
+        account: crate::types::AccountId32,
+        scheme: crate::types::Scheme,
+        initial_commitment: [u8; 32],
+    },
+    H160Migrated {
+        address: crate::types::H160,
+        account: crate::types::AccountId32,
+        scheme: crate::types::Scheme,
+        initial_commitment: [u8; 32],
+    },
+}
+
+/// `pallet_pq_keys::PqScheme`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum PqScheme {
+    MlDsa65 = 0,
+    SlhDsaShake128S = 1,
+    MlDsa44 = 2,
+}
+
+/// `pallet_pq_keys::KeyCommitment`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeyCommitment {
+    pub alg: crate::types::KeyAlg,
+    pub hash: crate::types::H256,
+}
+
+/// `pallet_pq_keys::KeyAlg`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum KeyAlg {
+    P384Rolling = 0,
+    MlDsa65 = 1,
+    SlhDsaShake128S = 2,
+    MlDsa44 = 3,
+}
+
+/// `subtensor_hashed::Scheme`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Scheme {
+    Sr25519 = 1,
+    Ed25519 = 3,
+}
+
+/// `pallet_lending::pallet::Event`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LendingEvent {
+    IsShortingEnabledSet {
+        enabled: bool,
+    },
+    ShortParamsSet {
+        old: crate::types::ShortParams,
+        new: crate::types::ShortParams,
+    },
+    LendingParamsSet {
+        old: crate::types::LendingParams,
+        new: crate::types::LendingParams,
+    },
+    PositionOpened {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        q: u64,
+        proceeds: u64,
+        collateral: u64,
+    },
+    PositionClosed {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        alpha: u64,
+        cost: u64,
+        refund: u64,
+    },
+    InterestCharged {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        tao: u64,
+        rate_bps: u32,
+    },
+    ShortDefaulted {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        alpha_bought: u64,
+        tao_spent: u64,
+        tao_to_pool: u64,
+        residual_alpha: u64,
+        residual_burned: u64,
+    },
+    ShortExpired {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        alpha_bought: u64,
+        tao_spent: u64,
+        refund: u64,
+    },
+    ShortOverdue {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+    },
+    ShortSettledOnDissolution {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        price: crate::types::SubstrateFixedU128,
+        paid: u64,
+        refund: u64,
+    },
+    PositionRekeyed {
+        old: crate::types::AccountId32,
+        new: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+    },
+    IsLongingEnabledSet {
+        enabled: bool,
+    },
+    IsBuyLongingEnabledSet {
+        enabled: bool,
+    },
+    BuyLongOpened {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        lifted_tao: u64,
+        lifted_alpha: u64,
+        collateral_locked: u64,
+        alpha_bought: u64,
+    },
+    BuyLongClosed {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        lifted_tao: u64,
+        alpha_sold: u64,
+        collateral_returned: u64,
+        interest_burned: u64,
+    },
+    BuyLongDefaulted {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        lifted_tao: u64,
+        lifted_alpha: u64,
+        alpha_kept: u64,
+        alpha_refunded: u64,
+        tao_burned: u64,
+    },
+    BuyLongExpired {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        lifted_tao: u64,
+        lifted_alpha: u64,
+        alpha_kept: u64,
+        alpha_refunded: u64,
+        tao_burned: u64,
+    },
+    LongParamsSet {
+        old: crate::types::LongParams,
+        new: crate::types::LongParams,
+    },
+    ShortFundingSet {
+        kind: crate::types::ShortKind,
+    },
+    ShortYieldPerRootProportionSet {
+        old: u32,
+        new: u32,
+    },
+    LongYieldPerRootProportionSet {
+        old: u32,
+        new: u32,
+    },
+    ShortLifted {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        lifted_tao: u64,
+        lifted_alpha: u64,
+    },
+    ShortLiftReturned {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        lifted_tao: u64,
+        alpha_returned: u64,
+    },
+    CollateralReturnedToOwnerHotkey {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        hotkey: crate::types::AccountId32,
+        owner_hotkey: crate::types::AccountId32,
+        alpha: u64,
+    },
+    CollateralReturnRefused {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        hotkey: crate::types::AccountId32,
+    },
+    LongOpened {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        lifted_tao: u64,
+        lifted_alpha: u64,
+        collateral: u64,
+    },
+    LongClosed {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        lifted_tao: u64,
+        lifted_alpha: u64,
+        interest_burned: u64,
+        collateral_returned: u64,
+    },
+    LongInterestCharged {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        burned: u64,
+        alpha_sold: u64,
+        rate_bps: u32,
+    },
+    LongDefaulted {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        lifted_tao: u64,
+        lifted_alpha: u64,
+        alpha_kept: u64,
+        alpha_refunded: u64,
+        tao_burned: u64,
+    },
+    LongExpired {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        lifted_tao: u64,
+        lifted_alpha: u64,
+        alpha_kept: u64,
+        alpha_refunded: u64,
+        tao_burned: u64,
+    },
+    LongSettledOnDissolution {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        price: crate::types::SubstrateFixedU128,
+        paid: u64,
+        refund: u64,
+    },
+    ShortSqueezeBurned {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        tao: u64,
+    },
+    ShortRootCollateralLocked {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        hotkey: crate::types::AccountId32,
+        locked: u64,
+    },
+    ShortRootCollateralDrawn {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        hotkey: crate::types::AccountId32,
+        drawn: u64,
+    },
+    ShortRootCollateralReleased {
+        who: crate::types::AccountId32,
+        netuid: crate::types::NetUid,
+        hotkey: crate::types::AccountId32,
+        released: u64,
+    },
+    MaxPositionsPerHolderSet {
+        limit: u32,
+    },
+}
+
+/// `pallet_lending::params::ShortParams`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ShortParams {
+    pub cover_bps: u32,
+    pub max_short_share_bps: u32,
+    pub max_short_duration_blocks: u32,
+}
+
+/// `pallet_lending::params::LendingParams`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LendingParams {
+    pub min_notional: u64,
+    pub apr_bps: u32,
+    pub yield_margin_bps: u32,
+    pub rate_cap_bps: u32,
+    pub charge_interval_blocks: u32,
+}
+
+/// `pallet_lending::params::LongParams`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LongParams {
+    pub dump_cover_bps: u32,
+    pub max_long_share_bps: u32,
+    pub max_long_duration_blocks: u32,
+    pub apr_bps: u32,
+    pub rate_cap_bps: u32,
+}
+
+/// `pallet_lending::types::ShortKind`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum ShortKind {
+    Lift = 0,
+    Mint = 1,
+}
+
 /// `frame_system::Phase`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
@@ -2080,25 +2555,25 @@ pub enum SystemError {
 
 /// `sp_consensus_grandpa::EquivocationProof`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SpConsensusGrandpaEquivocationProof {
+pub struct SpConsensusGrandpaEquivocationProof<'a> {
     pub set_id: u64,
-    pub equivocation: crate::types::SpConsensusGrandpaEquivocation,
+    pub equivocation: crate::types::SpConsensusGrandpaEquivocation<'a>,
 }
 
 /// `sp_consensus_grandpa::Equivocation`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SpConsensusGrandpaEquivocation {
-    Prevote(crate::types::FinalityGrandpaEquivocation),
-    Precommit(crate::types::FinalityGrandpaEquivocation),
+pub enum SpConsensusGrandpaEquivocation<'a> {
+    Prevote(crate::types::FinalityGrandpaEquivocation<'a>),
+    Precommit(crate::types::FinalityGrandpaEquivocation<'a>),
 }
 
 /// `finality_grandpa::Equivocation`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct FinalityGrandpaEquivocation {
+pub struct FinalityGrandpaEquivocation<'a> {
     pub round_number: u64,
-    pub identity: crate::types::SpConsensusGrandpaPublic,
-    pub first: (crate::types::Prevote, crate::types::Signature),
-    pub second: (crate::types::Prevote, crate::types::Signature),
+    pub identity: crate::types::PqAuthorityId<'a>,
+    pub first: (crate::types::Prevote, crate::types::AuthoritySignature<'a>),
+    pub second: (crate::types::Prevote, crate::types::AuthoritySignature<'a>),
 }
 
 /// `finality_grandpa::Prevote`.
@@ -2108,20 +2583,35 @@ pub struct Prevote {
     pub target_number: u32,
 }
 
+/// `sp_consensus_grandpa::AuthoritySignature`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuthoritySignature<'a> {
+    Legacy(crate::types::SpConsensusGrandpaSignature),
+    Slh(&'a [u8]),
+    Ml(crate::types::PqAuthoritySignature<'a>),
+}
+
 /// `sp_consensus_grandpa::app::Signature`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Signature(pub [u8; 64]);
+pub struct SpConsensusGrandpaSignature(pub [u8; 64]);
 
-impl From<[u8; 64]> for Signature {
+impl From<[u8; 64]> for SpConsensusGrandpaSignature {
     fn from(value: [u8; 64]) -> Self {
         Self(value)
     }
 }
 
-impl From<Signature> for [u8; 64] {
-    fn from(value: Signature) -> Self {
+impl From<SpConsensusGrandpaSignature> for [u8; 64] {
+    fn from(value: SpConsensusGrandpaSignature) -> Self {
         value.0
     }
+}
+
+/// `subtensor_pq_consensus::PqAuthoritySignature`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PqAuthoritySignature<'a> {
+    pub scheme: crate::types::ConsensusSchemeId,
+    pub signature: &'a [u8],
 }
 
 /// `finality_grandpa::Precommit`.
@@ -2346,18 +2836,18 @@ pub enum Data<'a> {
     TimelockRevealFailed { encrypted: &'a [u8], reveal_round: u64 },
 }
 
-/// `sp_consensus_aura::sr25519::app_sr25519::Public`.
+/// `sp_consensus_grandpa::app::Public`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct AppSr25519Public(pub [u8; 32]);
+pub struct SpConsensusGrandpaPublic(pub [u8; 32]);
 
-impl From<[u8; 32]> for AppSr25519Public {
+impl From<[u8; 32]> for SpConsensusGrandpaPublic {
     fn from(value: [u8; 32]) -> Self {
         Self(value)
     }
 }
 
-impl From<AppSr25519Public> for [u8; 32] {
-    fn from(value: AppSr25519Public) -> Self {
+impl From<SpConsensusGrandpaPublic> for [u8; 32] {
+    fn from(value: SpConsensusGrandpaPublic) -> Self {
         value.0
     }
 }
@@ -2385,6 +2875,22 @@ pub enum EmissionSlot {
     Validator,
     Miner,
     Gamma { netuid: crate::types::NetUid },
+}
+
+/// `sp_arithmetic::fixed_point::FixedU128`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct FixedPointFixedU128(pub u128);
+
+impl From<u128> for FixedPointFixedU128 {
+    fn from(value: u128) -> Self {
+        Self(value)
+    }
+}
+
+impl From<FixedPointFixedU128> for u128 {
+    fn from(value: FixedPointFixedU128) -> Self {
+        value.0
+    }
 }
 
 /// `ethereum::transaction::TransactionV3`.
@@ -2601,12 +3107,40 @@ pub struct Pulse<'a> {
     pub signature: &'a [u8],
 }
 
-/// `sp_runtime::MultiSignature`.
+/// `subtensor_runtime_common::pq_signature::SubtensorSignature`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MultiSignature {
+pub enum SubtensorSignature<'a> {
     Ed25519([u8; 64]),
     Sr25519([u8; 64]),
     Ecdsa([u8; 65]),
+    PqMlDsa65 {
+        signer: crate::types::AccountId32,
+        sig: &'a [u8],
+    },
+    P384Rolling {
+        pubkey: [u8; 49],
+        sig: [u8; 96],
+        next: crate::types::H256,
+    },
+    PqSlhDsaShake128S {
+        signer: crate::types::AccountId32,
+        sig: &'a [u8],
+    },
+    PqMlDsa65Reveal {
+        signer: crate::types::AccountId32,
+        pubkey: &'a [u8],
+        sig: &'a [u8],
+    },
+    P384RollingTransition {
+        pubkey: [u8; 49],
+        sig: [u8; 96],
+        next_alg: u8,
+        next_hash: crate::types::H256,
+    },
+    PqMlDsa44 {
+        signer: crate::types::AccountId32,
+        sig: &'a [u8],
+    },
 }
 
 /// `pallet_drand::types::BeaconConfigurationPayload`.
@@ -2783,14 +3317,6 @@ pub struct SubtensorHashedDescriptor {
     pub initial_commitment: [u8; 32],
 }
 
-/// `subtensor_hashed::Scheme`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[repr(u8)]
-pub enum Scheme {
-    Sr25519 = 1,
-    Ed25519 = 3,
-}
-
 /// `subtensor_hashed::mldsa::Descriptor`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MldsaDescriptor {
@@ -2837,6 +3363,20 @@ pub enum DerivedDescriptorView<'a> {
         height: u32,
         extrinsic_index: u32,
     },
+}
+
+/// `pallet_pq_keys::proof::SeedStatement`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum SeedStatement {
+    LedgerEd25519Bip32 = 0,
+}
+
+/// `pallet_pq_keys::RecoveryTarget`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecoveryTarget {
+    Native(crate::types::AccountId32),
+    H160(crate::types::H160),
 }
 
 /// `sp_runtime::generic::block::Block`.
@@ -2964,22 +3504,6 @@ impl<'a> From<SpRuntimeUncheckedExtrinsic<'a>> for &'a [u8] {
     }
 }
 
-/// `sp_consensus_slots::Slot`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Slot(pub u64);
-
-impl From<u64> for Slot {
-    fn from(value: u64) -> Self {
-        Self(value)
-    }
-}
-
-impl From<Slot> for u64 {
-    fn from(value: Slot) -> Self {
-        value.0
-    }
-}
-
 /// `pallet_grandpa::StoredState`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StoredState {
@@ -2994,7 +3518,7 @@ pub enum StoredState {
 pub struct StoredPendingChange<'a> {
     pub scheduled_at: u32,
     pub delay: u32,
-    pub next_authorities: crate::cursor::Cursor<'a, (crate::types::SpConsensusGrandpaPublic, u64)>,
+    pub next_authorities: crate::cursor::Cursor<'a, (crate::types::PqAuthorityId<'a>, u64)>,
     pub forced: Option<u32>,
 }
 
@@ -3101,22 +3625,6 @@ pub enum BalancesError {
     DeltaZero = 11,
 }
 
-/// `sp_arithmetic::fixed_point::FixedU128`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct FixedPointFixedU128(pub u128);
-
-impl From<u128> for FixedPointFixedU128 {
-    fn from(value: u128) -> Self {
-        Self(value)
-    }
-}
-
-impl From<FixedPointFixedU128> for u128 {
-    fn from(value: FixedPointFixedU128) -> Self {
-        value.0
-    }
-}
-
 /// `pallet_transaction_payment::Releases`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -3163,6 +3671,15 @@ pub struct LockState {
     pub last_update: u64,
 }
 
+/// `pallet_subtensor::coinbase::credited_flow::Unmatured`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Unmatured {
+    pub last: (crate::types::SubstrateFixedU128, crate::types::SubstrateFixedU128),
+    pub withheld: crate::types::SubstrateFixedU128,
+    pub covers: crate::types::SubstrateFixedU128,
+    pub new_covers: u64,
+}
+
 /// `pallet_subtensor::RateLimitKey`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RateLimitKey {
@@ -3173,6 +3690,7 @@ pub enum RateLimitKey {
     LastTxBlockChildKeyTake(crate::types::AccountId32),
     LastTxBlockDelegateTake(crate::types::AccountId32),
     AddStakeBurn(crate::types::NetUid),
+    SubnetOwnerRemark(crate::types::NetUid),
 }
 
 /// `pallet_subtensor::utils::rate_limiting::Hyperparameter`.
@@ -3661,6 +4179,14 @@ pub enum SubtensorError {
     NotMechWeightDelegate = 208,
     TooManyWeightsForNullMechanism = 209,
     HotkeyStillInUse = 210,
+    NewColdKeyIsSameWithOld = 211,
+    ColdkeySwapDestinationHasLendingPositions = 212,
+    LendingSwapNotFilled = 213,
+    BasketSellAllowanceExceeded = 214,
+    InvalidPoolLiquidityTaxBps = 215,
+    InvalidStakerYieldHalfLife = 216,
+    SubnetOwnerRemarkTooLong = 217,
+    ColdkeySwapDestinationNotAllowed = 218,
 }
 
 /// `pallet_subtensor_utility::pallet::Error`.
@@ -3883,6 +4409,14 @@ pub enum CommitmentsError {
     ChannelMigrationPending = 9,
 }
 
+/// `pallet_admin_utils::PqAuthorityRegistration`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PqAuthorityRegistration<'a> {
+    pub account: crate::types::AccountId32,
+    pub aura: crate::types::PqAuthorityId<'a>,
+    pub grandpa: crate::types::PqAuthorityId<'a>,
+}
+
 /// `pallet_admin_utils::pallet::Error`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -3904,6 +4438,15 @@ pub enum AdminUtilsError {
     CollateralLockShareTooHigh = 14,
     CollateralDrainRatioOutOfBounds = 15,
     GrandpaChangeDelayMustBeZero = 16,
+    InvalidPqProofOfPossession = 17,
+    IncompletePqAuthoritySet = 18,
+    DuplicatePqAuthority = 19,
+    PqConsensusAlreadyActivated = 20,
+    PqAuraSlotNotInFuture = 21,
+    PqGrandpaSignalNotInFuture = 22,
+    PqConsensusChangeAlreadySignaled = 23,
+    PqConsensusAuthorityChangeForbidden = 24,
+    PqGrandpaSetIdOverflow = 25,
 }
 
 /// `pallet_safe_mode::pallet::Error`.
@@ -4106,6 +4649,8 @@ pub enum CrowdloanError {
     MaximumContributionTooLow = 25,
     MinimumContributionTooHigh = 26,
     FundsNotSettled = 27,
+    FinalizationCallNotAllowed = 28,
+    CallWeightExceeded = 29,
 }
 
 /// `pallet_subtensor_swap::pallet::balancer::Balancer`.
@@ -4416,6 +4961,175 @@ pub enum HashedAccountsError {
     RegistrationDepositTooHigh = 13,
 }
 
+/// `pallet_pq_keys::BoundPqKey`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BoundPqKey<'a> {
+    pub scheme: crate::types::PqScheme,
+    pub public: &'a [u8],
+}
+
+/// `pallet_pq_keys::H160IndexProgress`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum H160IndexProgress {
+    Revealed(Option<crate::types::H160>),
+    Rotating(Option<crate::types::H160>),
+    Complete,
+}
+
+/// `pallet_pq_keys::pallet::Error`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum PqKeysError {
+    AlreadyBound = 0,
+    MigrationLimitReached = 1,
+    InvalidMigrationProof = 2,
+    InvalidPublicKey = 3,
+    InvalidPqSignature = 4,
+    EcFrozen = 5,
+    InvalidEthereumSignature = 6,
+    IncompatibleEvmMapping = 7,
+    UnboundH160 = 8,
+    UnsupportedKeyAlgorithm = 9,
+    InvalidKeyCommitment = 10,
+    CommitmentMismatch = 11,
+    RepeatedRollingCommitment = 12,
+    RollingSignatureNotPrepared = 13,
+    RevealAlreadyBound = 14,
+    BindingNotAllowed = 15,
+    AccountStateRequired = 16,
+    SudoNotPqProtected = 17,
+    MigrationNotActive = 18,
+    InvalidRotatingDescriptor = 19,
+    SudoKeyUnset = 20,
+    BindingIndexRepairPending = 21,
+}
+
+/// `pallet_lending::types::Position`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Position {
+    pub q: u64,
+    pub proceeds: u64,
+    pub collateral: u64,
+    pub opened_at: u32,
+    pub accrual: crate::types::Accrual,
+    pub charge_by: u32,
+    pub kind: crate::types::ShortKind,
+    pub lifted_tao: u64,
+    pub interest_base: Option<u64>,
+}
+
+/// `pallet_lending::types::Accrual`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Accrual {
+    pub seen: crate::types::DebtSums,
+    pub remainder: u128,
+    pub due: u64,
+}
+
+/// `pallet_lending::math::DebtSums`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DebtSums {
+    pub base: crate::types::U256,
+    pub stretched: crate::types::U256,
+    pub capped: crate::types::U256,
+}
+
+/// `pallet_lending::types::ShortRootLock`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ShortRootLock {
+    pub hotkey: crate::types::AccountId32,
+    pub locked: u64,
+}
+
+/// `pallet_lending::types::LongPosition`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LongPosition {
+    pub lifted_tao: u64,
+    pub lifted_alpha: u64,
+    pub collateral: u64,
+    pub hotkey: crate::types::AccountId32,
+    pub opened_at: u32,
+    pub accrual: crate::types::LongAccrual,
+    pub charge_by: u32,
+}
+
+/// `pallet_lending::types::LongAccrual`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LongAccrual {
+    pub seen: crate::types::RateSums,
+    pub remainder: u128,
+}
+
+/// `pallet_lending::math::RateSums`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RateSums {
+    pub base: u128,
+    pub cap: u128,
+}
+
+/// `pallet_lending::types::Side`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Side {
+    Short = 0,
+    Long = 1,
+    BuyLong = 2,
+}
+
+/// `pallet_lending::types::DebtIndex`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DebtIndex {
+    pub sums: crate::types::DebtSums,
+    pub rates: crate::types::RateSums,
+    pub at: u32,
+}
+
+/// `pallet_lending::types::BlockStartPool`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BlockStartPool {
+    pub at: u32,
+    pub tao: u64,
+    pub alpha: u64,
+    pub spot: crate::types::SubstrateFixedU128,
+}
+
+/// `pallet_lending::schedule::Lane`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Lane {
+    Charge = 0,
+    ShortEnd = 1,
+    LongEnd = 2,
+}
+
+/// `pallet_lending::pallet::Error`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum LendingError {
+    ShortingDisabled = 0,
+    DissolutionInProgress = 1,
+    SubnetNotInEmission = 2,
+    PositionExists = 3,
+    TooManyPositions = 4,
+    NoPosition = 5,
+    InvalidAmount = 6,
+    AlphaSupplyCap = 7,
+    SlippageExceeded = 8,
+    BelowMinNotional = 9,
+    ShortInterestCapExceeded = 10,
+    CoverageNotMet = 11,
+    InsufficientBalance = 12,
+    CloseInsolvent = 13,
+    InvalidParams = 14,
+    Overflow = 15,
+    LongingDisabled = 16,
+    LongInterestCapExceeded = 17,
+    InsufficientStake = 18,
+    BuyLongingDisabled = 19,
+    BuyBackUnderfilled = 20,
+    StableSubnetNotAllowed = 21,
+}
+
 /// `sp_runtime::ExtrinsicInclusionMode`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -4524,6 +5238,22 @@ impl From<u64> for SlotDuration {
 
 impl From<SlotDuration> for u64 {
     fn from(value: SlotDuration) -> Self {
+        value.0
+    }
+}
+
+/// `sp_consensus_aura::sr25519::app_sr25519::Public`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct AppSr25519Public(pub [u8; 32]);
+
+impl From<[u8; 32]> for AppSr25519Public {
+    fn from(value: [u8; 32]) -> Self {
+        Self(value)
+    }
+}
+
+impl From<AppSr25519Public> for [u8; 32] {
+    fn from(value: AppSr25519Public) -> Self {
         value.0
     }
 }
@@ -5154,6 +5884,40 @@ pub struct SubnetEmissionWeightsInfoV2<'a> {
     pub gamma_shares: crate::cursor::Cursor<'a, (crate::types::NetUid, u64)>,
 }
 
+/// `pallet_subtensor::rpc_info::flow_info::EmissionGateInfo`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EmissionGateInfo {
+    pub netuid: crate::types::NetUid,
+    pub raw_price: u128,
+    pub unmatured_u: u128,
+    pub initial_funding_u: u128,
+    pub effective_price: u128,
+    pub price_gate_mult: u128,
+    pub flow_rank: u16,
+    pub flow_gate_mult: u128,
+    pub final_weight: u128,
+}
+
+/// `pallet_subtensor::rpc_info::flow_info::FlowParams`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct FlowParams {
+    pub start_block: Option<u64>,
+    pub price_gate_enabled: bool,
+    pub flow_gate_enabled: bool,
+    pub price_maturity_lambda: u128,
+    pub decay_rate: u64,
+    pub maturity_rate: u64,
+    pub bar_rank: u16,
+    pub bar_quantile: u128,
+    pub gate_exponent: u128,
+    pub temperature: u128,
+    pub burn_bonus_bps: u64,
+    pub flow_lock_bonus_bps: u64,
+    pub short_min_hold: u64,
+    pub cover_cap_bps: u64,
+    pub pending_cover_bps: u64,
+}
+
 /// `pallet_subtensor::rpc_info::stake_info::StakeInfo`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StakeInfo {
@@ -5268,6 +6032,21 @@ pub struct BasketClaimPreview {
     pub dust_rows: u32,
     pub swept: u32,
     pub flushed_credits: u32,
+}
+
+/// `pallet_subtensor::rpc_info::basket_info::BasketRedeemPreview`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BasketRedeemPreview {
+    pub hotkey: crate::types::AccountId32,
+    pub owed_shares: u64,
+    pub shares: u64,
+    pub gross_tao: crate::types::TaoBalance,
+    pub redeemable_tao: crate::types::TaoBalance,
+    pub forfeited_tao_est: crate::types::TaoBalance,
+    pub rows: u32,
+    pub rows_to_sell: u32,
+    pub dust_rows: u32,
+    pub swept: u32,
 }
 
 /// `pallet_subtensor::rpc_info::gamma_info::GammaDepositInfo`.
@@ -5397,6 +6176,137 @@ pub struct SpConsensusSlotsEquivocationProof<'a> {
     pub slot: crate::types::Slot,
     pub first_header: crate::types::SpRuntimeHeader<'a>,
     pub second_header: crate::types::SpRuntimeHeader<'a>,
+}
+
+/// `pallet_lending::views::ParamsView`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ParamsView {
+    pub is_shorting_enabled: bool,
+    pub short: crate::types::ShortParams,
+    pub lending: crate::types::LendingParams,
+}
+
+/// `pallet_lending::views::MarketViewV1`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MarketViewV1 {
+    pub pool_tao: u64,
+    pub pool_alpha: u64,
+    pub spot_price: crate::types::SubstrateFixedU128,
+    pub synthetic_outstanding: u64,
+    pub residual_alpha: u64,
+    pub short_proceeds_total: u64,
+    pub cap_room: u64,
+    pub staker_yield_bps: u32,
+    pub base_rate_bps: u32,
+    pub long_lift_total: u64,
+    pub long_cap_room: u64,
+    pub long_base_rate_bps: u32,
+    pub in_emission_set: bool,
+    pub is_dissolving: bool,
+}
+
+/// `pallet_lending::views::MarketView`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MarketView {
+    pub pool_tao: u64,
+    pub pool_alpha: u64,
+    pub spot_price: crate::types::SubstrateFixedU128,
+    pub synthetic_outstanding: u64,
+    pub residual_alpha: u64,
+    pub short_proceeds_total: u64,
+    pub cap_room: u64,
+    pub staker_yield_bps: u32,
+    pub base_rate_bps: u32,
+    pub long_lift_total: u64,
+    pub long_cap_room: u64,
+    pub long_staker_yield_bps: u32,
+    pub long_base_rate_bps: u32,
+    pub in_emission_set: bool,
+    pub is_dissolving: bool,
+}
+
+/// `pallet_lending::views::PositionView`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PositionView {
+    pub netuid: crate::types::NetUid,
+    pub position: crate::types::Position,
+    pub custody: crate::types::AccountId32,
+    pub notional: u64,
+    pub rate_bps: u32,
+    pub ends_from: u32,
+    pub ends_by: u32,
+}
+
+/// `pallet_lending::views::OpenQuote`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct OpenQuote {
+    pub proceeds: u64,
+    pub notional: u64,
+    pub cover: u64,
+    pub min_collateral: u64,
+}
+
+/// `pallet_lending::views::CloseQuote`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CloseQuote {
+    pub interest: u64,
+    pub cost: u64,
+    pub refund: u64,
+}
+
+/// `pallet_lending::views::LongParamsView`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LongParamsView {
+    pub is_longing_enabled: bool,
+    pub is_buy_longing_enabled: bool,
+    pub long: crate::types::LongParams,
+}
+
+/// `pallet_lending::views::LongPositionView`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LongPositionView {
+    pub netuid: crate::types::NetUid,
+    pub position: crate::types::LongPosition,
+    pub sale_value: u64,
+    pub rate_bps: u32,
+    pub ends_from: u32,
+    pub ends_by: u32,
+}
+
+/// `pallet_lending::views::LongOpenQuote`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LongOpenQuote {
+    pub lifted_alpha: u64,
+    pub required_alpha: u64,
+}
+
+/// `pallet_lending::views::LongCloseQuote`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LongCloseQuote {
+    pub interest_burned: u64,
+    pub alpha_sold: u64,
+    pub lifted_tao: u64,
+    pub lifted_alpha: u64,
+    pub collateral_returned: u64,
+}
+
+/// `pallet_lending::views::BuyLongOpenQuote`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BuyLongOpenQuote {
+    pub lifted_alpha: u64,
+    pub required_alpha: u64,
+    pub alpha_bought: u64,
+}
+
+/// `pallet_lending::views::BuyLongCloseQuote`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BuyLongCloseQuote {
+    pub interest_burned: u64,
+    pub interest_alpha_sold: u64,
+    pub lifted_tao: u64,
+    pub alpha_sold: u64,
+    pub lifted_alpha: u64,
+    pub collateral_returned: u64,
 }
 
 /// `pallet_subtensor_swap_runtime_api::SubnetPrice`.

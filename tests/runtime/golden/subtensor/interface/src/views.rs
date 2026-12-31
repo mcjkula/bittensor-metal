@@ -20,12 +20,12 @@ pub mod proxy {
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
                 sink.write_bytes(Self::QUERY_ID)?;
-                crate::codec::encode::encode_type_149(
+                crate::codec::encode::encode_type_162(
                     call,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_90(
+                crate::codec::encode::encode_type_92(
                     &proxy_type,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -42,12 +42,12 @@ pub mod proxy {
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
                 sink.write_bytes(Self::QUERY_ID)?;
-                crate::codec::encode::encode_type_149(
+                crate::codec::encode::encode_type_162(
                     call,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_90(
+                crate::codec::encode::encode_type_92(
                     &proxy_type,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -80,12 +80,12 @@ pub mod proxy {
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::measure(|sink| {
                 sink.write_bytes(Self::QUERY_ID)?;
-                crate::codec::encode::encode_type_90(
+                crate::codec::encode::encode_type_92(
                     &to_check,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_90(
+                crate::codec::encode::encode_type_92(
                     &against,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
@@ -102,12 +102,12 @@ pub mod proxy {
         ) -> Result<usize, crate::error::EncodeError> {
             crate::codec::publish(out, |sink| {
                 sink.write_bytes(Self::QUERY_ID)?;
-                crate::codec::encode::encode_type_90(
+                crate::codec::encode::encode_type_92(
                     &to_check,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,
                 )?;
-                crate::codec::encode::encode_type_90(
+                crate::codec::encode::encode_type_92(
                     &against,
                     bittensor_metadata::depth::Depth::ROOT,
                     sink,

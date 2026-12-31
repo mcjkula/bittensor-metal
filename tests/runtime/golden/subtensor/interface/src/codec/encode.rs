@@ -199,7 +199,7 @@ pub(crate) fn encode_type_19(
 }
 
 pub(crate) fn encode_type_34(
-    value: &&[(crate::types::SpConsensusGrandpaPublic, u64)],
+    value: &&[(crate::types::PqAuthorityId<'_>, u64)],
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
@@ -216,7 +216,7 @@ pub(crate) fn encode_type_34(
 }
 
 pub(crate) fn encode_type_35(
-    value: &(crate::types::SpConsensusGrandpaPublic, u64),
+    value: &(crate::types::PqAuthorityId<'_>, u64),
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
@@ -228,17 +228,37 @@ pub(crate) fn encode_type_35(
 }
 
 pub(crate) fn encode_type_36(
-    value: &crate::types::SpConsensusGrandpaPublic,
+    value: &crate::types::PqAuthorityId<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
-    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_1(&value.0, child, sink)?;
-    let _ = (value, child, sink);
-    Ok(())
+    match value {
+        crate::types::PqAuthorityId::Legacy(f0) => {
+            sink.write_byte(0)?;
+            let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+            encode_type_1(f0, child, sink)?;
+            Ok(())
+        }
+        crate::types::PqAuthorityId::Pq { scheme: f0, public: f1 } => {
+            sink.write_byte(1)?;
+            let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+            encode_type_37(f0, child, sink)?;
+            encode_type_15(f1, child, sink)?;
+            Ok(())
+        }
+    }
 }
 
-pub(crate) fn encode_type_41(
+pub(crate) fn encode_type_37(
+    value: &crate::types::ConsensusSchemeId,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let _ = depth;
+    sink.write_byte(*value as u8)
+}
+
+pub(crate) fn encode_type_42(
     value: &crate::types::NetUid,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -247,7 +267,7 @@ pub(crate) fn encode_type_41(
     sink.write_bytes(&value.get().to_le_bytes())
 }
 
-pub(crate) fn encode_type_42(
+pub(crate) fn encode_type_43(
     value: &u16,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -256,7 +276,7 @@ pub(crate) fn encode_type_42(
     sink.write_bytes(&value.to_le_bytes())
 }
 
-pub(crate) fn encode_type_43(
+pub(crate) fn encode_type_44(
     value: &crate::types::AlphaBalance,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -267,7 +287,7 @@ pub(crate) fn encode_type_43(
     Ok(())
 }
 
-pub(crate) fn encode_type_44(
+pub(crate) fn encode_type_45(
     value: &crate::types::NetUidStorageIndex,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -276,7 +296,7 @@ pub(crate) fn encode_type_44(
     sink.write_bytes(&value.get().to_le_bytes())
 }
 
-pub(crate) fn encode_type_45(
+pub(crate) fn encode_type_46(
     value: &i16,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -285,18 +305,18 @@ pub(crate) fn encode_type_45(
     sink.write_bytes(&value.to_le_bytes())
 }
 
-pub(crate) fn encode_type_46(
+pub(crate) fn encode_type_47(
     value: &crate::types::PerU16,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_42(&value.0, child, sink)?;
+    encode_type_43(&value.0, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_49(
+pub(crate) fn encode_type_50(
     value: &&[(u64, crate::types::AccountId32)],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -307,13 +327,13 @@ pub(crate) fn encode_type_49(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_50(item, child, sink)?;
+            encode_type_51(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_50(
+pub(crate) fn encode_type_51(
     value: &(u64, crate::types::AccountId32),
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -325,7 +345,7 @@ pub(crate) fn encode_type_50(
     Ok(())
 }
 
-pub(crate) fn encode_type_51(
+pub(crate) fn encode_type_52(
     value: &&[crate::types::H256],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -342,7 +362,7 @@ pub(crate) fn encode_type_51(
     Ok(())
 }
 
-pub(crate) fn encode_type_52(
+pub(crate) fn encode_type_53(
     value: &&[crate::types::NetUid],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -353,13 +373,13 @@ pub(crate) fn encode_type_52(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_53(item, child, sink)?;
+            encode_type_54(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_53(
+pub(crate) fn encode_type_54(
     value: &crate::types::NetUid,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -368,7 +388,7 @@ pub(crate) fn encode_type_53(
     sink.write_compact(u128::from((*value).get()))
 }
 
-pub(crate) fn encode_type_54(
+pub(crate) fn encode_type_55(
     value: &crate::types::H160,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -377,7 +397,7 @@ pub(crate) fn encode_type_54(
     sink.write_bytes(value.as_bytes())
 }
 
-pub(crate) fn encode_type_55(
+pub(crate) fn encode_type_56(
     value: &[u8; 20],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -387,7 +407,7 @@ pub(crate) fn encode_type_55(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_56(
+pub(crate) fn encode_type_57(
     value: &Option<u32>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -405,7 +425,7 @@ pub(crate) fn encode_type_56(
     }
 }
 
-pub(crate) fn encode_type_58(
+pub(crate) fn encode_type_59(
     value: &crate::types::SubstrateFixedU128,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -416,7 +436,7 @@ pub(crate) fn encode_type_58(
     Ok(())
 }
 
-pub(crate) fn encode_type_69(
+pub(crate) fn encode_type_70(
     value: &Option<crate::types::SubnetIdentityV3<'_>>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -429,12 +449,12 @@ pub(crate) fn encode_type_69(
         Some(inner) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_70(inner, child, sink)
+            encode_type_71(inner, child, sink)
         }
     }
 }
 
-pub(crate) fn encode_type_70(
+pub(crate) fn encode_type_71(
     value: &crate::types::SubnetIdentityV3<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -452,7 +472,7 @@ pub(crate) fn encode_type_70(
     Ok(())
 }
 
-pub(crate) fn encode_type_71(
+pub(crate) fn encode_type_72(
     value: &crate::types::ConsensusMode,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -461,7 +481,7 @@ pub(crate) fn encode_type_71(
     sink.write_byte(*value as u8)
 }
 
-pub(crate) fn encode_type_72(
+pub(crate) fn encode_type_73(
     value: &crate::types::EpochConsensus,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -470,7 +490,7 @@ pub(crate) fn encode_type_72(
     sink.write_byte(*value as u8)
 }
 
-pub(crate) fn encode_type_73(
+pub(crate) fn encode_type_74(
     value: &&[u64],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -487,7 +507,7 @@ pub(crate) fn encode_type_73(
     Ok(())
 }
 
-pub(crate) fn encode_type_74(
+pub(crate) fn encode_type_75(
     value: &Option<crate::types::GammaBalance>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -500,12 +520,12 @@ pub(crate) fn encode_type_74(
         Some(inner) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_75(inner, child, sink)
+            encode_type_76(inner, child, sink)
         }
     }
 }
 
-pub(crate) fn encode_type_75(
+pub(crate) fn encode_type_76(
     value: &crate::types::GammaBalance,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -516,7 +536,7 @@ pub(crate) fn encode_type_75(
     Ok(())
 }
 
-pub(crate) fn encode_type_76(
+pub(crate) fn encode_type_77(
     value: &&[u8],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -525,7 +545,7 @@ pub(crate) fn encode_type_76(
     encode_type_15(value, child, sink)
 }
 
-pub(crate) fn encode_type_79(
+pub(crate) fn encode_type_80(
     value: &crate::types::MechId,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -536,7 +556,7 @@ pub(crate) fn encode_type_79(
     Ok(())
 }
 
-pub(crate) fn encode_type_80(
+pub(crate) fn encode_type_81(
     value: &Option<crate::types::AccountId32>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -554,7 +574,16 @@ pub(crate) fn encode_type_80(
     }
 }
 
-pub(crate) fn encode_type_84(
+pub(crate) fn encode_type_82(
+    value: &crate::types::TaoRemovalMode,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let _ = depth;
+    sink.write_byte(*value as u8)
+}
+
+pub(crate) fn encode_type_86(
     value: &crate::types::Timepoint,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -566,7 +595,7 @@ pub(crate) fn encode_type_84(
     Ok(())
 }
 
-pub(crate) fn encode_type_87(
+pub(crate) fn encode_type_89(
     value: &(u32, u32),
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -578,7 +607,7 @@ pub(crate) fn encode_type_87(
     Ok(())
 }
 
-pub(crate) fn encode_type_88(
+pub(crate) fn encode_type_90(
     value: &Option<[u8; 32]>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -596,7 +625,7 @@ pub(crate) fn encode_type_88(
     }
 }
 
-pub(crate) fn encode_type_90(
+pub(crate) fn encode_type_92(
     value: &crate::types::ProxyType,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -605,7 +634,7 @@ pub(crate) fn encode_type_90(
     sink.write_byte(*value as u8)
 }
 
-pub(crate) fn encode_type_95(
+pub(crate) fn encode_type_97(
     value: &crate::types::PrecompileEnum,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -614,7 +643,7 @@ pub(crate) fn encode_type_95(
     sink.write_byte(*value as u8)
 }
 
-pub(crate) fn encode_type_96(
+pub(crate) fn encode_type_98(
     value: &crate::types::BasketTradePriceReference,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -623,7 +652,18 @@ pub(crate) fn encode_type_96(
     sink.write_byte(*value as u8)
 }
 
-pub(crate) fn encode_type_105(
+pub(crate) fn encode_type_99(
+    value: &crate::types::Slot,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    encode_type_7(&value.0, child, sink)?;
+    let _ = (value, child, sink);
+    Ok(())
+}
+
+pub(crate) fn encode_type_108(
     value: &&str,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -632,7 +672,7 @@ pub(crate) fn encode_type_105(
     sink.write_str(value)
 }
 
-pub(crate) fn encode_type_111(
+pub(crate) fn encode_type_114(
     value: &crate::types::U256,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -641,7 +681,7 @@ pub(crate) fn encode_type_111(
     sink.write_bytes(value.as_bytes())
 }
 
-pub(crate) fn encode_type_113(
+pub(crate) fn encode_type_116(
     value: &crate::types::Permill,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -652,7 +692,7 @@ pub(crate) fn encode_type_113(
     Ok(())
 }
 
-pub(crate) fn encode_type_116(
+pub(crate) fn encode_type_119(
     value: &Option<crate::types::TaoBalance>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -670,7 +710,7 @@ pub(crate) fn encode_type_116(
     }
 }
 
-pub(crate) fn encode_type_123(
+pub(crate) fn encode_type_126(
     value: &crate::types::OrderType,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -679,7 +719,98 @@ pub(crate) fn encode_type_123(
     sink.write_byte(*value as u8)
 }
 
-pub(crate) fn encode_type_130(
+pub(crate) fn encode_type_131(
+    value: &crate::types::PqScheme,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let _ = depth;
+    sink.write_byte(*value as u8)
+}
+
+pub(crate) fn encode_type_132(
+    value: &crate::types::KeyCommitment,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    encode_type_133(&value.alg, child, sink)?;
+    encode_type_14(&value.hash, child, sink)?;
+    let _ = (value, child, sink);
+    Ok(())
+}
+
+pub(crate) fn encode_type_133(
+    value: &crate::types::KeyAlg,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let _ = depth;
+    sink.write_byte(*value as u8)
+}
+
+pub(crate) fn encode_type_134(
+    value: &crate::types::Scheme,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let _ = depth;
+    sink.write_byte(*value as u8)
+}
+
+pub(crate) fn encode_type_136(
+    value: &crate::types::ShortParams,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    encode_type_4(&value.cover_bps, child, sink)?;
+    encode_type_4(&value.max_short_share_bps, child, sink)?;
+    encode_type_4(&value.max_short_duration_blocks, child, sink)?;
+    let _ = (value, child, sink);
+    Ok(())
+}
+
+pub(crate) fn encode_type_137(
+    value: &crate::types::LendingParams,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    encode_type_7(&value.min_notional, child, sink)?;
+    encode_type_4(&value.apr_bps, child, sink)?;
+    encode_type_4(&value.yield_margin_bps, child, sink)?;
+    encode_type_4(&value.rate_cap_bps, child, sink)?;
+    encode_type_4(&value.charge_interval_blocks, child, sink)?;
+    let _ = (value, child, sink);
+    Ok(())
+}
+
+pub(crate) fn encode_type_138(
+    value: &crate::types::LongParams,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    encode_type_4(&value.dump_cover_bps, child, sink)?;
+    encode_type_4(&value.max_long_share_bps, child, sink)?;
+    encode_type_4(&value.max_long_duration_blocks, child, sink)?;
+    encode_type_4(&value.apr_bps, child, sink)?;
+    encode_type_4(&value.rate_cap_bps, child, sink)?;
+    let _ = (value, child, sink);
+    Ok(())
+}
+
+pub(crate) fn encode_type_139(
+    value: &crate::types::ShortKind,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let _ = depth;
+    sink.write_byte(*value as u8)
+}
+
+pub(crate) fn encode_type_143(
     value: &u32,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -688,7 +819,7 @@ pub(crate) fn encode_type_130(
     sink.write_compact(u128::from(*value))
 }
 
-pub(crate) fn encode_type_132(
+pub(crate) fn encode_type_145(
     value: &crate::calls::system::Call<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -741,7 +872,7 @@ pub(crate) fn encode_type_132(
     }
 }
 
-pub(crate) fn encode_type_133(
+pub(crate) fn encode_type_146(
     value: &&[(&[u8], &[u8])],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -752,13 +883,13 @@ pub(crate) fn encode_type_133(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_134(item, child, sink)?;
+            encode_type_147(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_134(
+pub(crate) fn encode_type_147(
     value: &(&[u8], &[u8]),
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -770,7 +901,7 @@ pub(crate) fn encode_type_134(
     Ok(())
 }
 
-pub(crate) fn encode_type_135(
+pub(crate) fn encode_type_148(
     value: &&[&[u8]],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -787,7 +918,7 @@ pub(crate) fn encode_type_135(
     Ok(())
 }
 
-pub(crate) fn encode_type_139(
+pub(crate) fn encode_type_152(
     value: &Option<crate::types::Weight>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -805,7 +936,7 @@ pub(crate) fn encode_type_139(
     }
 }
 
-pub(crate) fn encode_type_147(
+pub(crate) fn encode_type_160(
     value: &[u8; 8],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -815,7 +946,7 @@ pub(crate) fn encode_type_147(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_149(
+pub(crate) fn encode_type_162(
     value: &crate::calls::RuntimeCall<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -824,127 +955,137 @@ pub(crate) fn encode_type_149(
         crate::calls::RuntimeCall::System(inner) => {
             sink.write_byte(0)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_132(inner, child, sink)
+            encode_type_145(inner, child, sink)
         }
         crate::calls::RuntimeCall::Timestamp(inner) => {
             sink.write_byte(2)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_150(inner, child, sink)
+            encode_type_163(inner, child, sink)
         }
         crate::calls::RuntimeCall::Grandpa(inner) => {
             sink.write_byte(4)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_151(inner, child, sink)
+            encode_type_164(inner, child, sink)
         }
         crate::calls::RuntimeCall::Balances(inner) => {
             sink.write_byte(5)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_163(inner, child, sink)
+            encode_type_179(inner, child, sink)
         }
         crate::calls::RuntimeCall::SubtensorModule(inner) => {
             sink.write_byte(7)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_169(inner, child, sink)
+            encode_type_185(inner, child, sink)
         }
         crate::calls::RuntimeCall::Utility(inner) => {
             sink.write_byte(11)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_186(inner, child, sink)
+            encode_type_203(inner, child, sink)
         }
         crate::calls::RuntimeCall::Sudo(inner) => {
             sink.write_byte(12)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_191(inner, child, sink)
+            encode_type_208(inner, child, sink)
         }
         crate::calls::RuntimeCall::Multisig(inner) => {
             sink.write_byte(13)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_192(inner, child, sink)
+            encode_type_209(inner, child, sink)
         }
         crate::calls::RuntimeCall::Preimage(inner) => {
             sink.write_byte(14)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_194(inner, child, sink)
+            encode_type_211(inner, child, sink)
         }
         crate::calls::RuntimeCall::Scheduler(inner) => {
             sink.write_byte(15)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_195(inner, child, sink)
+            encode_type_212(inner, child, sink)
         }
         crate::calls::RuntimeCall::Proxy(inner) => {
             sink.write_byte(16)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_197(inner, child, sink)
+            encode_type_214(inner, child, sink)
         }
         crate::calls::RuntimeCall::Commitments(inner) => {
             sink.write_byte(18)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_199(inner, child, sink)
+            encode_type_216(inner, child, sink)
         }
         crate::calls::RuntimeCall::AdminUtils(inner) => {
             sink.write_byte(19)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_329(inner, child, sink)
+            encode_type_346(inner, child, sink)
         }
         crate::calls::RuntimeCall::SafeMode(inner) => {
             sink.write_byte(20)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_342(inner, child, sink)
+            encode_type_368(inner, child, sink)
         }
         crate::calls::RuntimeCall::Ethereum(inner) => {
             sink.write_byte(21)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_343(inner, child, sink)
+            encode_type_369(inner, child, sink)
         }
         crate::calls::RuntimeCall::Evm(inner) => {
             sink.write_byte(22)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_358(inner, child, sink)
+            encode_type_384(inner, child, sink)
         }
         crate::calls::RuntimeCall::BaseFee(inner) => {
             sink.write_byte(25)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_363(inner, child, sink)
+            encode_type_389(inner, child, sink)
         }
         crate::calls::RuntimeCall::Drand(inner) => {
             sink.write_byte(26)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_364(inner, child, sink)
+            encode_type_390(inner, child, sink)
         }
         crate::calls::RuntimeCall::Crowdloan(inner) => {
             sink.write_byte(27)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_377(inner, child, sink)
+            encode_type_406(inner, child, sink)
         }
         crate::calls::RuntimeCall::Swap(inner) => {
             sink.write_byte(28)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_379(inner, child, sink)
+            encode_type_408(inner, child, sink)
         }
         crate::calls::RuntimeCall::Contracts(inner) => {
             sink.write_byte(29)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_384(inner, child, sink)
+            encode_type_413(inner, child, sink)
         }
         crate::calls::RuntimeCall::MevShield(inner) => {
             sink.write_byte(30)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_387(inner, child, sink)
+            encode_type_416(inner, child, sink)
         }
         crate::calls::RuntimeCall::LimitOrders(inner) => {
             sink.write_byte(32)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_391(inner, child, sink)
+            encode_type_420(inner, child, sink)
         }
         crate::calls::RuntimeCall::HashedAccounts(inner) => {
             sink.write_byte(33)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_406(inner, child, sink)
+            encode_type_434(inner, child, sink)
+        }
+        crate::calls::RuntimeCall::PqKeys(inner) => {
+            sink.write_byte(34)?;
+            let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+            encode_type_440(inner, child, sink)
+        }
+        crate::calls::RuntimeCall::Lending(inner) => {
+            sink.write_byte(35)?;
+            let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+            encode_type_444(inner, child, sink)
         }
     }
 }
 
-pub(crate) fn encode_type_150(
+pub(crate) fn encode_type_163(
     value: &crate::calls::timestamp::Call,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -957,8 +1098,8 @@ pub(crate) fn encode_type_150(
     }
 }
 
-pub(crate) fn encode_type_151(
-    value: &crate::calls::grandpa::Call,
+pub(crate) fn encode_type_164(
+    value: &crate::calls::grandpa::Call<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
@@ -978,20 +1119,20 @@ pub(crate) fn encode_type_151(
     }
 }
 
-pub(crate) fn encode_type_152(
-    value: &crate::types::SpConsensusGrandpaEquivocationProof,
+pub(crate) fn encode_type_165(
+    value: &crate::types::SpConsensusGrandpaEquivocationProof<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
     encode_type_7(&value.set_id, child, sink)?;
-    encode_type_153(&value.equivocation, child, sink)?;
+    encode_type_166(&value.equivocation, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_153(
-    value: &crate::types::SpConsensusGrandpaEquivocation,
+pub(crate) fn encode_type_166(
+    value: &crate::types::SpConsensusGrandpaEquivocation<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
@@ -999,33 +1140,33 @@ pub(crate) fn encode_type_153(
         crate::types::SpConsensusGrandpaEquivocation::Prevote(f0) => {
             sink.write_byte(0)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_154(f0, child, sink)?;
+            encode_type_167(f0, child, sink)?;
             Ok(())
         }
         crate::types::SpConsensusGrandpaEquivocation::Precommit(f0) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_159(f0, child, sink)?;
+            encode_type_175(f0, child, sink)?;
             Ok(())
         }
     }
 }
 
-pub(crate) fn encode_type_154(
-    value: &crate::types::FinalityGrandpaEquivocation,
+pub(crate) fn encode_type_167(
+    value: &crate::types::FinalityGrandpaEquivocation<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
     encode_type_7(&value.round_number, child, sink)?;
     encode_type_36(&value.identity, child, sink)?;
-    encode_type_158(&value.first, child, sink)?;
-    encode_type_158(&value.second, child, sink)?;
+    encode_type_174(&value.first, child, sink)?;
+    encode_type_174(&value.second, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_155(
+pub(crate) fn encode_type_168(
     value: &crate::types::Prevote,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1037,18 +1178,45 @@ pub(crate) fn encode_type_155(
     Ok(())
 }
 
-pub(crate) fn encode_type_156(
-    value: &crate::types::Signature,
+pub(crate) fn encode_type_169(
+    value: &crate::types::AuthoritySignature<'_>,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    match value {
+        crate::types::AuthoritySignature::Legacy(f0) => {
+            sink.write_byte(0)?;
+            let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+            encode_type_170(f0, child, sink)?;
+            Ok(())
+        }
+        crate::types::AuthoritySignature::Slh(f0) => {
+            sink.write_byte(1)?;
+            let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+            encode_type_172(f0, child, sink)?;
+            Ok(())
+        }
+        crate::types::AuthoritySignature::Ml(f0) => {
+            sink.write_byte(2)?;
+            let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+            encode_type_173(f0, child, sink)?;
+            Ok(())
+        }
+    }
+}
+
+pub(crate) fn encode_type_170(
+    value: &crate::types::SpConsensusGrandpaSignature,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_157(&value.0, child, sink)?;
+    encode_type_171(&value.0, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_157(
+pub(crate) fn encode_type_171(
     value: &[u8; 64],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1058,27 +1226,50 @@ pub(crate) fn encode_type_157(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_158(
-    value: &(crate::types::Prevote, crate::types::Signature),
+pub(crate) fn encode_type_172(
+    value: &&[u8],
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    if !value.is_empty() {
+        let _ = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    }
+    sink.write_byte_slice(value)
+}
+
+pub(crate) fn encode_type_173(
+    value: &crate::types::PqAuthoritySignature<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_155(&value.0, child, sink)?;
-    encode_type_156(&value.1, child, sink)?;
+    encode_type_37(&value.scheme, child, sink)?;
+    encode_type_15(&value.signature, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_159(
-    value: &crate::types::FinalityGrandpaEquivocation,
+pub(crate) fn encode_type_174(
+    value: &(crate::types::Prevote, crate::types::AuthoritySignature<'_>),
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
-    encode_type_154(value, depth, sink)
+    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    encode_type_168(&value.0, child, sink)?;
+    encode_type_169(&value.1, child, sink)?;
+    let _ = (value, child, sink);
+    Ok(())
 }
 
-pub(crate) fn encode_type_162(
+pub(crate) fn encode_type_175(
+    value: &crate::types::FinalityGrandpaEquivocation<'_>,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    encode_type_167(value, depth, sink)
+}
+
+pub(crate) fn encode_type_178(
     value: &crate::types::Void,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1087,7 +1278,7 @@ pub(crate) fn encode_type_162(
     match *value {}
 }
 
-pub(crate) fn encode_type_163(
+pub(crate) fn encode_type_179(
     value: &crate::calls::balances::Call<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1132,7 +1323,7 @@ pub(crate) fn encode_type_163(
     }
 }
 
-pub(crate) fn encode_type_164(
+pub(crate) fn encode_type_180(
     value: &crate::types::MultiAddress<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1163,13 +1354,13 @@ pub(crate) fn encode_type_164(
         crate::types::MultiAddress::Address20(f0) => {
             sink.write_byte(4)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_55(f0, child, sink)?;
+            encode_type_56(f0, child, sink)?;
             Ok(())
         }
     }
 }
 
-pub(crate) fn encode_type_166(
+pub(crate) fn encode_type_182(
     value: &crate::types::TaoBalance,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1178,7 +1369,7 @@ pub(crate) fn encode_type_166(
     sink.write_compact(u128::from((*value).0))
 }
 
-pub(crate) fn encode_type_167(
+pub(crate) fn encode_type_183(
     value: &&[crate::types::AccountId32],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1195,7 +1386,7 @@ pub(crate) fn encode_type_167(
     Ok(())
 }
 
-pub(crate) fn encode_type_168(
+pub(crate) fn encode_type_184(
     value: &crate::types::AdjustmentDirection,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1204,7 +1395,7 @@ pub(crate) fn encode_type_168(
     sink.write_byte(*value as u8)
 }
 
-pub(crate) fn encode_type_169(
+pub(crate) fn encode_type_185(
     value: &crate::calls::subtensor_module::Call<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1303,7 +1494,7 @@ pub(crate) fn encode_type_169(
             inner.encode_fields(depth, sink)
         }
         crate::calls::subtensor_module::Call::SwapColdkey(inner) => {
-            sink.write_byte(71)?;
+            sink.write_byte(200)?;
             inner.encode_fields(depth, sink)
         }
         crate::calls::subtensor_module::Call::SetChildkeyTake(inner) => {
@@ -1396,6 +1587,10 @@ pub(crate) fn encode_type_169(
         }
         crate::calls::subtensor_module::Call::AssociateEvmKey(inner) => {
             sink.write_byte(93)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::subtensor_module::Call::AssociatePqEvmKey(inner) => {
+            sink.write_byte(179)?;
             inner.encode_fields(depth, sink)
         }
         crate::calls::subtensor_module::Call::RecycleAlpha(inner) => {
@@ -1504,6 +1699,10 @@ pub(crate) fn encode_type_169(
         }
         crate::calls::subtensor_module::Call::AddStakeBurn(inner) => {
             sink.write_byte(132)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::subtensor_module::Call::AddStakeAndLock(inner) => {
+            sink.write_byte(180)?;
             inner.encode_fields(depth, sink)
         }
         crate::calls::subtensor_module::Call::ClearColdkeySwapAnnouncement(inner) => {
@@ -1636,10 +1835,22 @@ pub(crate) fn encode_type_169(
             sink.write_byte(178)?;
             inner.encode_fields(depth, sink)
         }
+        crate::calls::subtensor_module::Call::SubnetOwnerRemark(inner) => {
+            sink.write_byte(181)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::subtensor_module::Call::RedeemBasket(inner) => {
+            sink.write_byte(182)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::subtensor_module::Call::AllowColdkeySwapFrom(inner) => {
+            sink.write_byte(201)?;
+            inner.encode_fields(depth, sink)
+        }
     }
 }
 
-pub(crate) fn encode_type_170(
+pub(crate) fn encode_type_186(
     value: &&[u16],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1650,13 +1861,13 @@ pub(crate) fn encode_type_170(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_42(item, child, sink)?;
+            encode_type_43(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_171(
+pub(crate) fn encode_type_187(
     value: &&[&[(u16, u16)]],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1667,13 +1878,13 @@ pub(crate) fn encode_type_171(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_172(item, child, sink)?;
+            encode_type_188(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_172(
+pub(crate) fn encode_type_188(
     value: &&[(u16, u16)],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1684,25 +1895,25 @@ pub(crate) fn encode_type_172(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_173(item, child, sink)?;
+            encode_type_189(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_173(
+pub(crate) fn encode_type_189(
     value: &(u16, u16),
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_174(&value.0, child, sink)?;
-    encode_type_174(&value.1, child, sink)?;
+    encode_type_190(&value.0, child, sink)?;
+    encode_type_190(&value.1, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_174(
+pub(crate) fn encode_type_190(
     value: &u16,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1711,7 +1922,7 @@ pub(crate) fn encode_type_174(
     sink.write_compact(u128::from(*value))
 }
 
-pub(crate) fn encode_type_175(
+pub(crate) fn encode_type_191(
     value: &&[u64],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1728,7 +1939,7 @@ pub(crate) fn encode_type_175(
     Ok(())
 }
 
-pub(crate) fn encode_type_176(
+pub(crate) fn encode_type_192(
     value: &&[u8],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1737,7 +1948,7 @@ pub(crate) fn encode_type_176(
     encode_type_15(value, child, sink)
 }
 
-pub(crate) fn encode_type_177(
+pub(crate) fn encode_type_193(
     value: &&[&[u16]],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1748,13 +1959,13 @@ pub(crate) fn encode_type_177(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_170(item, child, sink)?;
+            encode_type_186(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_178(
+pub(crate) fn encode_type_194(
     value: &Option<crate::types::NetUid>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1767,12 +1978,12 @@ pub(crate) fn encode_type_178(
         Some(inner) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_41(inner, child, sink)
+            encode_type_42(inner, child, sink)
         }
     }
 }
 
-pub(crate) fn encode_type_179(
+pub(crate) fn encode_type_195(
     value: &[u8; 65],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1782,7 +1993,7 @@ pub(crate) fn encode_type_179(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_180(
+pub(crate) fn encode_type_196(
     value: &crate::types::Percent,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1793,16 +2004,16 @@ pub(crate) fn encode_type_180(
     Ok(())
 }
 
-pub(crate) fn encode_type_181(
+pub(crate) fn encode_type_197(
     value: &&[crate::types::NetUid],
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_182(value, child, sink)
+    encode_type_198(value, child, sink)
 }
 
-pub(crate) fn encode_type_182(
+pub(crate) fn encode_type_198(
     value: &&[crate::types::NetUid],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1813,36 +2024,36 @@ pub(crate) fn encode_type_182(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_41(item, child, sink)?;
+            encode_type_42(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_183(
+pub(crate) fn encode_type_199(
     value: &&[(crate::types::NetUid, crate::types::NetUid, crate::types::AlphaBalance, u64)],
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_185(value, child, sink)
+    encode_type_201(value, child, sink)
 }
 
-pub(crate) fn encode_type_184(
+pub(crate) fn encode_type_200(
     value: &(crate::types::NetUid, crate::types::NetUid, crate::types::AlphaBalance, u64),
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_41(&value.0, child, sink)?;
-    encode_type_41(&value.1, child, sink)?;
-    encode_type_43(&value.2, child, sink)?;
+    encode_type_42(&value.0, child, sink)?;
+    encode_type_42(&value.1, child, sink)?;
+    encode_type_44(&value.2, child, sink)?;
     encode_type_7(&value.3, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_185(
+pub(crate) fn encode_type_201(
     value: &&[(crate::types::NetUid, crate::types::NetUid, crate::types::AlphaBalance, u64)],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1853,13 +2064,31 @@ pub(crate) fn encode_type_185(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_184(item, child, sink)?;
+            encode_type_200(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_186(
+pub(crate) fn encode_type_202(
+    value: &Option<u64>,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    match value {
+        None => {
+            let _ = depth;
+            sink.write_byte(0)
+        }
+        Some(inner) => {
+            sink.write_byte(1)?;
+            let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+            encode_type_7(inner, child, sink)
+        }
+    }
+}
+
+pub(crate) fn encode_type_203(
     value: &crate::calls::utility::Call<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1908,7 +2137,7 @@ pub(crate) fn encode_type_186(
     }
 }
 
-pub(crate) fn encode_type_187(
+pub(crate) fn encode_type_204(
     value: &&[crate::calls::RuntimeCall<'_>],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1919,13 +2148,13 @@ pub(crate) fn encode_type_187(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_149(item, child, sink)?;
+            encode_type_162(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_188(
+pub(crate) fn encode_type_205(
     value: &crate::types::OriginCaller,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1934,19 +2163,19 @@ pub(crate) fn encode_type_188(
         crate::types::OriginCaller::System(f0) => {
             sink.write_byte(0)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_189(f0, child, sink)?;
+            encode_type_206(f0, child, sink)?;
             Ok(())
         }
         crate::types::OriginCaller::Ethereum(f0) => {
             sink.write_byte(21)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_190(f0, child, sink)?;
+            encode_type_207(f0, child, sink)?;
             Ok(())
         }
     }
 }
 
-pub(crate) fn encode_type_189(
+pub(crate) fn encode_type_206(
     value: &crate::types::DispatchRawOrigin,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1973,7 +2202,7 @@ pub(crate) fn encode_type_189(
     }
 }
 
-pub(crate) fn encode_type_190(
+pub(crate) fn encode_type_207(
     value: &crate::types::EthereumRawOrigin,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -1982,13 +2211,13 @@ pub(crate) fn encode_type_190(
         crate::types::EthereumRawOrigin::EthereumTransaction(f0) => {
             sink.write_byte(0)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_54(f0, child, sink)?;
+            encode_type_55(f0, child, sink)?;
             Ok(())
         }
     }
 }
 
-pub(crate) fn encode_type_191(
+pub(crate) fn encode_type_208(
     value: &crate::calls::sudo::Call<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -2017,7 +2246,7 @@ pub(crate) fn encode_type_191(
     }
 }
 
-pub(crate) fn encode_type_192(
+pub(crate) fn encode_type_209(
     value: &crate::calls::multisig::Call<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -2066,7 +2295,7 @@ pub(crate) fn encode_type_192(
     }
 }
 
-pub(crate) fn encode_type_193(
+pub(crate) fn encode_type_210(
     value: &Option<crate::types::Timepoint>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -2079,12 +2308,12 @@ pub(crate) fn encode_type_193(
         Some(inner) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_84(inner, child, sink)
+            encode_type_86(inner, child, sink)
         }
     }
 }
 
-pub(crate) fn encode_type_194(
+pub(crate) fn encode_type_211(
     value: &crate::calls::preimage::Call<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -2113,7 +2342,7 @@ pub(crate) fn encode_type_194(
     }
 }
 
-pub(crate) fn encode_type_195(
+pub(crate) fn encode_type_212(
     value: &crate::calls::scheduler::Call<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -2162,7 +2391,7 @@ pub(crate) fn encode_type_195(
     }
 }
 
-pub(crate) fn encode_type_196(
+pub(crate) fn encode_type_213(
     value: &Option<(u32, u32)>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -2175,12 +2404,12 @@ pub(crate) fn encode_type_196(
         Some(inner) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_87(inner, child, sink)
+            encode_type_89(inner, child, sink)
         }
     }
 }
 
-pub(crate) fn encode_type_197(
+pub(crate) fn encode_type_214(
     value: &crate::calls::proxy::Call<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -2249,7 +2478,7 @@ pub(crate) fn encode_type_197(
     }
 }
 
-pub(crate) fn encode_type_198(
+pub(crate) fn encode_type_215(
     value: &Option<crate::types::ProxyType>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -2262,12 +2491,12 @@ pub(crate) fn encode_type_198(
         Some(inner) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_90(inner, child, sink)
+            encode_type_92(inner, child, sink)
         }
     }
 }
 
-pub(crate) fn encode_type_199(
+pub(crate) fn encode_type_216(
     value: &crate::calls::commitments::Call<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -2288,27 +2517,27 @@ pub(crate) fn encode_type_199(
     }
 }
 
-pub(crate) fn encode_type_200(
+pub(crate) fn encode_type_217(
     value: &crate::types::CommitmentInfo<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_201(&value.fields, child, sink)?;
+    encode_type_218(&value.fields, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_201(
+pub(crate) fn encode_type_218(
     value: &&[crate::types::Data<'_>],
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_328(value, child, sink)
+    encode_type_345(value, child, sink)
 }
 
-pub(crate) fn encode_type_202(
+pub(crate) fn encode_type_219(
     value: &crate::types::Data<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -2325,19 +2554,19 @@ pub(crate) fn encode_type_202(
         crate::types::Data::Raw1(f0) => {
             sink.write_byte(2)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_204(f0, child, sink)?;
+            encode_type_221(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw2(f0) => {
             sink.write_byte(3)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_205(f0, child, sink)?;
+            encode_type_222(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw3(f0) => {
             sink.write_byte(4)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_206(f0, child, sink)?;
+            encode_type_223(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw4(f0) => {
@@ -2349,163 +2578,163 @@ pub(crate) fn encode_type_202(
         crate::types::Data::Raw5(f0) => {
             sink.write_byte(6)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_207(f0, child, sink)?;
+            encode_type_224(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw6(f0) => {
             sink.write_byte(7)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_208(f0, child, sink)?;
+            encode_type_225(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw7(f0) => {
             sink.write_byte(8)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_209(f0, child, sink)?;
+            encode_type_226(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw8(f0) => {
             sink.write_byte(9)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_147(f0, child, sink)?;
+            encode_type_160(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw9(f0) => {
             sink.write_byte(10)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_210(f0, child, sink)?;
+            encode_type_227(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw10(f0) => {
             sink.write_byte(11)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_211(f0, child, sink)?;
+            encode_type_228(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw11(f0) => {
             sink.write_byte(12)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_212(f0, child, sink)?;
+            encode_type_229(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw12(f0) => {
             sink.write_byte(13)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_213(f0, child, sink)?;
+            encode_type_230(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw13(f0) => {
             sink.write_byte(14)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_214(f0, child, sink)?;
+            encode_type_231(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw14(f0) => {
             sink.write_byte(15)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_215(f0, child, sink)?;
+            encode_type_232(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw15(f0) => {
             sink.write_byte(16)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_216(f0, child, sink)?;
+            encode_type_233(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw16(f0) => {
             sink.write_byte(17)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_217(f0, child, sink)?;
+            encode_type_234(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw17(f0) => {
             sink.write_byte(18)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_218(f0, child, sink)?;
+            encode_type_235(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw18(f0) => {
             sink.write_byte(19)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_219(f0, child, sink)?;
+            encode_type_236(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw19(f0) => {
             sink.write_byte(20)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_220(f0, child, sink)?;
+            encode_type_237(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw20(f0) => {
             sink.write_byte(21)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_55(f0, child, sink)?;
+            encode_type_56(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw21(f0) => {
             sink.write_byte(22)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_221(f0, child, sink)?;
+            encode_type_238(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw22(f0) => {
             sink.write_byte(23)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_222(f0, child, sink)?;
+            encode_type_239(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw23(f0) => {
             sink.write_byte(24)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_223(f0, child, sink)?;
+            encode_type_240(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw24(f0) => {
             sink.write_byte(25)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_224(f0, child, sink)?;
+            encode_type_241(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw25(f0) => {
             sink.write_byte(26)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_225(f0, child, sink)?;
+            encode_type_242(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw26(f0) => {
             sink.write_byte(27)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_226(f0, child, sink)?;
+            encode_type_243(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw27(f0) => {
             sink.write_byte(28)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_227(f0, child, sink)?;
+            encode_type_244(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw28(f0) => {
             sink.write_byte(29)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_228(f0, child, sink)?;
+            encode_type_245(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw29(f0) => {
             sink.write_byte(30)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_229(f0, child, sink)?;
+            encode_type_246(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw30(f0) => {
             sink.write_byte(31)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_230(f0, child, sink)?;
+            encode_type_247(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw31(f0) => {
             sink.write_byte(32)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_231(f0, child, sink)?;
+            encode_type_248(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw32(f0) => {
@@ -2517,577 +2746,577 @@ pub(crate) fn encode_type_202(
         crate::types::Data::Raw33(f0) => {
             sink.write_byte(34)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_232(f0, child, sink)?;
+            encode_type_249(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw34(f0) => {
             sink.write_byte(35)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_233(f0, child, sink)?;
+            encode_type_250(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw35(f0) => {
             sink.write_byte(36)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_234(f0, child, sink)?;
+            encode_type_251(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw36(f0) => {
             sink.write_byte(37)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_235(f0, child, sink)?;
+            encode_type_252(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw37(f0) => {
             sink.write_byte(38)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_236(f0, child, sink)?;
+            encode_type_253(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw38(f0) => {
             sink.write_byte(39)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_237(f0, child, sink)?;
+            encode_type_254(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw39(f0) => {
             sink.write_byte(40)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_238(f0, child, sink)?;
+            encode_type_255(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw40(f0) => {
             sink.write_byte(41)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_239(f0, child, sink)?;
+            encode_type_256(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw41(f0) => {
             sink.write_byte(42)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_240(f0, child, sink)?;
+            encode_type_257(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw42(f0) => {
             sink.write_byte(43)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_241(f0, child, sink)?;
+            encode_type_258(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw43(f0) => {
             sink.write_byte(44)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_242(f0, child, sink)?;
+            encode_type_259(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw44(f0) => {
             sink.write_byte(45)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_243(f0, child, sink)?;
+            encode_type_260(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw45(f0) => {
             sink.write_byte(46)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_244(f0, child, sink)?;
+            encode_type_261(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw46(f0) => {
             sink.write_byte(47)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_245(f0, child, sink)?;
+            encode_type_262(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw47(f0) => {
             sink.write_byte(48)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_246(f0, child, sink)?;
+            encode_type_263(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw48(f0) => {
             sink.write_byte(49)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_247(f0, child, sink)?;
+            encode_type_264(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw49(f0) => {
             sink.write_byte(50)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_248(f0, child, sink)?;
+            encode_type_265(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw50(f0) => {
             sink.write_byte(51)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_249(f0, child, sink)?;
+            encode_type_266(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw51(f0) => {
             sink.write_byte(52)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_250(f0, child, sink)?;
+            encode_type_267(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw52(f0) => {
             sink.write_byte(53)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_251(f0, child, sink)?;
+            encode_type_268(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw53(f0) => {
             sink.write_byte(54)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_252(f0, child, sink)?;
+            encode_type_269(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw54(f0) => {
             sink.write_byte(55)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_253(f0, child, sink)?;
+            encode_type_270(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw55(f0) => {
             sink.write_byte(56)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_254(f0, child, sink)?;
+            encode_type_271(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw56(f0) => {
             sink.write_byte(57)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_255(f0, child, sink)?;
+            encode_type_272(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw57(f0) => {
             sink.write_byte(58)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_256(f0, child, sink)?;
+            encode_type_273(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw58(f0) => {
             sink.write_byte(59)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_257(f0, child, sink)?;
+            encode_type_274(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw59(f0) => {
             sink.write_byte(60)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_258(f0, child, sink)?;
+            encode_type_275(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw60(f0) => {
             sink.write_byte(61)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_259(f0, child, sink)?;
+            encode_type_276(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw61(f0) => {
             sink.write_byte(62)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_260(f0, child, sink)?;
+            encode_type_277(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw62(f0) => {
             sink.write_byte(63)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_261(f0, child, sink)?;
+            encode_type_278(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw63(f0) => {
             sink.write_byte(64)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_262(f0, child, sink)?;
+            encode_type_279(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw64(f0) => {
             sink.write_byte(65)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_157(f0, child, sink)?;
+            encode_type_171(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw65(f0) => {
             sink.write_byte(66)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_179(f0, child, sink)?;
+            encode_type_195(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw66(f0) => {
             sink.write_byte(67)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_263(f0, child, sink)?;
+            encode_type_280(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw67(f0) => {
             sink.write_byte(68)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_264(f0, child, sink)?;
+            encode_type_281(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw68(f0) => {
             sink.write_byte(69)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_265(f0, child, sink)?;
+            encode_type_282(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw69(f0) => {
             sink.write_byte(70)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_266(f0, child, sink)?;
+            encode_type_283(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw70(f0) => {
             sink.write_byte(71)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_267(f0, child, sink)?;
+            encode_type_284(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw71(f0) => {
             sink.write_byte(72)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_268(f0, child, sink)?;
+            encode_type_285(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw72(f0) => {
             sink.write_byte(73)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_269(f0, child, sink)?;
+            encode_type_286(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw73(f0) => {
             sink.write_byte(74)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_270(f0, child, sink)?;
+            encode_type_287(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw74(f0) => {
             sink.write_byte(75)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_271(f0, child, sink)?;
+            encode_type_288(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw75(f0) => {
             sink.write_byte(76)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_272(f0, child, sink)?;
+            encode_type_289(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw76(f0) => {
             sink.write_byte(77)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_273(f0, child, sink)?;
+            encode_type_290(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw77(f0) => {
             sink.write_byte(78)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_274(f0, child, sink)?;
+            encode_type_291(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw78(f0) => {
             sink.write_byte(79)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_275(f0, child, sink)?;
+            encode_type_292(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw79(f0) => {
             sink.write_byte(80)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_276(f0, child, sink)?;
+            encode_type_293(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw80(f0) => {
             sink.write_byte(81)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_277(f0, child, sink)?;
+            encode_type_294(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw81(f0) => {
             sink.write_byte(82)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_278(f0, child, sink)?;
+            encode_type_295(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw82(f0) => {
             sink.write_byte(83)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_279(f0, child, sink)?;
+            encode_type_296(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw83(f0) => {
             sink.write_byte(84)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_280(f0, child, sink)?;
+            encode_type_297(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw84(f0) => {
             sink.write_byte(85)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_281(f0, child, sink)?;
+            encode_type_298(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw85(f0) => {
             sink.write_byte(86)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_282(f0, child, sink)?;
+            encode_type_299(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw86(f0) => {
             sink.write_byte(87)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_283(f0, child, sink)?;
+            encode_type_300(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw87(f0) => {
             sink.write_byte(88)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_284(f0, child, sink)?;
+            encode_type_301(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw88(f0) => {
             sink.write_byte(89)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_285(f0, child, sink)?;
+            encode_type_302(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw89(f0) => {
             sink.write_byte(90)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_286(f0, child, sink)?;
+            encode_type_303(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw90(f0) => {
             sink.write_byte(91)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_287(f0, child, sink)?;
+            encode_type_304(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw91(f0) => {
             sink.write_byte(92)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_288(f0, child, sink)?;
+            encode_type_305(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw92(f0) => {
             sink.write_byte(93)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_289(f0, child, sink)?;
+            encode_type_306(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw93(f0) => {
             sink.write_byte(94)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_290(f0, child, sink)?;
+            encode_type_307(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw94(f0) => {
             sink.write_byte(95)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_291(f0, child, sink)?;
+            encode_type_308(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw95(f0) => {
             sink.write_byte(96)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_292(f0, child, sink)?;
+            encode_type_309(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw96(f0) => {
             sink.write_byte(97)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_293(f0, child, sink)?;
+            encode_type_310(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw97(f0) => {
             sink.write_byte(98)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_294(f0, child, sink)?;
+            encode_type_311(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw98(f0) => {
             sink.write_byte(99)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_295(f0, child, sink)?;
+            encode_type_312(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw99(f0) => {
             sink.write_byte(100)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_296(f0, child, sink)?;
+            encode_type_313(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw100(f0) => {
             sink.write_byte(101)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_297(f0, child, sink)?;
+            encode_type_314(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw101(f0) => {
             sink.write_byte(102)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_298(f0, child, sink)?;
+            encode_type_315(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw102(f0) => {
             sink.write_byte(103)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_299(f0, child, sink)?;
+            encode_type_316(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw103(f0) => {
             sink.write_byte(104)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_300(f0, child, sink)?;
+            encode_type_317(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw104(f0) => {
             sink.write_byte(105)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_301(f0, child, sink)?;
+            encode_type_318(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw105(f0) => {
             sink.write_byte(106)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_302(f0, child, sink)?;
+            encode_type_319(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw106(f0) => {
             sink.write_byte(107)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_303(f0, child, sink)?;
+            encode_type_320(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw107(f0) => {
             sink.write_byte(108)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_304(f0, child, sink)?;
+            encode_type_321(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw108(f0) => {
             sink.write_byte(109)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_305(f0, child, sink)?;
+            encode_type_322(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw109(f0) => {
             sink.write_byte(110)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_306(f0, child, sink)?;
+            encode_type_323(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw110(f0) => {
             sink.write_byte(111)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_307(f0, child, sink)?;
+            encode_type_324(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw111(f0) => {
             sink.write_byte(112)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_308(f0, child, sink)?;
+            encode_type_325(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw112(f0) => {
             sink.write_byte(113)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_309(f0, child, sink)?;
+            encode_type_326(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw113(f0) => {
             sink.write_byte(114)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_310(f0, child, sink)?;
+            encode_type_327(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw114(f0) => {
             sink.write_byte(115)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_311(f0, child, sink)?;
+            encode_type_328(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw115(f0) => {
             sink.write_byte(116)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_312(f0, child, sink)?;
+            encode_type_329(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw116(f0) => {
             sink.write_byte(117)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_313(f0, child, sink)?;
+            encode_type_330(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw117(f0) => {
             sink.write_byte(118)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_314(f0, child, sink)?;
+            encode_type_331(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw118(f0) => {
             sink.write_byte(119)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_315(f0, child, sink)?;
+            encode_type_332(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw119(f0) => {
             sink.write_byte(120)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_316(f0, child, sink)?;
+            encode_type_333(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw120(f0) => {
             sink.write_byte(121)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_317(f0, child, sink)?;
+            encode_type_334(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw121(f0) => {
             sink.write_byte(122)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_318(f0, child, sink)?;
+            encode_type_335(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw122(f0) => {
             sink.write_byte(123)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_319(f0, child, sink)?;
+            encode_type_336(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw123(f0) => {
             sink.write_byte(124)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_320(f0, child, sink)?;
+            encode_type_337(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw124(f0) => {
             sink.write_byte(125)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_321(f0, child, sink)?;
+            encode_type_338(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw125(f0) => {
             sink.write_byte(126)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_322(f0, child, sink)?;
+            encode_type_339(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw126(f0) => {
             sink.write_byte(127)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_323(f0, child, sink)?;
+            encode_type_340(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw127(f0) => {
             sink.write_byte(128)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_324(f0, child, sink)?;
+            encode_type_341(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::Raw128(f0) => {
             sink.write_byte(129)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_325(f0, child, sink)?;
+            encode_type_342(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::BlakeTwo256(f0) => {
@@ -3117,7 +3346,7 @@ pub(crate) fn encode_type_202(
         crate::types::Data::TimelockEncrypted { encrypted: f0, reveal_round: f1 } => {
             sink.write_byte(134)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_326(f0, child, sink)?;
+            encode_type_343(f0, child, sink)?;
             encode_type_7(f1, child, sink)?;
             Ok(())
         }
@@ -3128,20 +3357,20 @@ pub(crate) fn encode_type_202(
         crate::types::Data::BigRaw(f0) => {
             sink.write_byte(136)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_327(f0, child, sink)?;
+            encode_type_344(f0, child, sink)?;
             Ok(())
         }
         crate::types::Data::TimelockRevealFailed { encrypted: f0, reveal_round: f1 } => {
             sink.write_byte(137)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_326(f0, child, sink)?;
+            encode_type_343(f0, child, sink)?;
             encode_type_7(f1, child, sink)?;
             Ok(())
         }
     }
 }
 
-pub(crate) fn encode_type_204(
+pub(crate) fn encode_type_221(
     value: &[u8; 1],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3151,7 +3380,7 @@ pub(crate) fn encode_type_204(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_205(
+pub(crate) fn encode_type_222(
     value: &[u8; 2],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3161,7 +3390,7 @@ pub(crate) fn encode_type_205(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_206(
+pub(crate) fn encode_type_223(
     value: &[u8; 3],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3171,7 +3400,7 @@ pub(crate) fn encode_type_206(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_207(
+pub(crate) fn encode_type_224(
     value: &[u8; 5],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3181,7 +3410,7 @@ pub(crate) fn encode_type_207(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_208(
+pub(crate) fn encode_type_225(
     value: &[u8; 6],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3191,7 +3420,7 @@ pub(crate) fn encode_type_208(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_209(
+pub(crate) fn encode_type_226(
     value: &[u8; 7],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3201,7 +3430,7 @@ pub(crate) fn encode_type_209(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_210(
+pub(crate) fn encode_type_227(
     value: &[u8; 9],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3211,7 +3440,7 @@ pub(crate) fn encode_type_210(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_211(
+pub(crate) fn encode_type_228(
     value: &[u8; 10],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3221,7 +3450,7 @@ pub(crate) fn encode_type_211(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_212(
+pub(crate) fn encode_type_229(
     value: &[u8; 11],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3231,7 +3460,7 @@ pub(crate) fn encode_type_212(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_213(
+pub(crate) fn encode_type_230(
     value: &[u8; 12],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3241,7 +3470,7 @@ pub(crate) fn encode_type_213(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_214(
+pub(crate) fn encode_type_231(
     value: &[u8; 13],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3251,7 +3480,7 @@ pub(crate) fn encode_type_214(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_215(
+pub(crate) fn encode_type_232(
     value: &[u8; 14],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3261,7 +3490,7 @@ pub(crate) fn encode_type_215(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_216(
+pub(crate) fn encode_type_233(
     value: &[u8; 15],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3271,7 +3500,7 @@ pub(crate) fn encode_type_216(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_217(
+pub(crate) fn encode_type_234(
     value: &[u8; 16],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3281,7 +3510,7 @@ pub(crate) fn encode_type_217(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_218(
+pub(crate) fn encode_type_235(
     value: &[u8; 17],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3291,7 +3520,7 @@ pub(crate) fn encode_type_218(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_219(
+pub(crate) fn encode_type_236(
     value: &[u8; 18],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3301,7 +3530,7 @@ pub(crate) fn encode_type_219(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_220(
+pub(crate) fn encode_type_237(
     value: &[u8; 19],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3311,7 +3540,7 @@ pub(crate) fn encode_type_220(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_221(
+pub(crate) fn encode_type_238(
     value: &[u8; 21],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3321,7 +3550,7 @@ pub(crate) fn encode_type_221(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_222(
+pub(crate) fn encode_type_239(
     value: &[u8; 22],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3331,7 +3560,7 @@ pub(crate) fn encode_type_222(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_223(
+pub(crate) fn encode_type_240(
     value: &[u8; 23],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3341,7 +3570,7 @@ pub(crate) fn encode_type_223(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_224(
+pub(crate) fn encode_type_241(
     value: &[u8; 24],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3351,7 +3580,7 @@ pub(crate) fn encode_type_224(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_225(
+pub(crate) fn encode_type_242(
     value: &[u8; 25],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3361,7 +3590,7 @@ pub(crate) fn encode_type_225(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_226(
+pub(crate) fn encode_type_243(
     value: &[u8; 26],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3371,7 +3600,7 @@ pub(crate) fn encode_type_226(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_227(
+pub(crate) fn encode_type_244(
     value: &[u8; 27],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3381,7 +3610,7 @@ pub(crate) fn encode_type_227(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_228(
+pub(crate) fn encode_type_245(
     value: &[u8; 28],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3391,7 +3620,7 @@ pub(crate) fn encode_type_228(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_229(
+pub(crate) fn encode_type_246(
     value: &[u8; 29],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3401,7 +3630,7 @@ pub(crate) fn encode_type_229(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_230(
+pub(crate) fn encode_type_247(
     value: &[u8; 30],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3411,7 +3640,7 @@ pub(crate) fn encode_type_230(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_231(
+pub(crate) fn encode_type_248(
     value: &[u8; 31],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3421,7 +3650,7 @@ pub(crate) fn encode_type_231(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_232(
+pub(crate) fn encode_type_249(
     value: &[u8; 33],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3431,7 +3660,7 @@ pub(crate) fn encode_type_232(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_233(
+pub(crate) fn encode_type_250(
     value: &[u8; 34],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3441,7 +3670,7 @@ pub(crate) fn encode_type_233(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_234(
+pub(crate) fn encode_type_251(
     value: &[u8; 35],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3451,7 +3680,7 @@ pub(crate) fn encode_type_234(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_235(
+pub(crate) fn encode_type_252(
     value: &[u8; 36],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3461,7 +3690,7 @@ pub(crate) fn encode_type_235(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_236(
+pub(crate) fn encode_type_253(
     value: &[u8; 37],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3471,7 +3700,7 @@ pub(crate) fn encode_type_236(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_237(
+pub(crate) fn encode_type_254(
     value: &[u8; 38],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3481,7 +3710,7 @@ pub(crate) fn encode_type_237(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_238(
+pub(crate) fn encode_type_255(
     value: &[u8; 39],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3491,7 +3720,7 @@ pub(crate) fn encode_type_238(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_239(
+pub(crate) fn encode_type_256(
     value: &[u8; 40],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3501,7 +3730,7 @@ pub(crate) fn encode_type_239(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_240(
+pub(crate) fn encode_type_257(
     value: &[u8; 41],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3511,7 +3740,7 @@ pub(crate) fn encode_type_240(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_241(
+pub(crate) fn encode_type_258(
     value: &[u8; 42],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3521,7 +3750,7 @@ pub(crate) fn encode_type_241(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_242(
+pub(crate) fn encode_type_259(
     value: &[u8; 43],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3531,7 +3760,7 @@ pub(crate) fn encode_type_242(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_243(
+pub(crate) fn encode_type_260(
     value: &[u8; 44],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3541,7 +3770,7 @@ pub(crate) fn encode_type_243(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_244(
+pub(crate) fn encode_type_261(
     value: &[u8; 45],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3551,7 +3780,7 @@ pub(crate) fn encode_type_244(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_245(
+pub(crate) fn encode_type_262(
     value: &[u8; 46],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3561,7 +3790,7 @@ pub(crate) fn encode_type_245(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_246(
+pub(crate) fn encode_type_263(
     value: &[u8; 47],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3571,7 +3800,7 @@ pub(crate) fn encode_type_246(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_247(
+pub(crate) fn encode_type_264(
     value: &[u8; 48],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3581,7 +3810,7 @@ pub(crate) fn encode_type_247(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_248(
+pub(crate) fn encode_type_265(
     value: &[u8; 49],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3591,7 +3820,7 @@ pub(crate) fn encode_type_248(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_249(
+pub(crate) fn encode_type_266(
     value: &[u8; 50],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3601,7 +3830,7 @@ pub(crate) fn encode_type_249(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_250(
+pub(crate) fn encode_type_267(
     value: &[u8; 51],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3611,7 +3840,7 @@ pub(crate) fn encode_type_250(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_251(
+pub(crate) fn encode_type_268(
     value: &[u8; 52],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3621,7 +3850,7 @@ pub(crate) fn encode_type_251(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_252(
+pub(crate) fn encode_type_269(
     value: &[u8; 53],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3631,7 +3860,7 @@ pub(crate) fn encode_type_252(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_253(
+pub(crate) fn encode_type_270(
     value: &[u8; 54],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3641,7 +3870,7 @@ pub(crate) fn encode_type_253(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_254(
+pub(crate) fn encode_type_271(
     value: &[u8; 55],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3651,7 +3880,7 @@ pub(crate) fn encode_type_254(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_255(
+pub(crate) fn encode_type_272(
     value: &[u8; 56],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3661,7 +3890,7 @@ pub(crate) fn encode_type_255(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_256(
+pub(crate) fn encode_type_273(
     value: &[u8; 57],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3671,7 +3900,7 @@ pub(crate) fn encode_type_256(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_257(
+pub(crate) fn encode_type_274(
     value: &[u8; 58],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3681,7 +3910,7 @@ pub(crate) fn encode_type_257(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_258(
+pub(crate) fn encode_type_275(
     value: &[u8; 59],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3691,7 +3920,7 @@ pub(crate) fn encode_type_258(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_259(
+pub(crate) fn encode_type_276(
     value: &[u8; 60],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3701,7 +3930,7 @@ pub(crate) fn encode_type_259(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_260(
+pub(crate) fn encode_type_277(
     value: &[u8; 61],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3711,7 +3940,7 @@ pub(crate) fn encode_type_260(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_261(
+pub(crate) fn encode_type_278(
     value: &[u8; 62],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3721,7 +3950,7 @@ pub(crate) fn encode_type_261(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_262(
+pub(crate) fn encode_type_279(
     value: &[u8; 63],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3731,7 +3960,7 @@ pub(crate) fn encode_type_262(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_263(
+pub(crate) fn encode_type_280(
     value: &[u8; 66],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3741,7 +3970,7 @@ pub(crate) fn encode_type_263(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_264(
+pub(crate) fn encode_type_281(
     value: &[u8; 67],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3751,7 +3980,7 @@ pub(crate) fn encode_type_264(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_265(
+pub(crate) fn encode_type_282(
     value: &[u8; 68],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3761,7 +3990,7 @@ pub(crate) fn encode_type_265(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_266(
+pub(crate) fn encode_type_283(
     value: &[u8; 69],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3771,7 +4000,7 @@ pub(crate) fn encode_type_266(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_267(
+pub(crate) fn encode_type_284(
     value: &[u8; 70],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3781,7 +4010,7 @@ pub(crate) fn encode_type_267(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_268(
+pub(crate) fn encode_type_285(
     value: &[u8; 71],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3791,7 +4020,7 @@ pub(crate) fn encode_type_268(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_269(
+pub(crate) fn encode_type_286(
     value: &[u8; 72],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3801,7 +4030,7 @@ pub(crate) fn encode_type_269(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_270(
+pub(crate) fn encode_type_287(
     value: &[u8; 73],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3811,7 +4040,7 @@ pub(crate) fn encode_type_270(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_271(
+pub(crate) fn encode_type_288(
     value: &[u8; 74],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3821,7 +4050,7 @@ pub(crate) fn encode_type_271(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_272(
+pub(crate) fn encode_type_289(
     value: &[u8; 75],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3831,7 +4060,7 @@ pub(crate) fn encode_type_272(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_273(
+pub(crate) fn encode_type_290(
     value: &[u8; 76],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3841,7 +4070,7 @@ pub(crate) fn encode_type_273(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_274(
+pub(crate) fn encode_type_291(
     value: &[u8; 77],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3851,7 +4080,7 @@ pub(crate) fn encode_type_274(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_275(
+pub(crate) fn encode_type_292(
     value: &[u8; 78],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3861,7 +4090,7 @@ pub(crate) fn encode_type_275(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_276(
+pub(crate) fn encode_type_293(
     value: &[u8; 79],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3871,7 +4100,7 @@ pub(crate) fn encode_type_276(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_277(
+pub(crate) fn encode_type_294(
     value: &[u8; 80],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3881,7 +4110,7 @@ pub(crate) fn encode_type_277(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_278(
+pub(crate) fn encode_type_295(
     value: &[u8; 81],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3891,7 +4120,7 @@ pub(crate) fn encode_type_278(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_279(
+pub(crate) fn encode_type_296(
     value: &[u8; 82],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3901,7 +4130,7 @@ pub(crate) fn encode_type_279(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_280(
+pub(crate) fn encode_type_297(
     value: &[u8; 83],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3911,7 +4140,7 @@ pub(crate) fn encode_type_280(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_281(
+pub(crate) fn encode_type_298(
     value: &[u8; 84],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3921,7 +4150,7 @@ pub(crate) fn encode_type_281(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_282(
+pub(crate) fn encode_type_299(
     value: &[u8; 85],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3931,7 +4160,7 @@ pub(crate) fn encode_type_282(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_283(
+pub(crate) fn encode_type_300(
     value: &[u8; 86],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3941,7 +4170,7 @@ pub(crate) fn encode_type_283(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_284(
+pub(crate) fn encode_type_301(
     value: &[u8; 87],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3951,7 +4180,7 @@ pub(crate) fn encode_type_284(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_285(
+pub(crate) fn encode_type_302(
     value: &[u8; 88],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3961,7 +4190,7 @@ pub(crate) fn encode_type_285(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_286(
+pub(crate) fn encode_type_303(
     value: &[u8; 89],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3971,7 +4200,7 @@ pub(crate) fn encode_type_286(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_287(
+pub(crate) fn encode_type_304(
     value: &[u8; 90],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3981,7 +4210,7 @@ pub(crate) fn encode_type_287(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_288(
+pub(crate) fn encode_type_305(
     value: &[u8; 91],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -3991,7 +4220,7 @@ pub(crate) fn encode_type_288(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_289(
+pub(crate) fn encode_type_306(
     value: &[u8; 92],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4001,7 +4230,7 @@ pub(crate) fn encode_type_289(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_290(
+pub(crate) fn encode_type_307(
     value: &[u8; 93],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4011,7 +4240,7 @@ pub(crate) fn encode_type_290(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_291(
+pub(crate) fn encode_type_308(
     value: &[u8; 94],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4021,7 +4250,7 @@ pub(crate) fn encode_type_291(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_292(
+pub(crate) fn encode_type_309(
     value: &[u8; 95],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4031,7 +4260,7 @@ pub(crate) fn encode_type_292(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_293(
+pub(crate) fn encode_type_310(
     value: &[u8; 96],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4041,7 +4270,7 @@ pub(crate) fn encode_type_293(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_294(
+pub(crate) fn encode_type_311(
     value: &[u8; 97],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4051,7 +4280,7 @@ pub(crate) fn encode_type_294(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_295(
+pub(crate) fn encode_type_312(
     value: &[u8; 98],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4061,7 +4290,7 @@ pub(crate) fn encode_type_295(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_296(
+pub(crate) fn encode_type_313(
     value: &[u8; 99],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4071,7 +4300,7 @@ pub(crate) fn encode_type_296(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_297(
+pub(crate) fn encode_type_314(
     value: &[u8; 100],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4081,7 +4310,7 @@ pub(crate) fn encode_type_297(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_298(
+pub(crate) fn encode_type_315(
     value: &[u8; 101],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4091,7 +4320,7 @@ pub(crate) fn encode_type_298(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_299(
+pub(crate) fn encode_type_316(
     value: &[u8; 102],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4101,7 +4330,7 @@ pub(crate) fn encode_type_299(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_300(
+pub(crate) fn encode_type_317(
     value: &[u8; 103],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4111,7 +4340,7 @@ pub(crate) fn encode_type_300(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_301(
+pub(crate) fn encode_type_318(
     value: &[u8; 104],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4121,7 +4350,7 @@ pub(crate) fn encode_type_301(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_302(
+pub(crate) fn encode_type_319(
     value: &[u8; 105],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4131,7 +4360,7 @@ pub(crate) fn encode_type_302(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_303(
+pub(crate) fn encode_type_320(
     value: &[u8; 106],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4141,7 +4370,7 @@ pub(crate) fn encode_type_303(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_304(
+pub(crate) fn encode_type_321(
     value: &[u8; 107],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4151,7 +4380,7 @@ pub(crate) fn encode_type_304(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_305(
+pub(crate) fn encode_type_322(
     value: &[u8; 108],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4161,7 +4390,7 @@ pub(crate) fn encode_type_305(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_306(
+pub(crate) fn encode_type_323(
     value: &[u8; 109],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4171,7 +4400,7 @@ pub(crate) fn encode_type_306(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_307(
+pub(crate) fn encode_type_324(
     value: &[u8; 110],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4181,7 +4410,7 @@ pub(crate) fn encode_type_307(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_308(
+pub(crate) fn encode_type_325(
     value: &[u8; 111],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4191,7 +4420,7 @@ pub(crate) fn encode_type_308(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_309(
+pub(crate) fn encode_type_326(
     value: &[u8; 112],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4201,7 +4430,7 @@ pub(crate) fn encode_type_309(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_310(
+pub(crate) fn encode_type_327(
     value: &[u8; 113],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4211,7 +4440,7 @@ pub(crate) fn encode_type_310(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_311(
+pub(crate) fn encode_type_328(
     value: &[u8; 114],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4221,7 +4450,7 @@ pub(crate) fn encode_type_311(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_312(
+pub(crate) fn encode_type_329(
     value: &[u8; 115],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4231,7 +4460,7 @@ pub(crate) fn encode_type_312(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_313(
+pub(crate) fn encode_type_330(
     value: &[u8; 116],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4241,7 +4470,7 @@ pub(crate) fn encode_type_313(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_314(
+pub(crate) fn encode_type_331(
     value: &[u8; 117],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4251,7 +4480,7 @@ pub(crate) fn encode_type_314(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_315(
+pub(crate) fn encode_type_332(
     value: &[u8; 118],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4261,7 +4490,7 @@ pub(crate) fn encode_type_315(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_316(
+pub(crate) fn encode_type_333(
     value: &[u8; 119],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4271,7 +4500,7 @@ pub(crate) fn encode_type_316(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_317(
+pub(crate) fn encode_type_334(
     value: &[u8; 120],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4281,7 +4510,7 @@ pub(crate) fn encode_type_317(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_318(
+pub(crate) fn encode_type_335(
     value: &[u8; 121],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4291,7 +4520,7 @@ pub(crate) fn encode_type_318(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_319(
+pub(crate) fn encode_type_336(
     value: &[u8; 122],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4301,7 +4530,7 @@ pub(crate) fn encode_type_319(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_320(
+pub(crate) fn encode_type_337(
     value: &[u8; 123],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4311,7 +4540,7 @@ pub(crate) fn encode_type_320(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_321(
+pub(crate) fn encode_type_338(
     value: &[u8; 124],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4321,7 +4550,7 @@ pub(crate) fn encode_type_321(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_322(
+pub(crate) fn encode_type_339(
     value: &[u8; 125],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4331,7 +4560,7 @@ pub(crate) fn encode_type_322(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_323(
+pub(crate) fn encode_type_340(
     value: &[u8; 126],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4341,7 +4570,7 @@ pub(crate) fn encode_type_323(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_324(
+pub(crate) fn encode_type_341(
     value: &[u8; 127],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4351,7 +4580,7 @@ pub(crate) fn encode_type_324(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_325(
+pub(crate) fn encode_type_342(
     value: &[u8; 128],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4361,7 +4590,7 @@ pub(crate) fn encode_type_325(
     sink.write_bytes(value)
 }
 
-pub(crate) fn encode_type_326(
+pub(crate) fn encode_type_343(
     value: &&[u8],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4370,7 +4599,7 @@ pub(crate) fn encode_type_326(
     encode_type_15(value, child, sink)
 }
 
-pub(crate) fn encode_type_327(
+pub(crate) fn encode_type_344(
     value: &&[u8],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4379,7 +4608,7 @@ pub(crate) fn encode_type_327(
     encode_type_15(value, child, sink)
 }
 
-pub(crate) fn encode_type_328(
+pub(crate) fn encode_type_345(
     value: &&[crate::types::Data<'_>],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4390,20 +4619,28 @@ pub(crate) fn encode_type_328(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_202(item, child, sink)?;
+            encode_type_219(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_329(
+pub(crate) fn encode_type_346(
     value: &crate::calls::admin_utils::Call<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     match value {
-        crate::calls::admin_utils::Call::SwapAuthorities(inner) => {
+        crate::calls::admin_utils::Call::SwapLegacyAuthorities(inner) => {
             sink.write_byte(0)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::ScheduleLegacyGrandpaChange(inner) => {
+            sink.write_byte(59)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SwapAuthorities(inner) => {
+            sink.write_byte(138)?;
             inner.encode_fields(depth, sink)
         }
         crate::calls::admin_utils::Call::SudoSetDefaultTake(inner) => {
@@ -4599,7 +4836,7 @@ pub(crate) fn encode_type_329(
             inner.encode_fields(depth, sink)
         }
         crate::calls::admin_utils::Call::ScheduleGrandpaChange(inner) => {
-            sink.write_byte(59)?;
+            sink.write_byte(139)?;
             inner.encode_fields(depth, sink)
         }
         crate::calls::admin_utils::Call::SudoSetToggleTransfer(inner) => {
@@ -4696,6 +4933,54 @@ pub(crate) fn encode_type_329(
         }
         crate::calls::admin_utils::Call::SudoSetEmissionBarRank(inner) => {
             sink.write_byte(102)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoEnableFlowGate(inner) => {
+            sink.write_byte(143)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoSetFlowDecayRate(inner) => {
+            sink.write_byte(144)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoSetFlowMaturityRate(inner) => {
+            sink.write_byte(145)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoSetFlowCoverCapBps(inner) => {
+            sink.write_byte(148)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoSetFlowShortMinHold(inner) => {
+            sink.write_byte(149)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoSetFlowPendingCoverBps(inner) => {
+            sink.write_byte(150)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoSetFlowBurnBonusBps(inner) => {
+            sink.write_byte(151)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoSetFlowGateTemperature(inner) => {
+            sink.write_byte(153)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoSetFlowPriceMaturityLambda(inner) => {
+            sink.write_byte(154)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoSetPriceGateEnabled(inner) => {
+            sink.write_byte(155)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoSetFlowLockBonusBps(inner) => {
+            sink.write_byte(156)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoSetFlowPriceLiquidityK(inner) => {
+            sink.write_byte(164)?;
             inner.encode_fields(depth, sink)
         }
         crate::calls::admin_utils::Call::SudoSetEmissionGateExponent(inner) => {
@@ -4862,31 +5147,80 @@ pub(crate) fn encode_type_329(
             sink.write_byte(131)?;
             inner.encode_fields(depth, sink)
         }
+        crate::calls::admin_utils::Call::RegisterPqAuthority(inner) => {
+            sink.write_byte(132)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::ActivatePqConsensus(inner) => {
+            sink.write_byte(133)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::CancelPqConsensusActivation(inner) => {
+            sink.write_byte(134)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::ForceActivatePqConsensus(inner) => {
+            sink.write_byte(135)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::ClearPqAuthorityRegistrations(inner) => {
+            sink.write_byte(136)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::RemovePqAuthority(inner) => {
+            sink.write_byte(137)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoSetPoolLiquidityTaxBps(inner) => {
+            sink.write_byte(140)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoSetStakerYieldHalfLifeBlocks(inner) => {
+            sink.write_byte(141)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoSetTaoRemovalMode(inner) => {
+            sink.write_byte(142)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoSetWeightFee(inner) => {
+            sink.write_byte(157)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoSetLengthFee(inner) => {
+            sink.write_byte(158)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoSetMinimumFeeMultiplier(inner) => {
+            sink.write_byte(160)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoSetDefaultSwapFeeRate(inner) => {
+            sink.write_byte(161)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoSetColdkeySwapCost(inner) => {
+            sink.write_byte(162)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::admin_utils::Call::SudoSetHotkeySwapCost(inner) => {
+            sink.write_byte(163)?;
+            inner.encode_fields(depth, sink)
+        }
     }
 }
 
-pub(crate) fn encode_type_330(
-    value: &&[crate::types::AppSr25519Public],
+pub(crate) fn encode_type_347(
+    value: &&[[u8; 32]],
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_332(value, child, sink)
+    encode_type_348(value, child, sink)
 }
 
-pub(crate) fn encode_type_331(
-    value: &crate::types::AppSr25519Public,
-    depth: Depth,
-    sink: &mut Sink<'_>,
-) -> Result<(), EncodeError> {
-    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_1(&value.0, child, sink)?;
-    let _ = (value, child, sink);
-    Ok(())
-}
-
-pub(crate) fn encode_type_332(
-    value: &&[crate::types::AppSr25519Public],
+pub(crate) fn encode_type_348(
+    value: &&[[u8; 32]],
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
@@ -4896,13 +5230,79 @@ pub(crate) fn encode_type_332(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_331(item, child, sink)?;
+            encode_type_1(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_333(
+pub(crate) fn encode_type_349(
+    value: &&[(crate::types::SpConsensusGrandpaPublic, u64)],
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let items = *value;
+    let count = u32::try_from(items.len()).map_err(|_| EncodeError::LengthOverflow)?;
+    sink.write_compact(u128::from(count))?;
+    if !items.is_empty() {
+        let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+        for item in items {
+            encode_type_350(item, child, sink)?;
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn encode_type_350(
+    value: &(crate::types::SpConsensusGrandpaPublic, u64),
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    encode_type_351(&value.0, child, sink)?;
+    encode_type_7(&value.1, child, sink)?;
+    let _ = (value, child, sink);
+    Ok(())
+}
+
+pub(crate) fn encode_type_351(
+    value: &crate::types::SpConsensusGrandpaPublic,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    encode_type_1(&value.0, child, sink)?;
+    let _ = (value, child, sink);
+    Ok(())
+}
+
+pub(crate) fn encode_type_352(
+    value: &&[crate::types::PqAuthorityId<'_>],
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    encode_type_353(value, child, sink)
+}
+
+pub(crate) fn encode_type_353(
+    value: &&[crate::types::PqAuthorityId<'_>],
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let items = *value;
+    let count = u32::try_from(items.len()).map_err(|_| EncodeError::LengthOverflow)?;
+    sink.write_compact(u128::from(count))?;
+    if !items.is_empty() {
+        let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+        for item in items {
+            encode_type_36(item, child, sink)?;
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn encode_type_354(
     value: &crate::types::RecycleOrBurnEnum,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4911,18 +5311,18 @@ pub(crate) fn encode_type_333(
     sink.write_byte(*value as u8)
 }
 
-pub(crate) fn encode_type_334(
+pub(crate) fn encode_type_355(
     value: &crate::types::FixedI128,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_335(&value.bits, child, sink)?;
+    encode_type_356(&value.bits, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_335(
+pub(crate) fn encode_type_356(
     value: &i128,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4931,7 +5331,7 @@ pub(crate) fn encode_type_335(
     sink.write_bytes(&value.to_le_bytes())
 }
 
-pub(crate) fn encode_type_336(
+pub(crate) fn encode_type_357(
     value: &Option<&[u16]>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -4944,41 +5344,41 @@ pub(crate) fn encode_type_336(
         Some(inner) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_170(inner, child, sink)
+            encode_type_186(inner, child, sink)
         }
     }
 }
 
-pub(crate) fn encode_type_337(
+pub(crate) fn encode_type_358(
     value: &crate::types::FixedI128,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
-    encode_type_334(value, depth, sink)
+    encode_type_355(value, depth, sink)
 }
 
-pub(crate) fn encode_type_338(
+pub(crate) fn encode_type_359(
     value: &&[(crate::types::EmissionSlot, u64)],
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_341(value, child, sink)
+    encode_type_362(value, child, sink)
 }
 
-pub(crate) fn encode_type_339(
+pub(crate) fn encode_type_360(
     value: &(crate::types::EmissionSlot, u64),
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_340(&value.0, child, sink)?;
+    encode_type_361(&value.0, child, sink)?;
     encode_type_7(&value.1, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_340(
+pub(crate) fn encode_type_361(
     value: &crate::types::EmissionSlot,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5007,13 +5407,13 @@ pub(crate) fn encode_type_340(
         crate::types::EmissionSlot::Gamma { netuid: f0 } => {
             sink.write_byte(5)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_41(f0, child, sink)?;
+            encode_type_42(f0, child, sink)?;
             Ok(())
         }
     }
 }
 
-pub(crate) fn encode_type_341(
+pub(crate) fn encode_type_362(
     value: &&[(crate::types::EmissionSlot, u64)],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5024,13 +5424,84 @@ pub(crate) fn encode_type_341(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_339(item, child, sink)?;
+            encode_type_360(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_342(
+pub(crate) fn encode_type_363(
+    value: &&[u8],
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    encode_type_15(value, child, sink)
+}
+
+pub(crate) fn encode_type_364(
+    value: &&[(
+        crate::types::AccountId32,
+        crate::types::PqAuthorityId<'_>,
+        crate::types::PqAuthorityId<'_>,
+    )],
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    encode_type_366(value, child, sink)
+}
+
+pub(crate) fn encode_type_365(
+    value: &(
+        crate::types::AccountId32,
+        crate::types::PqAuthorityId<'_>,
+        crate::types::PqAuthorityId<'_>,
+    ),
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    encode_type_0(&value.0, child, sink)?;
+    encode_type_36(&value.1, child, sink)?;
+    encode_type_36(&value.2, child, sink)?;
+    let _ = (value, child, sink);
+    Ok(())
+}
+
+pub(crate) fn encode_type_366(
+    value: &&[(
+        crate::types::AccountId32,
+        crate::types::PqAuthorityId<'_>,
+        crate::types::PqAuthorityId<'_>,
+    )],
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let items = *value;
+    let count = u32::try_from(items.len()).map_err(|_| EncodeError::LengthOverflow)?;
+    sink.write_compact(u128::from(count))?;
+    if !items.is_empty() {
+        let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+        for item in items {
+            encode_type_365(item, child, sink)?;
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn encode_type_367(
+    value: &crate::types::FixedPointFixedU128,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    encode_type_9(&value.0, child, sink)?;
+    let _ = (value, child, sink);
+    Ok(())
+}
+
+pub(crate) fn encode_type_368(
     value: &crate::calls::safe_mode::Call,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5071,7 +5542,7 @@ pub(crate) fn encode_type_342(
     }
 }
 
-pub(crate) fn encode_type_343(
+pub(crate) fn encode_type_369(
     value: &crate::calls::ethereum::Call<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5084,7 +5555,7 @@ pub(crate) fn encode_type_343(
     }
 }
 
-pub(crate) fn encode_type_344(
+pub(crate) fn encode_type_370(
     value: &crate::types::TransactionV3<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5093,48 +5564,48 @@ pub(crate) fn encode_type_344(
         crate::types::TransactionV3::Legacy(f0) => {
             sink.write_byte(0)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_345(f0, child, sink)?;
+            encode_type_371(f0, child, sink)?;
             Ok(())
         }
         crate::types::TransactionV3::Eip2930(f0) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_349(f0, child, sink)?;
+            encode_type_375(f0, child, sink)?;
             Ok(())
         }
         crate::types::TransactionV3::Eip1559(f0) => {
             sink.write_byte(2)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_353(f0, child, sink)?;
+            encode_type_379(f0, child, sink)?;
             Ok(())
         }
         crate::types::TransactionV3::Eip7702(f0) => {
             sink.write_byte(3)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_354(f0, child, sink)?;
+            encode_type_380(f0, child, sink)?;
             Ok(())
         }
     }
 }
 
-pub(crate) fn encode_type_345(
+pub(crate) fn encode_type_371(
     value: &crate::types::LegacyTransaction<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_111(&value.nonce, child, sink)?;
-    encode_type_111(&value.gas_price, child, sink)?;
-    encode_type_111(&value.gas_limit, child, sink)?;
-    encode_type_346(&value.action, child, sink)?;
-    encode_type_111(&value.value, child, sink)?;
+    encode_type_114(&value.nonce, child, sink)?;
+    encode_type_114(&value.gas_price, child, sink)?;
+    encode_type_114(&value.gas_limit, child, sink)?;
+    encode_type_372(&value.action, child, sink)?;
+    encode_type_114(&value.value, child, sink)?;
     encode_type_15(&value.input, child, sink)?;
-    encode_type_347(&value.signature, child, sink)?;
+    encode_type_373(&value.signature, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_346(
+pub(crate) fn encode_type_372(
     value: &crate::types::TransactionAction,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5143,7 +5614,7 @@ pub(crate) fn encode_type_346(
         crate::types::TransactionAction::Call(f0) => {
             sink.write_byte(0)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_54(f0, child, sink)?;
+            encode_type_55(f0, child, sink)?;
             Ok(())
         }
         crate::types::TransactionAction::Create => {
@@ -5153,20 +5624,20 @@ pub(crate) fn encode_type_346(
     }
 }
 
-pub(crate) fn encode_type_347(
+pub(crate) fn encode_type_373(
     value: &crate::types::LegacyTransactionSignature,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_348(&value.v, child, sink)?;
+    encode_type_374(&value.v, child, sink)?;
     encode_type_14(&value.r, child, sink)?;
     encode_type_14(&value.s, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_348(
+pub(crate) fn encode_type_374(
     value: &crate::types::TransactionRecoveryId,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5177,26 +5648,26 @@ pub(crate) fn encode_type_348(
     Ok(())
 }
 
-pub(crate) fn encode_type_349(
+pub(crate) fn encode_type_375(
     value: &crate::types::Eip2930Transaction<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
     encode_type_7(&value.chain_id, child, sink)?;
-    encode_type_111(&value.nonce, child, sink)?;
-    encode_type_111(&value.gas_price, child, sink)?;
-    encode_type_111(&value.gas_limit, child, sink)?;
-    encode_type_346(&value.action, child, sink)?;
-    encode_type_111(&value.value, child, sink)?;
+    encode_type_114(&value.nonce, child, sink)?;
+    encode_type_114(&value.gas_price, child, sink)?;
+    encode_type_114(&value.gas_limit, child, sink)?;
+    encode_type_372(&value.action, child, sink)?;
+    encode_type_114(&value.value, child, sink)?;
     encode_type_15(&value.input, child, sink)?;
-    encode_type_350(&value.access_list, child, sink)?;
-    encode_type_352(&value.signature, child, sink)?;
+    encode_type_376(&value.access_list, child, sink)?;
+    encode_type_378(&value.signature, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_350(
+pub(crate) fn encode_type_376(
     value: &&[crate::types::AccessListItem<'_>],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5207,25 +5678,25 @@ pub(crate) fn encode_type_350(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_351(item, child, sink)?;
+            encode_type_377(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_351(
+pub(crate) fn encode_type_377(
     value: &crate::types::AccessListItem<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_54(&value.address, child, sink)?;
-    encode_type_51(&value.storage_keys, child, sink)?;
+    encode_type_55(&value.address, child, sink)?;
+    encode_type_52(&value.storage_keys, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_352(
+pub(crate) fn encode_type_378(
     value: &crate::types::Eip2930TransactionSignature,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5238,48 +5709,48 @@ pub(crate) fn encode_type_352(
     Ok(())
 }
 
-pub(crate) fn encode_type_353(
+pub(crate) fn encode_type_379(
     value: &crate::types::Eip1559Transaction<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
     encode_type_7(&value.chain_id, child, sink)?;
-    encode_type_111(&value.nonce, child, sink)?;
-    encode_type_111(&value.max_priority_fee_per_gas, child, sink)?;
-    encode_type_111(&value.max_fee_per_gas, child, sink)?;
-    encode_type_111(&value.gas_limit, child, sink)?;
-    encode_type_346(&value.action, child, sink)?;
-    encode_type_111(&value.value, child, sink)?;
+    encode_type_114(&value.nonce, child, sink)?;
+    encode_type_114(&value.max_priority_fee_per_gas, child, sink)?;
+    encode_type_114(&value.max_fee_per_gas, child, sink)?;
+    encode_type_114(&value.gas_limit, child, sink)?;
+    encode_type_372(&value.action, child, sink)?;
+    encode_type_114(&value.value, child, sink)?;
     encode_type_15(&value.input, child, sink)?;
-    encode_type_350(&value.access_list, child, sink)?;
-    encode_type_352(&value.signature, child, sink)?;
+    encode_type_376(&value.access_list, child, sink)?;
+    encode_type_378(&value.signature, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_354(
+pub(crate) fn encode_type_380(
     value: &crate::types::Eip7702Transaction<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
     encode_type_7(&value.chain_id, child, sink)?;
-    encode_type_111(&value.nonce, child, sink)?;
-    encode_type_111(&value.max_priority_fee_per_gas, child, sink)?;
-    encode_type_111(&value.max_fee_per_gas, child, sink)?;
-    encode_type_111(&value.gas_limit, child, sink)?;
-    encode_type_346(&value.destination, child, sink)?;
-    encode_type_111(&value.value, child, sink)?;
+    encode_type_114(&value.nonce, child, sink)?;
+    encode_type_114(&value.max_priority_fee_per_gas, child, sink)?;
+    encode_type_114(&value.max_fee_per_gas, child, sink)?;
+    encode_type_114(&value.gas_limit, child, sink)?;
+    encode_type_372(&value.destination, child, sink)?;
+    encode_type_114(&value.value, child, sink)?;
     encode_type_15(&value.data, child, sink)?;
-    encode_type_350(&value.access_list, child, sink)?;
-    encode_type_355(&value.authorization_list, child, sink)?;
-    encode_type_352(&value.signature, child, sink)?;
+    encode_type_376(&value.access_list, child, sink)?;
+    encode_type_381(&value.authorization_list, child, sink)?;
+    encode_type_378(&value.signature, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_355(
+pub(crate) fn encode_type_381(
     value: &&[crate::types::AuthorizationListItem],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5290,27 +5761,27 @@ pub(crate) fn encode_type_355(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_356(item, child, sink)?;
+            encode_type_382(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_356(
+pub(crate) fn encode_type_382(
     value: &crate::types::AuthorizationListItem,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
     encode_type_7(&value.chain_id, child, sink)?;
-    encode_type_54(&value.address, child, sink)?;
-    encode_type_111(&value.nonce, child, sink)?;
-    encode_type_357(&value.signature, child, sink)?;
+    encode_type_55(&value.address, child, sink)?;
+    encode_type_114(&value.nonce, child, sink)?;
+    encode_type_383(&value.signature, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_357(
+pub(crate) fn encode_type_383(
     value: &crate::types::MalleableTransactionSignature,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5323,7 +5794,7 @@ pub(crate) fn encode_type_357(
     Ok(())
 }
 
-pub(crate) fn encode_type_358(
+pub(crate) fn encode_type_384(
     value: &crate::calls::evm::PalletCall<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5360,7 +5831,7 @@ pub(crate) fn encode_type_358(
     }
 }
 
-pub(crate) fn encode_type_359(
+pub(crate) fn encode_type_385(
     value: &Option<crate::types::U256>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5373,12 +5844,12 @@ pub(crate) fn encode_type_359(
         Some(inner) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_111(inner, child, sink)
+            encode_type_114(inner, child, sink)
         }
     }
 }
 
-pub(crate) fn encode_type_360(
+pub(crate) fn encode_type_386(
     value: &&[(crate::types::H160, &[crate::types::H256])],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5389,25 +5860,25 @@ pub(crate) fn encode_type_360(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_361(item, child, sink)?;
+            encode_type_387(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_361(
+pub(crate) fn encode_type_387(
     value: &(crate::types::H160, &[crate::types::H256]),
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_54(&value.0, child, sink)?;
-    encode_type_51(&value.1, child, sink)?;
+    encode_type_55(&value.0, child, sink)?;
+    encode_type_52(&value.1, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_362(
+pub(crate) fn encode_type_388(
     value: &&[crate::types::H160],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5418,13 +5889,13 @@ pub(crate) fn encode_type_362(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_54(item, child, sink)?;
+            encode_type_55(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_363(
+pub(crate) fn encode_type_389(
     value: &crate::calls::base_fee::Call,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5441,7 +5912,7 @@ pub(crate) fn encode_type_363(
     }
 }
 
-pub(crate) fn encode_type_364(
+pub(crate) fn encode_type_390(
     value: &crate::calls::drand::Call<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5462,20 +5933,20 @@ pub(crate) fn encode_type_364(
     }
 }
 
-pub(crate) fn encode_type_365(
+pub(crate) fn encode_type_391(
     value: &crate::types::PulsesPayload<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
     encode_type_4(&value.block_number, child, sink)?;
-    encode_type_367(&value.pulses, child, sink)?;
-    encode_type_366(&value.public, child, sink)?;
+    encode_type_393(&value.pulses, child, sink)?;
+    encode_type_392(&value.public, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_366(
+pub(crate) fn encode_type_392(
     value: &crate::types::MultiSigner,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5496,13 +5967,13 @@ pub(crate) fn encode_type_366(
         crate::types::MultiSigner::Ecdsa(f0) => {
             sink.write_byte(2)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_232(f0, child, sink)?;
+            encode_type_249(f0, child, sink)?;
             Ok(())
         }
     }
 }
 
-pub(crate) fn encode_type_367(
+pub(crate) fn encode_type_393(
     value: &&[crate::types::Pulse<'_>],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5513,26 +5984,26 @@ pub(crate) fn encode_type_367(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_368(item, child, sink)?;
+            encode_type_394(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_368(
+pub(crate) fn encode_type_394(
     value: &crate::types::Pulse<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
     encode_type_7(&value.round, child, sink)?;
-    encode_type_369(&value.randomness, child, sink)?;
-    encode_type_370(&value.signature, child, sink)?;
+    encode_type_395(&value.randomness, child, sink)?;
+    encode_type_396(&value.signature, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_369(
+pub(crate) fn encode_type_395(
     value: &&[u8],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5541,7 +6012,7 @@ pub(crate) fn encode_type_369(
     encode_type_15(value, child, sink)
 }
 
-pub(crate) fn encode_type_370(
+pub(crate) fn encode_type_396(
     value: &&[u8],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5550,8 +6021,8 @@ pub(crate) fn encode_type_370(
     encode_type_15(value, child, sink)
 }
 
-pub(crate) fn encode_type_371(
-    value: &Option<crate::types::MultiSignature>,
+pub(crate) fn encode_type_397(
+    value: &Option<crate::types::SubtensorSignature<'_>>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
@@ -5563,69 +6034,90 @@ pub(crate) fn encode_type_371(
         Some(inner) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_372(inner, child, sink)
+            encode_type_398(inner, child, sink)
         }
     }
 }
 
-pub(crate) fn encode_type_372(
-    value: &crate::types::MultiSignature,
+pub(crate) fn encode_type_398(
+    value: &crate::types::SubtensorSignature<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     match value {
-        crate::types::MultiSignature::Ed25519(f0) => {
+        crate::types::SubtensorSignature::Ed25519(f0) => {
             sink.write_byte(0)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_157(f0, child, sink)?;
+            encode_type_171(f0, child, sink)?;
             Ok(())
         }
-        crate::types::MultiSignature::Sr25519(f0) => {
+        crate::types::SubtensorSignature::Sr25519(f0) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_157(f0, child, sink)?;
+            encode_type_171(f0, child, sink)?;
             Ok(())
         }
-        crate::types::MultiSignature::Ecdsa(f0) => {
+        crate::types::SubtensorSignature::Ecdsa(f0) => {
             sink.write_byte(2)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_179(f0, child, sink)?;
+            encode_type_195(f0, child, sink)?;
+            Ok(())
+        }
+        crate::types::SubtensorSignature::PqMlDsa65 { signer: f0, sig: f1 } => {
+            sink.write_byte(3)?;
+            let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+            encode_type_0(f0, child, sink)?;
+            encode_type_399(f1, child, sink)?;
+            Ok(())
+        }
+        crate::types::SubtensorSignature::P384Rolling { pubkey: f0, sig: f1, next: f2 } => {
+            sink.write_byte(4)?;
+            let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+            encode_type_265(f0, child, sink)?;
+            encode_type_310(f1, child, sink)?;
+            encode_type_14(f2, child, sink)?;
+            Ok(())
+        }
+        crate::types::SubtensorSignature::PqSlhDsaShake128S { signer: f0, sig: f1 } => {
+            sink.write_byte(6)?;
+            let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+            encode_type_0(f0, child, sink)?;
+            encode_type_363(f1, child, sink)?;
+            Ok(())
+        }
+        crate::types::SubtensorSignature::PqMlDsa65Reveal { signer: f0, pubkey: f1, sig: f2 } => {
+            sink.write_byte(5)?;
+            let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+            encode_type_0(f0, child, sink)?;
+            encode_type_400(f1, child, sink)?;
+            encode_type_399(f2, child, sink)?;
+            Ok(())
+        }
+        crate::types::SubtensorSignature::P384RollingTransition {
+            pubkey: f0,
+            sig: f1,
+            next_alg: f2,
+            next_hash: f3,
+        } => {
+            sink.write_byte(7)?;
+            let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+            encode_type_265(f0, child, sink)?;
+            encode_type_310(f1, child, sink)?;
+            encode_type_2(f2, child, sink)?;
+            encode_type_14(f3, child, sink)?;
+            Ok(())
+        }
+        crate::types::SubtensorSignature::PqMlDsa44 { signer: f0, sig: f1 } => {
+            sink.write_byte(8)?;
+            let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+            encode_type_0(f0, child, sink)?;
+            encode_type_401(f1, child, sink)?;
             Ok(())
         }
     }
 }
 
-pub(crate) fn encode_type_373(
-    value: &crate::types::BeaconConfigurationPayload<'_>,
-    depth: Depth,
-    sink: &mut Sink<'_>,
-) -> Result<(), EncodeError> {
-    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_4(&value.block_number, child, sink)?;
-    encode_type_374(&value.config, child, sink)?;
-    encode_type_366(&value.public, child, sink)?;
-    let _ = (value, child, sink);
-    Ok(())
-}
-
-pub(crate) fn encode_type_374(
-    value: &crate::types::BeaconConfiguration<'_>,
-    depth: Depth,
-    sink: &mut Sink<'_>,
-) -> Result<(), EncodeError> {
-    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_375(&value.public_key, child, sink)?;
-    encode_type_4(&value.period, child, sink)?;
-    encode_type_4(&value.genesis_time, child, sink)?;
-    encode_type_369(&value.hash, child, sink)?;
-    encode_type_369(&value.group_hash, child, sink)?;
-    encode_type_369(&value.scheme_id, child, sink)?;
-    encode_type_376(&value.metadata, child, sink)?;
-    let _ = (value, child, sink);
-    Ok(())
-}
-
-pub(crate) fn encode_type_375(
+pub(crate) fn encode_type_399(
     value: &&[u8],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5634,18 +6126,75 @@ pub(crate) fn encode_type_375(
     encode_type_15(value, child, sink)
 }
 
-pub(crate) fn encode_type_376(
+pub(crate) fn encode_type_400(
+    value: &&[u8],
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    encode_type_15(value, child, sink)
+}
+
+pub(crate) fn encode_type_401(
+    value: &&[u8],
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    encode_type_15(value, child, sink)
+}
+
+pub(crate) fn encode_type_402(
+    value: &crate::types::BeaconConfigurationPayload<'_>,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    encode_type_4(&value.block_number, child, sink)?;
+    encode_type_403(&value.config, child, sink)?;
+    encode_type_392(&value.public, child, sink)?;
+    let _ = (value, child, sink);
+    Ok(())
+}
+
+pub(crate) fn encode_type_403(
+    value: &crate::types::BeaconConfiguration<'_>,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    encode_type_404(&value.public_key, child, sink)?;
+    encode_type_4(&value.period, child, sink)?;
+    encode_type_4(&value.genesis_time, child, sink)?;
+    encode_type_395(&value.hash, child, sink)?;
+    encode_type_395(&value.group_hash, child, sink)?;
+    encode_type_395(&value.scheme_id, child, sink)?;
+    encode_type_405(&value.metadata, child, sink)?;
+    let _ = (value, child, sink);
+    Ok(())
+}
+
+pub(crate) fn encode_type_404(
+    value: &&[u8],
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    encode_type_15(value, child, sink)
+}
+
+pub(crate) fn encode_type_405(
     value: &crate::types::Metadata<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_369(&value.beacon_id, child, sink)?;
+    encode_type_395(&value.beacon_id, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_377(
+pub(crate) fn encode_type_406(
     value: &crate::calls::crowdloan::Call<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5694,7 +6243,7 @@ pub(crate) fn encode_type_377(
     }
 }
 
-pub(crate) fn encode_type_378(
+pub(crate) fn encode_type_407(
     value: &Option<&crate::calls::RuntimeCall<'_>>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5707,12 +6256,12 @@ pub(crate) fn encode_type_378(
         Some(inner) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_149(*inner, child, sink)
+            encode_type_162(*inner, child, sink)
         }
     }
 }
 
-pub(crate) fn encode_type_379(
+pub(crate) fn encode_type_408(
     value: &crate::calls::swap::Call,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5720,6 +6269,14 @@ pub(crate) fn encode_type_379(
     match value {
         crate::calls::swap::Call::SetFeeRate(inner) => {
             sink.write_byte(0)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::swap::Call::SetDefaultFeeRate(inner) => {
+            sink.write_byte(6)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::swap::Call::ClearFeeRate(inner) => {
+            sink.write_byte(7)?;
             inner.encode_fields(depth, sink)
         }
         crate::calls::swap::Call::ToggleUserLiquidity(inner) => {
@@ -5745,18 +6302,18 @@ pub(crate) fn encode_type_379(
     }
 }
 
-pub(crate) fn encode_type_380(
+pub(crate) fn encode_type_409(
     value: &crate::types::TickIndex,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_381(&value.0, child, sink)?;
+    encode_type_410(&value.0, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_381(
+pub(crate) fn encode_type_410(
     value: &i32,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5765,7 +6322,7 @@ pub(crate) fn encode_type_381(
     sink.write_bytes(&value.to_le_bytes())
 }
 
-pub(crate) fn encode_type_382(
+pub(crate) fn encode_type_411(
     value: &crate::types::PositionId,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5776,7 +6333,7 @@ pub(crate) fn encode_type_382(
     Ok(())
 }
 
-pub(crate) fn encode_type_383(
+pub(crate) fn encode_type_412(
     value: &i64,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5785,7 +6342,7 @@ pub(crate) fn encode_type_383(
     sink.write_bytes(&value.to_le_bytes())
 }
 
-pub(crate) fn encode_type_384(
+pub(crate) fn encode_type_413(
     value: &crate::calls::contracts::PalletCall<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5834,7 +6391,7 @@ pub(crate) fn encode_type_384(
     }
 }
 
-pub(crate) fn encode_type_385(
+pub(crate) fn encode_type_414(
     value: &Option<crate::types::TaoBalance>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5847,12 +6404,12 @@ pub(crate) fn encode_type_385(
         Some(inner) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_166(inner, child, sink)
+            encode_type_182(inner, child, sink)
         }
     }
 }
 
-pub(crate) fn encode_type_386(
+pub(crate) fn encode_type_415(
     value: &crate::types::Determinism,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5861,7 +6418,7 @@ pub(crate) fn encode_type_386(
     sink.write_byte(*value as u8)
 }
 
-pub(crate) fn encode_type_387(
+pub(crate) fn encode_type_416(
     value: &crate::calls::mev_shield::Call<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5898,7 +6455,7 @@ pub(crate) fn encode_type_387(
     }
 }
 
-pub(crate) fn encode_type_388(
+pub(crate) fn encode_type_417(
     value: &Option<&[u8]>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5911,12 +6468,12 @@ pub(crate) fn encode_type_388(
         Some(inner) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_389(inner, child, sink)
+            encode_type_418(inner, child, sink)
         }
     }
 }
 
-pub(crate) fn encode_type_389(
+pub(crate) fn encode_type_418(
     value: &&[u8],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5925,7 +6482,7 @@ pub(crate) fn encode_type_389(
     encode_type_15(value, child, sink)
 }
 
-pub(crate) fn encode_type_390(
+pub(crate) fn encode_type_419(
     value: &&[u8],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5934,7 +6491,7 @@ pub(crate) fn encode_type_390(
     encode_type_15(value, child, sink)
 }
 
-pub(crate) fn encode_type_391(
+pub(crate) fn encode_type_420(
     value: &crate::calls::limit_orders::Call<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5967,29 +6524,29 @@ pub(crate) fn encode_type_391(
     }
 }
 
-pub(crate) fn encode_type_392(
+pub(crate) fn encode_type_421(
     value: &&[crate::types::SignedOrder<'_>],
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_405(value, child, sink)
+    encode_type_433(value, child, sink)
 }
 
-pub(crate) fn encode_type_393(
+pub(crate) fn encode_type_422(
     value: &crate::types::SignedOrder<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_394(&value.order, child, sink)?;
-    encode_type_403(&value.signature, child, sink)?;
-    encode_type_404(&value.partial_fill, child, sink)?;
+    encode_type_423(&value.order, child, sink)?;
+    encode_type_432(&value.signature, child, sink)?;
+    encode_type_202(&value.partial_fill, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_394(
+pub(crate) fn encode_type_423(
     value: &crate::types::VersionedOrder<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -5998,26 +6555,26 @@ pub(crate) fn encode_type_394(
         crate::types::VersionedOrder::V1(f0) => {
             sink.write_byte(0)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_395(f0, child, sink)?;
+            encode_type_424(f0, child, sink)?;
             Ok(())
         }
         crate::types::VersionedOrder::V2(f0) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_400(f0, child, sink)?;
+            encode_type_429(f0, child, sink)?;
             Ok(())
         }
         crate::types::VersionedOrder::Authorized { nonce: f0, terms: f1 } => {
             sink.write_byte(2)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
             encode_type_7(f0, child, sink)?;
-            encode_type_402(f1, child, sink)?;
+            encode_type_431(f1, child, sink)?;
             Ok(())
         }
     }
 }
 
-pub(crate) fn encode_type_395(
+pub(crate) fn encode_type_424(
     value: &crate::types::Order<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6025,22 +6582,22 @@ pub(crate) fn encode_type_395(
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
     encode_type_0(&value.signer, child, sink)?;
     encode_type_0(&value.hotkey, child, sink)?;
-    encode_type_41(&value.netuid, child, sink)?;
-    encode_type_123(&value.order_type, child, sink)?;
+    encode_type_42(&value.netuid, child, sink)?;
+    encode_type_126(&value.order_type, child, sink)?;
     encode_type_7(&value.amount, child, sink)?;
     encode_type_7(&value.limit_price, child, sink)?;
     encode_type_7(&value.expiry, child, sink)?;
-    encode_type_396(&value.fee_rate, child, sink)?;
+    encode_type_425(&value.fee_rate, child, sink)?;
     encode_type_0(&value.fee_recipient, child, sink)?;
-    encode_type_397(&value.relayer, child, sink)?;
-    encode_type_399(&value.max_slippage, child, sink)?;
+    encode_type_426(&value.relayer, child, sink)?;
+    encode_type_428(&value.max_slippage, child, sink)?;
     encode_type_7(&value.chain_id, child, sink)?;
     encode_type_10(&value.partial_fills_enabled, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_396(
+pub(crate) fn encode_type_425(
     value: &crate::types::Perbill,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6051,7 +6608,7 @@ pub(crate) fn encode_type_396(
     Ok(())
 }
 
-pub(crate) fn encode_type_397(
+pub(crate) fn encode_type_426(
     value: &Option<&[crate::types::AccountId32]>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6064,21 +6621,21 @@ pub(crate) fn encode_type_397(
         Some(inner) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_398(inner, child, sink)
+            encode_type_427(inner, child, sink)
         }
     }
 }
 
-pub(crate) fn encode_type_398(
+pub(crate) fn encode_type_427(
     value: &&[crate::types::AccountId32],
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_167(value, child, sink)
+    encode_type_183(value, child, sink)
 }
 
-pub(crate) fn encode_type_399(
+pub(crate) fn encode_type_428(
     value: &Option<crate::types::Perbill>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6091,12 +6648,12 @@ pub(crate) fn encode_type_399(
         Some(inner) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_396(inner, child, sink)
+            encode_type_425(inner, child, sink)
         }
     }
 }
 
-pub(crate) fn encode_type_400(
+pub(crate) fn encode_type_429(
     value: &crate::types::OrderV2<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6104,15 +6661,15 @@ pub(crate) fn encode_type_400(
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
     encode_type_0(&value.signer, child, sink)?;
     encode_type_0(&value.hotkey, child, sink)?;
-    encode_type_41(&value.netuid, child, sink)?;
-    encode_type_123(&value.order_type, child, sink)?;
-    encode_type_401(&value.amount, child, sink)?;
+    encode_type_42(&value.netuid, child, sink)?;
+    encode_type_126(&value.order_type, child, sink)?;
+    encode_type_430(&value.amount, child, sink)?;
     encode_type_7(&value.limit_price, child, sink)?;
     encode_type_7(&value.expiry, child, sink)?;
-    encode_type_396(&value.fee_rate, child, sink)?;
+    encode_type_425(&value.fee_rate, child, sink)?;
     encode_type_0(&value.fee_recipient, child, sink)?;
-    encode_type_397(&value.relayer, child, sink)?;
-    encode_type_399(&value.max_slippage, child, sink)?;
+    encode_type_426(&value.relayer, child, sink)?;
+    encode_type_428(&value.max_slippage, child, sink)?;
     encode_type_7(&value.chain_id, child, sink)?;
     encode_type_10(&value.partial_fills_enabled, child, sink)?;
     encode_type_10(&value.has_linked_order, child, sink)?;
@@ -6120,7 +6677,7 @@ pub(crate) fn encode_type_400(
     Ok(())
 }
 
-pub(crate) fn encode_type_401(
+pub(crate) fn encode_type_430(
     value: &crate::types::OrderAmount,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6136,13 +6693,13 @@ pub(crate) fn encode_type_401(
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
             encode_type_14(f0, child, sink)?;
-            encode_type_396(f1, child, sink)?;
+            encode_type_425(f1, child, sink)?;
             Ok(())
         }
     }
 }
 
-pub(crate) fn encode_type_402(
+pub(crate) fn encode_type_431(
     value: &crate::types::OrderTerms<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6151,19 +6708,19 @@ pub(crate) fn encode_type_402(
         crate::types::OrderTerms::V1(f0) => {
             sink.write_byte(0)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_395(f0, child, sink)?;
+            encode_type_424(f0, child, sink)?;
             Ok(())
         }
         crate::types::OrderTerms::V2(f0) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_400(f0, child, sink)?;
+            encode_type_429(f0, child, sink)?;
             Ok(())
         }
     }
 }
 
-pub(crate) fn encode_type_403(
+pub(crate) fn encode_type_432(
     value: &crate::types::OrderSignature,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6172,19 +6729,19 @@ pub(crate) fn encode_type_403(
         crate::types::OrderSignature::Ed25519(f0) => {
             sink.write_byte(0)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_157(f0, child, sink)?;
+            encode_type_171(f0, child, sink)?;
             Ok(())
         }
         crate::types::OrderSignature::Sr25519(f0) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_157(f0, child, sink)?;
+            encode_type_171(f0, child, sink)?;
             Ok(())
         }
         crate::types::OrderSignature::Ecdsa(f0) => {
             sink.write_byte(2)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_179(f0, child, sink)?;
+            encode_type_195(f0, child, sink)?;
             Ok(())
         }
         crate::types::OrderSignature::AccountApproved => {
@@ -6194,25 +6751,7 @@ pub(crate) fn encode_type_403(
     }
 }
 
-pub(crate) fn encode_type_404(
-    value: &Option<u64>,
-    depth: Depth,
-    sink: &mut Sink<'_>,
-) -> Result<(), EncodeError> {
-    match value {
-        None => {
-            let _ = depth;
-            sink.write_byte(0)
-        }
-        Some(inner) => {
-            sink.write_byte(1)?;
-            let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_7(inner, child, sink)
-        }
-    }
-}
-
-pub(crate) fn encode_type_405(
+pub(crate) fn encode_type_433(
     value: &&[crate::types::SignedOrder<'_>],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6223,13 +6762,13 @@ pub(crate) fn encode_type_405(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_393(item, child, sink)?;
+            encode_type_422(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_406(
+pub(crate) fn encode_type_434(
     value: &crate::calls::hashed_accounts::Call<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6262,7 +6801,7 @@ pub(crate) fn encode_type_406(
     }
 }
 
-pub(crate) fn encode_type_407(
+pub(crate) fn encode_type_435(
     value: &crate::types::RegistrationDescriptor,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6271,47 +6810,38 @@ pub(crate) fn encode_type_407(
         crate::types::RegistrationDescriptor::Classical(f0) => {
             sink.write_byte(0)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_408(f0, child, sink)?;
+            encode_type_436(f0, child, sink)?;
             Ok(())
         }
         crate::types::RegistrationDescriptor::MlDsa65(f0) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_410(f0, child, sink)?;
+            encode_type_437(f0, child, sink)?;
             Ok(())
         }
         crate::types::RegistrationDescriptor::Falcon(f0) => {
             sink.write_byte(2)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_410(f0, child, sink)?;
+            encode_type_437(f0, child, sink)?;
             Ok(())
         }
     }
 }
 
-pub(crate) fn encode_type_408(
+pub(crate) fn encode_type_436(
     value: &crate::types::SubtensorHashedDescriptor,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
     encode_type_2(&value.version, child, sink)?;
-    encode_type_409(&value.scheme, child, sink)?;
+    encode_type_134(&value.scheme, child, sink)?;
     encode_type_1(&value.initial_commitment, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_409(
-    value: &crate::types::Scheme,
-    depth: Depth,
-    sink: &mut Sink<'_>,
-) -> Result<(), EncodeError> {
-    let _ = depth;
-    sink.write_byte(*value as u8)
-}
-
-pub(crate) fn encode_type_410(
+pub(crate) fn encode_type_437(
     value: &crate::types::MldsaDescriptor,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6319,12 +6849,12 @@ pub(crate) fn encode_type_410(
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
     encode_type_2(&value.version, child, sink)?;
     encode_type_2(&value.algorithm, child, sink)?;
-    encode_type_157(&value.initial_commitment, child, sink)?;
+    encode_type_171(&value.initial_commitment, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_411(
+pub(crate) fn encode_type_438(
     value: &crate::types::DerivedDescriptor<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6333,15 +6863,15 @@ pub(crate) fn encode_type_411(
         crate::types::DerivedDescriptor::Multisig { threshold: f0, signatories: f1 } => {
             sink.write_byte(0)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_42(f0, child, sink)?;
-            encode_type_412(f1, child, sink)?;
+            encode_type_43(f0, child, sink)?;
+            encode_type_439(f1, child, sink)?;
             Ok(())
         }
         crate::types::DerivedDescriptor::Derivative { parent: f0, index: f1 } => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
             encode_type_0(f0, child, sink)?;
-            encode_type_42(f1, child, sink)?;
+            encode_type_43(f1, child, sink)?;
             Ok(())
         }
         crate::types::DerivedDescriptor::PureProxy {
@@ -6354,8 +6884,8 @@ pub(crate) fn encode_type_411(
             sink.write_byte(2)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
             encode_type_0(f0, child, sink)?;
-            encode_type_369(f1, child, sink)?;
-            encode_type_42(f2, child, sink)?;
+            encode_type_395(f1, child, sink)?;
+            encode_type_43(f2, child, sink)?;
             encode_type_4(f3, child, sink)?;
             encode_type_4(f4, child, sink)?;
             Ok(())
@@ -6363,35 +6893,228 @@ pub(crate) fn encode_type_411(
     }
 }
 
-pub(crate) fn encode_type_412(
+pub(crate) fn encode_type_439(
     value: &&[crate::types::AccountId32],
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_167(value, child, sink)
+    encode_type_183(value, child, sink)
 }
 
-pub(crate) fn encode_type_414(
+pub(crate) fn encode_type_440(
+    value: &crate::calls::pq_keys::Call<'_>,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    match value {
+        crate::calls::pq_keys::Call::MigrateWithProof(inner) => {
+            sink.write_byte(0)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::pq_keys::Call::BindWithEcSignature(inner) => {
+            sink.write_byte(1)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::pq_keys::Call::MigrateWithSeedProof(inner) => {
+            sink.write_byte(3)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::pq_keys::Call::MigrateH160WithProof(inner) => {
+            sink.write_byte(4)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::pq_keys::Call::MigrateWithCommitment(inner) => {
+            sink.write_byte(7)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::pq_keys::Call::BindWithCommitment(inner) => {
+            sink.write_byte(8)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::pq_keys::Call::MigrateWithSeedCommitment(inner) => {
+            sink.write_byte(9)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::pq_keys::Call::MigrateH160WithCommitment(inner) => {
+            sink.write_byte(10)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::pq_keys::Call::BindH160WithCommitment(inner) => {
+            sink.write_byte(11)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::pq_keys::Call::SetEcFrozen(inner) => {
+            sink.write_byte(2)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::pq_keys::Call::BindH160WithEcSignature(inner) => {
+            sink.write_byte(5)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::pq_keys::Call::EvmCall(inner) => {
+            sink.write_byte(6)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::pq_keys::Call::EvmCreate(inner) => {
+            sink.write_byte(12)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::pq_keys::Call::EvmCreate2(inner) => {
+            sink.write_byte(13)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::pq_keys::Call::GovernanceRecover(inner) => {
+            sink.write_byte(14)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::pq_keys::Call::BindSudoPqKey(inner) => {
+            sink.write_byte(15)?;
+            inner.encode_fields(depth, sink)
+        }
+    }
+}
+
+pub(crate) fn encode_type_441(
+    value: &&[u8],
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    encode_type_15(value, child, sink)
+}
+
+pub(crate) fn encode_type_442(
+    value: &crate::types::SeedStatement,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let _ = depth;
+    sink.write_byte(*value as u8)
+}
+
+pub(crate) fn encode_type_443(
+    value: &crate::types::RecoveryTarget,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    match value {
+        crate::types::RecoveryTarget::Native(f0) => {
+            sink.write_byte(0)?;
+            let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+            encode_type_0(f0, child, sink)?;
+            Ok(())
+        }
+        crate::types::RecoveryTarget::H160(f0) => {
+            sink.write_byte(1)?;
+            let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+            encode_type_55(f0, child, sink)?;
+            Ok(())
+        }
+    }
+}
+
+pub(crate) fn encode_type_444(
+    value: &crate::calls::lending::Call,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    match value {
+        crate::calls::lending::Call::OpenShort(inner) => {
+            sink.write_byte(0)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::lending::Call::CloseShort(inner) => {
+            sink.write_byte(1)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::lending::Call::OpenLong(inner) => {
+            sink.write_byte(2)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::lending::Call::CloseLong(inner) => {
+            sink.write_byte(3)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::lending::Call::SetIsShortingEnabled(inner) => {
+            sink.write_byte(10)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::lending::Call::SetShortParams(inner) => {
+            sink.write_byte(11)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::lending::Call::SetLendingParams(inner) => {
+            sink.write_byte(12)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::lending::Call::SetIsLongingEnabled(inner) => {
+            sink.write_byte(14)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::lending::Call::SetLongParams(inner) => {
+            sink.write_byte(15)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::lending::Call::OpenBuyLong(inner) => {
+            sink.write_byte(4)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::lending::Call::CloseBuyLong(inner) => {
+            sink.write_byte(5)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::lending::Call::CloseBuyLongV2(inner) => {
+            sink.write_byte(22)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::lending::Call::SetIsBuyLongingEnabled(inner) => {
+            sink.write_byte(16)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::lending::Call::SetShortFunding(inner) => {
+            sink.write_byte(17)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::lending::Call::SetMaxPositionsPerHolder(inner) => {
+            sink.write_byte(21)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::lending::Call::SetShortYieldPerRootProportion(inner) => {
+            sink.write_byte(18)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::lending::Call::SetLongYieldPerRootProportion(inner) => {
+            sink.write_byte(19)?;
+            inner.encode_fields(depth, sink)
+        }
+        crate::calls::lending::Call::OpenShortWithRootStake(inner) => {
+            sink.write_byte(20)?;
+            inner.encode_fields(depth, sink)
+        }
+    }
+}
+
+pub(crate) fn encode_type_446(
     value: &crate::types::SpRuntimeBlock<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_415(&value.header, child, sink)?;
-    encode_type_437(&value.extrinsics, child, sink)?;
+    encode_type_447(&value.header, child, sink)?;
+    encode_type_470(&value.extrinsics, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_415(
+pub(crate) fn encode_type_447(
     value: &crate::types::SpRuntimeHeader<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
     encode_type_14(&value.parent_hash, child, sink)?;
-    encode_type_130(&value.number, child, sink)?;
+    encode_type_143(&value.number, child, sink)?;
     encode_type_14(&value.state_root, child, sink)?;
     encode_type_14(&value.extrinsics_root, child, sink)?;
     encode_type_16(&value.digest, child, sink)?;
@@ -6399,18 +7122,18 @@ pub(crate) fn encode_type_415(
     Ok(())
 }
 
-pub(crate) fn encode_type_416(
+pub(crate) fn encode_type_448(
     value: &crate::types::FpSelfContainedUncheckedExtrinsic<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_436(&value.0, child, sink)?;
+    encode_type_469(&value.0, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_424(
+pub(crate) fn encode_type_456(
     value: &crate::types::Era,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6418,7 +7141,7 @@ pub(crate) fn encode_type_424(
     crate::codec::encode_era(value, depth, sink)
 }
 
-pub(crate) fn encode_type_435(
+pub(crate) fn encode_type_468(
     value: &crate::types::Mode,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6427,7 +7150,7 @@ pub(crate) fn encode_type_435(
     sink.write_byte(*value as u8)
 }
 
-pub(crate) fn encode_type_436(
+pub(crate) fn encode_type_469(
     value: &crate::types::SpRuntimeUncheckedExtrinsic<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6438,7 +7161,7 @@ pub(crate) fn encode_type_436(
     Ok(())
 }
 
-pub(crate) fn encode_type_437(
+pub(crate) fn encode_type_470(
     value: &&[crate::types::FpSelfContainedUncheckedExtrinsic<'_>],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6449,36 +7172,25 @@ pub(crate) fn encode_type_437(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_416(item, child, sink)?;
+            encode_type_448(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_439(
-    value: &crate::types::Slot,
-    depth: Depth,
-    sink: &mut Sink<'_>,
-) -> Result<(), EncodeError> {
-    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_7(&value.0, child, sink)?;
-    let _ = (value, child, sink);
-    Ok(())
-}
-
-pub(crate) fn encode_type_467(
+pub(crate) fn encode_type_499(
     value: &(crate::types::AccountId32, crate::types::NetUid),
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
     encode_type_0(&value.0, child, sink)?;
-    encode_type_41(&value.1, child, sink)?;
+    encode_type_42(&value.1, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_484(
+pub(crate) fn encode_type_516(
     value: &Option<&[u8]>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6496,7 +7208,7 @@ pub(crate) fn encode_type_484(
     }
 }
 
-pub(crate) fn encode_type_487(
+pub(crate) fn encode_type_523(
     value: &crate::types::RateLimitKey,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6505,14 +7217,14 @@ pub(crate) fn encode_type_487(
         crate::types::RateLimitKey::SetSnOwnerHotkey(f0) => {
             sink.write_byte(0)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_41(f0, child, sink)?;
+            encode_type_42(f0, child, sink)?;
             Ok(())
         }
         crate::types::RateLimitKey::OwnerHyperparamUpdate(f0, f1) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_41(f0, child, sink)?;
-            encode_type_488(f1, child, sink)?;
+            encode_type_42(f0, child, sink)?;
+            encode_type_524(f1, child, sink)?;
             Ok(())
         }
         crate::types::RateLimitKey::NetworkLastRegistered => {
@@ -6540,13 +7252,19 @@ pub(crate) fn encode_type_487(
         crate::types::RateLimitKey::AddStakeBurn(f0) => {
             sink.write_byte(6)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_41(f0, child, sink)?;
+            encode_type_42(f0, child, sink)?;
+            Ok(())
+        }
+        crate::types::RateLimitKey::SubnetOwnerRemark(f0) => {
+            sink.write_byte(7)?;
+            let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+            encode_type_42(f0, child, sink)?;
             Ok(())
         }
     }
 }
 
-pub(crate) fn encode_type_488(
+pub(crate) fn encode_type_524(
     value: &crate::types::Hyperparameter,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6555,19 +7273,19 @@ pub(crate) fn encode_type_488(
     sink.write_byte(*value as u8)
 }
 
-pub(crate) fn encode_type_545(
+pub(crate) fn encode_type_582(
     value: &(crate::types::NetUid, crate::types::MechId),
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_41(&value.0, child, sink)?;
-    encode_type_79(&value.1, child, sink)?;
+    encode_type_42(&value.0, child, sink)?;
+    encode_type_80(&value.1, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_568(
+pub(crate) fn encode_type_605(
     value: &(crate::types::H256, u32),
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6579,7 +7297,7 @@ pub(crate) fn encode_type_568(
     Ok(())
 }
 
-pub(crate) fn encode_type_575(
+pub(crate) fn encode_type_612(
     value: &&[u8],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6588,39 +7306,70 @@ pub(crate) fn encode_type_575(
     encode_type_15(value, child, sink)
 }
 
-pub(crate) fn encode_type_598(
+pub(crate) fn encode_type_635(
     value: &(crate::types::NetUidStorageIndex, u8),
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_44(&value.0, child, sink)?;
+    encode_type_45(&value.0, child, sink)?;
     encode_type_2(&value.1, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_675(
+pub(crate) fn encode_type_728(
+    value: &crate::types::Side,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let _ = depth;
+    sink.write_byte(*value as u8)
+}
+
+pub(crate) fn encode_type_733(
+    value: &crate::types::Lane,
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let _ = depth;
+    sink.write_byte(*value as u8)
+}
+
+pub(crate) fn encode_type_734(
+    value: &(crate::types::Side, crate::types::NetUid, crate::types::AccountId32),
+    depth: Depth,
+    sink: &mut Sink<'_>,
+) -> Result<(), EncodeError> {
+    let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
+    encode_type_728(&value.0, child, sink)?;
+    encode_type_42(&value.1, child, sink)?;
+    encode_type_0(&value.2, child, sink)?;
+    let _ = (value, child, sink);
+    Ok(())
+}
+
+pub(crate) fn encode_type_746(
     value: &crate::types::InherentData<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_676(&value.data, child, sink)?;
+    encode_type_747(&value.data, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_676(
+pub(crate) fn encode_type_747(
     value: &&[([u8; 8], &[u8])],
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_677(value, child, sink)
+    encode_type_748(value, child, sink)
 }
 
-pub(crate) fn encode_type_677(
+pub(crate) fn encode_type_748(
     value: &&[([u8; 8], &[u8])],
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6631,25 +7380,25 @@ pub(crate) fn encode_type_677(
     if !items.is_empty() {
         let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
         for item in items {
-            encode_type_678(item, child, sink)?;
+            encode_type_749(item, child, sink)?;
         }
     }
     Ok(())
 }
 
-pub(crate) fn encode_type_678(
+pub(crate) fn encode_type_749(
     value: &([u8; 8], &[u8]),
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_147(&value.0, child, sink)?;
+    encode_type_160(&value.0, child, sink)?;
     encode_type_15(&value.1, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_681(
+pub(crate) fn encode_type_752(
     value: &Option<&str>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6662,12 +7411,12 @@ pub(crate) fn encode_type_681(
         Some(inner) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_105(inner, child, sink)
+            encode_type_108(inner, child, sink)
         }
     }
 }
 
-pub(crate) fn encode_type_683(
+pub(crate) fn encode_type_754(
     value: &crate::types::TransactionSource,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6676,7 +7425,7 @@ pub(crate) fn encode_type_683(
     sink.write_byte(*value as u8)
 }
 
-pub(crate) fn encode_type_691(
+pub(crate) fn encode_type_766(
     value: &crate::types::OpaqueValue<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6687,7 +7436,7 @@ pub(crate) fn encode_type_691(
     Ok(())
 }
 
-pub(crate) fn encode_type_699(
+pub(crate) fn encode_type_774(
     value: &Option<&[(crate::types::H160, &[crate::types::H256])]>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6700,12 +7449,12 @@ pub(crate) fn encode_type_699(
         Some(inner) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_360(inner, child, sink)
+            encode_type_386(inner, child, sink)
         }
     }
 }
 
-pub(crate) fn encode_type_700(
+pub(crate) fn encode_type_775(
     value: &Option<&[crate::types::AuthorizationListItem]>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6718,12 +7467,12 @@ pub(crate) fn encode_type_700(
         Some(inner) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_355(inner, child, sink)
+            encode_type_381(inner, child, sink)
         }
     }
 }
 
-pub(crate) fn encode_type_721(
+pub(crate) fn encode_type_796(
     value: &crate::types::Code<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6744,7 +7493,7 @@ pub(crate) fn encode_type_721(
     }
 }
 
-pub(crate) fn encode_type_820(
+pub(crate) fn encode_type_902(
     value: &Option<&[crate::types::NetUid]>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6757,12 +7506,12 @@ pub(crate) fn encode_type_820(
         Some(inner) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_182(inner, child, sink)
+            encode_type_198(inner, child, sink)
         }
     }
 }
 
-pub(crate) fn encode_type_828(
+pub(crate) fn encode_type_910(
     value: &Option<(crate::types::AccountId32, crate::types::NetUid)>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6775,12 +7524,12 @@ pub(crate) fn encode_type_828(
         Some(inner) => {
             sink.write_byte(1)?;
             let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-            encode_type_467(inner, child, sink)
+            encode_type_499(inner, child, sink)
         }
     }
 }
 
-pub(crate) fn encode_type_873(
+pub(crate) fn encode_type_956(
     value: &crate::types::SpConsensusBabePublic,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6791,7 +7540,7 @@ pub(crate) fn encode_type_873(
     Ok(())
 }
 
-pub(crate) fn encode_type_878(
+pub(crate) fn encode_type_961(
     value: &crate::types::OpaqueKeyOwnershipProof<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
@@ -6802,30 +7551,30 @@ pub(crate) fn encode_type_878(
     Ok(())
 }
 
-pub(crate) fn encode_type_879(
+pub(crate) fn encode_type_962(
     value: &crate::types::SpConsensusSlotsEquivocationProof<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_873(&value.offender, child, sink)?;
-    encode_type_439(&value.slot, child, sink)?;
-    encode_type_415(&value.first_header, child, sink)?;
-    encode_type_415(&value.second_header, child, sink)?;
+    encode_type_956(&value.offender, child, sink)?;
+    encode_type_99(&value.slot, child, sink)?;
+    encode_type_447(&value.first_header, child, sink)?;
+    encode_type_447(&value.second_header, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }
 
-pub(crate) fn encode_type_884(
+pub(crate) fn encode_type_991(
     value: &crate::types::ShieldedTransaction<'_>,
     depth: Depth,
     sink: &mut Sink<'_>,
 ) -> Result<(), EncodeError> {
     let child = depth.descend().map_err(|_| EncodeError::NestingTooDeep)?;
-    encode_type_217(&value.key_hash, child, sink)?;
+    encode_type_234(&value.key_hash, child, sink)?;
     encode_type_15(&value.kem_ct, child, sink)?;
     encode_type_15(&value.aead_ct, child, sink)?;
-    encode_type_224(&value.nonce, child, sink)?;
+    encode_type_241(&value.nonce, child, sink)?;
     let _ = (value, child, sink);
     Ok(())
 }

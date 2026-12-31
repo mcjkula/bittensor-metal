@@ -394,7 +394,7 @@ fn assert_signed_cursors_match(
         part_count += 1;
     }
     assert!(base_cursor.next(Decoder::Metadata(metadata), signed).unwrap().is_none());
-    assert_eq!(part_count, 16);
+    assert_eq!(part_count, 17);
 }
 
 #[test]
@@ -605,7 +605,7 @@ fn generated_c_signing_accepts_no_object_for_empty_extensions() {
 
 #[test]
 fn generated_version_implicit_spec_native() {
-    assert_eq!(check_spec_version::IMPLICIT, 499_u32.to_le_bytes());
+    assert_eq!(check_spec_version::IMPLICIT, 607_u32.to_le_bytes());
 
     let mut subtensor_out = [support::UNTOUCHED; 8];
     assert_eq!(
@@ -614,7 +614,7 @@ fn generated_version_implicit_spec_native() {
     );
     assert_eq!(subtensor_out, [support::UNTOUCHED; 8]);
     assert_eq!(check_spec_version::encode_implicit_into(&mut subtensor_out), Ok(4));
-    assert_eq!(&subtensor_out[..4], &499_u32.to_le_bytes());
+    assert_eq!(&subtensor_out[..4], &607_u32.to_le_bytes());
     assert_eq!(&subtensor_out[4..], &[support::UNTOUCHED; 4]);
 
     let (registry, ops) = version_manifest(b"check_spec_version", ImplicitVersion::SpecVersion);
@@ -638,7 +638,7 @@ fn generated_version_implicit_spec_native() {
 
 #[test]
 fn generated_version_implicit_tx_native() {
-    assert_eq!(check_tx_version::IMPLICIT, 2_u32.to_le_bytes());
+    assert_eq!(check_tx_version::IMPLICIT, 3_u32.to_le_bytes());
 
     let mut subtensor_out = [support::UNTOUCHED; 8];
     assert_eq!(
@@ -647,7 +647,7 @@ fn generated_version_implicit_tx_native() {
     );
     assert_eq!(subtensor_out, [support::UNTOUCHED; 8]);
     assert_eq!(check_tx_version::encode_implicit_into(&mut subtensor_out), Ok(4));
-    assert_eq!(&subtensor_out[..4], &2_u32.to_le_bytes());
+    assert_eq!(&subtensor_out[..4], &3_u32.to_le_bytes());
     assert_eq!(&subtensor_out[4..], &[support::UNTOUCHED; 4]);
 
     let (registry, ops) =

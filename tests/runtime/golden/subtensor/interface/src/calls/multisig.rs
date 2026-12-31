@@ -20,8 +20,8 @@ impl<'a> AsMultiThreshold1<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_167(&self.other_signatories, child, sink)?;
-        crate::codec::encode::encode_type_149(self.call, child, sink)?;
+        crate::codec::encode::encode_type_183(&self.other_signatories, child, sink)?;
+        crate::codec::encode::encode_type_162(self.call, child, sink)?;
         Ok(())
     }
 
@@ -75,10 +75,10 @@ impl<'a> AsMulti<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.threshold, child, sink)?;
-        crate::codec::encode::encode_type_167(&self.other_signatories, child, sink)?;
-        crate::codec::encode::encode_type_193(&self.maybe_timepoint, child, sink)?;
-        crate::codec::encode::encode_type_149(self.call, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.threshold, child, sink)?;
+        crate::codec::encode::encode_type_183(&self.other_signatories, child, sink)?;
+        crate::codec::encode::encode_type_210(&self.maybe_timepoint, child, sink)?;
+        crate::codec::encode::encode_type_162(self.call, child, sink)?;
         crate::codec::encode::encode_type_12(&self.max_weight, child, sink)?;
         Ok(())
     }
@@ -133,9 +133,9 @@ impl<'a> ApproveAsMulti<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.threshold, child, sink)?;
-        crate::codec::encode::encode_type_167(&self.other_signatories, child, sink)?;
-        crate::codec::encode::encode_type_193(&self.maybe_timepoint, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.threshold, child, sink)?;
+        crate::codec::encode::encode_type_183(&self.other_signatories, child, sink)?;
+        crate::codec::encode::encode_type_210(&self.maybe_timepoint, child, sink)?;
         crate::codec::encode::encode_type_1(&self.call_hash, child, sink)?;
         crate::codec::encode::encode_type_12(&self.max_weight, child, sink)?;
         Ok(())
@@ -190,9 +190,9 @@ impl<'a> CancelAsMulti<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.threshold, child, sink)?;
-        crate::codec::encode::encode_type_167(&self.other_signatories, child, sink)?;
-        crate::codec::encode::encode_type_84(&self.timepoint, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.threshold, child, sink)?;
+        crate::codec::encode::encode_type_183(&self.other_signatories, child, sink)?;
+        crate::codec::encode::encode_type_86(&self.timepoint, child, sink)?;
         crate::codec::encode::encode_type_1(&self.call_hash, child, sink)?;
         Ok(())
     }
@@ -245,8 +245,8 @@ impl<'a> PokeDeposit<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.threshold, child, sink)?;
-        crate::codec::encode::encode_type_167(&self.other_signatories, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.threshold, child, sink)?;
+        crate::codec::encode::encode_type_183(&self.other_signatories, child, sink)?;
         crate::codec::encode::encode_type_1(&self.call_hash, child, sink)?;
         Ok(())
     }
@@ -298,8 +298,8 @@ impl<'a> AsMultiThreshold1Safe<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_167(&self.other_signatories, child, sink)?;
-        crate::codec::encode::encode_type_149(self.call, child, sink)?;
+        crate::codec::encode::encode_type_183(&self.other_signatories, child, sink)?;
+        crate::codec::encode::encode_type_162(self.call, child, sink)?;
         Ok(())
     }
 
@@ -353,10 +353,10 @@ impl<'a> AsMultiSafe<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.threshold, child, sink)?;
-        crate::codec::encode::encode_type_167(&self.other_signatories, child, sink)?;
-        crate::codec::encode::encode_type_193(&self.maybe_timepoint, child, sink)?;
-        crate::codec::encode::encode_type_149(self.call, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.threshold, child, sink)?;
+        crate::codec::encode::encode_type_183(&self.other_signatories, child, sink)?;
+        crate::codec::encode::encode_type_210(&self.maybe_timepoint, child, sink)?;
+        crate::codec::encode::encode_type_162(self.call, child, sink)?;
         crate::codec::encode::encode_type_12(&self.max_weight, child, sink)?;
         Ok(())
     }
@@ -411,9 +411,9 @@ impl<'a> ApproveAsMultiSafe<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.threshold, child, sink)?;
-        crate::codec::encode::encode_type_167(&self.other_signatories, child, sink)?;
-        crate::codec::encode::encode_type_193(&self.maybe_timepoint, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.threshold, child, sink)?;
+        crate::codec::encode::encode_type_183(&self.other_signatories, child, sink)?;
+        crate::codec::encode::encode_type_210(&self.maybe_timepoint, child, sink)?;
         crate::codec::encode::encode_type_1(&self.call_hash, child, sink)?;
         crate::codec::encode::encode_type_12(&self.max_weight, child, sink)?;
         Ok(())
@@ -468,9 +468,9 @@ impl<'a> CancelAsMultiSafe<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.threshold, child, sink)?;
-        crate::codec::encode::encode_type_167(&self.other_signatories, child, sink)?;
-        crate::codec::encode::encode_type_84(&self.timepoint, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.threshold, child, sink)?;
+        crate::codec::encode::encode_type_183(&self.other_signatories, child, sink)?;
+        crate::codec::encode::encode_type_86(&self.timepoint, child, sink)?;
         crate::codec::encode::encode_type_1(&self.call_hash, child, sink)?;
         Ok(())
     }
@@ -523,8 +523,8 @@ impl<'a> PokeDepositSafe<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_42(&self.threshold, child, sink)?;
-        crate::codec::encode::encode_type_167(&self.other_signatories, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.threshold, child, sink)?;
+        crate::codec::encode::encode_type_183(&self.other_signatories, child, sink)?;
         crate::codec::encode::encode_type_1(&self.call_hash, child, sink)?;
         Ok(())
     }

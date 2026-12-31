@@ -16,7 +16,7 @@ pub mod system {
     ];
     /// Decodes `BlockWeights`.
     pub fn block_weights() -> Result<crate::types::BlockWeights, crate::error::DecodeError> {
-        crate::codec::decode_complete(BLOCK_WEIGHTS_BYTES, crate::codec::decode::decode_type_136)
+        crate::codec::decode_complete(BLOCK_WEIGHTS_BYTES, crate::codec::decode::decode_type_149)
     }
 
     /// Raw SCALE bytes of `BlockLength`.
@@ -24,7 +24,7 @@ pub mod system {
         &[0x00, 0x00, 0x78, 0x00, 0x00, 0x00, 0xA0, 0x00, 0x00, 0x00, 0xA0, 0x00];
     /// Decodes `BlockLength`.
     pub fn block_length() -> Result<crate::types::BlockLength, crate::error::DecodeError> {
-        crate::codec::decode_complete(BLOCK_LENGTH_BYTES, crate::codec::decode::decode_type_140)
+        crate::codec::decode_complete(BLOCK_LENGTH_BYTES, crate::codec::decode::decode_type_153)
     }
 
     /// Raw SCALE bytes of `BlockHashCount`.
@@ -41,46 +41,50 @@ pub mod system {
     ];
     /// Decodes `DbWeight`.
     pub fn db_weight() -> Result<crate::types::RuntimeDbWeight, crate::error::DecodeError> {
-        crate::codec::decode_complete(DB_WEIGHT_BYTES, crate::codec::decode::decode_type_142)
+        crate::codec::decode_complete(DB_WEIGHT_BYTES, crate::codec::decode::decode_type_155)
     }
 
     /// Raw SCALE bytes of `Version`.
     pub const VERSION_BYTES: &[u8] = &[
         0x38, 0x6E, 0x6F, 0x64, 0x65, 0x2D, 0x73, 0x75, 0x62, 0x74, 0x65, 0x6E, 0x73, 0x6F, 0x72,
         0x38, 0x6E, 0x6F, 0x64, 0x65, 0x2D, 0x73, 0x75, 0x62, 0x74, 0x65, 0x6E, 0x73, 0x6F, 0x72,
-        0x01, 0x00, 0x00, 0x00, 0xF3, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x68, 0xDF, 0x6A,
+        0x01, 0x00, 0x00, 0x00, 0x5F, 0x02, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x78, 0xDF, 0x6A,
         0xCB, 0x68, 0x99, 0x07, 0x60, 0x9B, 0x05, 0x00, 0x00, 0x00, 0x37, 0xE3, 0x97, 0xFC, 0x7C,
         0x91, 0xF5, 0xE4, 0x02, 0x00, 0x00, 0x00, 0x40, 0xFE, 0x3A, 0xD4, 0x01, 0xF8, 0x95, 0x9A,
         0x06, 0x00, 0x00, 0x00, 0xFB, 0xC5, 0x77, 0xB9, 0xD7, 0x47, 0xEF, 0xD6, 0x01, 0x00, 0x00,
         0x00, 0xD2, 0xBC, 0x98, 0x97, 0xEE, 0xD0, 0x8F, 0x15, 0x03, 0x00, 0x00, 0x00, 0xF7, 0x8B,
         0x27, 0x8B, 0xE5, 0x3F, 0x45, 0x4C, 0x02, 0x00, 0x00, 0x00, 0xDD, 0x71, 0x8D, 0x5C, 0xC5,
-        0x32, 0x62, 0xD4, 0x01, 0x00, 0x00, 0x00, 0xAB, 0x3C, 0x05, 0x72, 0x29, 0x1F, 0xEB, 0x8B,
-        0x01, 0x00, 0x00, 0x00, 0xED, 0x99, 0xC5, 0xAC, 0xB2, 0x5E, 0xED, 0xF5, 0x03, 0x00, 0x00,
-        0x00, 0xBC, 0x9D, 0x89, 0x90, 0x4F, 0x5B, 0x92, 0x3F, 0x01, 0x00, 0x00, 0x00, 0x37, 0xC8,
-        0xBB, 0x13, 0x50, 0xA9, 0xA2, 0xA8, 0x04, 0x00, 0x00, 0x00, 0xF3, 0xFF, 0x14, 0xD5, 0xAB,
-        0x52, 0x70, 0x59, 0x03, 0x00, 0x00, 0x00, 0x58, 0x22, 0x11, 0xF6, 0x5B, 0xB1, 0x4B, 0x89,
-        0x06, 0x00, 0x00, 0x00, 0xE6, 0x5B, 0x00, 0xE4, 0x6C, 0xED, 0xD0, 0xAA, 0x02, 0x00, 0x00,
-        0x00, 0x68, 0xB6, 0x6B, 0xA1, 0x22, 0xC9, 0x3F, 0xA7, 0x02, 0x00, 0x00, 0x00, 0x42, 0xE6,
-        0x2B, 0xE4, 0xA3, 0x9E, 0x5B, 0x60, 0x01, 0x00, 0x00, 0x00, 0x80, 0x6D, 0xF4, 0xCC, 0xAA,
-        0x9E, 0xD4, 0x85, 0x01, 0x00, 0x00, 0x00, 0x83, 0x75, 0x10, 0x4B, 0x29, 0x9B, 0x74, 0xC5,
-        0x04, 0x00, 0x00, 0x00, 0x5D, 0x1F, 0xBF, 0xBE, 0x85, 0x2F, 0x28, 0x07, 0x01, 0x00, 0x00,
-        0x00, 0xC6, 0x88, 0x6E, 0x2F, 0x8E, 0x59, 0x8B, 0x0A, 0x02, 0x00, 0x00, 0x00, 0x43, 0x58,
-        0x0A, 0xBF, 0xF6, 0xBA, 0xAB, 0x45, 0x05, 0x00, 0x00, 0x00, 0x29, 0x28, 0x08, 0xEC, 0x5D,
-        0x0C, 0x89, 0x0B, 0x03, 0x00, 0x00, 0x00, 0xC0, 0xDE, 0x49, 0x84, 0xD1, 0x12, 0xF3, 0xB4,
-        0x01, 0x00, 0x00, 0x00, 0xCB, 0xCA, 0x25, 0xE3, 0x9F, 0x14, 0x23, 0x87, 0x02, 0x00, 0x00,
-        0x00, 0xA8, 0xB0, 0x93, 0xE6, 0x50, 0x8D, 0x9E, 0x9C, 0x01, 0x00, 0x00, 0x00, 0x1C, 0x45,
-        0x85, 0xBD, 0x5C, 0x70, 0x72, 0x02, 0x01, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x01,
+        0x32, 0x62, 0xD4, 0x01, 0x00, 0x00, 0x00, 0x2E, 0xE4, 0x1C, 0x83, 0x36, 0x78, 0x5A, 0x43,
+        0x03, 0x00, 0x00, 0x00, 0x2E, 0x4E, 0xAB, 0x44, 0xC4, 0xB4, 0xCA, 0xAE, 0x03, 0x00, 0x00,
+        0x00, 0xAB, 0x3C, 0x05, 0x72, 0x29, 0x1F, 0xEB, 0x8B, 0x01, 0x00, 0x00, 0x00, 0xED, 0x99,
+        0xC5, 0xAC, 0xB2, 0x5E, 0xED, 0xF5, 0x03, 0x00, 0x00, 0x00, 0xBC, 0x9D, 0x89, 0x90, 0x4F,
+        0x5B, 0x92, 0x3F, 0x01, 0x00, 0x00, 0x00, 0x37, 0xC8, 0xBB, 0x13, 0x50, 0xA9, 0xA2, 0xA8,
+        0x04, 0x00, 0x00, 0x00, 0xF3, 0xFF, 0x14, 0xD5, 0xAB, 0x52, 0x70, 0x59, 0x03, 0x00, 0x00,
+        0x00, 0x58, 0x22, 0x11, 0xF6, 0x5B, 0xB1, 0x4B, 0x89, 0x06, 0x00, 0x00, 0x00, 0xE6, 0x5B,
+        0x00, 0xE4, 0x6C, 0xED, 0xD0, 0xAA, 0x02, 0x00, 0x00, 0x00, 0x68, 0xB6, 0x6B, 0xA1, 0x22,
+        0xC9, 0x3F, 0xA7, 0x02, 0x00, 0x00, 0x00, 0x42, 0xE6, 0x2B, 0xE4, 0xA3, 0x9E, 0x5B, 0x60,
+        0x01, 0x00, 0x00, 0x00, 0x80, 0x6D, 0xF4, 0xCC, 0xAA, 0x9E, 0xD4, 0x85, 0x01, 0x00, 0x00,
+        0x00, 0x83, 0x75, 0x10, 0x4B, 0x29, 0x9B, 0x74, 0xC5, 0x05, 0x00, 0x00, 0x00, 0x5D, 0x1F,
+        0xBF, 0xBE, 0x85, 0x2F, 0x28, 0x07, 0x01, 0x00, 0x00, 0x00, 0xC6, 0x88, 0x6E, 0x2F, 0x8E,
+        0x59, 0x8B, 0x0A, 0x02, 0x00, 0x00, 0x00, 0x43, 0x58, 0x0A, 0xBF, 0xF6, 0xBA, 0xAB, 0x45,
+        0x06, 0x00, 0x00, 0x00, 0x29, 0x28, 0x08, 0xEC, 0x5D, 0x0C, 0x89, 0x0B, 0x03, 0x00, 0x00,
+        0x00, 0xC0, 0xDE, 0x49, 0x84, 0xD1, 0x12, 0xF3, 0xB4, 0x01, 0x00, 0x00, 0x00, 0x35, 0xCD,
+        0x62, 0x3A, 0x4E, 0x02, 0xBB, 0x0D, 0x01, 0x00, 0x00, 0x00, 0xCB, 0xCA, 0x25, 0xE3, 0x9F,
+        0x14, 0x23, 0x87, 0x02, 0x00, 0x00, 0x00, 0x4F, 0xD0, 0x44, 0xC5, 0xAC, 0xF6, 0xFD, 0x0B,
+        0x02, 0x00, 0x00, 0x00, 0xA8, 0xB0, 0x93, 0xE6, 0x50, 0x8D, 0x9E, 0x9C, 0x01, 0x00, 0x00,
+        0x00, 0x1C, 0x45, 0x85, 0xBD, 0x5C, 0x70, 0x72, 0x02, 0x02, 0x00, 0x00, 0x00, 0x03, 0x00,
+        0x00, 0x00, 0x01,
     ];
     /// Decodes `Version`.
     pub fn version() -> Result<crate::types::RuntimeVersion<'static>, crate::error::DecodeError> {
-        crate::codec::decode_complete(VERSION_BYTES, crate::codec::decode::decode_type_143)
+        crate::codec::decode_complete(VERSION_BYTES, crate::codec::decode::decode_type_156)
     }
 
     /// Raw SCALE bytes of `SS58Prefix`.
     pub const SS58_PREFIX_BYTES: &[u8] = &[0x2A, 0x00];
     /// Decodes `SS58Prefix`.
     pub fn ss58_prefix() -> Result<u16, crate::error::DecodeError> {
-        crate::codec::decode_complete(SS58_PREFIX_BYTES, crate::codec::decode::decode_type_42)
+        crate::codec::decode_complete(SS58_PREFIX_BYTES, crate::codec::decode::decode_type_43)
     }
 }
 
@@ -194,7 +198,7 @@ pub mod subtensor_module {
     pub fn initial_min_allowed_weights() -> Result<u16, crate::error::DecodeError> {
         crate::codec::decode_complete(
             INITIAL_MIN_ALLOWED_WEIGHTS_BYTES,
-            crate::codec::decode::decode_type_42,
+            crate::codec::decode::decode_type_43,
         )
     }
 
@@ -204,7 +208,7 @@ pub mod subtensor_module {
     pub fn initial_emission_value() -> Result<u16, crate::error::DecodeError> {
         crate::codec::decode_complete(
             INITIAL_EMISSION_VALUE_BYTES,
-            crate::codec::decode::decode_type_42,
+            crate::codec::decode::decode_type_43,
         )
     }
 
@@ -212,7 +216,7 @@ pub mod subtensor_module {
     pub const INITIAL_TEMPO_BYTES: &[u8] = &[0x68, 0x01];
     /// Decodes `InitialTempo`.
     pub fn initial_tempo() -> Result<u16, crate::error::DecodeError> {
-        crate::codec::decode_complete(INITIAL_TEMPO_BYTES, crate::codec::decode::decode_type_42)
+        crate::codec::decode_complete(INITIAL_TEMPO_BYTES, crate::codec::decode::decode_type_43)
     }
 
     /// Raw SCALE bytes of `InitialDifficulty`.
@@ -318,14 +322,14 @@ pub mod subtensor_module {
     pub const MIN_TEMPO_BYTES: &[u8] = &[0x68, 0x01];
     /// Decodes `MinTempo`.
     pub fn min_tempo() -> Result<u16, crate::error::DecodeError> {
-        crate::codec::decode_complete(MIN_TEMPO_BYTES, crate::codec::decode::decode_type_42)
+        crate::codec::decode_complete(MIN_TEMPO_BYTES, crate::codec::decode::decode_type_43)
     }
 
     /// Raw SCALE bytes of `MaxTempo`.
     pub const MAX_TEMPO_BYTES: &[u8] = &[0xE0, 0xC4];
     /// Decodes `MaxTempo`.
     pub fn max_tempo() -> Result<u16, crate::error::DecodeError> {
-        crate::codec::decode_complete(MAX_TEMPO_BYTES, crate::codec::decode::decode_type_42)
+        crate::codec::decode_complete(MAX_TEMPO_BYTES, crate::codec::decode::decode_type_43)
     }
 
     /// Raw SCALE bytes of `MinActivityCutoffFactorMilli`.
@@ -354,7 +358,7 @@ pub mod subtensor_module {
     pub fn initial_adjustment_interval() -> Result<u16, crate::error::DecodeError> {
         crate::codec::decode_complete(
             INITIAL_ADJUSTMENT_INTERVAL_BYTES,
-            crate::codec::decode::decode_type_42,
+            crate::codec::decode::decode_type_43,
         )
     }
 
@@ -375,7 +379,7 @@ pub mod subtensor_module {
     pub fn initial_bonds_penalty() -> Result<u16, crate::error::DecodeError> {
         crate::codec::decode_complete(
             INITIAL_BONDS_PENALTY_BYTES,
-            crate::codec::decode::decode_type_42,
+            crate::codec::decode::decode_type_43,
         )
     }
 
@@ -395,7 +399,7 @@ pub mod subtensor_module {
     pub fn initial_target_registrations_per_interval() -> Result<u16, crate::error::DecodeError> {
         crate::codec::decode_complete(
             INITIAL_TARGET_REGISTRATIONS_PER_INTERVAL_BYTES,
-            crate::codec::decode::decode_type_42,
+            crate::codec::decode::decode_type_43,
         )
     }
 
@@ -403,7 +407,7 @@ pub mod subtensor_module {
     pub const INITIAL_RHO_BYTES: &[u8] = &[0x0A, 0x00];
     /// Decodes `InitialRho`.
     pub fn initial_rho() -> Result<u16, crate::error::DecodeError> {
-        crate::codec::decode_complete(INITIAL_RHO_BYTES, crate::codec::decode::decode_type_42)
+        crate::codec::decode_complete(INITIAL_RHO_BYTES, crate::codec::decode::decode_type_43)
     }
 
     /// Raw SCALE bytes of `InitialAlphaSigmoidSteepness`.
@@ -412,7 +416,7 @@ pub mod subtensor_module {
     pub fn initial_alpha_sigmoid_steepness() -> Result<i16, crate::error::DecodeError> {
         crate::codec::decode_complete(
             INITIAL_ALPHA_SIGMOID_STEEPNESS_BYTES,
-            crate::codec::decode::decode_type_45,
+            crate::codec::decode::decode_type_46,
         )
     }
 
@@ -420,7 +424,7 @@ pub mod subtensor_module {
     pub const INITIAL_KAPPA_BYTES: &[u8] = &[0xFF, 0x7F];
     /// Decodes `InitialKappa`.
     pub fn initial_kappa() -> Result<u16, crate::error::DecodeError> {
-        crate::codec::decode_complete(INITIAL_KAPPA_BYTES, crate::codec::decode::decode_type_42)
+        crate::codec::decode_complete(INITIAL_KAPPA_BYTES, crate::codec::decode::decode_type_43)
     }
 
     /// Raw SCALE bytes of `InitialMinAllowedUids`.
@@ -429,7 +433,7 @@ pub mod subtensor_module {
     pub fn initial_min_allowed_uids() -> Result<u16, crate::error::DecodeError> {
         crate::codec::decode_complete(
             INITIAL_MIN_ALLOWED_UIDS_BYTES,
-            crate::codec::decode::decode_type_42,
+            crate::codec::decode::decode_type_43,
         )
     }
 
@@ -439,7 +443,7 @@ pub mod subtensor_module {
     pub fn initial_max_allowed_uids() -> Result<u16, crate::error::DecodeError> {
         crate::codec::decode_complete(
             INITIAL_MAX_ALLOWED_UIDS_BYTES,
-            crate::codec::decode::decode_type_42,
+            crate::codec::decode::decode_type_43,
         )
     }
 
@@ -460,7 +464,7 @@ pub mod subtensor_module {
     pub fn initial_scaling_law_power() -> Result<u16, crate::error::DecodeError> {
         crate::codec::decode_complete(
             INITIAL_SCALING_LAW_POWER_BYTES,
-            crate::codec::decode::decode_type_42,
+            crate::codec::decode::decode_type_43,
         )
     }
 
@@ -470,7 +474,7 @@ pub mod subtensor_module {
     pub fn initial_immunity_period() -> Result<u16, crate::error::DecodeError> {
         crate::codec::decode_complete(
             INITIAL_IMMUNITY_PERIOD_BYTES,
-            crate::codec::decode::decode_type_42,
+            crate::codec::decode::decode_type_43,
         )
     }
 
@@ -480,7 +484,7 @@ pub mod subtensor_module {
     pub fn initial_activity_cutoff() -> Result<u16, crate::error::DecodeError> {
         crate::codec::decode_complete(
             INITIAL_ACTIVITY_CUTOFF_BYTES,
-            crate::codec::decode::decode_type_42,
+            crate::codec::decode::decode_type_43,
         )
     }
 
@@ -490,7 +494,7 @@ pub mod subtensor_module {
     pub fn initial_max_registrations_per_block() -> Result<u16, crate::error::DecodeError> {
         crate::codec::decode_complete(
             INITIAL_MAX_REGISTRATIONS_PER_BLOCK_BYTES,
-            crate::codec::decode::decode_type_42,
+            crate::codec::decode::decode_type_43,
         )
     }
 
@@ -500,7 +504,7 @@ pub mod subtensor_module {
     pub fn initial_pruning_score() -> Result<u16, crate::error::DecodeError> {
         crate::codec::decode_complete(
             INITIAL_PRUNING_SCORE_BYTES,
-            crate::codec::decode::decode_type_42,
+            crate::codec::decode::decode_type_43,
         )
     }
 
@@ -510,7 +514,7 @@ pub mod subtensor_module {
     pub fn initial_max_allowed_validators() -> Result<u16, crate::error::DecodeError> {
         crate::codec::decode_complete(
             INITIAL_MAX_ALLOWED_VALIDATORS_BYTES,
-            crate::codec::decode::decode_type_42,
+            crate::codec::decode::decode_type_43,
         )
     }
 
@@ -520,7 +524,7 @@ pub mod subtensor_module {
     pub fn initial_default_delegate_take() -> Result<u16, crate::error::DecodeError> {
         crate::codec::decode_complete(
             INITIAL_DEFAULT_DELEGATE_TAKE_BYTES,
-            crate::codec::decode::decode_type_42,
+            crate::codec::decode::decode_type_43,
         )
     }
 
@@ -530,7 +534,7 @@ pub mod subtensor_module {
     pub fn initial_min_delegate_take() -> Result<u16, crate::error::DecodeError> {
         crate::codec::decode_complete(
             INITIAL_MIN_DELEGATE_TAKE_BYTES,
-            crate::codec::decode::decode_type_42,
+            crate::codec::decode::decode_type_43,
         )
     }
 
@@ -540,7 +544,7 @@ pub mod subtensor_module {
     pub fn initial_default_child_key_take() -> Result<u16, crate::error::DecodeError> {
         crate::codec::decode_complete(
             INITIAL_DEFAULT_CHILD_KEY_TAKE_BYTES,
-            crate::codec::decode::decode_type_42,
+            crate::codec::decode::decode_type_43,
         )
     }
 
@@ -550,7 +554,7 @@ pub mod subtensor_module {
     pub fn initial_min_child_key_take() -> Result<u16, crate::error::DecodeError> {
         crate::codec::decode_complete(
             INITIAL_MIN_CHILD_KEY_TAKE_BYTES,
-            crate::codec::decode::decode_type_42,
+            crate::codec::decode::decode_type_43,
         )
     }
 
@@ -560,7 +564,7 @@ pub mod subtensor_module {
     pub fn initial_max_child_key_take() -> Result<u16, crate::error::DecodeError> {
         crate::codec::decode_complete(
             INITIAL_MAX_CHILD_KEY_TAKE_BYTES,
-            crate::codec::decode::decode_type_42,
+            crate::codec::decode::decode_type_43,
         )
     }
 
@@ -659,7 +663,7 @@ pub mod subtensor_module {
     pub fn initial_subnet_owner_cut() -> Result<u16, crate::error::DecodeError> {
         crate::codec::decode_complete(
             INITIAL_SUBNET_OWNER_CUT_BYTES,
-            crate::codec::decode::decode_type_42,
+            crate::codec::decode::decode_type_43,
         )
     }
 
@@ -696,14 +700,14 @@ pub mod subtensor_module {
     pub const ALPHA_HIGH_BYTES: &[u8] = &[0x66, 0xE6];
     /// Decodes `AlphaHigh`.
     pub fn alpha_high() -> Result<u16, crate::error::DecodeError> {
-        crate::codec::decode_complete(ALPHA_HIGH_BYTES, crate::codec::decode::decode_type_42)
+        crate::codec::decode_complete(ALPHA_HIGH_BYTES, crate::codec::decode::decode_type_43)
     }
 
     /// Raw SCALE bytes of `AlphaLow`.
     pub const ALPHA_LOW_BYTES: &[u8] = &[0x33, 0xB3];
     /// Decodes `AlphaLow`.
     pub fn alpha_low() -> Result<u16, crate::error::DecodeError> {
-        crate::codec::decode_complete(ALPHA_LOW_BYTES, crate::codec::decode::decode_type_42)
+        crate::codec::decode_complete(ALPHA_LOW_BYTES, crate::codec::decode::decode_type_43)
     }
 
     /// Raw SCALE bytes of `LiquidAlphaOn`.
@@ -819,7 +823,7 @@ pub mod subtensor_module {
     {
         crate::codec::decode_complete(
             MAX_IMMUNE_UIDS_PERCENTAGE_BYTES,
-            crate::codec::decode::decode_type_180,
+            crate::codec::decode::decode_type_196,
         )
     }
 
@@ -829,7 +833,7 @@ pub mod subtensor_module {
     pub fn subtensor_pallet_id() -> Result<crate::types::PalletId, crate::error::DecodeError> {
         crate::codec::decode_complete(
             SUBTENSOR_PALLET_ID_BYTES,
-            crate::codec::decode::decode_type_554,
+            crate::codec::decode::decode_type_591,
         )
     }
 
@@ -837,7 +841,7 @@ pub mod subtensor_module {
     pub const BURN_ACCOUNT_ID_BYTES: &[u8] = &[0x62, 0x75, 0x72, 0x6E, 0x74, 0x6E, 0x73, 0x72];
     /// Decodes `BurnAccountId`.
     pub fn burn_account_id() -> Result<crate::types::PalletId, crate::error::DecodeError> {
-        crate::codec::decode_complete(BURN_ACCOUNT_ID_BYTES, crate::codec::decode::decode_type_554)
+        crate::codec::decode_complete(BURN_ACCOUNT_ID_BYTES, crate::codec::decode::decode_type_591)
     }
 
     /// Raw SCALE bytes of `InitialMaxEpochsPerBlock`.
@@ -1016,7 +1020,7 @@ pub mod safe_mode {
     -> Result<Option<crate::types::TaoBalance>, crate::error::DecodeError> {
         crate::codec::decode_complete(
             ENTER_DEPOSIT_AMOUNT_BYTES,
-            crate::codec::decode::decode_type_116,
+            crate::codec::decode::decode_type_119,
         )
     }
 
@@ -1027,7 +1031,7 @@ pub mod safe_mode {
     -> Result<Option<crate::types::TaoBalance>, crate::error::DecodeError> {
         crate::codec::decode_complete(
             EXTEND_DEPOSIT_AMOUNT_BYTES,
-            crate::codec::decode::decode_type_116,
+            crate::codec::decode::decode_type_119,
         )
     }
 
@@ -1035,7 +1039,7 @@ pub mod safe_mode {
     pub const RELEASE_DELAY_BYTES: &[u8] = &[0x00];
     /// Decodes `ReleaseDelay`.
     pub fn release_delay() -> Result<Option<u32>, crate::error::DecodeError> {
-        crate::codec::decode_complete(RELEASE_DELAY_BYTES, crate::codec::decode::decode_type_56)
+        crate::codec::decode_complete(RELEASE_DELAY_BYTES, crate::codec::decode::decode_type_57)
     }
 }
 
@@ -1075,7 +1079,7 @@ pub mod crowdloan {
     pub const PALLET_ID_BYTES: &[u8] = &[0x62, 0x74, 0x2F, 0x63, 0x6C, 0x6F, 0x61, 0x6E];
     /// Decodes `PalletId`.
     pub fn pallet_id() -> Result<crate::types::PalletId, crate::error::DecodeError> {
-        crate::codec::decode_complete(PALLET_ID_BYTES, crate::codec::decode::decode_type_554)
+        crate::codec::decode_complete(PALLET_ID_BYTES, crate::codec::decode::decode_type_591)
     }
 
     /// Raw SCALE bytes of `MinimumDeposit`.
@@ -1141,14 +1145,14 @@ pub mod swap {
     pub const PROTOCOL_ID_BYTES: &[u8] = &[0x74, 0x65, 0x6E, 0x2F, 0x73, 0x77, 0x61, 0x70];
     /// Decodes `ProtocolId`.
     pub fn protocol_id() -> Result<crate::types::PalletId, crate::error::DecodeError> {
-        crate::codec::decode_complete(PROTOCOL_ID_BYTES, crate::codec::decode::decode_type_554)
+        crate::codec::decode_complete(PROTOCOL_ID_BYTES, crate::codec::decode::decode_type_591)
     }
 
     /// Raw SCALE bytes of `MaxFeeRate`.
     pub const MAX_FEE_RATE_BYTES: &[u8] = &[0x10, 0x27];
     /// Decodes `MaxFeeRate`.
     pub fn max_fee_rate() -> Result<u16, crate::error::DecodeError> {
-        crate::codec::decode_complete(MAX_FEE_RATE_BYTES, crate::codec::decode::decode_type_42)
+        crate::codec::decode_complete(MAX_FEE_RATE_BYTES, crate::codec::decode::decode_type_43)
     }
 
     /// Raw SCALE bytes of `MinimumLiquidity`.
@@ -1162,7 +1166,7 @@ pub mod swap {
     pub const MINIMUM_RESERVE_BYTES: &[u8] = &[0x40, 0x42, 0x0F, 0x00, 0x00, 0x00, 0x00, 0x00];
     /// Decodes `MinimumReserve`.
     pub fn minimum_reserve() -> Result<crate::types::NonZeroU64, crate::error::DecodeError> {
-        crate::codec::decode_complete(MINIMUM_RESERVE_BYTES, crate::codec::decode::decode_type_629)
+        crate::codec::decode_complete(MINIMUM_RESERVE_BYTES, crate::codec::decode::decode_type_676)
     }
 }
 
@@ -1176,7 +1180,7 @@ pub mod contracts {
     ];
     /// Decodes `Schedule`.
     pub fn schedule() -> Result<crate::types::Schedule, crate::error::DecodeError> {
-        crate::codec::decode_complete(SCHEDULE_BYTES, crate::codec::decode::decode_type_639)
+        crate::codec::decode_complete(SCHEDULE_BYTES, crate::codec::decode::decode_type_686)
     }
 
     /// Raw SCALE bytes of `DepositPerByte`.
@@ -1211,7 +1215,7 @@ pub mod contracts {
     -> Result<crate::types::Perbill, crate::error::DecodeError> {
         crate::codec::decode_complete(
             CODE_HASH_LOCKUP_DEPOSIT_PERCENT_BYTES,
-            crate::codec::decode::decode_type_396,
+            crate::codec::decode::decode_type_425,
         )
     }
 
@@ -1276,14 +1280,14 @@ pub mod contracts {
     pub const ENVIRONMENT_BYTES: &[u8] = &[];
     /// Decodes `Environment`.
     pub fn environment() -> Result<(), crate::error::DecodeError> {
-        crate::codec::decode_complete(ENVIRONMENT_BYTES, crate::codec::decode::decode_type_642)
+        crate::codec::decode_complete(ENVIRONMENT_BYTES, crate::codec::decode::decode_type_689)
     }
 
     /// Raw SCALE bytes of `ApiVersion`.
     pub const API_VERSION_BYTES: &[u8] = &[0x04, 0x00];
     /// Decodes `ApiVersion`.
     pub fn api_version() -> Result<crate::types::ApiVersion, crate::error::DecodeError> {
-        crate::codec::decode_complete(API_VERSION_BYTES, crate::codec::decode::decode_type_649)
+        crate::codec::decode_complete(API_VERSION_BYTES, crate::codec::decode::decode_type_696)
     }
 }
 
@@ -1303,7 +1307,7 @@ pub mod limit_orders {
     pub const PALLET_ID_BYTES: &[u8] = &[0x62, 0x74, 0x2F, 0x6C, 0x69, 0x6D, 0x69, 0x74];
     /// Decodes `PalletId`.
     pub fn pallet_id() -> Result<crate::types::PalletId, crate::error::DecodeError> {
-        crate::codec::decode_complete(PALLET_ID_BYTES, crate::codec::decode::decode_type_554)
+        crate::codec::decode_complete(PALLET_ID_BYTES, crate::codec::decode::decode_type_591)
     }
 
     /// Raw SCALE bytes of `PalletHotkey`.
@@ -1367,7 +1371,7 @@ pub mod hashed_accounts {
     pub fn mldsa_account_profiles() -> Result<[u8; 2], crate::error::DecodeError> {
         crate::codec::decode_complete(
             MLDSA_ACCOUNT_PROFILES_BYTES,
-            crate::codec::decode::decode_type_205,
+            crate::codec::decode::decode_type_222,
         )
     }
 
@@ -1378,6 +1382,86 @@ pub mod hashed_accounts {
         crate::codec::decode_complete(
             FALCON_ACCOUNT_PROFILES_BYTES,
             crate::codec::decode::decode_type_19,
+        )
+    }
+
+    /// Raw SCALE bytes of `OffCurveAutoRegister`.
+    pub const OFF_CURVE_AUTO_REGISTER_BYTES: &[u8] = &[0x01];
+    /// Decodes `OffCurveAutoRegister`.
+    pub fn off_curve_auto_register() -> Result<bool, crate::error::DecodeError> {
+        crate::codec::decode_complete(
+            OFF_CURVE_AUTO_REGISTER_BYTES,
+            crate::codec::decode::decode_type_10,
+        )
+    }
+}
+
+/// Constants of pallet `PqKeys`.
+pub mod pq_keys {
+    /// Raw SCALE bytes of `MaxPqPublicKeyLen`.
+    pub const MAX_PQ_PUBLIC_KEY_LEN_BYTES: &[u8] = &[0xA0, 0x07, 0x00, 0x00];
+    /// Decodes `MaxPqPublicKeyLen`.
+    pub fn max_pq_public_key_len() -> Result<u32, crate::error::DecodeError> {
+        crate::codec::decode_complete(
+            MAX_PQ_PUBLIC_KEY_LEN_BYTES,
+            crate::codec::decode::decode_type_4,
+        )
+    }
+
+    /// Raw SCALE bytes of `MaxMigrationProofLen`.
+    pub const MAX_MIGRATION_PROOF_LEN_BYTES: &[u8] = &[0x00, 0x00, 0x04, 0x00];
+    /// Decodes `MaxMigrationProofLen`.
+    pub fn max_migration_proof_len() -> Result<u32, crate::error::DecodeError> {
+        crate::codec::decode_complete(
+            MAX_MIGRATION_PROOF_LEN_BYTES,
+            crate::codec::decode::decode_type_4,
+        )
+    }
+
+    /// Raw SCALE bytes of `MaxMigrationsPerBlock`.
+    pub const MAX_MIGRATIONS_PER_BLOCK_BYTES: &[u8] = &[0x04, 0x00, 0x00, 0x00];
+    /// Decodes `MaxMigrationsPerBlock`.
+    pub fn max_migrations_per_block() -> Result<u32, crate::error::DecodeError> {
+        crate::codec::decode_complete(
+            MAX_MIGRATIONS_PER_BLOCK_BYTES,
+            crate::codec::decode::decode_type_4,
+        )
+    }
+
+    /// Raw SCALE bytes of `MigrationLongevity`.
+    pub const MIGRATION_LONGEVITY_BYTES: &[u8] = &[0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+    /// Decodes `MigrationLongevity`.
+    pub fn migration_longevity() -> Result<u64, crate::error::DecodeError> {
+        crate::codec::decode_complete(
+            MIGRATION_LONGEVITY_BYTES,
+            crate::codec::decode::decode_type_7,
+        )
+    }
+
+    /// Raw SCALE bytes of `MigrationPriority`.
+    pub const MIGRATION_PRIORITY_BYTES: &[u8] = &[0xE8, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+    /// Decodes `MigrationPriority`.
+    pub fn migration_priority() -> Result<u64, crate::error::DecodeError> {
+        crate::codec::decode_complete(MIGRATION_PRIORITY_BYTES, crate::codec::decode::decode_type_7)
+    }
+}
+
+/// Constants of pallet `Lending`.
+pub mod lending {
+    /// Raw SCALE bytes of `PalletId`.
+    pub const PALLET_ID_BYTES: &[u8] = &[0x62, 0x74, 0x2F, 0x6C, 0x65, 0x6E, 0x64, 0x73];
+    /// Decodes `PalletId`.
+    pub fn pallet_id() -> Result<crate::types::PalletId, crate::error::DecodeError> {
+        crate::codec::decode_complete(PALLET_ID_BYTES, crate::codec::decode::decode_type_591)
+    }
+
+    /// Raw SCALE bytes of `MaxPositionsPerHolder`.
+    pub const MAX_POSITIONS_PER_HOLDER_BYTES: &[u8] = &[0x00, 0x01, 0x00, 0x00];
+    /// Decodes `MaxPositionsPerHolder`.
+    pub fn max_positions_per_holder() -> Result<u32, crate::error::DecodeError> {
+        crate::codec::decode_complete(
+            MAX_POSITIONS_PER_HOLDER_BYTES,
+            crate::codec::decode::decode_type_4,
         )
     }
 }

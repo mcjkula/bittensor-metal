@@ -45,7 +45,7 @@ impl Crowdloans {
     pub fn decode_value<'a>(
         encoded: &'a [u8],
     ) -> Result<crate::types::CrowdloanInfo<'a>, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_624)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_671)
     }
 }
 
@@ -250,7 +250,7 @@ impl HasMigrationRun {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_575(
+                crate::codec::encode::encode_type_612(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -265,7 +265,7 @@ impl HasMigrationRun {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_575(
+                crate::codec::encode::encode_type_612(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -278,5 +278,52 @@ impl HasMigrationRun {
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value(encoded: &[u8]) -> Result<bool, crate::error::DecodeError> {
         crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_10)
+    }
+}
+
+/// Storage entry `Crowdloan::PreimageOwned`.
+pub struct PreimageOwned;
+
+impl PreimageOwned {
+    /// 32-byte storage key prefix (`Twox128(pallet) || Twox128(entry)`).
+    pub const PREFIX: [u8; 32] = [
+        0x3D, 0x9C, 0xAD, 0x2B, 0xAF, 0x70, 0x2E, 0x20, 0xB1, 0x36, 0xF4, 0xC8, 0x90, 0x0C, 0xD8,
+        0x02, 0xC2, 0x6C, 0xB7, 0xD7, 0xDF, 0x4C, 0x84, 0x36, 0x36, 0x63, 0xDE, 0x4F, 0x32, 0x55,
+        0x4A, 0x86,
+    ];
+
+    /// Returns the encoded storage key byte length.
+    pub fn key_len(key: u32) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::measure(|sink| {
+            sink.write_bytes(&Self::PREFIX)?;
+            crate::codec::encode_hashed_key(5, sink, |part| {
+                crate::codec::encode::encode_type_4(
+                    &key,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    part,
+                )
+            })?;
+            Ok(())
+        })
+    }
+
+    /// Encodes the storage key into `out` and returns the bytes written.
+    pub fn encode_key_into(key: u32, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::publish(out, |sink| {
+            sink.write_bytes(&Self::PREFIX)?;
+            crate::codec::encode_hashed_key(5, sink, |part| {
+                crate::codec::encode::encode_type_4(
+                    &key,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    part,
+                )
+            })?;
+            Ok(())
+        })
+    }
+
+    /// Decodes a stored value from its SCALE wire bytes.
+    pub fn decode_value(encoded: &[u8]) -> Result<(), crate::error::DecodeError> {
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_49)
     }
 }

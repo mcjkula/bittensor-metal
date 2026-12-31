@@ -534,7 +534,7 @@ const fn lookups_at(alignment: usize, capacity: usize, required: usize) -> Looku
 #[test]
 fn shared_call_enums_use_one_complete_variant_index() {
     let base_pallets = builder::counts(subtensor_metadata::METADATA).pallets;
-    for (extra, expected_total) in [(4_usize, 829_usize), (227, 26_474)] {
+    for (extra, expected_total) in [(4_usize, 1_015_usize), (224, 32_695)] {
         let changed = builder::with_shared_call_pallets(extra);
         let required = census::workspace_len(&changed).unwrap();
         let mut backing = vec![0_u8; required * 2 + 4];

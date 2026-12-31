@@ -26,6 +26,15 @@ const MULTI_ADDRESS: &[u8] = b"MultiAddress";
 /// The last path segment of `MultiSignature`.
 const MULTI_SIGNATURE: &[u8] = b"MultiSignature";
 
+/// The first path segment of Subtensor's `SubtensorSignature`.
+const SUBTENSOR_RUNTIME_COMMON: &[u8] = b"subtensor_runtime_common";
+
+/// The second path segment of Subtensor's `SubtensorSignature`.
+const PQ_SIGNATURE: &[u8] = b"pq_signature";
+
+/// The last path segment of Subtensor's `SubtensorSignature`.
+const SUBTENSOR_SIGNATURE: &[u8] = b"SubtensorSignature";
+
 /// The `MultiAddress` variant of an account id.
 const ID: &[u8] = b"Id";
 
@@ -144,7 +153,8 @@ impl Error for VariantError {
 /// Reasons the address and signature types give no [`SignedEncoding`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EncodingError {
-    /// A type is not `sp_runtime::multiaddress::MultiAddress` or `sp_runtime::MultiSignature`.
+    /// A type is not `sp_runtime::multiaddress::MultiAddress` or a supported signature enum
+    /// (`sp_runtime::MultiSignature` or `subtensor_runtime_common::pq_signature::SubtensorSignature`).
     InvalidPath(SchemaError),
     /// A variant gives no tag.
     InvalidVariant(VariantError),
@@ -301,13 +311,34 @@ fn signed_dyn(
         address_type,
         &[extrinsic::SP_RUNTIME, MULTIADDRESS, MULTI_ADDRESS],
     )?;
-    schema::require_path(resolver, signature_type, &[extrinsic::SP_RUNTIME, MULTI_SIGNATURE])?;
+    require_signature_path(resolver, signature_type)?;
     Ok(SignedEncoding {
         address: tag(resolver, address_type, None)?,
         ed25519: tag(resolver, signature_type, Some(SigningScheme::Ed25519))?,
         sr25519: tag(resolver, signature_type, Some(SigningScheme::Sr25519))?,
         ecdsa: tag(resolver, signature_type, Some(SigningScheme::Ecdsa))?,
     })
+}
+
+/// Verifies that `signature_type` is `sp_runtime::MultiSignature` or
+/// `subtensor_runtime_common::pq_signature::SubtensorSignature`.
+fn require_signature_path(
+    resolver: &dyn Resolver<'_>,
+    signature_type: TypeId,
+) -> Result<(), SchemaError> {
+    let path = resolver.type_path(signature_type).map_err(|failure| match failure {
+        QueryError::UnknownType => SchemaError::UnknownType,
+        QueryError::Malformed => SchemaError::Malformed,
+    })?;
+    if schema::path_equals(&path, &[extrinsic::SP_RUNTIME, MULTI_SIGNATURE])?
+        || schema::path_equals(
+            &path,
+            &[SUBTENSOR_RUNTIME_COMMON, PQ_SIGNATURE, SUBTENSOR_SIGNATURE],
+        )?
+    {
+        return Ok(());
+    }
+    Err(SchemaError::MetadataMismatch)
 }
 
 /// Returns the tag of the address variant, for `None`, or of `scheme`'s, in `type_id`.
@@ -397,7 +428,7 @@ pub fn signature_tag_in_view(
     scheme: SigningScheme,
 ) -> Result<u8, TagError> {
     let header = metadata.extrinsic_header()?;
-    schema::require_path(metadata, header.signature_ty, &[extrinsic::SP_RUNTIME, MULTI_SIGNATURE])
+    require_signature_path(metadata, header.signature_ty)
         .map_err(|failure| TagError::InvalidVariant(VariantError::InvalidField(failure)))?;
     let (name, len) = variant_of(Some(scheme));
     Ok(signed_variant(metadata, header.signature_ty, name, len)?)

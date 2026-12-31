@@ -376,7 +376,7 @@ fn check_nominal_u64(metadata: &Metadata<'_>, type_id: TypeId, expected_path: &[
 fn tao_and_alpha_balances_are_distinct_nominal_runtime_types() {
     let mut work = builder::workspace(subtensor_metadata::METADATA);
     let metadata = Metadata::init(subtensor_metadata::METADATA, &mut work).unwrap();
-    assert_eq!(metadata.spec_version(), 499);
+    assert_eq!(metadata.spec_version(), 607);
     let tao = metadata.storage_value_type(b"Balances", b"TotalIssuance").unwrap();
     let alpha = metadata.storage_value_type(b"SubtensorModule", b"SubnetAlphaIn").unwrap();
     assert_ne!(tao, alpha);

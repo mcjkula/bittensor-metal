@@ -222,7 +222,7 @@ impl<'a> SetStorage<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_133(&self.items, child, sink)?;
+        crate::codec::encode::encode_type_146(&self.items, child, sink)?;
         Ok(())
     }
 
@@ -272,7 +272,7 @@ impl<'a> KillStorage<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_135(&self.keys, child, sink)?;
+        crate::codec::encode::encode_type_148(&self.keys, child, sink)?;
         Ok(())
     }
 

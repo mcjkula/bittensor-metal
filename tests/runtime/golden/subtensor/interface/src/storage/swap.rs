@@ -1,5 +1,38 @@
 //! Storage entries for pallet `Swap`.
 
+/// Storage entry `Swap::DefaultFeeRateStore`.
+pub struct DefaultFeeRateStore;
+
+impl DefaultFeeRateStore {
+    /// 32-byte storage key prefix (`Twox128(pallet) || Twox128(entry)`).
+    pub const PREFIX: [u8; 32] = [
+        0x74, 0x6C, 0xC6, 0xD1, 0xE9, 0xDB, 0xCF, 0x1D, 0x03, 0x86, 0x8E, 0x49, 0x2C, 0x1D, 0x83,
+        0x6E, 0x66, 0xCF, 0x80, 0x18, 0xDA, 0x04, 0x08, 0xA2, 0x6A, 0xD6, 0x17, 0x5D, 0x76, 0x15,
+        0x54, 0x36,
+    ];
+
+    /// Returns the encoded storage key byte length.
+    pub fn key_len() -> Result<usize, crate::error::EncodeError> {
+        crate::codec::measure(|sink| {
+            sink.write_bytes(&Self::PREFIX)?;
+            Ok(())
+        })
+    }
+
+    /// Encodes the storage key into `out` and returns the bytes written.
+    pub fn encode_key_into(out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::publish(out, |sink| {
+            sink.write_bytes(&Self::PREFIX)?;
+            Ok(())
+        })
+    }
+
+    /// Decodes a stored value from its SCALE wire bytes.
+    pub fn decode_value(encoded: &[u8]) -> Result<u16, crate::error::DecodeError> {
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_43)
+    }
+}
+
 /// Storage entry `Swap::FeeRate`.
 pub struct FeeRate;
 
@@ -16,7 +49,7 @@ impl FeeRate {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -34,7 +67,7 @@ impl FeeRate {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -46,7 +79,7 @@ impl FeeRate {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value(encoded: &[u8]) -> Result<u16, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_42)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_43)
     }
 }
 
@@ -66,7 +99,7 @@ impl SwapBalancer {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -84,7 +117,7 @@ impl SwapBalancer {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -98,7 +131,7 @@ impl SwapBalancer {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::Balancer, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_627)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_674)
     }
 }
 
@@ -118,7 +151,7 @@ impl PalSwapInitialized {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -136,7 +169,7 @@ impl PalSwapInitialized {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -168,7 +201,7 @@ impl BalancerTaoReservoir {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -186,7 +219,7 @@ impl BalancerTaoReservoir {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -220,7 +253,7 @@ impl BalancerAlphaReservoir {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -238,7 +271,7 @@ impl BalancerAlphaReservoir {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -252,7 +285,7 @@ impl BalancerAlphaReservoir {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::AlphaBalance, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_43)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_44)
     }
 }
 
@@ -272,7 +305,7 @@ impl HasMigrationRun {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_575(
+                crate::codec::encode::encode_type_612(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -287,7 +320,7 @@ impl HasMigrationRun {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_575(
+                crate::codec::encode::encode_type_612(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -319,7 +352,7 @@ impl ScrapReservoirAlpha {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -337,7 +370,7 @@ impl ScrapReservoirAlpha {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -351,6 +384,6 @@ impl ScrapReservoirAlpha {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::AlphaBalance, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_43)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_44)
     }
 }

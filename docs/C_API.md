@@ -1,7 +1,7 @@
 # C interface
 
 [`include/bittensor.h`](../include/bittensor.h) declares the base C11/C++17 API
-(455 exports, 205 types, 77 grouped `BT_STATUS_*` codes).
+(464 exports, 206 types, 77 grouped `BT_STATUS_*` codes).
 
 - Functions use `bt_*`, types `Bt*`, macros `BT_*`.
 - Version macros: `BT_VERSION_{MAJOR,MINOR,PATCH}` and `BT_VERSION_STRING`;
@@ -170,7 +170,7 @@ validates, reviews, and signs without ever holding full metadata.
 |---|---|---|
 | 1. Proof transaction | `bt_metadata_proof_transaction_init` | Validates call, explicit/implicit extensions, and RFC-0078 proof; binds reconstructed metadata digest via `CheckMetadataHash`. |
 | 2. Signing transaction | `bt_subtensor_signing_transaction_init` | Takes signing ownership from the proof transaction. Requires canonical mode-1 `CheckMetadataHash` + `Some(digest)`, resolves `MultiAddress`/`MultiSignature`, validates mortal header + `System.LastRuntimeUpgrade` (or immortal `CheckGenesis`), and verifies optional Multisig/Proxy call preimages (all 9 `call_hash` calls including `*_safe`). |
-| 3. MEV Shield (optional) | `bt_shield_transaction_init` | Takes ownership of an inner `BtSubtensorSigningTransaction` with no scratch buffer, authenticates outer extensions/header/`MevShield.NextKey`/`NextKeyExpiresAt`, and enforces `32,768` B (`submit_encrypted`) / `8,192` B (`store_encrypted`) limits and `MAX_SHIELD_ERA_PERIOD = 8`. Callers then construct the inner signing message (`bt_shield_transaction_inner_signing_message_encode`), pass an external signature to `bt_shield_transaction_*_encrypt` to seal the inner extrinsic into `MevShield.submit_encrypted`, construct the outer signing message (`bt_shield_encrypted_transaction_outer_signing_message_encode`), and pass an external outer signature to `bt_shield_encrypted_transaction_*_encode`. Use `bt_shield_transaction_bounds_for` for exact profile sizing and `bt_shield_transaction_validate_successor_authority` for same-account rotation checks. |
+| 3. MEV Shield (optional) | `bt_shield_transaction_init` / `bt_shield_transaction_init_for` | Takes ownership of an inner `BtSubtensorSigningTransaction` with no scratch buffer (`_init` for classical schemes, `_init_for` for explicit `BT_SHIELD_AUTHORIZATION_*` inner/outer modes including ML-DSA-65), authenticates outer extensions/header/`MevShield.NextKey`/`NextKeyExpiresAt`, and enforces `32,768` B (`submit_encrypted`) / `8,192` B (`store_encrypted`) limits and `MAX_SHIELD_ERA_PERIOD = 8`. Classical callers construct signing messages and pass signatures to `bt_shield_transaction_*_encrypt` and `bt_shield_encrypted_transaction_*_in_place_encode`; ML-DSA-65 callers use `bt_shield_transaction_inner_mldsa65_sign`, `bt_shield_transaction_mldsa65_encrypt`, `bt_shield_encrypted_transaction_outer_mldsa65_sign`, and `bt_shield_encrypted_transaction_mldsa65_in_place_encode`. Use `bt_shield_transaction_bounds_for` for exact profile sizing and `bt_shield_transaction_validate_successor_authority` for same-account rotation checks. |
 | 4. Versioned order | `bt_subtensor_versioned_order_init` | Binds a `BtMetadataProofValue` to `VersionedOrder::V1`/`V2` (rejects netuid 0 with `BT_STATUS_SUBTENSOR_INVALID_NETUID`). Callers construct the signing message (`bt_subtensor_versioned_order_signing_message_encode` / `bt_subtensor_versioned_order_signing_payload_encode`) for raw/wrapped/readable form and pass an external signature to `bt_subtensor_versioned_order_multisignature_*_encode`. `VersionedOrder::Authorized` is never detached-signed; use `bt_subtensor_versioned_order_authorized_order_id` and `bt_subtensor_versioned_order_authorized_approval_commitment`. |
 
 **Ownership & consumption:**
@@ -183,10 +183,16 @@ validates, reviews, and signs without ever holding full metadata.
   preserves ownership and outputs.
 - Terminal outputs may overlap consumed request inputs (e.g. proof or order
   bytes), never retained workspace or signature inputs.
-- Release 499 profile terminal encoders (`hashed_sr25519`, `hashed_ed25519`,
-  `mldsa65`, `falcon512`, `falcon1024`) are separate symbols so classical links
-  retain 0 B of post-quantum code. Query their output size with
-  `bt_subtensor_signing_transaction_profile_extrinsic_len`.
+- Release 499 profile terminal encoders (`*_hashed_sr25519_in_place_encode`,
+  `*_hashed_ed25519_in_place_encode`, `*_mldsa65_in_place_encode`,
+  `*_falcon512_in_place_encode`, `*_falcon1024_in_place_encode`), retained
+  `bt_subtensor_signing_transaction_mldsa65_sign`, and Shield ML-DSA-65 exports
+  are separate link-isolated symbols so classical links retain 0 B of
+  post-quantum code. Query ordinary signing-transaction extrinsic sizes with
+  `bt_subtensor_signing_transaction_profile_extrinsic_len`; ML-DSA-65 signing
+  exports write fixed `BtSubtensorMlDsa65SignerAddress` (`5,367` B), and Shield
+  final extrinsic capacity comes from `BtShieldTransactionMeasurement::final_extrinsic_max`
+  or the terminal encoder's `BT_STATUS_OUTPUT_TOO_SMALL` probe.
 
 See [Safety](SAFETY.md#trust-boundary) for what these proofs guarantee and what
 remains application policy.
@@ -197,7 +203,7 @@ remains application policy.
 |---|---|---|
 | ML-DSA-65 (FIPS 204) | `bt_crypto_mldsa65_*` | Caller scratch (`_len`/`_align`), consensus bounded rejection sampling (`<= 894` B `RejNTTPoly`, `<= 221` B `SampleInBall`), `verify_mu`. |
 | Falcon-512 / 1024 | `bt_crypto_falcon{512,1024}_*` | Original padded (`HASH_ID_ORIGINAL_FALCON`), pure-integer CT IEEE-754 (0 FPU / no `libm`), mandatory post-sign verify self-check. |
-| Authorization profiles | `bt_subtensor_*` | All 8 rotating/fixed profiles (`hashed_v1`, `mldsa65`, `falcon512`, `falcon1024`), `tao_`/`bth2_` receiving addresses, `138 B` `BTHMSG01` envelopes (`bt_subtensor_hashed_message_scratch_{len,align}`), `HashedAccounts::EvmAliases` key/proof verification. |
+| Authorization profiles | `bt_subtensor_*` | All 8 rotating/fixed profiles (`hashed_v1`, `mldsa65`, `falcon512`, `falcon1024`), one-shot stateless fixed-account derivation (`bt_subtensor_{mldsa65,falcon512,falcon1024}_derive_fixed_account`), `tao_`/`bth2_` receiving addresses, `138 B` `BTHMSG01` envelopes (`bt_subtensor_hashed_message_scratch_{len,align}`), `HashedAccounts::EvmAliases` key/proof verification. |
 | Supporting crypto | `bt_crypto_*` | HKDF-SHA256/512, 24-word `bt_crypto_bip39_standard_seed`, `bt_crypto_ecdsa_{public_key_derive,sign,verify,account_id}`, 14-encoding `bt_crypto_ed25519_is_small_order_encoding`, `bt_crypto_curve25519_rejects_legacy_public_keys`, `bt_crypto_safe_{multi,derivative,pure}_account_id` (max 64 attempts / 100 signatories). |
 | `btauth/1` | `bt_rpc_btauth_*` | Supports `ed25519`, `sr25519`, `hashed`, and `hashed-ed25519` (`138 B` `BTHMSG01`, `X-Bittensor-Crypto`); rejects PQ profiles. Applies Unicode 16.0.0 full uppercase to UTF-8 HTTP methods without CR/LF. |
 

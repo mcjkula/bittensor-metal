@@ -20,7 +20,7 @@ impl<'a> ExecuteOrders<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_392(&self.orders, child, sink)?;
+        crate::codec::encode::encode_type_421(&self.orders, child, sink)?;
         crate::codec::encode::encode_type_10(&self.should_fail, child, sink)?;
         Ok(())
     }
@@ -72,8 +72,8 @@ impl<'a> ExecuteBatchedOrders<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_392(&self.orders, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_421(&self.orders, child, sink)?;
         Ok(())
     }
 
@@ -123,7 +123,7 @@ impl<'a> CancelOrder<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_394(&self.order, child, sink)?;
+        crate::codec::encode::encode_type_423(&self.order, child, sink)?;
         Ok(())
     }
 
@@ -279,7 +279,7 @@ impl<'a> AuthorizeOrder<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_394(&self.order, child, sink)?;
+        crate::codec::encode::encode_type_423(&self.order, child, sink)?;
         Ok(())
     }
 

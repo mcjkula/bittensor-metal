@@ -6,13 +6,15 @@ use core::ptr::NonNull;
 use bittensor_crypto::ss58;
 use bittensor_metadata::proof::parts::{self, Parts};
 use bittensor_metadata::trie::{self, IndexError, ProofIndex};
-use bittensor_shield::transaction::{self, Inner, Outer};
+use bittensor_shield::transaction::{self, AuthorizationMode, BoundsInput, Inner, Outer};
 
 use crate::admission;
 use crate::metadata::storage::LentNodes;
 use crate::range::{Extent, Range};
 use crate::shield::handle::{self, Layout, Record, ShieldHandle};
-use crate::shield::{ShieldOuterTransactionInput, ShieldTransaction, ShieldTransactionMeasurement};
+use crate::shield::{
+    ShieldOuterTransactionInput, ShieldTransaction, ShieldTransactionMeasurement, bounds,
+};
 use crate::slice::{self, MutSlice, Slice, SliceSlice};
 use crate::status::Status;
 use crate::subtensor::signing_transaction::{self, AdmittedSigning, SigningTransaction};
@@ -46,9 +48,21 @@ struct Lent<'call> {
     account: [u8; ss58::ACCOUNT_ID_BYTES],
 }
 
-/// Binds a Shield transaction in `workspace` and writes its measurement to `out_measurement` and
-/// its address to `out_transaction`; with too little workspace, only the measurement is
-/// written.
+/// Selected inner and outer authorization modes for [`init`].
+#[derive(Debug, Clone, Copy)]
+struct ModeSelection {
+    /// Stored inner mode byte recorded in `ShieldHandle`.
+    inner_tag: u8,
+    /// Stored outer mode byte recorded in `ShieldHandle`.
+    outer_tag: u8,
+    /// Explicit inner and outer authorization modes when initialized via `_init_for`, or `None`
+    /// for classical `_init`.
+    explicit: Option<(AuthorizationMode, AuthorizationMode)>,
+}
+
+/// Binds a classical Shield transaction in `workspace` and writes its measurement to
+/// `out_measurement` and its address to `out_transaction`; with too little workspace, only the
+/// measurement is written.
 ///
 /// # Safety
 ///
@@ -66,9 +80,43 @@ pub unsafe extern "C" fn bt_shield_transaction_init(
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
     Status::from_result(unsafe {
-        init(
+        init_classical(
             inner_transaction,
             outer_carrier,
+            &Outputs {
+                workspace,
+                out_measurement: output_measurement,
+                out_transaction: output_transaction,
+            },
+        )
+    })
+}
+
+/// Binds a Shield transaction for explicit `inner_mode` and `outer_mode`.
+///
+/// Sizes temporary workspace buffers for the selected `BT_SHIELD_AUTHORIZATION_*` modes without
+/// enlarging classical workspaces.
+///
+/// # Safety
+///
+/// As [`bt_shield_transaction_init`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_shield_transaction_init_for(
+    inner_transaction: Option<NonNull<SigningTransaction>>,
+    outer_carrier: Option<NonNull<ShieldOuterTransactionInput>>,
+    inner_mode: u32,
+    outer_mode: u32,
+    workspace: MutSlice,
+    output_measurement: Option<NonNull<ShieldTransactionMeasurement>>,
+    output_transaction: Option<NonNull<Option<NonNull<ShieldTransaction>>>>,
+) -> Status {
+    // SAFETY: the caller's guarantees pass on unchanged.
+    Status::from_result(unsafe {
+        init_for(
+            inner_transaction,
+            outer_carrier,
+            inner_mode,
+            outer_mode,
             &Outputs {
                 workspace,
                 out_measurement: output_measurement,
@@ -83,9 +131,60 @@ pub unsafe extern "C" fn bt_shield_transaction_init(
 /// # Safety
 ///
 /// As [`bt_shield_transaction_init`].
+unsafe fn init_classical(
+    inner_transaction: Option<NonNull<SigningTransaction>>,
+    outer_carrier: Option<NonNull<ShieldOuterTransactionInput>>,
+    outputs: &Outputs,
+) -> Result<(), Status> {
+    let modes = ModeSelection {
+        inner_tag: bounds::MODE_CLASSICAL_ANY,
+        outer_tag: bounds::MODE_CLASSICAL_ANY,
+        explicit: None,
+    };
+    // SAFETY: the caller's guarantees pass on unchanged.
+    unsafe { init(inner_transaction, outer_carrier, modes, outputs) }
+}
+
+/// [`bt_shield_transaction_init_for`] with `?`.
+///
+/// # Safety
+///
+/// As [`bt_shield_transaction_init_for`].
+unsafe fn init_for(
+    inner_transaction: Option<NonNull<SigningTransaction>>,
+    outer_carrier: Option<NonNull<ShieldOuterTransactionInput>>,
+    inner_mode: u32,
+    outer_mode: u32,
+    outputs: &Outputs,
+) -> Result<(), Status> {
+    if !bounds::is_supported_retained_mode(inner_mode)
+        || !bounds::is_supported_retained_mode(outer_mode)
+    {
+        return Err(Status::InvalidArgument);
+    }
+    let Some(parsed_inner) = bounds::parse_mode(inner_mode) else {
+        return Err(Status::InvalidArgument);
+    };
+    let Some(parsed_outer) = bounds::parse_mode(outer_mode) else {
+        return Err(Status::InvalidArgument);
+    };
+    let inner_tag = u8::try_from(inner_mode).map_err(|_overflow| Status::InvalidArgument)?;
+    let outer_tag = u8::try_from(outer_mode).map_err(|_overflow| Status::InvalidArgument)?;
+    let modes =
+        ModeSelection { inner_tag, outer_tag, explicit: Some((parsed_inner, parsed_outer)) };
+    // SAFETY: the caller's guarantees pass on unchanged.
+    unsafe { init(inner_transaction, outer_carrier, modes, outputs) }
+}
+
+/// [`bt_shield_transaction_init`] and [`bt_shield_transaction_init_for`] with `?`.
+///
+/// # Safety
+///
+/// As [`bt_shield_transaction_init`].
 unsafe fn init(
     inner_transaction: Option<NonNull<SigningTransaction>>,
     outer_carrier: Option<NonNull<ShieldOuterTransactionInput>>,
+    modes: ModeSelection,
     outputs: &Outputs,
 ) -> Result<(), Status> {
     let measurement_out = slice::aligned(outputs.out_measurement).map_err(Status::pointer)?;
@@ -112,7 +211,10 @@ unsafe fn init(
     if !signing.is_available() {
         return Err(Status::InvalidArgument);
     }
-    let layout = layout(&signing, &lent)?;
+    if lent.account == signing.account() && modes.inner_tag != modes.outer_tag {
+        return Err(Status::InvalidArgument);
+    }
+    let layout = layout(&signing, &lent, modes)?;
     let measurement = ShieldTransactionMeasurement {
         workspace: layout.workspace,
         final_extrinsic_max: layout.final_extrinsic_max,
@@ -135,7 +237,7 @@ unsafe fn init(
     // `layout.workspace` bytes.
     let used = unsafe { admission::output_zeroed(outputs.workspace, layout.workspace, separated) }?;
     // SAFETY: the signing transaction and its proof transaction stay as init left them.
-    unsafe { bind(&signing, &lent, &layout, used) }?;
+    unsafe { bind(&signing, &lent, &layout, modes, used) }?;
     // SAFETY: the out-parameters are admitted and separated from every buffer.
     unsafe { admission::put(measurement_out, measurement) };
     let handle = NonNull::new(outputs.workspace.ptr).map(NonNull::cast);
@@ -293,23 +395,42 @@ unsafe fn lent_of<'call>(carrier: &ShieldOuterTransactionInput) -> Result<Lent<'
 }
 
 /// Measures a Shield transaction's workspace.
-fn layout(signing: &AdmittedSigning, lent: &Lent<'_>) -> Result<Layout, Status> {
+fn layout(
+    signing: &AdmittedSigning,
+    lent: &Lent<'_>,
+    modes: ModeSelection,
+) -> Result<Layout, Status> {
     let extension_count =
         usize::try_from(signing.extension_count()).map_err(|_widened| Status::InvalidArgument)?;
     let parts = extension_count
         .checked_mul(parts::EXTENSION_BOUNDS_BYTES)
         .ok_or(Status::InvalidArgument)?;
     let proof_index = trie::index_workspace_len(lent.nodes.len()).ok_or(Status::InvalidArgument)?;
-    let bounds =
-        transaction::bounds(signing.extension().len, signing.call().len, lent.extension.len())
-            .map_err(|_overflowed| Status::InvalidArgument)?;
+    let bounds = match modes.explicit {
+        Some((inner_mode, outer_mode)) => transaction::bounds_for(&BoundsInput {
+            inner_mode,
+            inner_extension_len: signing.extension().len,
+            inner_call_len: signing.call().len,
+            outer_mode,
+            outer_extension_len: lent.extension.len(),
+        }),
+        None => {
+            transaction::bounds(signing.extension().len, signing.call().len, lent.extension.len())
+        }
+    }
+    .map_err(|_overflowed| Status::InvalidArgument)?;
     let temporary_offset = handle::TRANSACTION_END
         .checked_add(parts)
         .and_then(|end| end.checked_next_multiple_of(trie::INDEX_ALIGNMENT))
         .ok_or(Status::InvalidArgument)?;
+    let post_outer_min = lent
+        .extension
+        .len()
+        .checked_add(handle::inner_authority_bytes(modes.inner_tag))
+        .ok_or(Status::InvalidArgument)?;
     let transition = bounds
         .inner_extrinsic
-        .max(lent.extension.len())
+        .max(post_outer_min)
         .checked_add(bounds.outer_call)
         .ok_or(Status::InvalidArgument)?;
     let workspace =
@@ -340,6 +461,7 @@ unsafe fn bind(
     signing: &AdmittedSigning,
     lent: &Lent<'_>,
     layout: &Layout,
+    modes: ModeSelection,
     output: &mut [u8],
 ) -> Result<(), Status> {
     // SAFETY: the caller guarantees the signing transaction and proof transaction stay intact.
@@ -363,6 +485,14 @@ unsafe fn bind(
     let outer =
         Outer { parts: &outer_parts, encoded_header: lent.encoded_header, account: &lent.account };
     let binding = transaction::bind(&inner, &outer, &index).map_err(handle::bind_status)?;
+    if (bounds::is_mldsa65_stored_mode(modes.inner_tag)
+        || bounds::is_mldsa65_stored_mode(modes.outer_tag))
+        && bittensor_subtensor::signing_transaction::raw_address_tag_of(&proven)
+            .map_err(signing_transaction::status::prepare)?
+            .is_none()
+    {
+        return Err(Status::RuntimeMetadataMismatch);
+    }
     let address = NonNull::from(head).cast::<u8>();
     let record = Record {
         layout: *layout,
@@ -375,6 +505,8 @@ unsafe fn bind(
         next_key: binding.next_key,
         next_key_expires_at: binding.next_key_expires_at,
         call: binding.call,
+        inner_mode: modes.inner_tag,
+        outer_mode: modes.outer_tag,
     };
     // SAFETY: `head` is the workspace's first `TRANSACTION_END` bytes, aligned for the handle
     // and disjoint from `rest` and `lent.nodes`.

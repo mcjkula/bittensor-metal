@@ -379,7 +379,7 @@ fn generated_subtensor_c_signatures_match_the_header_declarations() {
         }
     }
     let header_exports = header_function_names(&support::golden_header_text());
-    assert_eq!(rendered_exports.len(), 1_888);
+    assert_eq!(rendered_exports.len(), 2_278);
     assert_eq!(header_exports, rendered_exports);
 
     // Pin exact ABI function pointer signatures across representative generated families.
@@ -594,7 +594,7 @@ fn assert_signed_cursors_agree(
         count += 1;
     }
     assert!(base.next(Decoder::Metadata(metadata), signed).unwrap().is_none());
-    assert_eq!(count, 16);
+    assert_eq!(count, 17);
 }
 
 #[test]
@@ -632,7 +632,7 @@ fn generated_variant_construction_signs_the_complete_sr25519_extrinsic() {
     let mut expected_implicit = [0_u8; 73];
     support::write_slice(
         &mut expected_implicit[..8],
-        &[0xF3, 0x01, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00],
+        &[0x5F, 0x02, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00],
     );
     assert_eq!(implicit.as_slice(), expected_implicit.as_slice());
 

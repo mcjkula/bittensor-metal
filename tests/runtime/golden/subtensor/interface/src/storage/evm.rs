@@ -16,7 +16,7 @@ impl AccountCodes {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(2, sink, |part| {
-                crate::codec::encode::encode_type_54(
+                crate::codec::encode::encode_type_55(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -34,7 +34,7 @@ impl AccountCodes {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(2, sink, |part| {
-                crate::codec::encode::encode_type_54(
+                crate::codec::encode::encode_type_55(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -66,7 +66,7 @@ impl AccountCodesMetadata {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(2, sink, |part| {
-                crate::codec::encode::encode_type_54(
+                crate::codec::encode::encode_type_55(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -84,7 +84,7 @@ impl AccountCodesMetadata {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(2, sink, |part| {
-                crate::codec::encode::encode_type_54(
+                crate::codec::encode::encode_type_55(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -98,7 +98,7 @@ impl AccountCodesMetadata {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::CodeMetadata, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_620)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_667)
     }
 }
 
@@ -121,7 +121,7 @@ impl AccountStorages {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(2, sink, |part| {
-                crate::codec::encode::encode_type_54(
+                crate::codec::encode::encode_type_55(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -147,7 +147,7 @@ impl AccountStorages {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(2, sink, |part| {
-                crate::codec::encode::encode_type_54(
+                crate::codec::encode::encode_type_55(
                     &key_0,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -201,7 +201,7 @@ impl WhitelistedCreators {
     pub fn decode_value<'a>(
         encoded: &'a [u8],
     ) -> Result<crate::cursor::Cursor<'a, crate::types::H160>, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_362)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_388)
     }
 }
 

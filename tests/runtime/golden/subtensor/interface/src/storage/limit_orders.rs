@@ -48,7 +48,7 @@ impl Orders {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::OrderStatus, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_653)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_700)
     }
 }
 
@@ -100,7 +100,7 @@ impl ApprovedOrders {
     pub fn decode_value<'a>(
         encoded: &'a [u8],
     ) -> Result<crate::types::AccountOrderApprovals<'a>, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_654)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_701)
     }
 }
 
@@ -185,7 +185,7 @@ impl LinkedOutputs {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::LinkedOutput, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_661)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_708)
     }
 }
 
@@ -205,7 +205,7 @@ impl HasMigrationRun {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_575(
+                crate::codec::encode::encode_type_612(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -220,7 +220,7 @@ impl HasMigrationRun {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_575(
+                crate::codec::encode::encode_type_612(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,

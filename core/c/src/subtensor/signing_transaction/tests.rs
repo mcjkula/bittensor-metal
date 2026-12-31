@@ -2139,7 +2139,7 @@ fn assert_hashed_signing_authority_ignores_uninit_fields(
     let mut written: usize = 0x5A;
     // SAFETY: active fields of `hashed_auth` are initialized; buffers are distinct.
     let hashed_st = unsafe {
-        hashed::bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_encode(
+        hashed::bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_in_place_encode(
             signing.handle(),
             Some(NonNull::from(&zero_addr)),
             Some(NonNull::from(&zero_sig)),
@@ -2170,7 +2170,7 @@ fn assert_pq_signing_authority_ignores_uninit_fields(signing: &Signing) {
     let mut written: usize = 0x5A;
     // SAFETY: active field of `pq_auth` is initialized; buffers are distinct.
     let pq_st = unsafe {
-        mldsa::bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_encode(
+        mldsa::bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_in_place_encode(
             signing.handle(),
             Some(NonNull::from(&*zero_pq)),
             NonNull::new(p_ptr),
@@ -2183,4 +2183,909 @@ fn assert_pq_signing_authority_ignores_uninit_fields(signing: &Signing) {
         )
     };
     assert_eq!(pq_st, Status::CryptoMalformed);
+}
+
+#[test]
+fn signing_transaction_mldsa65_sign_and_in_place_overlap_match_disjoint() {
+    let mut master = bittensor_subtensor::authorization::MasterSeed::ZERO;
+    master.fill(&[0x37; 32]);
+    let mut kg = alloc::boxed::Box::new(bittensor_crypto::mldsa::KeygenScratch::EMPTY);
+    let mut pk_raw = alloc::boxed::Box::new([0_u8; 1_952]);
+    let mut sk_key = alloc::boxed::Box::new(bittensor_crypto::mldsa::SigningKey::ZERO);
+    let fixed = bittensor_subtensor::authorization::mldsa::derive_fixed_account(
+        &master,
+        &mut kg,
+        &mut pk_raw,
+        &mut sk_key,
+    )
+    .unwrap();
+    let account = AccountId32 { bytes: fixed.descriptor.account_id() };
+    let sk = alloc::boxed::Box::new(crate::crypto::mldsa::MlDsa65SecretKey {
+        bytes: *sk_key.expose_secret(),
+    });
+    let pk = alloc::boxed::Box::new(crate::crypto::mldsa::MlDsa65PublicKey { bytes: *pk_raw });
+    let sign_in = crate::subtensor::authorization::MlDsa65SigningInput {
+        generation: 0,
+        next_commitment: crate::subtensor::authorization::PqCommitment {
+            bytes: *fixed.descriptor.initial_commitment(),
+        },
+        randomness: crate::crypto::mldsa::MlDsa65Randomness { bytes: [0x19; 32] },
+    };
+    let signing_ref = Signing::of(
+        vectors::metadata::SUBTENSOR_SPEC452_V16,
+        &account,
+        &REMARK,
+        &[],
+        Era::Immortal,
+    )
+    .unwrap();
+    let mut sign_scratch = alloc::vec![0_u32; crate::crypto::mldsa::SIGN_SCRATCH_BYTES / 4];
+    let mut addr = alloc::boxed::Box::new(MlDsa65SignerAddress { bytes: [0; 5_367] });
+    // SAFETY: distinct aligned buffers.
+    let st_sign = unsafe {
+        mldsa::bt_subtensor_signing_transaction_mldsa65_sign(
+            signing_ref.handle(),
+            5,
+            Some(NonNull::from(&*sk)),
+            Some(NonNull::from(&*pk)),
+            Some(NonNull::from(&sign_in)),
+            Scratch {
+                ptr: sign_scratch.as_mut_ptr().cast(),
+                len: crate::crypto::mldsa::SIGN_SCRATCH_BYTES,
+            },
+            Some(NonNull::from(&mut *addr)),
+        )
+    };
+    assert_eq!(st_sign, Status::Ok);
+    assert!(sign_scratch.iter().all(|&word| word == 0));
+
+    // Must match standalone `bt_subtensor_mldsa65_sign` byte-for-byte.
+    let [_, call, ext, imp] = signing_ref.proven().values();
+    let standalone_req = crate::subtensor::authorization::PqSignRequest {
+        generation: 0,
+        transaction: crate::runtime::RuntimeTransaction {
+            call: lent(call),
+            extension: lent(ext),
+            implicit: lent(imp),
+        },
+        account,
+        next_commitment: crate::subtensor::authorization::PqCommitment {
+            bytes: *fixed.descriptor.initial_commitment(),
+        },
+        profile: 5,
+    };
+    let mut standalone_addr = alloc::boxed::Box::new(MlDsa65SignerAddress { bytes: [0; 5_367] });
+    // SAFETY: distinct aligned buffers.
+    let st_standalone = unsafe {
+        crate::subtensor::authorization::mldsa::bt_subtensor_mldsa65_sign(
+            Some(NonNull::from(&*sk)),
+            Some(NonNull::from(&*pk)),
+            Some(NonNull::from(&standalone_req)),
+            Some(NonNull::from(&sign_in.randomness)),
+            Scratch {
+                ptr: sign_scratch.as_mut_ptr().cast(),
+                len: crate::crypto::mldsa::SIGN_SCRATCH_BYTES,
+            },
+            Some(NonNull::from(&mut *standalone_addr)),
+        )
+    };
+    assert_eq!(st_standalone, Status::Ok);
+    assert_eq!(addr.bytes, standalone_addr.bytes);
+
+    let auth = SigningPqAuthority {
+        trusted: crate::subtensor::authorization::PqAuthority {
+            generation: 0,
+            descriptor: crate::subtensor::authorization::PqDescriptor { bytes: [0; 66] },
+            expected_commitment: crate::subtensor::authorization::PqCommitment { bytes: [0; 64] },
+        },
+        proof_nodes: SliceSlice { ptr: ptr::null(), len: 0 },
+        kind: profile::SIGNING_AUTHORITY_STATELESS_FIXED,
+    };
+    let mut verify_scratch = alloc::vec![0_u32; crate::crypto::mldsa::VERIFY_SCRATCH_BYTES / 4];
+    let mut required = 0_usize;
+    // SAFETY: empty output probes exact encoded length.
+    let st_probe = unsafe {
+        mldsa::bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_in_place_encode(
+            signing_ref.handle(),
+            Some(NonNull::from(&*addr)),
+            Some(NonNull::from(&auth)),
+            Scratch {
+                ptr: verify_scratch.as_mut_ptr().cast(),
+                len: crate::crypto::mldsa::VERIFY_SCRATCH_BYTES,
+            },
+            NO_WORKSPACE,
+            Some(NonNull::from(&mut required)),
+        )
+    };
+    assert_eq!(st_probe, Status::OutputTooSmall);
+    let mut expected = alloc::vec![MARKER; required];
+    let mut written = 0_usize;
+    // SAFETY: distinct buffers.
+    let st_disjoint = unsafe {
+        mldsa::bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_in_place_encode(
+            signing_ref.handle(),
+            Some(NonNull::from(&*addr)),
+            Some(NonNull::from(&auth)),
+            Scratch {
+                ptr: verify_scratch.as_mut_ptr().cast(),
+                len: crate::crypto::mldsa::VERIFY_SCRATCH_BYTES,
+            },
+            MutSlice { ptr: expected.as_mut_ptr(), len: expected.len() },
+            Some(NonNull::from(&mut written)),
+        )
+    };
+    assert_eq!((st_disjoint, written), (Status::Ok, required));
+    assert_mldsa65_in_place_over_call(&account, &addr, &auth, &expected);
+}
+
+/// Binds a signing transaction over raw `call` and `ext` slices inside a caller-owned buffer.
+///
+/// # Safety
+///
+/// `call` and `ext` must point to readable bytes that remain valid until the returned handle is
+/// consumed or dropped.
+unsafe fn open_shared_signing(
+    proof: &[u8],
+    imp: &[u8],
+    call: Slice,
+    ext: Slice,
+    account: AccountId32,
+    proof_ws: &mut [u64],
+    sign_ws: &mut Vec<u64>,
+) -> Option<NonNull<SigningTransaction>> {
+    let mut proof_req = 0_usize;
+    let mut proof_handle = None;
+    let p_len = proof_ws.len().saturating_mul(8);
+    // SAFETY: `proof`, `imp`, `call`, `ext`, and `proof_ws` outlive the returned handle.
+    let st_p = unsafe {
+        open::bt_metadata_proof_transaction_init(
+            lent(proof),
+            call,
+            ext,
+            lent(imp),
+            workspace_of(proof_ws, p_len),
+            Some(NonNull::from(&mut proof_req)),
+            Some(NonNull::from(&mut proof_handle)),
+        )
+    };
+    assert_eq!(st_p, Status::Ok);
+    let input = SigningTransactionInput {
+        account,
+        encoded_header: Slice { ptr: ptr::null(), len: 0 },
+        last_runtime_upgrade_proof_nodes: SliceSlice { ptr: ptr::null(), len: 0 },
+        preimage_calls: NO_PREIMAGES,
+    };
+    let mut meas = UNTOUCHED;
+    // SAFETY: measuring init.
+    let st_m = unsafe {
+        bt_subtensor_signing_transaction_init(
+            proof_handle,
+            Some(NonNull::from(&input)),
+            NO_SCRATCH,
+            NO_WORKSPACE,
+            Some(NonNull::from(&mut meas)),
+            None,
+        )
+    };
+    assert_eq!(st_m, Status::InsufficientWorkspace);
+    *sign_ws = words(meas.workspace);
+    let mut sign_handle = None;
+    // SAFETY: binds signing transaction over `call` and `ext`.
+    let st_i = unsafe {
+        bt_subtensor_signing_transaction_init(
+            proof_handle,
+            Some(NonNull::from(&input)),
+            NO_SCRATCH,
+            workspace_of(sign_ws, meas.workspace),
+            Some(NonNull::from(&mut meas)),
+            Some(NonNull::from(&mut sign_handle)),
+        )
+    };
+    assert_eq!(st_i, Status::Ok);
+    sign_handle
+}
+
+fn assert_mldsa65_in_place_over_call(
+    account: &AccountId32,
+    addr: &MlDsa65SignerAddress,
+    auth: &SigningPqAuthority,
+    expected: &[u8],
+) {
+    let prepared = Signing::prepared(
+        vectors::metadata::SUBTENSOR_SPEC452_V16,
+        &REMARK,
+        &[],
+        Era::Immortal,
+        None,
+    );
+    let [proof, call, ext, imp] = prepared.proven().values();
+    let mut shared = alloc::vec![MARKER; expected.len()];
+    let call_off = 32_usize;
+    let ext_off = 64_usize;
+    shared[call_off..call_off + call.len()].copy_from_slice(call);
+    shared[ext_off..ext_off + ext.len()].copy_from_slice(ext);
+    let mut proof_ws = words(65_536);
+    let mut sign_ws = Vec::new();
+    // SAFETY: `shared` keeps `call` and `ext` readable until consumption below.
+    let sign_handle = unsafe {
+        open_shared_signing(
+            proof,
+            imp,
+            Slice { ptr: shared.as_ptr().wrapping_add(call_off), len: call.len() },
+            Slice { ptr: shared.as_ptr().wrapping_add(ext_off), len: ext.len() },
+            *account,
+            &mut proof_ws,
+            &mut sign_ws,
+        )
+    };
+    let mut verify_scratch = alloc::vec![0_u32; crate::crypto::mldsa::VERIFY_SCRATCH_BYTES / 4];
+    let mut written = 0x5A_usize;
+    // SAFETY: `output` aliasing `verify_scratch` must be rejected atomically.
+    let st_alias = unsafe {
+        mldsa::bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_in_place_encode(
+            sign_handle,
+            Some(NonNull::from(addr)),
+            Some(NonNull::from(auth)),
+            Scratch {
+                ptr: verify_scratch.as_mut_ptr().cast(),
+                len: crate::crypto::mldsa::VERIFY_SCRATCH_BYTES,
+            },
+            MutSlice { ptr: verify_scratch.as_mut_ptr().cast(), len: expected.len() },
+            Some(NonNull::from(&mut written)),
+        )
+    };
+    assert_eq!((st_alias, written), (Status::OverlappingRanges, 0x5A));
+    // SAFETY: `shared` overlaps consumed `call` and `extension` only.
+    let st_ip = unsafe {
+        mldsa::bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_in_place_encode(
+            sign_handle,
+            Some(NonNull::from(addr)),
+            Some(NonNull::from(auth)),
+            Scratch {
+                ptr: verify_scratch.as_mut_ptr().cast(),
+                len: crate::crypto::mldsa::VERIFY_SCRATCH_BYTES,
+            },
+            MutSlice { ptr: shared.as_mut_ptr(), len: shared.len() },
+            Some(NonNull::from(&mut written)),
+        )
+    };
+    assert_eq!((st_ip, written), (Status::Ok, expected.len()));
+    assert_eq!(shared, expected);
+}
+
+#[test]
+fn signing_transaction_hashed_and_falcon_in_place_overlap_match_disjoint() {
+    assert_hashed_in_place_both_schemes();
+    assert_falcon_in_place_both_sizes();
+}
+
+fn assert_hashed_in_place_both_schemes() {
+    let ed = TestSigner::of(SigningScheme::Ed25519, 0x41);
+    let sr = TestSigner::of(SigningScheme::Sr25519, 0x42);
+    let TestSigner::Ed25519(ed_seed) = &ed else { unreachable!() };
+    let TestSigner::Sr25519(sr_kp) = &sr else { unreachable!() };
+    let ed_pk = ed_seed.public_key().bytes;
+    let sr_pk = sr_kp.public_key().bytes;
+    let ed_c = bittensor_subtensor::authorization::hashed::key_commitment(
+        bittensor_subtensor::authorization::hashed::HashedScheme::Ed25519,
+        &ed_pk,
+    );
+    let sr_c = bittensor_subtensor::authorization::hashed::key_commitment(
+        bittensor_subtensor::authorization::hashed::HashedScheme::Sr25519,
+        &sr_pk,
+    );
+    let ed_desc = bittensor_subtensor::authorization::hashed::Descriptor::try_new(
+        bittensor_subtensor::authorization::hashed::HashedScheme::Ed25519,
+        &ed_c,
+    )
+    .unwrap();
+    let sr_desc = bittensor_subtensor::authorization::hashed::Descriptor::try_new(
+        bittensor_subtensor::authorization::hashed::HashedScheme::Sr25519,
+        &sr_c,
+    )
+    .unwrap();
+    let next_c = HashedCommitment { bytes: [0x88; 32] };
+    assert_hashed_ed25519_in_place(&[0x41; 32], &ed_desc, &ed_c, &next_c);
+    assert_hashed_sr25519_in_place(&[0x42; 32], &sr_desc, &sr_c, &next_c);
+}
+
+fn assert_hashed_ed25519_in_place(
+    ed_seed_bytes: &[u8; 32],
+    desc: &bittensor_subtensor::authorization::hashed::Descriptor,
+    commit: &[u8; 32],
+    next_c: &HashedCommitment,
+) {
+    let account = AccountId32 { bytes: desc.account_id() };
+    let signing_ref = Signing::of(
+        vectors::metadata::SUBTENSOR_SPEC452_V16,
+        &account,
+        &REMARK,
+        &[],
+        Era::Immortal,
+    )
+    .unwrap();
+    let [proof, call, ext, imp] = signing_ref.proven().values();
+    let tx = crate::runtime::RuntimeTransaction {
+        call: lent(call),
+        extension: lent(ext),
+        implicit: lent(imp),
+    };
+    let sign_auth = crate::subtensor::authorization::HashedSigningAuthority {
+        generation: 0,
+        account,
+        next_commitment: *next_c,
+    };
+    let c_seed = crate::crypto::ed25519::Ed25519Seed { bytes: *ed_seed_bytes };
+    let mut addr = HashedSignerAddress { bytes: [0; 106] };
+    let mut sig = Ed25519Signature { bytes: [0; 64] };
+    // SAFETY: distinct buffers.
+    let sign_ed_status = unsafe {
+        crate::subtensor::authorization::hashed::bt_subtensor_hashed_v1_sign_ed25519(
+            Some(NonNull::from(&c_seed)),
+            Some(NonNull::from(&sign_auth)),
+            Some(NonNull::from(&tx)),
+            Some(NonNull::from(&mut addr)),
+            Some(NonNull::from(&mut sig)),
+        )
+    };
+    assert_eq!(sign_ed_status, Status::Ok);
+    let auth = SigningHashedAuthority {
+        trusted: crate::subtensor::authorization::HashedVerifyAuthority {
+            generation: 0,
+            descriptor: HashedDescriptor { bytes: desc.encode() },
+            expected_commitment: HashedCommitment { bytes: *commit },
+        },
+        proof_nodes: SliceSlice { ptr: ptr::null(), len: 0 },
+        kind: profile::SIGNING_AUTHORITY_TRUSTED,
+    };
+    let mut expected = alloc::vec![MARKER; 512];
+    let mut exp_len = 0_usize;
+    // SAFETY: distinct buffers.
+    let encode_ed_status = unsafe {
+        hashed::bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_in_place_encode(
+            signing_ref.handle(),
+            Some(NonNull::from(&addr)),
+            Some(NonNull::from(&sig)),
+            Some(NonNull::from(&auth)),
+            MutSlice { ptr: expected.as_mut_ptr(), len: expected.len() },
+            Some(NonNull::from(&mut exp_len)),
+        )
+    };
+    assert_eq!(encode_ed_status, Status::Ok);
+    expected.truncate(exp_len);
+    let mut shared = alloc::vec![MARKER; exp_len];
+    shared[16..16 + call.len()].copy_from_slice(call);
+    shared[32..32 + ext.len()].copy_from_slice(ext);
+    let mut proof_ws = words(65_536);
+    let mut sign_ws = Vec::new();
+    // SAFETY: `shared` keeps `call` and `ext` readable until consumption below.
+    let sh = unsafe {
+        open_shared_signing(
+            proof,
+            imp,
+            Slice { ptr: shared.as_ptr().wrapping_add(16), len: call.len() },
+            Slice { ptr: shared.as_ptr().wrapping_add(32), len: ext.len() },
+            account,
+            &mut proof_ws,
+            &mut sign_ws,
+        )
+    };
+    let mut got_len = 0_usize;
+    // SAFETY: `shared` overlaps consumed `call` and `ext`.
+    let in_place_ed_status = unsafe {
+        hashed::bt_subtensor_signing_transaction_signed_extrinsic_hashed_ed25519_in_place_encode(
+            sh,
+            Some(NonNull::from(&addr)),
+            Some(NonNull::from(&sig)),
+            Some(NonNull::from(&auth)),
+            MutSlice { ptr: shared.as_mut_ptr(), len: shared.len() },
+            Some(NonNull::from(&mut got_len)),
+        )
+    };
+    assert_eq!(in_place_ed_status, Status::Ok);
+    assert_eq!((got_len, shared), (exp_len, expected));
+}
+
+fn assert_hashed_sr25519_in_place(
+    sr_mini_bytes: &[u8; 32],
+    desc: &bittensor_subtensor::authorization::hashed::Descriptor,
+    commit: &[u8; 32],
+    next_c: &HashedCommitment,
+) {
+    let account = AccountId32 { bytes: desc.account_id() };
+    let signing_ref = Signing::of(
+        vectors::metadata::SUBTENSOR_SPEC452_V16,
+        &account,
+        &REMARK,
+        &[],
+        Era::Immortal,
+    )
+    .unwrap();
+    let [proof, call, ext, imp] = signing_ref.proven().values();
+    let tx = crate::runtime::RuntimeTransaction {
+        call: lent(call),
+        extension: lent(ext),
+        implicit: lent(imp),
+    };
+    let sign_auth = crate::subtensor::authorization::HashedSigningAuthority {
+        generation: 0,
+        account,
+        next_commitment: *next_c,
+    };
+    let mini = crate::crypto::sr25519::Sr25519MiniSecret { bytes: *sr_mini_bytes };
+    let mut c_kp = crate::crypto::sr25519::Sr25519Keypair { bytes: [0; 96] };
+    // SAFETY: distinct buffers.
+    let keypair_status = unsafe {
+        crate::crypto::sr25519::bt_crypto_sr25519_keypair_from_mini_secret(
+            Some(NonNull::from(&mini)),
+            Some(NonNull::from(&mut c_kp)),
+        )
+    };
+    assert_eq!(keypair_status, Status::Ok);
+    let entropy = crate::crypto::sr25519::Sr25519SigningEntropy { bytes: [0x29; 32] };
+    let mut addr = HashedSignerAddress { bytes: [0; 106] };
+    let mut sig = Sr25519Signature { bytes: [0; 64] };
+    // SAFETY: distinct buffers.
+    let sign_sr_status = unsafe {
+        crate::subtensor::authorization::hashed::bt_subtensor_hashed_v1_sign_sr25519(
+            Some(NonNull::from(&c_kp)),
+            Some(NonNull::from(&sign_auth)),
+            Some(NonNull::from(&tx)),
+            Some(NonNull::from(&entropy)),
+            Some(NonNull::from(&mut addr)),
+            Some(NonNull::from(&mut sig)),
+        )
+    };
+    assert_eq!(sign_sr_status, Status::Ok);
+    let auth = SigningHashedAuthority {
+        trusted: crate::subtensor::authorization::HashedVerifyAuthority {
+            generation: 0,
+            descriptor: HashedDescriptor { bytes: desc.encode() },
+            expected_commitment: HashedCommitment { bytes: *commit },
+        },
+        proof_nodes: SliceSlice { ptr: ptr::null(), len: 0 },
+        kind: profile::SIGNING_AUTHORITY_TRUSTED,
+    };
+    let mut expected = alloc::vec![MARKER; 512];
+    let mut exp_len = 0_usize;
+    // SAFETY: distinct buffers.
+    let encode_sr_status = unsafe {
+        hashed::bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_in_place_encode(
+            signing_ref.handle(),
+            Some(NonNull::from(&addr)),
+            Some(NonNull::from(&sig)),
+            Some(NonNull::from(&auth)),
+            MutSlice { ptr: expected.as_mut_ptr(), len: expected.len() },
+            Some(NonNull::from(&mut exp_len)),
+        )
+    };
+    assert_eq!(encode_sr_status, Status::Ok);
+    expected.truncate(exp_len);
+    let mut shared = alloc::vec![MARKER; exp_len];
+    shared[8..8 + call.len()].copy_from_slice(call);
+    shared[24..24 + ext.len()].copy_from_slice(ext);
+    let mut proof_ws = words(65_536);
+    let mut sign_ws = Vec::new();
+    // SAFETY: `shared` keeps `call` and `ext` readable until consumption below.
+    let sh = unsafe {
+        open_shared_signing(
+            proof,
+            imp,
+            Slice { ptr: shared.as_ptr().wrapping_add(8), len: call.len() },
+            Slice { ptr: shared.as_ptr().wrapping_add(24), len: ext.len() },
+            account,
+            &mut proof_ws,
+            &mut sign_ws,
+        )
+    };
+    let mut got_len = 0_usize;
+    // SAFETY: `shared` overlaps consumed `call` and `ext`.
+    let in_place_sr_status = unsafe {
+        hashed::bt_subtensor_signing_transaction_signed_extrinsic_hashed_sr25519_in_place_encode(
+            sh,
+            Some(NonNull::from(&addr)),
+            Some(NonNull::from(&sig)),
+            Some(NonNull::from(&auth)),
+            MutSlice { ptr: shared.as_mut_ptr(), len: shared.len() },
+            Some(NonNull::from(&mut got_len)),
+        )
+    };
+    assert_eq!(in_place_sr_status, Status::Ok);
+    assert_eq!((got_len, shared), (exp_len, expected));
+}
+
+fn assert_falcon_in_place_both_sizes() {
+    let stateless_auth = SigningPqAuthority {
+        trusted: crate::subtensor::authorization::PqAuthority {
+            generation: 0,
+            descriptor: crate::subtensor::authorization::PqDescriptor { bytes: [0; 66] },
+            expected_commitment: crate::subtensor::authorization::PqCommitment { bytes: [0; 64] },
+        },
+        proof_nodes: SliceSlice { ptr: ptr::null(), len: 0 },
+        kind: profile::SIGNING_AUTHORITY_STATELESS_FIXED,
+    };
+    assert_falcon512_in_place(&stateless_auth);
+    assert_falcon1024_in_place(&stateless_auth);
+}
+
+fn assert_falcon512_in_place(stateless_auth: &SigningPqAuthority) {
+    let mut master = bittensor_subtensor::authorization::MasterSeed::ZERO;
+    master.fill(&[0x48; 32]);
+    let mut kg = alloc::boxed::Box::new(bittensor_crypto::falcon::KeygenScratch512::EMPTY);
+    let mut pk_raw = alloc::boxed::Box::new([0_u8; 897]);
+    let mut sk_key = alloc::boxed::Box::new(bittensor_crypto::falcon::SecretKey512::ZERO);
+    let fixed = bittensor_subtensor::authorization::falcon::derive_512_fixed_account(
+        &master,
+        &mut kg,
+        &mut pk_raw,
+        &mut sk_key,
+    )
+    .unwrap();
+    let account = AccountId32 { bytes: fixed.descriptor.account_id() };
+    let signing_ref = Signing::of(
+        vectors::metadata::SUBTENSOR_SPEC452_V16,
+        &account,
+        &REMARK,
+        &[],
+        Era::Immortal,
+    )
+    .unwrap();
+    let [proof, call, ext, imp] = signing_ref.proven().values();
+    let mut derived = bittensor_subtensor::authorization::DerivedSeed::ZERO;
+    bittensor_subtensor::authorization::falcon::derive_seed(
+        &master,
+        bittensor_subtensor::authorization::falcon::Falcon512Mode::Fixed.to_falcon_profile(),
+        0,
+        fixed.transaction_index,
+        &mut derived,
+    )
+    .unwrap();
+    let c_derived =
+        crate::subtensor::authorization::SubtensorDerivedSeed { bytes: *derived.expose_secret() };
+    let c_sk = alloc::boxed::Box::new(crate::crypto::falcon::Falcon512SecretKey {
+        bytes: *sk_key.expose_secret(),
+    });
+    let c_pk = alloc::boxed::Box::new(crate::crypto::falcon::Falcon512PublicKey { bytes: *pk_raw });
+    let request = crate::subtensor::authorization::PqSignRequest {
+        generation: 0,
+        transaction: crate::runtime::RuntimeTransaction {
+            call: lent(call),
+            extension: lent(ext),
+            implicit: lent(imp),
+        },
+        account,
+        next_commitment: crate::subtensor::authorization::PqCommitment {
+            bytes: *fixed.descriptor.initial_commitment(),
+        },
+        profile: 7,
+    };
+    let rnd = crate::subtensor::authorization::FalconRandomness { bytes: [0x21; 32] };
+    let mut sign_scratch = alloc::vec![0_u64; crate::crypto::falcon::SIGN_512_SCRATCH_BYTES / 8];
+    let mut addr =
+        alloc::boxed::Box::new(crate::subtensor::authorization::Falcon512SignerAddress {
+            bytes: [0; 1_669],
+        });
+    // SAFETY: distinct buffers.
+    let sign_512_status = unsafe {
+        crate::subtensor::authorization::falcon::bt_subtensor_falcon512_sign(
+            Some(NonNull::from(&c_derived)),
+            Some(NonNull::from(&*c_sk)),
+            Some(NonNull::from(&*c_pk)),
+            Some(NonNull::from(&request)),
+            Some(NonNull::from(&rnd)),
+            Scratch {
+                ptr: sign_scratch.as_mut_ptr().cast(),
+                len: crate::crypto::falcon::SIGN_512_SCRATCH_BYTES,
+            },
+            Some(NonNull::from(&mut *addr)),
+        )
+    };
+    assert_eq!(sign_512_status, Status::Ok);
+    let mut ver_scratch = alloc::vec![0_u16; crate::crypto::falcon::VERIFY_512_SCRATCH_BYTES / 2];
+    let mut expected = alloc::vec![MARKER; 2_500];
+    let mut exp_len = 0_usize;
+    // SAFETY: distinct buffers.
+    let encode_512_status = unsafe {
+        falcon::bt_subtensor_signing_transaction_signed_extrinsic_falcon512_in_place_encode(
+            signing_ref.handle(),
+            Some(NonNull::from(&*addr)),
+            Some(NonNull::from(stateless_auth)),
+            Scratch {
+                ptr: ver_scratch.as_mut_ptr().cast(),
+                len: crate::crypto::falcon::VERIFY_512_SCRATCH_BYTES,
+            },
+            MutSlice { ptr: expected.as_mut_ptr(), len: expected.len() },
+            Some(NonNull::from(&mut exp_len)),
+        )
+    };
+    assert_eq!(encode_512_status, Status::Ok);
+    expected.truncate(exp_len);
+    let mut shared = alloc::vec![MARKER; exp_len];
+    shared[20..20 + call.len()].copy_from_slice(call);
+    shared[40..40 + ext.len()].copy_from_slice(ext);
+    let mut proof_ws = words(65_536);
+    let mut sign_ws = Vec::new();
+    // SAFETY: `shared` keeps `call` and `ext` readable until consumption below.
+    let sh = unsafe {
+        open_shared_signing(
+            proof,
+            imp,
+            Slice { ptr: shared.as_ptr().wrapping_add(20), len: call.len() },
+            Slice { ptr: shared.as_ptr().wrapping_add(40), len: ext.len() },
+            account,
+            &mut proof_ws,
+            &mut sign_ws,
+        )
+    };
+    let mut got_len = 0_usize;
+    // SAFETY: `shared` overlaps consumed `call` and `ext`.
+    let in_place_512_status = unsafe {
+        falcon::bt_subtensor_signing_transaction_signed_extrinsic_falcon512_in_place_encode(
+            sh,
+            Some(NonNull::from(&*addr)),
+            Some(NonNull::from(stateless_auth)),
+            Scratch {
+                ptr: ver_scratch.as_mut_ptr().cast(),
+                len: crate::crypto::falcon::VERIFY_512_SCRATCH_BYTES,
+            },
+            MutSlice { ptr: shared.as_mut_ptr(), len: shared.len() },
+            Some(NonNull::from(&mut got_len)),
+        )
+    };
+    assert_eq!(in_place_512_status, Status::Ok);
+    assert_eq!((got_len, shared), (exp_len, expected));
+}
+
+fn assert_falcon1024_in_place(stateless_auth: &SigningPqAuthority) {
+    let mut master = bittensor_subtensor::authorization::MasterSeed::ZERO;
+    master.fill(&[0x49; 32]);
+    let mut kg = alloc::boxed::Box::new(bittensor_crypto::falcon::KeygenScratch1024::EMPTY);
+    let mut pk_raw = alloc::boxed::Box::new([0_u8; 1_793]);
+    let mut sk_key = alloc::boxed::Box::new(bittensor_crypto::falcon::SecretKey1024::ZERO);
+    let fixed = bittensor_subtensor::authorization::falcon::derive_1024_fixed_account(
+        &master,
+        &mut kg,
+        &mut pk_raw,
+        &mut sk_key,
+    )
+    .unwrap();
+    let account = AccountId32 { bytes: fixed.descriptor.account_id() };
+    let signing_ref = Signing::of(
+        vectors::metadata::SUBTENSOR_SPEC452_V16,
+        &account,
+        &REMARK,
+        &[],
+        Era::Immortal,
+    )
+    .unwrap();
+    let [proof, call, ext, imp] = signing_ref.proven().values();
+    let mut derived = bittensor_subtensor::authorization::DerivedSeed::ZERO;
+    bittensor_subtensor::authorization::falcon::derive_seed(
+        &master,
+        bittensor_subtensor::authorization::falcon::Falcon1024Mode::Fixed.to_falcon_profile(),
+        0,
+        fixed.transaction_index,
+        &mut derived,
+    )
+    .unwrap();
+    let c_derived =
+        crate::subtensor::authorization::SubtensorDerivedSeed { bytes: *derived.expose_secret() };
+    let c_sk = alloc::boxed::Box::new(crate::crypto::falcon::Falcon1024SecretKey {
+        bytes: *sk_key.expose_secret(),
+    });
+    let c_pk =
+        alloc::boxed::Box::new(crate::crypto::falcon::Falcon1024PublicKey { bytes: *pk_raw });
+    let request = crate::subtensor::authorization::PqSignRequest {
+        generation: 0,
+        transaction: crate::runtime::RuntimeTransaction {
+            call: lent(call),
+            extension: lent(ext),
+            implicit: lent(imp),
+        },
+        account,
+        next_commitment: crate::subtensor::authorization::PqCommitment {
+            bytes: *fixed.descriptor.initial_commitment(),
+        },
+        profile: 9,
+    };
+    let rnd = crate::subtensor::authorization::FalconRandomness { bytes: [0x22; 32] };
+    let mut sign_scratch = alloc::vec![0_u64; crate::crypto::falcon::SIGN_1024_SCRATCH_BYTES / 8];
+    let mut addr =
+        alloc::boxed::Box::new(crate::subtensor::authorization::Falcon1024SignerAddress {
+            bytes: [0; 3_179],
+        });
+    // SAFETY: distinct buffers.
+    let sign_1024_status = unsafe {
+        crate::subtensor::authorization::falcon::bt_subtensor_falcon1024_sign(
+            Some(NonNull::from(&c_derived)),
+            Some(NonNull::from(&*c_sk)),
+            Some(NonNull::from(&*c_pk)),
+            Some(NonNull::from(&request)),
+            Some(NonNull::from(&rnd)),
+            Scratch {
+                ptr: sign_scratch.as_mut_ptr().cast(),
+                len: crate::crypto::falcon::SIGN_1024_SCRATCH_BYTES,
+            },
+            Some(NonNull::from(&mut *addr)),
+        )
+    };
+    assert_eq!(sign_1024_status, Status::Ok);
+    let mut ver_scratch = alloc::vec![0_u16; crate::crypto::falcon::VERIFY_1024_SCRATCH_BYTES / 2];
+    let mut expected = alloc::vec![MARKER; 4_000];
+    let mut exp_len = 0_usize;
+    // SAFETY: distinct buffers.
+    let encode_1024_status = unsafe {
+        falcon::bt_subtensor_signing_transaction_signed_extrinsic_falcon1024_in_place_encode(
+            signing_ref.handle(),
+            Some(NonNull::from(&*addr)),
+            Some(NonNull::from(stateless_auth)),
+            Scratch {
+                ptr: ver_scratch.as_mut_ptr().cast(),
+                len: crate::crypto::falcon::VERIFY_1024_SCRATCH_BYTES,
+            },
+            MutSlice { ptr: expected.as_mut_ptr(), len: expected.len() },
+            Some(NonNull::from(&mut exp_len)),
+        )
+    };
+    assert_eq!(encode_1024_status, Status::Ok);
+    expected.truncate(exp_len);
+    let mut shared = alloc::vec![MARKER; exp_len];
+    shared[20..20 + call.len()].copy_from_slice(call);
+    shared[40..40 + ext.len()].copy_from_slice(ext);
+    let mut proof_ws = words(65_536);
+    let mut sign_ws = Vec::new();
+    // SAFETY: `shared` keeps `call` and `ext` readable until consumption below.
+    let sh = unsafe {
+        open_shared_signing(
+            proof,
+            imp,
+            Slice { ptr: shared.as_ptr().wrapping_add(20), len: call.len() },
+            Slice { ptr: shared.as_ptr().wrapping_add(40), len: ext.len() },
+            account,
+            &mut proof_ws,
+            &mut sign_ws,
+        )
+    };
+    let mut got_len = 0_usize;
+    // SAFETY: `shared` overlaps consumed `call` and `ext`.
+    let in_place_1024_status = unsafe {
+        falcon::bt_subtensor_signing_transaction_signed_extrinsic_falcon1024_in_place_encode(
+            sh,
+            Some(NonNull::from(&*addr)),
+            Some(NonNull::from(stateless_auth)),
+            Scratch {
+                ptr: ver_scratch.as_mut_ptr().cast(),
+                len: crate::crypto::falcon::VERIFY_1024_SCRATCH_BYTES,
+            },
+            MutSlice { ptr: shared.as_mut_ptr(), len: shared.len() },
+            Some(NonNull::from(&mut got_len)),
+        )
+    };
+    assert_eq!(in_place_1024_status, Status::Ok);
+    assert_eq!((got_len, shared), (exp_len, expected));
+}
+
+#[test]
+fn signing_transaction_mldsa65_works_on_pinned_spec607_metadata() {
+    let mut master = bittensor_subtensor::authorization::MasterSeed::ZERO;
+    master.fill(&[0x67; 32]);
+    let mut kg_scratch = alloc::boxed::Box::new(bittensor_crypto::mldsa::KeygenScratch::EMPTY);
+    let mut pk_bytes = alloc::boxed::Box::new([0_u8; 1_952]);
+    let mut sk_key = alloc::boxed::Box::new(bittensor_crypto::mldsa::SigningKey::ZERO);
+    let fixed = bittensor_subtensor::authorization::mldsa::derive_fixed_account(
+        &master,
+        &mut kg_scratch,
+        &mut pk_bytes,
+        &mut sk_key,
+    )
+    .unwrap();
+    let pk = alloc::boxed::Box::new(crate::crypto::mldsa::MlDsa65PublicKey { bytes: *pk_bytes });
+    let sk = alloc::boxed::Box::new(crate::crypto::mldsa::MlDsa65SecretKey {
+        bytes: *sk_key.expose_secret(),
+    });
+    let account = AccountId32 { bytes: fixed.descriptor.account_id() };
+
+    // Build a live RFC-0078 proof directly from the pinned spec-607 metadata (immortal, mode 1).
+    let meta_bytes = subtensor_metadata::METADATA;
+    let meta_ws_len = bittensor_metadata::decode::census::workspace_len(meta_bytes).unwrap();
+    let mut meta_ws = alloc::vec![0_u8; meta_ws_len];
+    let metadata =
+        bittensor_metadata::decode::open::Metadata::init(meta_bytes, &mut meta_ws).unwrap();
+    let info = bittensor_metadata::proof::merkle::digest_info(&metadata, 9, b"TAO");
+    // Immortal Era (0x00), Nonce 0 (0x00), Tip 0 (0x00), CheckMetadataHash::Enabled (0x01).
+    let ext = alloc::vec![0x00_u8, 0x00, 0x00, 0x01];
+    let mut imp = alloc::vec![0_u8; 105];
+    imp[0..4].copy_from_slice(&metadata.spec_version().to_le_bytes());
+    imp[4..8].copy_from_slice(&metadata.transaction_version().to_le_bytes());
+    imp[72] = 1; // Some(metadata_digest)
+    let parts = bittensor_metadata::proof::generate::TransactionParts {
+        call: &REMARK,
+        extension: &ext,
+        implicit: &imp,
+    };
+    let generator =
+        bittensor_metadata::proof::generate::Generator::transaction(&metadata, &parts, None, &info)
+            .unwrap();
+    let mut gen_scratch = alloc::vec![0_u8; generator.scratch_len()];
+    let mut proof = alloc::vec![0_u8; generator.output_len().unwrap()];
+    let written_proof = generator.write(&mut gen_scratch, &mut proof).unwrap();
+    proof.truncate(written_proof.len);
+    imp[73..105].copy_from_slice(&written_proof.digest);
+
+    let mut proof_ws = words(65_536);
+    let mut sign_ws = Vec::new();
+    // SAFETY: `REMARK`, `ext`, `proof`, and `imp` outlive the returned handle.
+    let sign_handle = unsafe {
+        open_shared_signing(
+            &proof,
+            &imp,
+            lent(&REMARK),
+            lent(&ext),
+            account,
+            &mut proof_ws,
+            &mut sign_ws,
+        )
+    };
+    let sign_in = crate::subtensor::authorization::MlDsa65SigningInput {
+        generation: 0,
+        next_commitment: crate::subtensor::authorization::PqCommitment {
+            bytes: *fixed.descriptor.initial_commitment(),
+        },
+        randomness: crate::crypto::mldsa::MlDsa65Randomness { bytes: [0x29; 32] },
+    };
+    let mut sign_scratch = alloc::vec![0_u32; crate::crypto::mldsa::SIGN_SCRATCH_BYTES / 4];
+    let mut addr = alloc::boxed::Box::new(MlDsa65SignerAddress { bytes: [0; 5_367] });
+    // SAFETY: distinct buffers against the pinned spec-607 metadata fixture.
+    let sign_st = unsafe {
+        mldsa::bt_subtensor_signing_transaction_mldsa65_sign(
+            sign_handle,
+            5,
+            Some(NonNull::from(&*sk)),
+            Some(NonNull::from(&*pk)),
+            Some(NonNull::from(&sign_in)),
+            Scratch {
+                ptr: sign_scratch.as_mut_ptr().cast(),
+                len: crate::crypto::mldsa::SIGN_SCRATCH_BYTES,
+            },
+            Some(NonNull::from(&mut *addr)),
+        )
+    };
+    assert_eq!(sign_st, Status::Ok);
+    let mut required = 0_usize;
+    // SAFETY: distinct buffers.
+    let len_st = unsafe {
+        profile::bt_subtensor_signing_transaction_profile_extrinsic_len(
+            sign_handle,
+            5,
+            Some(NonNull::from(&mut required)),
+        )
+    };
+    assert_eq!(len_st, Status::Ok);
+    let auth = SigningPqAuthority {
+        trusted: crate::subtensor::authorization::PqAuthority {
+            generation: 0,
+            descriptor: crate::subtensor::authorization::PqDescriptor { bytes: [0; 66] },
+            expected_commitment: crate::subtensor::authorization::PqCommitment { bytes: [0; 64] },
+        },
+        proof_nodes: SliceSlice { ptr: ptr::null(), len: 0 },
+        kind: profile::SIGNING_AUTHORITY_STATELESS_FIXED,
+    };
+    let mut verify_scratch = alloc::vec![0_u32; crate::crypto::mldsa::VERIFY_SCRATCH_BYTES / 4];
+    let mut output = alloc::vec![0_u8; required];
+    let mut written = 0_usize;
+    // SAFETY: distinct buffers.
+    let enc_st = unsafe {
+        mldsa::bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_in_place_encode(
+            sign_handle,
+            Some(NonNull::from(&*addr)),
+            Some(NonNull::from(&auth)),
+            Scratch {
+                ptr: verify_scratch.as_mut_ptr().cast(),
+                len: crate::crypto::mldsa::VERIFY_SCRATCH_BYTES,
+            },
+            MutSlice { ptr: output.as_mut_ptr(), len: output.len() },
+            Some(NonNull::from(&mut written)),
+        )
+    };
+    assert_eq!((enc_st, written), (Status::Ok, required));
 }

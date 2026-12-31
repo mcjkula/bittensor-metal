@@ -301,6 +301,68 @@ int signing_transaction_kat(const BtMetadata *metadata) {
     free(signing_scratch);
     free(workspace);
   }
+  {
+    BtSubtensorMasterSeed master;
+    memset(master.bytes, 0x37, sizeof(master.bytes));
+    size_t kg_len = bt_crypto_mldsa65_keygen_scratch_len();
+    size_t sign_len = bt_crypto_mldsa65_sign_scratch_len();
+    size_t ver_len = bt_crypto_mldsa65_verify_scratch_len();
+    uint8_t *kg_scratch = malloc(kg_len);
+    uint8_t *sign_scratch = malloc(sign_len);
+    uint8_t *ver_scratch = malloc(ver_len);
+    BtMlDsa65PublicKey *mldsa_pk = malloc(sizeof(*mldsa_pk));
+    BtMlDsa65SecretKey *mldsa_sk = malloc(sizeof(*mldsa_sk));
+    BtSubtensorMlDsa65SignerAddress *mldsa_addr = malloc(sizeof(*mldsa_addr));
+    CHECK(kg_scratch != NULL && sign_scratch != NULL && ver_scratch != NULL &&
+          mldsa_pk != NULL && mldsa_sk != NULL && mldsa_addr != NULL);
+    BtSubtensorPqDescriptor pq_desc;
+    BtAccountId32 fixed_acct;
+    uint64_t fixed_idx = UINT64_MAX;
+    OK(bt_subtensor_mldsa65_derive_fixed_account(&master, (BtScratch){kg_scratch, kg_len},
+        mldsa_pk, mldsa_sk, &pq_desc, &fixed_acct, &fixed_idx));
+    CHECK(fixed_idx < 256u);
+    OK(bt_metadata_proof_transaction_init(BT_SLICE(proof, proof_len),
+        BT_SLICE(retained_preimage_root, sizeof(preimage_root)),
+        BT_SLICE(retained_header_extension, sizeof(header_extension)),
+        BT_SLICE(retained_header_implicit, sizeof(header_implicit)),
+        BT_MUT_ARRAY(proof_workspace), &required, &transaction));
+    const BtSubtensorSigningTransactionInput mldsa_tx_in = {
+        fixed_acct, BT_SLICE(retained_header_encoded_header, sizeof(header_encoded_header)),
+        header_nodes, inputs};
+    CHECK(bt_subtensor_signing_transaction_init(transaction, &mldsa_tx_in,
+        (BtScratch){NULL, 0u}, (BtMutSlice){NULL, 0u}, &measurement, NULL) == BT_STATUS_INSUFFICIENT_WORKSPACE);
+    uint8_t *ws = malloc(measurement.workspace);
+    uint8_t *sc = malloc(measurement.scratch);
+    CHECK(ws != NULL && sc != NULL);
+    OK(bt_subtensor_signing_transaction_init(transaction, &mldsa_tx_in,
+        (BtScratch){sc, measurement.scratch}, (BtMutSlice){ws, measurement.workspace}, &measurement, &signing));
+    BtSubtensorMlDsa65SigningInput mldsa_sign_in;
+    memset(&mldsa_sign_in, 0, sizeof(mldsa_sign_in));
+    memcpy(mldsa_sign_in.next_commitment.bytes, pq_desc.bytes + 2u, 64u);
+    memset(mldsa_sign_in.randomness.bytes, 0x19, sizeof(mldsa_sign_in.randomness.bytes));
+    OK(bt_subtensor_signing_transaction_mldsa65_sign(signing, 5u, mldsa_sk, mldsa_pk,
+        &mldsa_sign_in, (BtScratch){sign_scratch, sign_len}, mldsa_addr));
+    BtSubtensorSigningPqAuthority stateless_auth;
+    memset(&stateless_auth, 0, sizeof(stateless_auth));
+    stateless_auth.kind = BT_SUBTENSOR_SIGNING_AUTHORITY_STATELESS_FIXED;
+    size_t mldsa_ext_len = 0u;
+    OK(bt_subtensor_signing_transaction_profile_extrinsic_len(signing, 5u, &mldsa_ext_len));
+    uint8_t *mldsa_out = malloc(mldsa_ext_len);
+    CHECK(mldsa_out != NULL);
+    OK(bt_subtensor_signing_transaction_signed_extrinsic_mldsa65_in_place_encode(signing, mldsa_addr,
+        &stateless_auth, (BtScratch){ver_scratch, ver_len}, (BtMutSlice){mldsa_out, mldsa_ext_len}, &written));
+    CHECK(written == mldsa_ext_len);
+    CHECK(bt_subtensor_signing_transaction_account(signing, &returned) == BT_STATUS_CONSUMED);
+    free(mldsa_out);
+    free(sc);
+    free(ws);
+    free(mldsa_addr);
+    free(mldsa_sk);
+    free(mldsa_pk);
+    free(ver_scratch);
+    free(sign_scratch);
+    free(kg_scratch);
+  }
   free(scratch);
   const int shield_result = shield_transaction_kat(metadata);
   free(spec452_workspace);

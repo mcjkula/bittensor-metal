@@ -23,7 +23,7 @@ const TUPLE_TYPE: u32 = 35;
 const DIGEST_ITEM_TYPE: u32 = 18;
 
 /// The type id of `Compact<u32>` in the pinned metadata.
-const COMPACT_U32_TYPE: u32 = 130;
+const COMPACT_U32_TYPE: u32 = 143;
 
 /// `BT_PRIMITIVE_KIND_U32`.
 const PRIMITIVE_KIND_U32: u8 = 4;

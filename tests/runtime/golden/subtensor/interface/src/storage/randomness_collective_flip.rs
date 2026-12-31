@@ -31,6 +31,6 @@ impl RandomMaterial {
     pub fn decode_value<'a>(
         encoded: &'a [u8],
     ) -> Result<crate::cursor::Cursor<'a, crate::types::H256>, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_438)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_471)
     }
 }

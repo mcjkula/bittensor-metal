@@ -5,6 +5,7 @@
 
 use core::ptr::NonNull;
 
+use bittensor_crypto::falcon::{SecretKey512, SecretKey1024};
 use bittensor_subtensor::authorization::DerivedSeed;
 use bittensor_subtensor::authorization::falcon::{
     self, DeriveError, Falcon512Mode, Falcon1024Mode, ParseError, Sign512Request, Sign1024Request,
@@ -74,6 +75,40 @@ pub unsafe extern "C" fn bt_subtensor_falcon512_derive_seed(
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
     Status::from_result(unsafe { derive_seed_512(master, profile, role, index, output_seed) })
+}
+
+/// Derives the stateless fixed Falcon-512 (`profile = 7`) account from `*master` using `scratch`
+/// (`bt_crypto_falcon512_keygen_scratch_len()`), which is wiped.
+///
+/// Scans derivation indices `0..256` for the first off-curve account identifier and writes its
+/// keypair, 66-byte descriptor, permanent 32-byte account identifier, and winning index.
+///
+/// # Safety
+///
+/// Every pointer, when not null (and aligned for `output_transaction_index`), is valid for its
+/// role and separated from writable buffers.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_falcon512_derive_fixed_account(
+    master: Option<NonNull<SubtensorMasterSeed>>,
+    scratch: Scratch,
+    output_public_key: Option<NonNull<Falcon512PublicKey>>,
+    output_secret_key: Option<NonNull<Falcon512SecretKey>>,
+    output_descriptor: Option<NonNull<authorization::PqDescriptor>>,
+    output_account_id: Option<NonNull<AccountId32>>,
+    output_transaction_index: Option<NonNull<u64>>,
+) -> Status {
+    // SAFETY: the caller's guarantees pass on unchanged.
+    Status::from_result(unsafe {
+        derive_fixed_account_512(
+            master,
+            scratch,
+            output_public_key,
+            output_secret_key,
+            output_descriptor,
+            output_account_id,
+            output_transaction_index,
+        )
+    })
 }
 
 /// Signs a Falcon-512 authorization proof into `output_signer_address` (`1,669` bytes), using
@@ -167,6 +202,40 @@ pub unsafe extern "C" fn bt_subtensor_falcon1024_derive_seed(
 ) -> Status {
     // SAFETY: the caller's guarantees pass on unchanged.
     Status::from_result(unsafe { derive_seed_1024(master, profile, role, index, output_seed) })
+}
+
+/// Derives the stateless fixed Falcon-1024 (`profile = 9`) account from `*master` using
+/// `scratch` (`bt_crypto_falcon1024_keygen_scratch_len()`), which is wiped.
+///
+/// Scans derivation indices `0..256` for the first off-curve account identifier and writes its
+/// keypair, 66-byte descriptor, permanent 32-byte account identifier, and winning index.
+///
+/// # Safety
+///
+/// Every pointer, when not null (and aligned for `output_transaction_index`), is valid for its
+/// role and separated from writable buffers.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_falcon1024_derive_fixed_account(
+    master: Option<NonNull<SubtensorMasterSeed>>,
+    scratch: Scratch,
+    output_public_key: Option<NonNull<Falcon1024PublicKey>>,
+    output_secret_key: Option<NonNull<Falcon1024SecretKey>>,
+    output_descriptor: Option<NonNull<authorization::PqDescriptor>>,
+    output_account_id: Option<NonNull<AccountId32>>,
+    output_transaction_index: Option<NonNull<u64>>,
+) -> Status {
+    // SAFETY: the caller's guarantees pass on unchanged.
+    Status::from_result(unsafe {
+        derive_fixed_account_1024(
+            master,
+            scratch,
+            output_public_key,
+            output_secret_key,
+            output_descriptor,
+            output_account_id,
+            output_transaction_index,
+        )
+    })
 }
 
 /// Signs a Falcon-1024 authorization proof into `output_signer_address` (`3,179` bytes), using
@@ -333,6 +402,60 @@ unsafe fn derive_seed_512(
         .map_err(derive_status)?;
     // SAFETY: `output` is admitted and separated from `master`; `derived` wipes on drop.
     unsafe { admission::copy_bytes(output, derived.expose_secret()) };
+    Ok(())
+}
+
+/// [`bt_subtensor_falcon512_derive_fixed_account`] with `?`.
+///
+/// # Safety
+///
+/// As [`bt_subtensor_falcon512_derive_fixed_account`].
+unsafe fn derive_fixed_account_512(
+    master: Option<NonNull<SubtensorMasterSeed>>,
+    scratch: Scratch,
+    output_public_key: Option<NonNull<Falcon512PublicKey>>,
+    output_secret_key: Option<NonNull<Falcon512SecretKey>>,
+    output_descriptor: Option<NonNull<authorization::PqDescriptor>>,
+    output_account_id: Option<NonNull<AccountId32>>,
+    output_transaction_index: Option<NonNull<u64>>,
+) -> Result<(), Status> {
+    let master = admission::admitted(master)?;
+    let out_public = admission::admitted(output_public_key)?;
+    let out_secret = admission::admitted(output_secret_key)?;
+    let out_descriptor = admission::admitted(output_descriptor)?;
+    let out_account = admission::admitted(output_account_id)?;
+    let out_index = slice::aligned(output_transaction_index).map_err(Status::pointer)?;
+    let mut working = crate::crypto::falcon::admit_keygen_512_scratch(scratch)?;
+    let writable = [
+        scratch.extent(),
+        Extent::pointee(Some(out_public)),
+        Extent::pointee(Some(out_secret)),
+        Extent::pointee(Some(out_descriptor)),
+        Extent::pointee(Some(out_account)),
+        Extent::pointee(Some(out_index)),
+    ];
+    let _: Separated = admission::separate_slices(&writable, &[Extent::pointee(Some(master))])?;
+    // SAFETY: `master` is admitted and separated from every writable buffer.
+    let master_seed = unsafe { authorization::lent_master(master) };
+    // SAFETY: `working` is admitted aligned and separated; zeroing initializes caller scratch.
+    unsafe { working.as_ptr().write_bytes(0, 1) };
+    // SAFETY: `working` is now initialized and exclusively lent.
+    let working = unsafe { working.as_mut() };
+    let mut public = [0_u8; falcon::PUBLIC_KEY_BYTES_512];
+    let mut secret = SecretKey512::ZERO;
+    let outcome = falcon::derive_512_fixed_account(master_seed, working, &mut public, &mut secret);
+    working.zeroize();
+    let fixed = outcome.map_err(derive_status)?;
+    // SAFETY: every output is admitted, aligned as required, and pairwise separated.
+    unsafe { admission::copy_bytes(out_public, &public) };
+    // SAFETY: as above; `secret` zeroizes on drop.
+    unsafe { admission::copy_bytes(out_secret, secret.expose_secret()) };
+    // SAFETY: as above.
+    unsafe { admission::copy_bytes(out_descriptor, &fixed.descriptor.encode()) };
+    // SAFETY: as above.
+    unsafe { admission::put(out_account, AccountId32 { bytes: fixed.descriptor.account_id() }) };
+    // SAFETY: `out_index` is admitted aligned and separated from every other buffer.
+    unsafe { out_index.write(fixed.transaction_index) };
     Ok(())
 }
 
@@ -533,6 +656,60 @@ unsafe fn derive_seed_1024(
         .map_err(derive_status)?;
     // SAFETY: `output` is admitted and separated from `master`; `derived` wipes on drop.
     unsafe { admission::copy_bytes(output, derived.expose_secret()) };
+    Ok(())
+}
+
+/// [`bt_subtensor_falcon1024_derive_fixed_account`] with `?`.
+///
+/// # Safety
+///
+/// As [`bt_subtensor_falcon1024_derive_fixed_account`].
+unsafe fn derive_fixed_account_1024(
+    master: Option<NonNull<SubtensorMasterSeed>>,
+    scratch: Scratch,
+    output_public_key: Option<NonNull<Falcon1024PublicKey>>,
+    output_secret_key: Option<NonNull<Falcon1024SecretKey>>,
+    output_descriptor: Option<NonNull<authorization::PqDescriptor>>,
+    output_account_id: Option<NonNull<AccountId32>>,
+    output_transaction_index: Option<NonNull<u64>>,
+) -> Result<(), Status> {
+    let master = admission::admitted(master)?;
+    let out_public = admission::admitted(output_public_key)?;
+    let out_secret = admission::admitted(output_secret_key)?;
+    let out_descriptor = admission::admitted(output_descriptor)?;
+    let out_account = admission::admitted(output_account_id)?;
+    let out_index = slice::aligned(output_transaction_index).map_err(Status::pointer)?;
+    let mut working = crate::crypto::falcon::admit_keygen_1024_scratch(scratch)?;
+    let writable = [
+        scratch.extent(),
+        Extent::pointee(Some(out_public)),
+        Extent::pointee(Some(out_secret)),
+        Extent::pointee(Some(out_descriptor)),
+        Extent::pointee(Some(out_account)),
+        Extent::pointee(Some(out_index)),
+    ];
+    let _: Separated = admission::separate_slices(&writable, &[Extent::pointee(Some(master))])?;
+    // SAFETY: `master` is admitted and separated from every writable buffer.
+    let master_seed = unsafe { authorization::lent_master(master) };
+    // SAFETY: `working` is admitted aligned and separated; zeroing initializes caller scratch.
+    unsafe { working.as_ptr().write_bytes(0, 1) };
+    // SAFETY: `working` is now initialized and exclusively lent.
+    let working = unsafe { working.as_mut() };
+    let mut public = [0_u8; falcon::PUBLIC_KEY_BYTES_1024];
+    let mut secret = SecretKey1024::ZERO;
+    let outcome = falcon::derive_1024_fixed_account(master_seed, working, &mut public, &mut secret);
+    working.zeroize();
+    let fixed = outcome.map_err(derive_status)?;
+    // SAFETY: every output is admitted, aligned as required, and pairwise separated.
+    unsafe { admission::copy_bytes(out_public, &public) };
+    // SAFETY: as above; `secret` zeroizes on drop.
+    unsafe { admission::copy_bytes(out_secret, secret.expose_secret()) };
+    // SAFETY: as above.
+    unsafe { admission::copy_bytes(out_descriptor, &fixed.descriptor.encode()) };
+    // SAFETY: as above.
+    unsafe { admission::put(out_account, AccountId32 { bytes: fixed.descriptor.account_id() }) };
+    // SAFETY: `out_index` is admitted aligned and separated from every other buffer.
+    unsafe { out_index.write(fixed.transaction_index) };
     Ok(())
 }
 

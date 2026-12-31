@@ -21,7 +21,7 @@ use vectors::call_preimage;
 use vectors::table::Row;
 
 /// The type id of `pallet_limit_orders::VersionedOrder` in the pinned metadata.
-const VERSIONED_ORDER: TypeId = TypeId::new(394);
+const VERSIONED_ORDER: TypeId = TypeId::new(423);
 
 /// Fields of a V1 order; a V2 order has one more.
 const V1_FIELDS: usize = 13;

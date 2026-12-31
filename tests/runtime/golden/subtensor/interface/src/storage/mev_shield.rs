@@ -29,7 +29,7 @@ impl CurrentKey {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value<'a>(encoded: &'a [u8]) -> Result<&'a [u8], crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_389)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_418)
     }
 }
 
@@ -62,7 +62,7 @@ impl PendingKey {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value<'a>(encoded: &'a [u8]) -> Result<&'a [u8], crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_389)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_418)
     }
 }
 
@@ -95,7 +95,7 @@ impl NextKey {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value<'a>(encoded: &'a [u8]) -> Result<&'a [u8], crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_389)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_418)
     }
 }
 
@@ -112,12 +112,12 @@ impl AuthorKeys {
 
     /// Returns the encoded storage key byte length.
     pub fn key_len(
-        key: crate::types::AppSr25519Public,
+        key: crate::types::PqAuthorityId<'_>,
     ) -> Result<usize, crate::error::EncodeError> {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_331(
+                crate::codec::encode::encode_type_36(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -129,13 +129,13 @@ impl AuthorKeys {
 
     /// Encodes the storage key into `out` and returns the bytes written.
     pub fn encode_key_into(
-        key: crate::types::AppSr25519Public,
+        key: crate::types::PqAuthorityId<'_>,
         out: &mut [u8],
     ) -> Result<usize, crate::error::EncodeError> {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_331(
+                crate::codec::encode::encode_type_36(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -147,7 +147,7 @@ impl AuthorKeys {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value<'a>(encoded: &'a [u8]) -> Result<&'a [u8], crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_389)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_418)
     }
 }
 
@@ -217,6 +217,39 @@ impl NextKeyExpiresAt {
     }
 }
 
+/// Storage entry `MevShield::LastAnnouncedBlock`.
+pub struct LastAnnouncedBlock;
+
+impl LastAnnouncedBlock {
+    /// 32-byte storage key prefix (`Twox128(pallet) || Twox128(entry)`).
+    pub const PREFIX: [u8; 32] = [
+        0x9E, 0x94, 0xFC, 0x9E, 0xCF, 0x3C, 0x8D, 0x51, 0xC7, 0xBA, 0xBA, 0x39, 0x08, 0x0F, 0xB4,
+        0x33, 0x31, 0x32, 0x40, 0xB5, 0x06, 0xF3, 0xF7, 0x1B, 0x7A, 0x80, 0x6E, 0xA4, 0x5C, 0x95,
+        0x9E, 0x26,
+    ];
+
+    /// Returns the encoded storage key byte length.
+    pub fn key_len() -> Result<usize, crate::error::EncodeError> {
+        crate::codec::measure(|sink| {
+            sink.write_bytes(&Self::PREFIX)?;
+            Ok(())
+        })
+    }
+
+    /// Encodes the storage key into `out` and returns the bytes written.
+    pub fn encode_key_into(out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::publish(out, |sink| {
+            sink.write_bytes(&Self::PREFIX)?;
+            Ok(())
+        })
+    }
+
+    /// Decodes a stored value from its SCALE wire bytes.
+    pub fn decode_value(encoded: &[u8]) -> Result<u32, crate::error::DecodeError> {
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_4)
+    }
+}
+
 /// Storage entry `MevShield::HasMigrationRun`.
 pub struct HasMigrationRun;
 
@@ -233,7 +266,7 @@ impl HasMigrationRun {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_575(
+                crate::codec::encode::encode_type_612(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -248,7 +281,7 @@ impl HasMigrationRun {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_575(
+                crate::codec::encode::encode_type_612(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -441,7 +474,7 @@ impl PendingExtrinsics {
     pub fn decode_value<'a>(
         encoded: &'a [u8],
     ) -> Result<crate::types::PendingExtrinsic<'a>, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_651)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_698)
     }
 }
 

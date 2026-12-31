@@ -899,7 +899,7 @@ fn fold_subxt_system_account(value: &SubxtValue, checksum: &mut u64, leaves: &mu
 
 fn subxt_cases(out: &mut Vec<Case>) {
     let bytes = fs::read(root().join("metadata/subtensor.scale")).expect("FINNEY V16 metadata");
-    assert_eq!(bytes.len(), 463_315);
+    assert_eq!(bytes.len(), 542_765);
     let build_ns = measure(|| {
         let metadata = Metadata::decode(&mut black_box(&bytes[..])).expect("Subxt V16 metadata");
         black_box(metadata);

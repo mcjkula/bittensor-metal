@@ -498,7 +498,7 @@ impl EventTopics {
     pub fn decode_value<'a>(
         encoded: &'a [u8],
     ) -> Result<crate::cursor::Cursor<'a, (u32, u32)>, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_128)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_141)
     }
 }
 
@@ -533,7 +533,7 @@ impl LastRuntimeUpgrade {
     pub fn decode_value<'a>(
         encoded: &'a [u8],
     ) -> Result<crate::types::LastRuntimeUpgradeInfo<'a>, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_129)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_142)
     }
 }
 
@@ -632,7 +632,7 @@ impl ExecutionPhase {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value(encoded: &[u8]) -> Result<crate::types::Phase, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_127)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_140)
     }
 }
 
@@ -667,7 +667,7 @@ impl AuthorizedUpgrade {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::CodeUpgradeAuthorization, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_131)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_144)
     }
 }
 

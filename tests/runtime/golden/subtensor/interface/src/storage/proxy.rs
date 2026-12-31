@@ -51,7 +51,7 @@ impl Proxies {
         (crate::cursor::Cursor<'a, crate::types::ProxyDefinition>, crate::types::TaoBalance),
         crate::error::DecodeError,
     > {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_579)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_616)
     }
 }
 
@@ -106,7 +106,7 @@ impl Announcements {
         (crate::cursor::Cursor<'a, crate::types::Announcement>, crate::types::TaoBalance),
         crate::error::DecodeError,
     > {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_583)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_620)
     }
 }
 
@@ -191,7 +191,7 @@ impl LastCallResult {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<Result<(), crate::types::DispatchError>, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_47)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_48)
     }
 }
 
@@ -259,6 +259,6 @@ impl RealPaysFeeConsentV1 {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value(encoded: &[u8]) -> Result<(), crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_48)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_49)
     }
 }

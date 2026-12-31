@@ -24,6 +24,7 @@ pub mod bind;
 pub mod bounds;
 pub mod cursor;
 mod handle;
+pub mod mldsa;
 pub mod seal;
 pub mod view;
 

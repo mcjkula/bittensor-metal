@@ -52,6 +52,15 @@ pub const AUTHORIZATION_FALCON1024_ROTATING: u32 = 9;
 /// `BT_SHIELD_AUTHORIZATION_FALCON1024_FIXED`.
 pub const AUTHORIZATION_FALCON1024_FIXED: u32 = 10;
 
+/// Stored mode sentinel for handles initialized by [`crate::shield::bind::bt_shield_transaction_init`],
+/// accepting any classical signature scheme (`Ed25519`, `Sr25519`, or `Ecdsa`).
+pub(crate) const MODE_CLASSICAL_ANY: u8 = 0x0F;
+
+/// Packs an inner mode nibble and an outer mode nibble into one byte for `ShieldHandle`.
+pub(crate) const fn pack_modes(inner: u8, outer: u8) -> u8 {
+    (outer << 4) | (inner & 0x0F)
+}
+
 /// The header's `BtShieldTransactionBoundsInput`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
@@ -142,7 +151,7 @@ pub unsafe extern "C" fn bt_shield_transaction_validate_successor_authority(
 }
 
 /// Parses a C `BT_SHIELD_AUTHORIZATION_*` value into [`AuthorizationMode`].
-const fn parse_mode(value: u32) -> Option<AuthorizationMode> {
+pub(crate) const fn parse_mode(value: u32) -> Option<AuthorizationMode> {
     match value {
         AUTHORIZATION_CLASSICAL_ED25519 => {
             Some(AuthorizationMode::Classical(SigningScheme::Ed25519))
@@ -169,6 +178,47 @@ const fn parse_mode(value: u32) -> Option<AuthorizationMode> {
         }
         _ => None,
     }
+}
+
+/// Returns whether `value` is a `BT_SHIELD_AUTHORIZATION_*` mode supported by retained Shield
+/// initialization (`bt_shield_transaction_init_for`).
+pub(crate) const fn is_supported_retained_mode(value: u32) -> bool {
+    matches!(
+        value,
+        AUTHORIZATION_CLASSICAL_ED25519
+            | AUTHORIZATION_CLASSICAL_SR25519
+            | AUTHORIZATION_CLASSICAL_ECDSA
+            | AUTHORIZATION_MLDSA65_ROTATING
+            | AUTHORIZATION_MLDSA65_FIXED
+    )
+}
+
+/// Returns whether `stored` is a valid mode byte recorded in `ShieldHandle`.
+pub(crate) fn is_valid_stored_mode(stored: u8) -> bool {
+    stored == MODE_CLASSICAL_ANY || is_supported_retained_mode(u32::from(stored))
+}
+
+/// Returns whether a stored `ShieldHandle` mode selects a classical signature scheme.
+pub(crate) fn is_classical_stored_mode(stored: u8) -> bool {
+    stored == MODE_CLASSICAL_ANY || u32::from(stored) <= AUTHORIZATION_CLASSICAL_ECDSA
+}
+
+/// Returns whether a stored `ShieldHandle` mode selects ML-DSA-65.
+pub(crate) fn is_mldsa65_stored_mode(stored: u8) -> bool {
+    matches!(u32::from(stored), AUTHORIZATION_MLDSA65_ROTATING | AUTHORIZATION_MLDSA65_FIXED)
+}
+
+/// Returns whether a stored `ShieldHandle` mode permits classical signing scheme `scheme`.
+pub(crate) fn mode_matches_classical(stored: u8, scheme: SigningScheme) -> bool {
+    if stored == MODE_CLASSICAL_ANY {
+        return true;
+    }
+    let expected = match scheme {
+        SigningScheme::Ed25519 => AUTHORIZATION_CLASSICAL_ED25519,
+        SigningScheme::Sr25519 => AUTHORIZATION_CLASSICAL_SR25519,
+        SigningScheme::Ecdsa => AUTHORIZATION_CLASSICAL_ECDSA,
+    };
+    u32::from(stored) == expected
 }
 
 /// Extracts the leading 32-byte Hashed v1 commitment, requiring trailing bytes to be zero.
@@ -227,7 +277,7 @@ const fn pq_authority(
 }
 
 /// Maps successor-authority validation failures to C API statuses.
-const fn successor_status(failure: SuccessorAuthorityError) -> Status {
+pub(crate) const fn successor_status(failure: SuccessorAuthorityError) -> Status {
     match failure {
         SuccessorAuthorityError::NonceMismatch => Status::ShieldNonceMismatch,
         SuccessorAuthorityError::CommitmentMismatch

@@ -29,7 +29,7 @@ impl BaseFeePerGas {
 
     /// Decodes a stored value from its SCALE wire bytes.
     pub fn decode_value(encoded: &[u8]) -> Result<crate::types::U256, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_111)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_114)
     }
 }
 
@@ -64,6 +64,6 @@ impl Elasticity {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::Permill, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_113)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_116)
     }
 }

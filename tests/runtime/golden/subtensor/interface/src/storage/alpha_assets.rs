@@ -16,7 +16,7 @@ impl TotalAlphaIssuance {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -34,7 +34,7 @@ impl TotalAlphaIssuance {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -48,7 +48,7 @@ impl TotalAlphaIssuance {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::AlphaBalance, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_43)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_44)
     }
 }
 
@@ -68,7 +68,7 @@ impl AlphaBurned {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -86,7 +86,7 @@ impl AlphaBurned {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -100,7 +100,7 @@ impl AlphaBurned {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::AlphaBalance, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_43)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_44)
     }
 }
 
@@ -120,7 +120,7 @@ impl AlphaRecycled {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -138,7 +138,7 @@ impl AlphaRecycled {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(5, sink, |part| {
-                crate::codec::encode::encode_type_41(
+                crate::codec::encode::encode_type_42(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -152,6 +152,6 @@ impl AlphaRecycled {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::AlphaBalance, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_43)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_44)
     }
 }

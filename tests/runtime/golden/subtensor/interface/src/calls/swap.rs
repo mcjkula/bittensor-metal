@@ -23,8 +23,8 @@ impl SetFeeRate {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_42(&self.rate, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_43(&self.rate, child, sink)?;
         Ok(())
     }
 
@@ -55,6 +55,112 @@ impl<'a> From<SetFeeRate> for crate::calls::RuntimeCall<'a> {
     }
 }
 
+/// Call `Swap::SetDefaultFeeRate` (pallet 28, call 6).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SetDefaultFeeRate {
+    pub rate: u16,
+}
+
+impl SetDefaultFeeRate {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 28;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 6;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 4;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_43(&self.rate, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl From<SetDefaultFeeRate> for Call {
+    fn from(value: SetDefaultFeeRate) -> Self {
+        Self::SetDefaultFeeRate(value)
+    }
+}
+
+impl<'a> From<SetDefaultFeeRate> for crate::calls::RuntimeCall<'a> {
+    fn from(value: SetDefaultFeeRate) -> Self {
+        Self::Swap(Call::SetDefaultFeeRate(value))
+    }
+}
+
+/// Call `Swap::ClearFeeRate` (pallet 28, call 7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClearFeeRate {
+    pub netuid: crate::types::NetUid,
+}
+
+impl ClearFeeRate {
+    /// Pallet index on the wire.
+    pub const PALLET_INDEX: u8 = 28;
+
+    /// Call index within the pallet on the wire.
+    pub const CALL_INDEX: u8 = 7;
+
+    /// Exact SCALE-encoded byte length of this call.
+    pub const ENCODED_BYTES: usize = 4;
+
+    pub(crate) fn encode_fields(
+        &self,
+        depth: bittensor_metadata::depth::Depth,
+        sink: &mut crate::codec::Sink<'_>,
+    ) -> Result<(), crate::error::EncodeError> {
+        let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        Ok(())
+    }
+
+    /// Returns the SCALE-encoded byte length of this call.
+    pub fn encoded_len(&self) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::call_encoded_len(Self::PALLET_INDEX, Self::CALL_INDEX, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+
+    /// Encodes this call into `out` and returns the number of bytes written.
+    pub fn encode_into(&self, out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::encode_call_into(Self::PALLET_INDEX, Self::CALL_INDEX, out, |depth, sink| {
+            self.encode_fields(depth, sink)
+        })
+    }
+}
+
+impl From<ClearFeeRate> for Call {
+    fn from(value: ClearFeeRate) -> Self {
+        Self::ClearFeeRate(value)
+    }
+}
+
+impl<'a> From<ClearFeeRate> for crate::calls::RuntimeCall<'a> {
+    fn from(value: ClearFeeRate) -> Self {
+        Self::Swap(Call::ClearFeeRate(value))
+    }
+}
+
 /// Call `Swap::ToggleUserLiquidity` (pallet 28, call 4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ToggleUserLiquidity {
@@ -78,7 +184,7 @@ impl ToggleUserLiquidity {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
         crate::codec::encode::encode_type_10(&self.enable, child, sink)?;
         Ok(())
     }
@@ -137,9 +243,9 @@ impl AddLiquidity {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_380(&self.tick_low, child, sink)?;
-        crate::codec::encode::encode_type_380(&self.tick_high, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_409(&self.tick_low, child, sink)?;
+        crate::codec::encode::encode_type_409(&self.tick_high, child, sink)?;
         crate::codec::encode::encode_type_7(&self.liquidity, child, sink)?;
         Ok(())
     }
@@ -196,8 +302,8 @@ impl RemoveLiquidity {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_382(&self.position_id, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_411(&self.position_id, child, sink)?;
         Ok(())
     }
 
@@ -254,9 +360,9 @@ impl ModifyPosition {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_0(&self.hotkey, child, sink)?;
-        crate::codec::encode::encode_type_41(&self.netuid, child, sink)?;
-        crate::codec::encode::encode_type_382(&self.position_id, child, sink)?;
-        crate::codec::encode::encode_type_383(&self.liquidity_delta, child, sink)?;
+        crate::codec::encode::encode_type_42(&self.netuid, child, sink)?;
+        crate::codec::encode::encode_type_411(&self.position_id, child, sink)?;
+        crate::codec::encode::encode_type_412(&self.liquidity_delta, child, sink)?;
         Ok(())
     }
 
@@ -341,6 +447,8 @@ impl<'a> From<DisableLp> for crate::calls::RuntimeCall<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Call {
     SetFeeRate(SetFeeRate),
+    SetDefaultFeeRate(SetDefaultFeeRate),
+    ClearFeeRate(ClearFeeRate),
     ToggleUserLiquidity(ToggleUserLiquidity),
     AddLiquidity(AddLiquidity),
     RemoveLiquidity(RemoveLiquidity),

@@ -83,7 +83,7 @@ impl Accounts {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::AccountRecord, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_663)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_710)
     }
 }
 
@@ -103,7 +103,7 @@ impl EvmAliases {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(2, sink, |part| {
-                crate::codec::encode::encode_type_55(
+                crate::codec::encode::encode_type_56(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -121,7 +121,7 @@ impl EvmAliases {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(2, sink, |part| {
-                crate::codec::encode::encode_type_55(
+                crate::codec::encode::encode_type_56(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -187,7 +187,59 @@ impl MlDsaAccounts {
     pub fn decode_value(
         encoded: &[u8],
     ) -> Result<crate::types::MlDsaAccountRecord, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_664)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_711)
+    }
+}
+
+/// Storage entry `HashedAccounts::RegistrationSponsor`.
+pub struct RegistrationSponsor;
+
+impl RegistrationSponsor {
+    /// 32-byte storage key prefix (`Twox128(pallet) || Twox128(entry)`).
+    pub const PREFIX: [u8; 32] = [
+        0x20, 0xD8, 0x7D, 0x15, 0x5B, 0x86, 0x60, 0x27, 0x9C, 0xD5, 0x39, 0xF3, 0x78, 0x78, 0x91,
+        0x70, 0x7A, 0x3F, 0x0A, 0xC6, 0x0D, 0x2B, 0x84, 0xF3, 0x22, 0xD2, 0x87, 0x12, 0xEB, 0x56,
+        0x7B, 0x9B,
+    ];
+
+    /// Returns the encoded storage key byte length.
+    pub fn key_len(key: crate::types::AccountId32) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::measure(|sink| {
+            sink.write_bytes(&Self::PREFIX)?;
+            crate::codec::encode_hashed_key(2, sink, |part| {
+                crate::codec::encode::encode_type_0(
+                    &key,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    part,
+                )
+            })?;
+            Ok(())
+        })
+    }
+
+    /// Encodes the storage key into `out` and returns the bytes written.
+    pub fn encode_key_into(
+        key: crate::types::AccountId32,
+        out: &mut [u8],
+    ) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::publish(out, |sink| {
+            sink.write_bytes(&Self::PREFIX)?;
+            crate::codec::encode_hashed_key(2, sink, |part| {
+                crate::codec::encode::encode_type_0(
+                    &key,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    part,
+                )
+            })?;
+            Ok(())
+        })
+    }
+
+    /// Decodes a stored value from its SCALE wire bytes.
+    pub fn decode_value(
+        encoded: &[u8],
+    ) -> Result<crate::types::AccountId32, crate::error::DecodeError> {
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_0)
     }
 }
 
@@ -239,6 +291,141 @@ impl DerivedAuthorities {
     pub fn decode_value<'a>(
         encoded: &'a [u8],
     ) -> Result<crate::types::DerivedAuthorityRecord<'a>, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_665)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_712)
+    }
+}
+
+/// Storage entry `HashedAccounts::VerifiedDerivedPq`.
+pub struct VerifiedDerivedPq;
+
+impl VerifiedDerivedPq {
+    /// 32-byte storage key prefix (`Twox128(pallet) || Twox128(entry)`).
+    pub const PREFIX: [u8; 32] = [
+        0x20, 0xD8, 0x7D, 0x15, 0x5B, 0x86, 0x60, 0x27, 0x9C, 0xD5, 0x39, 0xF3, 0x78, 0x78, 0x91,
+        0x70, 0x97, 0x19, 0x59, 0x23, 0x69, 0xB0, 0x2E, 0xEE, 0x2A, 0x00, 0xFE, 0x3F, 0xAC, 0x6C,
+        0xE8, 0x9A,
+    ];
+
+    /// Returns the encoded storage key byte length.
+    pub fn key_len(key: crate::types::AccountId32) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::measure(|sink| {
+            sink.write_bytes(&Self::PREFIX)?;
+            crate::codec::encode_hashed_key(2, sink, |part| {
+                crate::codec::encode::encode_type_0(
+                    &key,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    part,
+                )
+            })?;
+            Ok(())
+        })
+    }
+
+    /// Encodes the storage key into `out` and returns the bytes written.
+    pub fn encode_key_into(
+        key: crate::types::AccountId32,
+        out: &mut [u8],
+    ) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::publish(out, |sink| {
+            sink.write_bytes(&Self::PREFIX)?;
+            crate::codec::encode_hashed_key(2, sink, |part| {
+                crate::codec::encode::encode_type_0(
+                    &key,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    part,
+                )
+            })?;
+            Ok(())
+        })
+    }
+
+    /// Decodes a stored value from its SCALE wire bytes.
+    pub fn decode_value(encoded: &[u8]) -> Result<(), crate::error::DecodeError> {
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_49)
+    }
+}
+
+/// Storage entry `HashedAccounts::DerivedPqVerification`.
+pub struct DerivedPqVerification;
+
+impl DerivedPqVerification {
+    /// 32-byte storage key prefix (`Twox128(pallet) || Twox128(entry)`).
+    pub const PREFIX: [u8; 32] = [
+        0x20, 0xD8, 0x7D, 0x15, 0x5B, 0x86, 0x60, 0x27, 0x9C, 0xD5, 0x39, 0xF3, 0x78, 0x78, 0x91,
+        0x70, 0x04, 0xE0, 0x8F, 0x33, 0x41, 0x73, 0xFA, 0x69, 0xEA, 0xE5, 0x3F, 0xAE, 0x7C, 0xE9,
+        0x1A, 0x16,
+    ];
+
+    /// Returns the encoded storage key byte length.
+    pub fn key_len() -> Result<usize, crate::error::EncodeError> {
+        crate::codec::measure(|sink| {
+            sink.write_bytes(&Self::PREFIX)?;
+            Ok(())
+        })
+    }
+
+    /// Encodes the storage key into `out` and returns the bytes written.
+    pub fn encode_key_into(out: &mut [u8]) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::publish(out, |sink| {
+            sink.write_bytes(&Self::PREFIX)?;
+            Ok(())
+        })
+    }
+
+    /// Decodes a stored value from its SCALE wire bytes.
+    pub fn decode_value(
+        encoded: &[u8],
+    ) -> Result<(u8, Option<crate::types::AccountId32>, bool), crate::error::DecodeError> {
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_713)
+    }
+}
+
+/// Storage entry `HashedAccounts::StatelessPqAuthorities`.
+pub struct StatelessPqAuthorities;
+
+impl StatelessPqAuthorities {
+    /// 32-byte storage key prefix (`Twox128(pallet) || Twox128(entry)`).
+    pub const PREFIX: [u8; 32] = [
+        0x20, 0xD8, 0x7D, 0x15, 0x5B, 0x86, 0x60, 0x27, 0x9C, 0xD5, 0x39, 0xF3, 0x78, 0x78, 0x91,
+        0x70, 0x71, 0x55, 0xAB, 0x6D, 0x42, 0x8A, 0xAF, 0xC1, 0xF2, 0xB9, 0x5E, 0x6B, 0xBB, 0x2D,
+        0x26, 0x6C,
+    ];
+
+    /// Returns the encoded storage key byte length.
+    pub fn key_len(key: crate::types::AccountId32) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::measure(|sink| {
+            sink.write_bytes(&Self::PREFIX)?;
+            crate::codec::encode_hashed_key(2, sink, |part| {
+                crate::codec::encode::encode_type_0(
+                    &key,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    part,
+                )
+            })?;
+            Ok(())
+        })
+    }
+
+    /// Encodes the storage key into `out` and returns the bytes written.
+    pub fn encode_key_into(
+        key: crate::types::AccountId32,
+        out: &mut [u8],
+    ) -> Result<usize, crate::error::EncodeError> {
+        crate::codec::publish(out, |sink| {
+            sink.write_bytes(&Self::PREFIX)?;
+            crate::codec::encode_hashed_key(2, sink, |part| {
+                crate::codec::encode::encode_type_0(
+                    &key,
+                    bittensor_metadata::depth::Depth::ROOT,
+                    part,
+                )
+            })?;
+            Ok(())
+        })
+    }
+
+    /// Decodes a stored value from its SCALE wire bytes.
+    pub fn decode_value(encoded: &[u8]) -> Result<(), crate::error::DecodeError> {
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_49)
     }
 }

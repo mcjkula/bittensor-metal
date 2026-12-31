@@ -59,11 +59,11 @@ int metadata_kat(void) {
   OK(bt_metadata_ss58_prefix(metadata, &prefix));
   CHECK(prefix == 42u);
   OK(bt_metadata_spec_version(metadata, &version));
-  CHECK(version == 499u);
+  CHECK(version == 607u);
   OK(bt_metadata_transaction_version(metadata, &version));
-  CHECK(version == 2u);
+  CHECK(version == 3u);
   OK(bt_metadata_call_type_id(metadata, &call, &type_id));
-  CHECK(type_id == 149u);
+  CHECK(type_id == 162u);
   OK(bt_metadata_variant_index(metadata, type_id, BT_LIT("System"), &index));
   CHECK(index == 0u);
   OK(bt_metadata_variant_name(metadata, type_id, index, &name));
@@ -201,7 +201,7 @@ int metadata_kat(void) {
   }
   OK(bt_metadata_value_encode(&encoder, &written, &error_offset));
   CHECK(written == 4u && memcmp(output, "\x00\x01\x02\x03", 4u) == 0);
-  OK(bt_metadata_value_encoder_cursor_type_init(metadata, 48u, BT_MUT_ARRAY(output), &encoder));
+  OK(bt_metadata_value_encoder_cursor_type_init(metadata, 49u, BT_MUT_ARRAY(output), &encoder));
   OK(bt_metadata_value_encoder_cursor_tuple_push(&encoder, &written));
   OK(bt_metadata_value_encode(&encoder, &written, &error_offset));
   CHECK(written == 0u);
@@ -213,7 +213,7 @@ int metadata_kat(void) {
   }
   OK(bt_metadata_value_encode(&encoder, &written, &error_offset));
   CHECK(written == 2u && output[0] == 4u && output[1] == 1u);
-  OK(bt_metadata_value_encoder_cursor_type_init(metadata, 130u, BT_MUT_ARRAY(output), &encoder));
+  OK(bt_metadata_value_encoder_cursor_type_init(metadata, 143u, BT_MUT_ARRAY(output), &encoder));
   {
     const uint8_t integer[16] = {42u};
     OK(bt_metadata_value_encoder_cursor_compact_push(&encoder, BT_COMPACT_KIND_U32, integer, &written));

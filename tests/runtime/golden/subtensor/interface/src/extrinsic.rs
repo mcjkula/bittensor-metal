@@ -25,7 +25,7 @@ const SIGNED_VERSION: u8 = 4;
 const VERSION_5: u8 = 5;
 const GENERAL_EXT_VERSION: u8 = 0;
 const SUPPORTED_VERSIONS: &[u8] = &[0x04, 0x05];
-const EXTENSION_COUNT: usize = 13;
+const EXTENSION_COUNT: usize = 14;
 const ADDRESS_TAG: u8 = 0;
 const RAW_ADDRESS_TAG: u8 = 2;
 const SIG_TAGS: [u8; 3] = [0, 1, 2];
@@ -43,7 +43,7 @@ pub fn encode_bare(
         return Err(EncodeError::InvalidValue);
     };
     let call_len = crate::codec::measure(|sink| {
-        crate::codec::encode::encode_type_149(call, Depth::ROOT, sink)
+        crate::codec::encode::encode_type_162(call, Depth::ROOT, sink)
     })?;
     let inner_len = 1_usize.checked_add(call_len).ok_or(EncodeError::LengthOverflow)?;
     let inner_u32 = u32::try_from(inner_len).map_err(|_| EncodeError::LengthOverflow)?;
@@ -54,7 +54,7 @@ pub fn encode_bare(
     let mut sink = Sink::write(target);
     sink.write_compact(u128::from(inner_u32))?;
     sink.write_byte(version)?;
-    crate::codec::encode::encode_type_149(call, Depth::ROOT, &mut sink)?;
+    crate::codec::encode::encode_type_162(call, Depth::ROOT, &mut sink)?;
     Ok(required)
 }
 
@@ -98,7 +98,7 @@ fn write_signed_frame(
     sink.write_byte(signer.signature_tag)?;
     sink.write_bytes(signer.signature.bytes())?;
     extensions.encode_explicit_sink(&mut sink)?;
-    crate::codec::encode::encode_type_149(call, Depth::ROOT, &mut sink)?;
+    crate::codec::encode::encode_type_162(call, Depth::ROOT, &mut sink)?;
     Ok(required)
 }
 
@@ -110,7 +110,7 @@ fn encode_signed_with_signer(
 ) -> Result<usize, EncodeError> {
     let ext_len = extensions.explicit_len()?;
     let call_len = crate::codec::measure(|sink| {
-        crate::codec::encode::encode_type_149(call, Depth::ROOT, sink)
+        crate::codec::encode::encode_type_162(call, Depth::ROOT, sink)
     })?;
     write_signed_frame(signer, extensions, ext_len, call, call_len, out)
 }
@@ -233,7 +233,7 @@ fn sign_with<
         return Err(SignError::Encode(EncodeError::InvalidValue));
     }
     let call_len = crate::codec::measure(|sink| {
-        crate::codec::encode::encode_type_149(call, Depth::ROOT, sink)
+        crate::codec::encode::encode_type_162(call, Depth::ROOT, sink)
     })?;
     let ext_len = extensions.explicit_len()?;
     let imp_len = extensions.implicit_len()?;
@@ -249,13 +249,13 @@ fn sign_with<
     let signing_msg: &[u8] = if message::is_direct(payload_len) {
         let slot = direct.get_mut(..payload_len).ok_or(EncodeError::LengthOverflow)?;
         let mut sink = Sink::write(slot);
-        crate::codec::encode::encode_type_149(call, Depth::ROOT, &mut sink)?;
+        crate::codec::encode::encode_type_162(call, Depth::ROOT, &mut sink)?;
         extensions.encode_explicit_sink(&mut sink)?;
         extensions.encode_implicit_sink(&mut sink)?;
         direct.get(..payload_len).ok_or(EncodeError::LengthOverflow)?
     } else {
         let mut sink = Sink::Blake2_256(Blake2b::EMPTY);
-        crate::codec::encode::encode_type_149(call, Depth::ROOT, &mut sink)?;
+        crate::codec::encode::encode_type_162(call, Depth::ROOT, &mut sink)?;
         extensions.encode_explicit_sink(&mut sink)?;
         extensions.encode_implicit_sink(&mut sink)?;
         if let Sink::Blake2_256(mut hasher) = sink {
@@ -420,28 +420,29 @@ fn skip_extension<'a>(
 ) -> Result<(&'static str, &'a [u8]), DecodeError> {
     let _ = input;
     match index {
-        0 => Ok(("CheckNonZeroSender", crate::codec::skip::skip_type_419(input, Depth::ROOT)?)),
-        1 => Ok(("CheckSpecVersion", crate::codec::skip::skip_type_420(input, Depth::ROOT)?)),
-        2 => Ok(("CheckTxVersion", crate::codec::skip::skip_type_421(input, Depth::ROOT)?)),
-        3 => Ok(("CheckGenesis", crate::codec::skip::skip_type_422(input, Depth::ROOT)?)),
-        4 => Ok(("CheckMortality", crate::codec::skip::skip_type_423(input, Depth::ROOT)?)),
-        5 => Ok(("CheckNonce", crate::codec::skip::skip_type_425(input, Depth::ROOT)?)),
-        6 => Ok(("CheckWeight", crate::codec::skip::skip_type_426(input, Depth::ROOT)?)),
+        0 => Ok(("CheckNonZeroSender", crate::codec::skip::skip_type_451(input, Depth::ROOT)?)),
+        1 => Ok(("CheckSpecVersion", crate::codec::skip::skip_type_452(input, Depth::ROOT)?)),
+        2 => Ok(("CheckTxVersion", crate::codec::skip::skip_type_453(input, Depth::ROOT)?)),
+        3 => Ok(("CheckGenesis", crate::codec::skip::skip_type_454(input, Depth::ROOT)?)),
+        4 => Ok(("CheckMortality", crate::codec::skip::skip_type_455(input, Depth::ROOT)?)),
+        5 => Ok(("CheckNonce", crate::codec::skip::skip_type_457(input, Depth::ROOT)?)),
+        6 => Ok(("CheckWeight", crate::codec::skip::skip_type_458(input, Depth::ROOT)?)),
         7 => {
-            Ok(("ChargeTransactionPayment", crate::codec::skip::skip_type_429(input, Depth::ROOT)?))
+            Ok(("ChargeTransactionPayment", crate::codec::skip::skip_type_461(input, Depth::ROOT)?))
         }
         8 => {
-            Ok(("SudoTransactionExtension", crate::codec::skip::skip_type_430(input, Depth::ROOT)?))
+            Ok(("SudoTransactionExtension", crate::codec::skip::skip_type_462(input, Depth::ROOT)?))
         }
         9 => {
-            Ok(("CheckShieldedTxValidity", crate::codec::skip::skip_type_431(input, Depth::ROOT)?))
+            Ok(("CheckShieldedTxValidity", crate::codec::skip::skip_type_463(input, Depth::ROOT)?))
         }
         10 => Ok((
             "SubtensorTransactionExtension",
-            crate::codec::skip::skip_type_432(input, Depth::ROOT)?,
+            crate::codec::skip::skip_type_464(input, Depth::ROOT)?,
         )),
-        11 => Ok(("DrandPriority", crate::codec::skip::skip_type_433(input, Depth::ROOT)?)),
-        12 => Ok(("CheckMetadataHash", crate::codec::skip::skip_type_434(input, Depth::ROOT)?)),
+        11 => Ok(("DrandPriority", crate::codec::skip::skip_type_465(input, Depth::ROOT)?)),
+        12 => Ok(("CheckPqBinding", crate::codec::skip::skip_type_466(input, Depth::ROOT)?)),
+        13 => Ok(("CheckMetadataHash", crate::codec::skip::skip_type_467(input, Depth::ROOT)?)),
         _ => Err(DecodeError::Malformed),
     }
 }
@@ -453,7 +454,7 @@ impl<'a> Iterator for ExtrinsicCursor<'a> {
         loop {
             match self.stage {
                 Stage::Address => {
-                    let after = match crate::codec::skip::skip_type_164(self.rest, Depth::ROOT) {
+                    let after = match crate::codec::skip::skip_type_180(self.rest, Depth::ROOT) {
                         Ok(after) => after,
                         Err(err) => {
                             self.stage = Stage::Done;
@@ -470,7 +471,7 @@ impl<'a> Iterator for ExtrinsicCursor<'a> {
                     return Some(Ok(ExtrinsicPart::Address(slice)));
                 }
                 Stage::Signature => {
-                    let after = match crate::codec::skip::skip_type_372(self.rest, Depth::ROOT) {
+                    let after = match crate::codec::skip::skip_type_398(self.rest, Depth::ROOT) {
                         Ok(after) => after,
                         Err(err) => {
                             self.stage = Stage::Done;
@@ -509,7 +510,7 @@ impl<'a> Iterator for ExtrinsicCursor<'a> {
                 }
                 Stage::Call => {
                     self.stage = Stage::Done;
-                    let after = match crate::codec::skip::skip_type_149(self.rest, Depth::ROOT) {
+                    let after = match crate::codec::skip::skip_type_162(self.rest, Depth::ROOT) {
                         Ok(after) => after,
                         Err(err) => return Some(Err(err)),
                     };

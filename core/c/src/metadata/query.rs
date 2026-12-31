@@ -627,13 +627,13 @@ mod tests {
     const NOT_VARIANT: u32 = 4;
 
     /// The pinned type of the call `System.remark`.
-    const REMARK_CALL: u32 = 149;
+    const REMARK_CALL: u32 = 162;
 
     /// The pinned type of the storage value `Balances.TotalIssuance`.
     const TOTAL_ISSUANCE: u32 = 6;
 
     /// The pinned type of the constant `System.Version`.
-    const VERSION: u32 = 143;
+    const VERSION: u32 = 156;
 
     /// The pinned result type of `AccountNonceApi.account_nonce`.
     const ACCOUNT_NONCE: u32 = 4;

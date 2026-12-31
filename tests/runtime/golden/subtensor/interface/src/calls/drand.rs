@@ -4,7 +4,7 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WritePulse<'a> {
     pub pulses_payload: crate::types::PulsesPayload<'a>,
-    pub signature: Option<crate::types::MultiSignature>,
+    pub signature: Option<crate::types::SubtensorSignature<'a>>,
 }
 
 impl<'a> WritePulse<'a> {
@@ -20,8 +20,8 @@ impl<'a> WritePulse<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_365(&self.pulses_payload, child, sink)?;
-        crate::codec::encode::encode_type_371(&self.signature, child, sink)?;
+        crate::codec::encode::encode_type_391(&self.pulses_payload, child, sink)?;
+        crate::codec::encode::encode_type_397(&self.signature, child, sink)?;
         Ok(())
     }
 
@@ -56,7 +56,7 @@ impl<'a> From<WritePulse<'a>> for crate::calls::RuntimeCall<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SetBeaconConfig<'a> {
     pub config_payload: crate::types::BeaconConfigurationPayload<'a>,
-    pub signature: Option<crate::types::MultiSignature>,
+    pub signature: Option<crate::types::SubtensorSignature<'a>>,
 }
 
 impl<'a> SetBeaconConfig<'a> {
@@ -72,8 +72,8 @@ impl<'a> SetBeaconConfig<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_373(&self.config_payload, child, sink)?;
-        crate::codec::encode::encode_type_371(&self.signature, child, sink)?;
+        crate::codec::encode::encode_type_402(&self.config_payload, child, sink)?;
+        crate::codec::encode::encode_type_397(&self.signature, child, sink)?;
         Ok(())
     }
 

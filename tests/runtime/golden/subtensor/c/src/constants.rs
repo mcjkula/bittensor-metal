@@ -19,8 +19,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_system_block_weights_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_136(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_136(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_149(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_149(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -34,8 +34,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_system_block_length_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_140(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_140(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_153(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_153(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -67,8 +67,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_system_db_weight_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_142(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_142(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_155(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_155(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -80,35 +80,39 @@ pub unsafe extern "C" fn bt_subtensor_constant_system_version_decode(
     static BYTES: &[u8] = &[
         0x38, 0x6E, 0x6F, 0x64, 0x65, 0x2D, 0x73, 0x75, 0x62, 0x74, 0x65, 0x6E, 0x73, 0x6F, 0x72,
         0x38, 0x6E, 0x6F, 0x64, 0x65, 0x2D, 0x73, 0x75, 0x62, 0x74, 0x65, 0x6E, 0x73, 0x6F, 0x72,
-        0x01, 0x00, 0x00, 0x00, 0xF3, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x68, 0xDF, 0x6A,
+        0x01, 0x00, 0x00, 0x00, 0x5F, 0x02, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x78, 0xDF, 0x6A,
         0xCB, 0x68, 0x99, 0x07, 0x60, 0x9B, 0x05, 0x00, 0x00, 0x00, 0x37, 0xE3, 0x97, 0xFC, 0x7C,
         0x91, 0xF5, 0xE4, 0x02, 0x00, 0x00, 0x00, 0x40, 0xFE, 0x3A, 0xD4, 0x01, 0xF8, 0x95, 0x9A,
         0x06, 0x00, 0x00, 0x00, 0xFB, 0xC5, 0x77, 0xB9, 0xD7, 0x47, 0xEF, 0xD6, 0x01, 0x00, 0x00,
         0x00, 0xD2, 0xBC, 0x98, 0x97, 0xEE, 0xD0, 0x8F, 0x15, 0x03, 0x00, 0x00, 0x00, 0xF7, 0x8B,
         0x27, 0x8B, 0xE5, 0x3F, 0x45, 0x4C, 0x02, 0x00, 0x00, 0x00, 0xDD, 0x71, 0x8D, 0x5C, 0xC5,
-        0x32, 0x62, 0xD4, 0x01, 0x00, 0x00, 0x00, 0xAB, 0x3C, 0x05, 0x72, 0x29, 0x1F, 0xEB, 0x8B,
-        0x01, 0x00, 0x00, 0x00, 0xED, 0x99, 0xC5, 0xAC, 0xB2, 0x5E, 0xED, 0xF5, 0x03, 0x00, 0x00,
-        0x00, 0xBC, 0x9D, 0x89, 0x90, 0x4F, 0x5B, 0x92, 0x3F, 0x01, 0x00, 0x00, 0x00, 0x37, 0xC8,
-        0xBB, 0x13, 0x50, 0xA9, 0xA2, 0xA8, 0x04, 0x00, 0x00, 0x00, 0xF3, 0xFF, 0x14, 0xD5, 0xAB,
-        0x52, 0x70, 0x59, 0x03, 0x00, 0x00, 0x00, 0x58, 0x22, 0x11, 0xF6, 0x5B, 0xB1, 0x4B, 0x89,
-        0x06, 0x00, 0x00, 0x00, 0xE6, 0x5B, 0x00, 0xE4, 0x6C, 0xED, 0xD0, 0xAA, 0x02, 0x00, 0x00,
-        0x00, 0x68, 0xB6, 0x6B, 0xA1, 0x22, 0xC9, 0x3F, 0xA7, 0x02, 0x00, 0x00, 0x00, 0x42, 0xE6,
-        0x2B, 0xE4, 0xA3, 0x9E, 0x5B, 0x60, 0x01, 0x00, 0x00, 0x00, 0x80, 0x6D, 0xF4, 0xCC, 0xAA,
-        0x9E, 0xD4, 0x85, 0x01, 0x00, 0x00, 0x00, 0x83, 0x75, 0x10, 0x4B, 0x29, 0x9B, 0x74, 0xC5,
-        0x04, 0x00, 0x00, 0x00, 0x5D, 0x1F, 0xBF, 0xBE, 0x85, 0x2F, 0x28, 0x07, 0x01, 0x00, 0x00,
-        0x00, 0xC6, 0x88, 0x6E, 0x2F, 0x8E, 0x59, 0x8B, 0x0A, 0x02, 0x00, 0x00, 0x00, 0x43, 0x58,
-        0x0A, 0xBF, 0xF6, 0xBA, 0xAB, 0x45, 0x05, 0x00, 0x00, 0x00, 0x29, 0x28, 0x08, 0xEC, 0x5D,
-        0x0C, 0x89, 0x0B, 0x03, 0x00, 0x00, 0x00, 0xC0, 0xDE, 0x49, 0x84, 0xD1, 0x12, 0xF3, 0xB4,
-        0x01, 0x00, 0x00, 0x00, 0xCB, 0xCA, 0x25, 0xE3, 0x9F, 0x14, 0x23, 0x87, 0x02, 0x00, 0x00,
-        0x00, 0xA8, 0xB0, 0x93, 0xE6, 0x50, 0x8D, 0x9E, 0x9C, 0x01, 0x00, 0x00, 0x00, 0x1C, 0x45,
-        0x85, 0xBD, 0x5C, 0x70, 0x72, 0x02, 0x01, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x01,
+        0x32, 0x62, 0xD4, 0x01, 0x00, 0x00, 0x00, 0x2E, 0xE4, 0x1C, 0x83, 0x36, 0x78, 0x5A, 0x43,
+        0x03, 0x00, 0x00, 0x00, 0x2E, 0x4E, 0xAB, 0x44, 0xC4, 0xB4, 0xCA, 0xAE, 0x03, 0x00, 0x00,
+        0x00, 0xAB, 0x3C, 0x05, 0x72, 0x29, 0x1F, 0xEB, 0x8B, 0x01, 0x00, 0x00, 0x00, 0xED, 0x99,
+        0xC5, 0xAC, 0xB2, 0x5E, 0xED, 0xF5, 0x03, 0x00, 0x00, 0x00, 0xBC, 0x9D, 0x89, 0x90, 0x4F,
+        0x5B, 0x92, 0x3F, 0x01, 0x00, 0x00, 0x00, 0x37, 0xC8, 0xBB, 0x13, 0x50, 0xA9, 0xA2, 0xA8,
+        0x04, 0x00, 0x00, 0x00, 0xF3, 0xFF, 0x14, 0xD5, 0xAB, 0x52, 0x70, 0x59, 0x03, 0x00, 0x00,
+        0x00, 0x58, 0x22, 0x11, 0xF6, 0x5B, 0xB1, 0x4B, 0x89, 0x06, 0x00, 0x00, 0x00, 0xE6, 0x5B,
+        0x00, 0xE4, 0x6C, 0xED, 0xD0, 0xAA, 0x02, 0x00, 0x00, 0x00, 0x68, 0xB6, 0x6B, 0xA1, 0x22,
+        0xC9, 0x3F, 0xA7, 0x02, 0x00, 0x00, 0x00, 0x42, 0xE6, 0x2B, 0xE4, 0xA3, 0x9E, 0x5B, 0x60,
+        0x01, 0x00, 0x00, 0x00, 0x80, 0x6D, 0xF4, 0xCC, 0xAA, 0x9E, 0xD4, 0x85, 0x01, 0x00, 0x00,
+        0x00, 0x83, 0x75, 0x10, 0x4B, 0x29, 0x9B, 0x74, 0xC5, 0x05, 0x00, 0x00, 0x00, 0x5D, 0x1F,
+        0xBF, 0xBE, 0x85, 0x2F, 0x28, 0x07, 0x01, 0x00, 0x00, 0x00, 0xC6, 0x88, 0x6E, 0x2F, 0x8E,
+        0x59, 0x8B, 0x0A, 0x02, 0x00, 0x00, 0x00, 0x43, 0x58, 0x0A, 0xBF, 0xF6, 0xBA, 0xAB, 0x45,
+        0x06, 0x00, 0x00, 0x00, 0x29, 0x28, 0x08, 0xEC, 0x5D, 0x0C, 0x89, 0x0B, 0x03, 0x00, 0x00,
+        0x00, 0xC0, 0xDE, 0x49, 0x84, 0xD1, 0x12, 0xF3, 0xB4, 0x01, 0x00, 0x00, 0x00, 0x35, 0xCD,
+        0x62, 0x3A, 0x4E, 0x02, 0xBB, 0x0D, 0x01, 0x00, 0x00, 0x00, 0xCB, 0xCA, 0x25, 0xE3, 0x9F,
+        0x14, 0x23, 0x87, 0x02, 0x00, 0x00, 0x00, 0x4F, 0xD0, 0x44, 0xC5, 0xAC, 0xF6, 0xFD, 0x0B,
+        0x02, 0x00, 0x00, 0x00, 0xA8, 0xB0, 0x93, 0xE6, 0x50, 0x8D, 0x9E, 0x9C, 0x01, 0x00, 0x00,
+        0x00, 0x1C, 0x45, 0x85, 0xBD, 0x5C, 0x70, 0x72, 0x02, 0x02, 0x00, 0x00, 0x00, 0x03, 0x00,
+        0x00, 0x00, 0x01,
     ];
     crate::support::status(unsafe {
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_143(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_143(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_156(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_156(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -122,8 +126,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_system_ss58_prefix_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -302,8 +306,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_min_allowed_weights_decod
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -317,8 +321,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_emission_value_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -332,8 +336,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_tempo_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -512,8 +516,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_min_tempo_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -527,8 +531,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_max_tempo_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -572,8 +576,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_adjustment_interval_decod
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -602,8 +606,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_bonds_penalty_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -632,8 +636,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_target_registrations_per_
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -647,8 +651,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_rho_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -662,8 +666,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_alpha_sigmoid_steepness_d
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_45(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_45(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_46(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_46(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -677,8 +681,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_kappa_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -692,8 +696,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_min_allowed_uids_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -707,8 +711,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_max_allowed_uids_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -737,8 +741,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_scaling_law_power_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -752,8 +756,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_immunity_period_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -767,8 +771,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_activity_cutoff_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -782,8 +786,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_max_registrations_per_blo
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -797,8 +801,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_pruning_score_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -812,8 +816,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_max_allowed_validators_de
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -827,8 +831,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_default_delegate_take_dec
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -842,8 +846,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_min_delegate_take_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -857,8 +861,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_default_child_key_take_de
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -872,8 +876,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_min_child_key_take_decode
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -887,8 +891,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_max_child_key_take_decode
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1022,8 +1026,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_initial_subnet_owner_cut_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1082,8 +1086,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_alpha_high_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1097,8 +1101,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_alpha_low_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1277,8 +1281,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_max_immune_uids_percentage_decode
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_180(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_180(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_196(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_196(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1292,8 +1296,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_subtensor_pallet_id_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_554(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_554(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_591(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_591(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1307,8 +1311,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_burn_account_id_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_554(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_554(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_591(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_591(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1595,8 +1599,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_safe_mode_enter_deposit_amount_de
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_116(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_116(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_119(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_119(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1610,8 +1614,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_safe_mode_extend_deposit_amount_d
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_116(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_116(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_119(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_119(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1625,8 +1629,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_safe_mode_release_delay_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_56(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_56(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_57(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_57(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1685,8 +1689,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_crowdloan_pallet_id_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_554(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_554(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_591(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_591(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1790,8 +1794,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_swap_protocol_id_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_554(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_554(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_591(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_591(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1805,8 +1809,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_swap_max_fee_rate_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_42(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_42(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_43(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_43(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1835,8 +1839,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_swap_minimum_reserve_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_629(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_629(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_676(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_676(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1854,8 +1858,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_contracts_schedule_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_639(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_639(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_686(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_686(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -1914,8 +1918,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_contracts_code_hash_lockup_deposi
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_396(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_396(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_425(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_425(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2025,8 +2029,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_contracts_api_version_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_649(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_649(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_696(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_696(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2055,8 +2059,8 @@ pub unsafe extern "C" fn bt_subtensor_constant_limit_orders_pallet_id_decode(
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_554(b, bittensor_metadata::depth::Depth::ROOT),
-            |b, out| crate::decode::decode_type_554(b, bittensor_metadata::depth::Depth::ROOT, out),
+            |b| crate::skip::skip_type_591(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_591(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }
@@ -2149,9 +2153,9 @@ pub unsafe extern "C" fn bt_subtensor_constant_hashed_accounts_mldsa_account_pro
         crate::support::decode_embedded(
             BYTES,
             out_value,
-            |b| crate::skip::skip_type_205(b, bittensor_metadata::depth::Depth::ROOT),
+            |b| crate::skip::skip_type_222(b, bittensor_metadata::depth::Depth::ROOT),
             |b, out| {
-                crate::decode::decode_type_205(
+                crate::decode::decode_type_222(
                     b,
                     bittensor_metadata::depth::Depth::ROOT,
                     &raw mut (*out).bytes,
@@ -2178,6 +2182,126 @@ pub unsafe extern "C" fn bt_subtensor_constant_hashed_accounts_falcon_account_pr
                     &raw mut (*out).bytes,
                 )
             },
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_constant_hashed_accounts_off_curve_auto_register_decode(
+    out_value: Option<core::ptr::NonNull<u8>>,
+) -> bittensor_c::status::Status {
+    static BYTES: &[u8] = &[0x01];
+    crate::support::status(unsafe {
+        crate::support::decode_embedded(
+            BYTES,
+            out_value,
+            |b| crate::skip::skip_type_10(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_10(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_constant_pq_keys_max_pq_public_key_len_decode(
+    out_value: Option<core::ptr::NonNull<u32>>,
+) -> bittensor_c::status::Status {
+    static BYTES: &[u8] = &[0xA0, 0x07, 0x00, 0x00];
+    crate::support::status(unsafe {
+        crate::support::decode_embedded(
+            BYTES,
+            out_value,
+            |b| crate::skip::skip_type_4(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_4(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_constant_pq_keys_max_migration_proof_len_decode(
+    out_value: Option<core::ptr::NonNull<u32>>,
+) -> bittensor_c::status::Status {
+    static BYTES: &[u8] = &[0x00, 0x00, 0x04, 0x00];
+    crate::support::status(unsafe {
+        crate::support::decode_embedded(
+            BYTES,
+            out_value,
+            |b| crate::skip::skip_type_4(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_4(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_constant_pq_keys_max_migrations_per_block_decode(
+    out_value: Option<core::ptr::NonNull<u32>>,
+) -> bittensor_c::status::Status {
+    static BYTES: &[u8] = &[0x04, 0x00, 0x00, 0x00];
+    crate::support::status(unsafe {
+        crate::support::decode_embedded(
+            BYTES,
+            out_value,
+            |b| crate::skip::skip_type_4(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_4(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_constant_pq_keys_migration_longevity_decode(
+    out_value: Option<core::ptr::NonNull<u64>>,
+) -> bittensor_c::status::Status {
+    static BYTES: &[u8] = &[0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+    crate::support::status(unsafe {
+        crate::support::decode_embedded(
+            BYTES,
+            out_value,
+            |b| crate::skip::skip_type_7(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_7(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_constant_pq_keys_migration_priority_decode(
+    out_value: Option<core::ptr::NonNull<u64>>,
+) -> bittensor_c::status::Status {
+    static BYTES: &[u8] = &[0xE8, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+    crate::support::status(unsafe {
+        crate::support::decode_embedded(
+            BYTES,
+            out_value,
+            |b| crate::skip::skip_type_7(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_7(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_constant_lending_pallet_id_decode(
+    out_value: Option<core::ptr::NonNull<crate::types::BtSubtensorPalletId>>,
+) -> bittensor_c::status::Status {
+    static BYTES: &[u8] = &[0x62, 0x74, 0x2F, 0x6C, 0x65, 0x6E, 0x64, 0x73];
+    crate::support::status(unsafe {
+        crate::support::decode_embedded(
+            BYTES,
+            out_value,
+            |b| crate::skip::skip_type_591(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_591(b, bittensor_metadata::depth::Depth::ROOT, out),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bt_subtensor_constant_lending_max_positions_per_holder_decode(
+    out_value: Option<core::ptr::NonNull<u32>>,
+) -> bittensor_c::status::Status {
+    static BYTES: &[u8] = &[0x00, 0x01, 0x00, 0x00];
+    crate::support::status(unsafe {
+        crate::support::decode_embedded(
+            BYTES,
+            out_value,
+            |b| crate::skip::skip_type_4(b, bittensor_metadata::depth::Depth::ROOT),
+            |b, out| crate::decode::decode_type_4(b, bittensor_metadata::depth::Depth::ROOT, out),
         )
     })
 }

@@ -352,8 +352,8 @@ mod tests {
             &mut layout,
         );
         assert_eq!(filled.unwrap().end, subtensor_metadata::METADATA.len());
-        assert_eq!(layout.pallets.len(), 29);
-        assert_eq!(layout.storage.len(), 473);
+        assert_eq!(layout.pallets.len(), 32);
+        assert_eq!(layout.storage.len(), 588);
         let mut start = 0_usize;
         for &record in &*layout.pallets {
             let end = cast::widen_u32_to_usize(DirectoryPallet::from_wire(&record).storage_end);

@@ -23,10 +23,10 @@ impl<'a> CallOldWeight<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.dest, child, sink)?;
-        crate::codec::encode::encode_type_166(&self.value, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.dest, child, sink)?;
+        crate::codec::encode::encode_type_182(&self.value, child, sink)?;
         crate::codec::encode::encode_type_13(&self.gas_limit, child, sink)?;
-        crate::codec::encode::encode_type_385(&self.storage_deposit_limit, child, sink)?;
+        crate::codec::encode::encode_type_414(&self.storage_deposit_limit, child, sink)?;
         crate::codec::encode::encode_type_15(&self.data, child, sink)?;
         Ok(())
     }
@@ -82,9 +82,9 @@ impl<'a> InstantiateWithCodeOldWeight<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_166(&self.value, child, sink)?;
+        crate::codec::encode::encode_type_182(&self.value, child, sink)?;
         crate::codec::encode::encode_type_13(&self.gas_limit, child, sink)?;
-        crate::codec::encode::encode_type_385(&self.storage_deposit_limit, child, sink)?;
+        crate::codec::encode::encode_type_414(&self.storage_deposit_limit, child, sink)?;
         crate::codec::encode::encode_type_15(&self.code, child, sink)?;
         crate::codec::encode::encode_type_15(&self.data, child, sink)?;
         crate::codec::encode::encode_type_15(&self.salt, child, sink)?;
@@ -142,9 +142,9 @@ impl<'a> InstantiateOldWeight<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_166(&self.value, child, sink)?;
+        crate::codec::encode::encode_type_182(&self.value, child, sink)?;
         crate::codec::encode::encode_type_13(&self.gas_limit, child, sink)?;
-        crate::codec::encode::encode_type_385(&self.storage_deposit_limit, child, sink)?;
+        crate::codec::encode::encode_type_414(&self.storage_deposit_limit, child, sink)?;
         crate::codec::encode::encode_type_14(&self.code_hash, child, sink)?;
         crate::codec::encode::encode_type_15(&self.data, child, sink)?;
         crate::codec::encode::encode_type_15(&self.salt, child, sink)?;
@@ -200,8 +200,8 @@ impl<'a> UploadCode<'a> {
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
         crate::codec::encode::encode_type_15(&self.code, child, sink)?;
-        crate::codec::encode::encode_type_385(&self.storage_deposit_limit, child, sink)?;
-        crate::codec::encode::encode_type_386(&self.determinism, child, sink)?;
+        crate::codec::encode::encode_type_414(&self.storage_deposit_limit, child, sink)?;
+        crate::codec::encode::encode_type_415(&self.determinism, child, sink)?;
         Ok(())
     }
 
@@ -305,7 +305,7 @@ impl<'a> SetCode<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.dest, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.dest, child, sink)?;
         crate::codec::encode::encode_type_14(&self.code_hash, child, sink)?;
         Ok(())
     }
@@ -360,10 +360,10 @@ impl<'a> Call<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_164(&self.dest, child, sink)?;
-        crate::codec::encode::encode_type_166(&self.value, child, sink)?;
+        crate::codec::encode::encode_type_180(&self.dest, child, sink)?;
+        crate::codec::encode::encode_type_182(&self.value, child, sink)?;
         crate::codec::encode::encode_type_12(&self.gas_limit, child, sink)?;
-        crate::codec::encode::encode_type_385(&self.storage_deposit_limit, child, sink)?;
+        crate::codec::encode::encode_type_414(&self.storage_deposit_limit, child, sink)?;
         crate::codec::encode::encode_type_15(&self.data, child, sink)?;
         Ok(())
     }
@@ -419,9 +419,9 @@ impl<'a> InstantiateWithCode<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_166(&self.value, child, sink)?;
+        crate::codec::encode::encode_type_182(&self.value, child, sink)?;
         crate::codec::encode::encode_type_12(&self.gas_limit, child, sink)?;
-        crate::codec::encode::encode_type_385(&self.storage_deposit_limit, child, sink)?;
+        crate::codec::encode::encode_type_414(&self.storage_deposit_limit, child, sink)?;
         crate::codec::encode::encode_type_15(&self.code, child, sink)?;
         crate::codec::encode::encode_type_15(&self.data, child, sink)?;
         crate::codec::encode::encode_type_15(&self.salt, child, sink)?;
@@ -479,9 +479,9 @@ impl<'a> Instantiate<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_166(&self.value, child, sink)?;
+        crate::codec::encode::encode_type_182(&self.value, child, sink)?;
         crate::codec::encode::encode_type_12(&self.gas_limit, child, sink)?;
-        crate::codec::encode::encode_type_385(&self.storage_deposit_limit, child, sink)?;
+        crate::codec::encode::encode_type_414(&self.storage_deposit_limit, child, sink)?;
         crate::codec::encode::encode_type_14(&self.code_hash, child, sink)?;
         crate::codec::encode::encode_type_15(&self.data, child, sink)?;
         crate::codec::encode::encode_type_15(&self.salt, child, sink)?;

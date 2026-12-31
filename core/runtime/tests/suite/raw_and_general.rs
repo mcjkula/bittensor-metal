@@ -34,7 +34,7 @@ const UNTOUCHED: u8 = 0xA5;
 const REMARK_CALL: [u8; 6] = [0, 0, 12, 1, 2, 3];
 
 /// Extension count of the pinned Subtensor metadata.
-const PINNED_EXTENSION_COUNT: usize = 13;
+const PINNED_EXTENSION_COUNT: usize = 14;
 
 /// Static registry type ids for zero-extension `StaticDecoder` tests.
 const UNIT_STATIC_IDS: [TypeId; 1] = [TypeId::new(0)];

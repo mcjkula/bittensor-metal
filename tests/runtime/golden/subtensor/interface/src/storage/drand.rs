@@ -31,7 +31,7 @@ impl BeaconConfig {
     pub fn decode_value<'a>(
         encoded: &'a [u8],
     ) -> Result<crate::types::BeaconConfiguration<'a>, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_374)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_403)
     }
 }
 
@@ -51,7 +51,7 @@ impl HasMigrationRun {
         crate::codec::measure(|sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_575(
+                crate::codec::encode::encode_type_612(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -66,7 +66,7 @@ impl HasMigrationRun {
         crate::codec::publish(out, |sink| {
             sink.write_bytes(&Self::PREFIX)?;
             crate::codec::encode_hashed_key(6, sink, |part| {
-                crate::codec::encode::encode_type_575(
+                crate::codec::encode::encode_type_612(
                     &key,
                     bittensor_metadata::depth::Depth::ROOT,
                     part,
@@ -127,7 +127,7 @@ impl Pulses {
     pub fn decode_value<'a>(
         encoded: &'a [u8],
     ) -> Result<crate::types::Pulse<'a>, crate::error::DecodeError> {
-        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_368)
+        crate::codec::decode_complete(encoded, crate::codec::decode::decode_type_394)
     }
 }
 

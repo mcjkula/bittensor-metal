@@ -19,7 +19,7 @@ impl<'a> AnnounceNextKey<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_388(&self.enc_key, child, sink)?;
+        crate::codec::encode::encode_type_417(&self.enc_key, child, sink)?;
         Ok(())
     }
 
@@ -69,7 +69,7 @@ impl<'a> SubmitEncrypted<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_176(&self.ciphertext, child, sink)?;
+        crate::codec::encode::encode_type_192(&self.ciphertext, child, sink)?;
         Ok(())
     }
 
@@ -119,7 +119,7 @@ impl<'a> StoreEncrypted<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_390(&self.encrypted_call, child, sink)?;
+        crate::codec::encode::encode_type_419(&self.encrypted_call, child, sink)?;
         Ok(())
     }
 

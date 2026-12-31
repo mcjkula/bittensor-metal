@@ -367,7 +367,7 @@ mod tests {
     use crate::metadata::{open, path, value};
 
     /// The root type of the call the current vector proves.
-    const ROOT: u32 = 47;
+    const ROOT: u32 = 58;
 
     /// The path of that root type.
     const ROOT_PATH: [&[u8]; 2] = [b"node_subtensor_runtime", b"RuntimeCall"];

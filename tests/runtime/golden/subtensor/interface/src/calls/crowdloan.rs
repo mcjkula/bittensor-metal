@@ -24,12 +24,12 @@ impl<'a> Create<'a> {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_166(&self.deposit, child, sink)?;
-        crate::codec::encode::encode_type_166(&self.min_contribution, child, sink)?;
-        crate::codec::encode::encode_type_166(&self.cap, child, sink)?;
-        crate::codec::encode::encode_type_130(&self.end, child, sink)?;
-        crate::codec::encode::encode_type_378(&self.call, child, sink)?;
-        crate::codec::encode::encode_type_80(&self.target_address, child, sink)?;
+        crate::codec::encode::encode_type_182(&self.deposit, child, sink)?;
+        crate::codec::encode::encode_type_182(&self.min_contribution, child, sink)?;
+        crate::codec::encode::encode_type_182(&self.cap, child, sink)?;
+        crate::codec::encode::encode_type_143(&self.end, child, sink)?;
+        crate::codec::encode::encode_type_407(&self.call, child, sink)?;
+        crate::codec::encode::encode_type_81(&self.target_address, child, sink)?;
         Ok(())
     }
 
@@ -80,8 +80,8 @@ impl Contribute {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_130(&self.crowdloan_id, child, sink)?;
-        crate::codec::encode::encode_type_166(&self.amount, child, sink)?;
+        crate::codec::encode::encode_type_143(&self.crowdloan_id, child, sink)?;
+        crate::codec::encode::encode_type_182(&self.amount, child, sink)?;
         Ok(())
     }
 
@@ -131,7 +131,7 @@ impl Withdraw {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_130(&self.crowdloan_id, child, sink)?;
+        crate::codec::encode::encode_type_143(&self.crowdloan_id, child, sink)?;
         Ok(())
     }
 
@@ -181,7 +181,7 @@ impl Finalize {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_130(&self.crowdloan_id, child, sink)?;
+        crate::codec::encode::encode_type_143(&self.crowdloan_id, child, sink)?;
         Ok(())
     }
 
@@ -231,7 +231,7 @@ impl Refund {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_130(&self.crowdloan_id, child, sink)?;
+        crate::codec::encode::encode_type_143(&self.crowdloan_id, child, sink)?;
         Ok(())
     }
 
@@ -281,7 +281,7 @@ impl Dissolve {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_130(&self.crowdloan_id, child, sink)?;
+        crate::codec::encode::encode_type_143(&self.crowdloan_id, child, sink)?;
         Ok(())
     }
 
@@ -332,8 +332,8 @@ impl UpdateMinContribution {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_130(&self.crowdloan_id, child, sink)?;
-        crate::codec::encode::encode_type_166(&self.new_min_contribution, child, sink)?;
+        crate::codec::encode::encode_type_143(&self.crowdloan_id, child, sink)?;
+        crate::codec::encode::encode_type_182(&self.new_min_contribution, child, sink)?;
         Ok(())
     }
 
@@ -384,8 +384,8 @@ impl UpdateEnd {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_130(&self.crowdloan_id, child, sink)?;
-        crate::codec::encode::encode_type_130(&self.new_end, child, sink)?;
+        crate::codec::encode::encode_type_143(&self.crowdloan_id, child, sink)?;
+        crate::codec::encode::encode_type_143(&self.new_end, child, sink)?;
         Ok(())
     }
 
@@ -436,8 +436,8 @@ impl UpdateCap {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_130(&self.crowdloan_id, child, sink)?;
-        crate::codec::encode::encode_type_166(&self.new_cap, child, sink)?;
+        crate::codec::encode::encode_type_143(&self.crowdloan_id, child, sink)?;
+        crate::codec::encode::encode_type_182(&self.new_cap, child, sink)?;
         Ok(())
     }
 
@@ -488,8 +488,8 @@ impl SetMaxContribution {
         sink: &mut crate::codec::Sink<'_>,
     ) -> Result<(), crate::error::EncodeError> {
         let child = depth.descend().map_err(|_| crate::error::EncodeError::NestingTooDeep)?;
-        crate::codec::encode::encode_type_130(&self.crowdloan_id, child, sink)?;
-        crate::codec::encode::encode_type_116(&self.new_max_contribution, child, sink)?;
+        crate::codec::encode::encode_type_143(&self.crowdloan_id, child, sink)?;
+        crate::codec::encode::encode_type_119(&self.new_max_contribution, child, sink)?;
         Ok(())
     }
 
