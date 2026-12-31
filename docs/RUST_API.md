@@ -31,18 +31,22 @@ Nothing allocates on the heap and nothing touches global state.
 use bittensor_crypto::sr25519::{self, Keypair, SignInput, Signature};
 use bittensor_crypto::ss58;
 
-let mut keypair = Keypair::ZERO;
-keypair.expand(&mini_secret); // zeroized automatically on drop
+fn main() -> Result<(), Box<dyn core::error::Error>> {
+    let mut keypair = Keypair::ZERO;
+    keypair.expand(&[0x42; 32]); // zeroized automatically on drop
 
-let input = SignInput { context: b"substrate", message: b"hello bittensor" };
-let mut sig = [0_u8; sr25519::SIGNATURE_BYTES];
-keypair.sign(&input, &entropy, &mut sig)?;
+    let input = SignInput { context: b"substrate", message: b"hello bittensor" };
+    let mut sig = [0_u8; sr25519::SIGNATURE_BYTES];
+    keypair.sign(&input, &[0x24; 32], &mut sig)?;
 
-let pubkey = keypair.public_key();
-assert!(sr25519::verify(&Signature { bytes: sig }, &pubkey, &input)?);
+    let pubkey = keypair.public_key();
+    assert!(sr25519::verify(&Signature { bytes: sig }, &pubkey, &input)?);
 
-let mut address = [0_u8; ss58::MAX_ADDRESS_BYTES];
-let address_len = ss58::encode(&pubkey.bytes, 42, &mut address)?;
+    let mut address = [0_u8; ss58::MAX_ADDRESS_BYTES];
+    let address_len = ss58::encode(&pubkey.bytes, 42, &mut address)?;
+    assert!(address_len > 0);
+    Ok(())
+}
 ```
 
 ### Statically typed Subtensor extrinsic signing
@@ -52,36 +56,40 @@ Metadata V16 file (see [Runtime generation](RUNTIME.md)) and sign directly into
 a stack buffer with zero `Metadata` workspace:
 
 ```rust
+use bittensor_crypto::sr25519::Keypair;
 use bittensor_node_subtensor::calls::subtensor_module::AddStake;
 use bittensor_node_subtensor::calls::RuntimeCall;
+use bittensor_node_subtensor::error::SignError;
 use bittensor_node_subtensor::extensions::TransactionExtensions;
 use bittensor_node_subtensor::extrinsic;
 use bittensor_node_subtensor::types::{AccountId32, Era, H256, Mode, NetUid, TaoBalance};
 
-let call = AddStake {
-    hotkey: AccountId32(hotkey_bytes),
-    netuid: NetUid::new(1),
-    amount_staked: TaoBalance(1_000_000_000),
-};
+pub fn sign_add_stake(
+    hotkey_bytes: [u8; 32],
+    genesis_hash: [u8; 32],
+    nonce: u32,
+    keypair: &Keypair,
+    entropy: &[u8; 32],
+    wire: &mut [u8],
+) -> Result<usize, SignError> {
+    let call = AddStake {
+        hotkey: AccountId32(hotkey_bytes),
+        netuid: NetUid::new(1),
+        amount_staked: TaoBalance(1_000_000_000),
+    };
 
-let extensions = TransactionExtensions {
-    check_genesis: H256(genesis_hash),
-    check_mortality: Era::Immortal,
-    check_mortality_implicit: H256(genesis_hash),
-    check_nonce: nonce,
-    charge_transaction_payment: TaoBalance(0),
-    check_metadata_hash_mode: Mode::Disabled,
-    check_metadata_hash: None,
-};
+    let extensions = TransactionExtensions {
+        check_genesis: H256(genesis_hash),
+        check_mortality: Era::Immortal,
+        check_mortality_implicit: H256(genesis_hash),
+        check_nonce: nonce,
+        charge_transaction_payment: TaoBalance(0),
+        check_metadata_hash_mode: Mode::Disabled,
+        check_metadata_hash: None,
+    };
 
-let mut wire = [0_u8; 256];
-let len = extrinsic::sign_sr25519(
-    &extensions,
-    &RuntimeCall::from(call),
-    &keypair,
-    &entropy,
-    &mut wire,
-)?;
+    extrinsic::sign_sr25519(&extensions, &RuntimeCall::from(call), keypair, entropy, wire)
+}
 ```
 
 ### Post-quantum and P-384 migrated transactions (`pallet-pq-keys`)
@@ -95,28 +103,34 @@ use bittensor_runtime::message::Payload;
 use bittensor_subtensor::pq_keys::{self, KeyAlg};
 use bittensor_subtensor::pq_keys::signature::{self, SubtensorSignature};
 
-let mut sk = p384::PrivateKey::ZERO;
-assert!(pq_keys::derive_p384_scalar(&seed, 0, &mut sk));
-let pk = p384::public_key_derive(&sk)?;
-let next_hash = pq_keys::key_commitment(KeyAlg::P384Rolling, &next_pk).hash;
+pub fn sign_p384_rolling(
+    seed: &[u8; 32],
+    next_pk: &[u8; p384::PUBLIC_KEY_BYTES],
+    account: &[u8; 32],
+    payload: &Payload<'_>,
+    out: &mut [u8],
+) -> Result<usize, Box<dyn core::error::Error>> {
+    let mut sk = p384::PrivateKey::ZERO;
+    assert!(pq_keys::derive_p384_scalar(seed, 0, &mut sk));
+    let pk = p384::public_key_derive(&sk)?;
+    let next_hash = pq_keys::key_commitment(KeyAlg::P384Rolling, next_pk).hash;
 
-let payload = Payload { call, extension, implicit };
-let mut sig = [0_u8; p384::SIGNATURE_BYTES];
-pq_keys::sign::p384_rolling_migrated(&sk, &account, &payload, &next_hash, &mut sig)?;
+    let mut sig = [0_u8; p384::SIGNATURE_BYTES];
+    pq_keys::sign::p384_rolling_migrated(&sk, account, payload, &next_hash, &mut sig)?;
 
-let variant = SubtensorSignature::P384Rolling {
-    public_key: &pk,
-    signature: &sig,
-    next: &next_hash,
-};
-let mut extrinsic = [0_u8; 512];
-let len = signature::encode_signed_extrinsic(
-    &account,
-    &variant,
-    extension,
-    call,
-    &mut extrinsic,
-)?;
+    let variant = SubtensorSignature::P384Rolling {
+        public_key: &pk,
+        signature: &sig,
+        next: &next_hash,
+    };
+    Ok(signature::encode_signed_extrinsic(
+        account,
+        &variant,
+        payload.extension,
+        payload.call,
+        out,
+    )?)
+}
 ```
 
 For ML-DSA-65, ML-DSA-44, and SLH-DSA-SHAKE-128s, use the matching streaming

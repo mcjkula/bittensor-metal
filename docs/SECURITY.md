@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Report security issues privately via
-[GitHub Security Advisories](https://github.com/mcjkula/bittensor-metal/security/advisories/new).
+[GitHub Security Advisories](https://github.com/shukuzo/bittensor-metal/security/advisories/new).
 Do not open a public issue for an undisclosed vulnerability.
 
 Include:

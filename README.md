@@ -5,7 +5,7 @@
 <h1 align="center">Bittensor Metal</h1>
 
 <p align="center">
-  Zero-allocation C/C++ and Rust library for Bittensor.
+  Zero-allocation C/C++ and Rust library for Bittensor. Part of the <a href="https://github.com/shukuzo">Shukuzo</a> stack.
 </p>
 
 ---
@@ -24,43 +24,133 @@ post-quantum or P-384 code retained when unused).
 
 ## At a glance
 
-Encode `SubtensorModule::add_stake` directly into a stack buffer with static
-dispatch and no runtime metadata resolver:
+Sign and verify with `sr25519` using only stack memory against the base
+library (`bittensor.h` / `bittensor-crypto`):
 
 **C11**
 
 ```c
-#include "bittensor_subtensor.h"
-#include <string.h>
+#include "bittensor.h"
+#include <stdio.h>
 
-BtSubtensorAddStakeArgs args;
-memset(&args, 0, sizeof args);
-memcpy(args.hotkey.bytes, hotkey_bytes, sizeof args.hotkey.bytes);
-args.netuid.value = 1u;
-args.amount_staked.value = UINT64_C(1000000000);
+int main(void) {
+  const BtSr25519MiniSecret seed = {{0x42}};
+  const BtSr25519SigningEntropy entropy = {{0x24}};
+  BtSr25519Keypair keypair;
+  BtSr25519PublicKey pubkey;
+  BtSr25519Signature sig;
+  const BtSr25519SignInput input = {
+      BT_LIT(BT_CRYPTO_SR25519_SUBSTRATE_CONTEXT),
+      BT_LIT("hello bittensor"),
+  };
 
-uint8_t wire[BT_SUBTENSOR_ADD_STAKE_BYTES];
-BtStatus status = bt_subtensor_call_add_stake_encode(&args, wire);
+  BtStatus status = bt_crypto_sr25519_keypair_from_mini_secret(&seed, &keypair);
+  if (status == BT_STATUS_OK) status = bt_crypto_sr25519_public_key(&keypair, &pubkey);
+  if (status == BT_STATUS_OK) status = bt_crypto_sr25519_sign(&keypair, &input, &entropy, &sig);
+  if (status == BT_STATUS_OK) status = bt_crypto_sr25519_verify(&sig, &pubkey, &input);
+  BtStatus wipe = bt_crypto_zeroize(BT_MUT_SLICE((uint8_t *)&keypair, sizeof keypair));
+  if (status != BT_STATUS_OK || wipe != BT_STATUS_OK) return 1;
+
+  puts("verified");
+  return 0;
+}
 ```
 
 **Rust**
 
 ```rust
+use bittensor_crypto::sr25519::{self, Keypair, SignInput, Signature};
+
+fn main() -> Result<(), Box<dyn core::error::Error>> {
+    let mut keypair = Keypair::ZERO;
+    keypair.expand(&[0x42; 32]); // wiped automatically on drop
+
+    let input = SignInput { context: b"substrate", message: b"hello bittensor" };
+    let mut sig = [0_u8; sr25519::SIGNATURE_BYTES];
+    keypair.sign(&input, &[0x24; 32], &mut sig)?;
+
+    assert!(sr25519::verify(&Signature { bytes: sig }, &keypair.public_key(), &input)?);
+    Ok(())
+}
+```
+
+## Quick start
+
+**Rust (`Cargo.toml`):**
+
+```toml
+[dependencies]
+bittensor-crypto = { git = "https://github.com/shukuzo/bittensor-metal", tag = "v0.2.0" }
+bittensor-subtensor = { git = "https://github.com/shukuzo/bittensor-metal", tag = "v0.2.0" }
+```
+
+**C/C++:** download a prebuilt release archive (no Rust required) or build from
+source with Rust 1.100.0 (`rust-toolchain.toml`):
+
+```sh
+tools/verify.sh release-artifacts --host-only --prefix dist
+PKG_CONFIG_PATH="$PWD/dist/lib/pkgconfig" \
+  cc -std=c11 main.c -o example $(pkg-config --cflags --libs bittensor-metal)
+```
+
+See [Getting started](docs/GETTING_STARTED.md) for CMake, static linking, and
+Cortex-M33 cross-compilation.
+
+## Generated Subtensor interface
+
+Generate typed C (`bittensor_subtensor.h`) and standalone `no_std` Rust
+(`bittensor-node-subtensor`) bindings directly from a Metadata V16 file—static
+dispatch, resolved layouts, and zero runtime metadata resolver:
+
+```sh
+cargo run --locked --release -p bittensor-runtime-compile -- \
+  --metal-path ../../../core metadata/subtensor.scale dist/runtime/subtensor
+```
+
+Then encode calls such as `SubtensorModule::add_stake` directly into a stack
+buffer:
+
+**C11** (link against `tools/verify.sh runtime-artifacts --host-only --prefix dist`)
+
+```c
+#include "bittensor_subtensor.h"
+#include <string.h>
+
+int main(void) {
+  const uint8_t hotkey_bytes[32] = {0x11};
+  BtSubtensorAddStakeArgs args;
+  memset(&args, 0, sizeof args);
+  memcpy(args.hotkey.bytes, hotkey_bytes, sizeof args.hotkey.bytes);
+  args.netuid.value = 1u;
+  args.amount_staked.value = UINT64_C(1000000000);
+
+  uint8_t wire[BT_SUBTENSOR_ADD_STAKE_BYTES];
+  return bt_subtensor_call_add_stake_encode(&args, wire) == BT_STATUS_OK ? 0 : 1;
+}
+```
+
+**Rust** (`bittensor-node-subtensor = { path = "./dist/runtime/subtensor/interface" }`)
+
+```rust
 use bittensor_node_subtensor::calls::subtensor_module::AddStake;
 use bittensor_node_subtensor::types::{AccountId32, NetUid, TaoBalance};
 
-let call = AddStake {
-    hotkey: AccountId32(hotkey_bytes),
-    netuid: NetUid::new(1),
-    amount_staked: TaoBalance(1_000_000_000),
-};
+fn main() -> Result<(), bittensor_node_subtensor::error::EncodeError> {
+    let call = AddStake {
+        hotkey: AccountId32([0x11; 32]),
+        netuid: NetUid::new(1),
+        amount_staked: TaoBalance(1_000_000_000),
+    };
 
-let mut wire = [0_u8; AddStake::ENCODED_BYTES];
-let written = call.encode_into(&mut wire)?;
+    let mut wire = [0_u8; AddStake::ENCODED_BYTES];
+    let written = call.encode_into(&mut wire)?;
+    assert_eq!(written, AddStake::ENCODED_BYTES);
+    Ok(())
+}
 ```
 
-See [`docs/examples/`](docs/examples) for compiled C11/C++17 examples and
-[Rust interface](docs/RUST_API.md) for end-to-end Rust usage.
+See [Runtime generation](docs/RUNTIME.md) and [`docs/examples/`](docs/examples)
+for complete C11/C++17 and Rust examples.
 
 ## Architecture
 
@@ -86,35 +176,12 @@ Supporting packages:
 - **C ABI:** [`include/bittensor.h`](include/bittensor.h), [`core/c`](core/c) (`bittensor-c`), and [`core/link_root`](core/link_root) (`bittensor-link-root`)
 - **Runtime compiler:** [`tools/runtime/compiler`](tools/runtime/compiler) and [`tools/runtime/compile`](tools/runtime/compile) generate a typed C header (`bittensor_<stem>.h`) and standalone `no_std` Rust crates from any validated Metadata V16 file
 
-## Quick start
-
-**Rust (`Cargo.toml`):**
-
-```toml
-[dependencies]
-bittensor-crypto = { git = "https://github.com/mcjkula/bittensor-metal", tag = "v0.2.0" }
-bittensor-subtensor = { git = "https://github.com/mcjkula/bittensor-metal", tag = "v0.2.0" }
-```
-
-**C/C++ from source** (requires Rust 1.100.0 from `rust-toolchain.toml`):
-
-```sh
-# Install base header, static/shared libraries, and CMake/pkg-config files
-tools/verify.sh release-artifacts --host-only --prefix dist
-
-# Generate typed Subtensor Rust and C packages from pinned Metadata V16
-cargo run --locked --release -p bittensor-runtime-compile -- \
-  --metal-path ../../../core metadata/subtensor.scale dist/runtime/subtensor
-```
-
-See [Getting started](docs/GETTING_STARTED.md) for prebuilt archives, CMake,
-pkg-config, and Cortex-M33 cross-compilation.
-
 ## Targets
 
 | Target | Output |
 |---|---|
 | Linux x86-64 | Static and shared libraries |
+| Linux arm64 | Static and shared libraries |
 | macOS arm64 | Static and shared libraries |
 | Windows x86-64 | Static library (`bittensor_metal_static.lib`) |
 | Cortex-M33 | Freestanding static libraries (soft-float and hard-float) |

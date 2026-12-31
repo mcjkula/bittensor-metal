@@ -20,9 +20,9 @@ Depend on any subset of the ten core crates directly from Git:
 
 ```toml
 [dependencies]
-bittensor-crypto = { git = "https://github.com/mcjkula/bittensor-metal", tag = "v0.2.0" }
-bittensor-runtime = { git = "https://github.com/mcjkula/bittensor-metal", tag = "v0.2.0" }
-bittensor-subtensor = { git = "https://github.com/mcjkula/bittensor-metal", tag = "v0.2.0" }
+bittensor-crypto = { git = "https://github.com/shukuzo/bittensor-metal", tag = "v0.2.0" }
+bittensor-runtime = { git = "https://github.com/shukuzo/bittensor-metal", tag = "v0.2.0" }
+bittensor-subtensor = { git = "https://github.com/shukuzo/bittensor-metal", tag = "v0.2.0" }
 ```
 
 For a local checkout, replace `git` / `tag` with `path = "../bittensor-metal/core/<crate>"`.
@@ -73,7 +73,7 @@ under `lib-cortex-m33-soft-float/` and `lib-cortex-m33-hard-float/`.
 
 | Target | Static library | Shared library |
 |---|---|---|
-| Linux x86-64 | `libbittensor_metal.a` | `libbittensor_metal.so.<version>` (`SONAME` `libbittensor_metal.so.0`, symbol version `BT_0`) |
+| Linux x86-64 / arm64 | `libbittensor_metal.a` | `libbittensor_metal.so.<version>` (`SONAME` `libbittensor_metal.so.0`, symbol version `BT_0`) |
 | macOS arm64 | `libbittensor_metal.a` | `libbittensor_metal.<version>.dylib` (`@rpath/libbittensor_metal.0.dylib`) |
 | Windows x86-64 | `bittensor_metal_static.lib` | Static only |
 
