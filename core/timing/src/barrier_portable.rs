@@ -1,9 +1,9 @@
-//! The optimizer barrier for Miri, which runs no assembly.
+//! The optimizer barrier for Miri and WebAssembly, which run no inline
+//! assembly.
 
 use core::ptr;
 
-/// Returns `value` after a volatile write and read of a local, which Miri
-/// executes.
+/// Returns `value` after a volatile write and read of a local.
 pub(crate) fn opaque(value: u8) -> u8 {
     let mut slot: u8 = 0;
     // SAFETY: `slot` is a local, aligned and exclusively borrowed for the write. The volatile
@@ -15,7 +15,7 @@ pub(crate) fn opaque(value: u8) -> u8 {
     unsafe { ptr::read_volatile(&raw const slot) }
 }
 
-/// Returns `value` after a volatile write and read of a local, which Miri executes.
+/// Returns `value` after a volatile write and read of a local.
 pub(crate) fn opaque_u32(value: u32) -> u32 {
     let mut slot: u32 = 0;
     // SAFETY: `slot` is a local, aligned and exclusively borrowed for the write.
@@ -24,7 +24,7 @@ pub(crate) fn opaque_u32(value: u32) -> u32 {
     unsafe { ptr::read_volatile(&raw const slot) }
 }
 
-/// Returns `value` after a volatile write and read of a local, which Miri executes.
+/// Returns `value` after a volatile write and read of a local.
 pub(crate) fn opaque_u64(value: u64) -> u64 {
     let mut slot: u64 = 0;
     // SAFETY: `slot` is a local, aligned and exclusively borrowed for the write.

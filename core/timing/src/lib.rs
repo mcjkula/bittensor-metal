@@ -11,15 +11,15 @@
 #![expect(
     unsafe_code,
     reason = "inline assembly for the barrier and the processor timing mode, and volatile \
-              accesses for the barrier under Miri, for opaque operand reads and for the stack \
-              wipe: UNSAFE-2 entries 2 and 6"
+              accesses for the barrier under Miri and WebAssembly, for opaque operand reads and \
+              for the stack wipe: UNSAFE-2 entries 2 and 6"
 )]
 
 use core::{mem, ptr};
 
-#[cfg(not(miri))]
+#[cfg(not(any(miri, target_family = "wasm")))]
 mod barrier;
-#[cfg(miri)]
+#[cfg(any(miri, target_family = "wasm"))]
 mod barrier_portable;
 #[cfg(all(target_arch = "aarch64", target_feature = "dit", target_feature = "sb", not(miri)))]
 mod dit;
@@ -57,7 +57,8 @@ impl Choice {
 /// data-processing instructions take a time that does not depend on their operands, and then
 /// issues SB, so that no later instruction runs speculatively before the mode holds. Dropping the
 /// value clears DIT again, unless it was already set when the value was created; values therefore
-/// nest. On other targets, and under Miri, the value falls back to a portable compiler barrier.
+/// nest. On other targets, under Miri, and on WebAssembly, the value falls back to a portable
+/// compiler barrier.
 #[derive(Debug)]
 #[must_use]
 #[clippy::has_significant_drop]
@@ -197,7 +198,7 @@ pub fn eql_bytes(left: &[u8], right: &[u8]) -> bool {
 /// a branch nor move the use of the value past a later volatile instruction.
 pub fn opaque(value: u8) -> u8 {
     cfg_select! {
-        miri => barrier_portable::opaque(value),
+        any(miri, target_family = "wasm") => barrier_portable::opaque(value),
         _ => barrier::opaque(value),
     }
 }
@@ -209,7 +210,7 @@ pub fn opaque(value: u8) -> u8 {
 /// computed where the source computes it and kept as one value.
 pub fn opaque_u32(value: u32) -> u32 {
     cfg_select! {
-        miri => barrier_portable::opaque_u32(value),
+        any(miri, target_family = "wasm") => barrier_portable::opaque_u32(value),
         _ => barrier::opaque_u32(value),
     }
 }
@@ -218,7 +219,7 @@ pub fn opaque_u32(value: u32) -> u32 {
 /// [`opaque_u32`] does for a 32-bit word.
 pub fn opaque_u64(value: u64) -> u64 {
     cfg_select! {
-        miri => barrier_portable::opaque_u64(value),
+        any(miri, target_family = "wasm") => barrier_portable::opaque_u64(value),
         _ => barrier::opaque_u64(value),
     }
 }

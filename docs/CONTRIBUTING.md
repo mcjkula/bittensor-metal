@@ -46,6 +46,7 @@ no arguments for the full suite):
 | `c-api-negative` | Compile-fail type-safety checks on the C header |
 | `c-consumer-smoke` / `c-consumer-qemu` | CMake/pkg-config consumers on host and Cortex-M33 QEMU (`eabi`/`eabihf`) |
 | `freestanding-matrix` / `freestanding-link` | Cross-target archives, link-time panic trap, and M33 `wipe_stack` depth checks |
+| `wasm32-check` | Compiles `bittensor-timing` and all ten protocol crates for `wasm32-unknown-unknown` (debug and release) |
 | `runtime-golden` / `runtime-kat` / `runtime-artifacts` | Generated Subtensor diff, Rust/C/C++ KATs, and combined archive exports |
 | `docs-examples` | Compiles and runs all examples under `docs/examples/` |
 | `miri` | Runs Miri across every `unsafe` workspace crate |

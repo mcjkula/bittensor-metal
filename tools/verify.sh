@@ -12,7 +12,7 @@
 set -u
 
 steps='runtime-golden runtime-kat runtime-artifacts header-binding header-portability conformance conformance-be c-api-negative docs-examples c-fixtures
-  c-consumer-smoke c-consumer-qemu freestanding-matrix freestanding-link release-artifacts source-package package-version
+  c-consumer-smoke c-consumer-qemu freestanding-matrix freestanding-link wasm32-check release-artifacts source-package package-version
   constant-time budget bench bench-compare miri fuzz fuzz-canary upstream'
 pico_steps=''
 nightly=nightly-2026-08-20
@@ -1632,6 +1632,18 @@ step_freestanding_link() (
     "$(llvm_tool rust-lld)" -flavor gnu --no-undefined -e _start "$work/probe-riscv$width.o" \
       "$work/riscv$width.a" -o "$work/riscv$width.elf" || return 1
   done
+)
+
+# wasm32-check: every `#![no_std]` protocol crate and `bittensor-timing` compiles cleanly for
+# `wasm32-unknown-unknown` in debug (`check`) and release (`build`, verifying WASM codegen).
+step_wasm32_check() (
+  [ $# -eq 0 ] || cannot "wasm32-check takes no argument"
+  require cargo rustup
+  rustup target add --toolchain "$toolchain" wasm32-unknown-unknown >/dev/null 2>&1 ||
+    cannot "rustup cannot add wasm32-unknown-unknown"
+  crates='-p bittensor-timing -p bittensor-scale -p bittensor-crypto -p bittensor-timelock -p bittensor-shield -p bittensor-metadata -p bittensor-runtime -p bittensor-subtensor -p bittensor-evm -p bittensor-rpc -p bittensor-weights'
+  cargo "+$toolchain" check --locked --target wasm32-unknown-unknown $crates || return 1
+  cargo "+$toolchain" build --locked --release --target wasm32-unknown-unknown $crates
 )
 
 # release-artifacts [--host-only] [--prefix <directory>]: installs the header, the license, the
