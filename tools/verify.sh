@@ -1507,10 +1507,10 @@ step_c_consumer_smoke() (
     -o "$work/pkg-config-static-consumer" || return 1
   "$work/pkg-config-static-consumer" || return 1
   mkdir -p "$work/range-src"
-  cat >"$work/range-src/CMakeLists.txt" <<'EOF'
+  cat >"$work/range-src/CMakeLists.txt" <<EOF
 cmake_minimum_required(VERSION 3.19)
 project(bittensor_metal_range_check NONE)
-find_package(BittensorMetal 0.0...0.2 REQUIRED)
+find_package(BittensorMetal 0.0...$version REQUIRED)
 EOF
   cmake -S "$work/range-src" -B "$work/range-build" -DCMAKE_PREFIX_PATH="$work/prefix" \
     >"$work/range.log" 2>&1 || {

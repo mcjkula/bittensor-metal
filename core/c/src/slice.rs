@@ -93,6 +93,33 @@ pub struct SliceSlice {
     pub len: usize,
 }
 
+/// The header's `BtOptionalSlice`: a borrowed byte slice paired with a presence flag (`0` or `1`).
+#[derive(Debug, Clone, Copy)]
+#[repr(C)]
+pub struct OptionalSlice {
+    /// Borrowed bytes when `present == 1`, or an empty slice when `present == 0`.
+    pub value: Slice,
+    /// `1` when present, `0` when absent.
+    pub present: u8,
+}
+
+/// The header's `BtOptionalSliceMutSlice`: a mutable slice of [`OptionalSlice`] outputs.
+#[derive(Debug, Clone, Copy)]
+#[repr(C)]
+pub struct OptionalSliceMutSlice {
+    /// First output slot.
+    pub ptr: *mut OptionalSlice,
+    /// Number of output slots.
+    pub len: usize,
+}
+
+impl OptionalSliceMutSlice {
+    /// The extent of the output slots.
+    pub(crate) fn extent(self) -> Extent {
+        Extent::elements(self.ptr.cast_const(), self.len)
+    }
+}
+
 /// The header's `BtSizeMutSlice`.
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
@@ -116,11 +143,15 @@ pub struct ByteSequenceExtent {
 const _: () = assert!(
     size_of::<SliceSlice>() == 2 * size_of::<usize>()
         && align_of::<SliceSlice>() == align_of::<usize>()
+        && size_of::<OptionalSlice>() == size_of::<Slice>() + align_of::<Slice>()
+        && align_of::<OptionalSlice>() == align_of::<Slice>()
+        && size_of::<OptionalSliceMutSlice>() == 2 * size_of::<usize>()
+        && align_of::<OptionalSliceMutSlice>() == align_of::<usize>()
         && size_of::<SizeMutSlice>() == 2 * size_of::<usize>()
         && align_of::<SizeMutSlice>() == align_of::<usize>()
         && size_of::<ByteSequenceExtent>() == 2 * size_of::<usize>()
         && align_of::<ByteSequenceExtent>() == align_of::<usize>(),
-    "slice-of-slices and byte-sequence extent carriers cross as two words",
+    "slice-of-slices, optional-slice, and byte-sequence extent carriers keep their ABI layouts",
 );
 
 impl SliceSlice {

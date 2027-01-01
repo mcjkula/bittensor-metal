@@ -2,7 +2,7 @@
 
 [package]
 name = "bittensor-node-subtensor-link-root"
-version = "0.2.1"
+version = "0.2.2"
 description = "Generated static library root for runtime node-subtensor."
 edition = "2024"
 rust-version = "1.100.0"

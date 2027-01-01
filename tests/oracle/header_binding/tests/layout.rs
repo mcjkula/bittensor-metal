@@ -20,6 +20,9 @@ use bittensor_c::crypto::mldsa44::{
     MlDsa44Mu, MlDsa44PublicKey, MlDsa44Randomness, MlDsa44SecretKey, MlDsa44Seed,
     MlDsa44Signature, MlDsa44Tr,
 };
+use bittensor_c::crypto::mldsa87::{
+    MlDsa87Mu, MlDsa87PublicKey, MlDsa87Signature, MlDsa87Tr,
+};
 use bittensor_c::crypto::p384::{P384Prehash, P384PrivateKey, P384PublicKey, P384Signature};
 use bittensor_c::crypto::slhdsa::{
     SlhDsaShake128sPublicKey, SlhDsaShake128sRandomness, SlhDsaShake128sSecretKey,
@@ -70,6 +73,15 @@ use bittensor_c::runtime::RuntimeTransaction;
 use bittensor_c::runtime::construction::{
     RuntimeTransactionExtension, RuntimeTransactionExtensionSlice,
 };
+use bittensor_c::runtime::extrinsics_root::{STATE_VERSION_V0, STATE_VERSION_V1};
+use bittensor_c::runtime::grandpa::{
+    GrandpaAuthoritySet, GrandpaTarget, GrandpaVerifiedJustification, GrandpaVerifiedWarpProof,
+};
+use bittensor_c::runtime::header::{
+    DIGEST_CONSENSUS, DIGEST_CURSOR_BYTES, DIGEST_OTHER, DIGEST_PRE_RUNTIME,
+    DIGEST_RUNTIME_ENVIRONMENT_UPDATED, DIGEST_SEAL, RuntimeDigestCursor, RuntimeDigestItem,
+    RuntimeHeaderView,
+};
 use bittensor_c::runtime::mortality::{
     RuntimeEra, RuntimeEraBirth, RuntimeEraInput, RuntimeOptionalEra,
 };
@@ -88,7 +100,10 @@ use bittensor_c::shield::{
     ShieldDecapsulationKey, ShieldEncapsulationKey, ShieldEncryptSeed, ShieldKeygenSeed,
     ShieldOuterTransactionInput, ShieldTransactionMeasurement,
 };
-use bittensor_c::slice::{ByteSequenceExtent, MutSlice, Scratch, SizeMutSlice, Slice, SliceSlice};
+use bittensor_c::slice::{
+    ByteSequenceExtent, MutSlice, OptionalSlice, OptionalSliceMutSlice, Scratch, SizeMutSlice,
+    Slice, SliceSlice,
+};
 use bittensor_c::status::{Status, bt_status_name, bt_version};
 use bittensor_c::subtensor::authorization::{
     Falcon512SignerAddress, Falcon1024SignerAddress, FalconRandomness, HashedCommitment,
@@ -100,6 +115,9 @@ use bittensor_c::subtensor::call_preimage::{
     CALL_PREIMAGE_CURSOR_BYTES, CallPreimageCursor, CallPreimageRelation, CallPreimageView,
 };
 use bittensor_c::subtensor::evm_aliases::EvmAccountBinding;
+use bittensor_c::subtensor::grandpa::{
+    SubtensorGrandpaAuthoritySet, SubtensorGrandpaVerifiedWarpProof,
+};
 use bittensor_c::subtensor::pq_keys::extrinsic::SubtensorExtrinsicBody;
 use bittensor_c::subtensor::pq_keys::{CKeyCommitment, SubtensorMigratedPayload};
 use bittensor_c::subtensor::signing_transaction::profile::{
@@ -257,6 +275,8 @@ fn every_mirror_has_its_header_type_layout() {
         header::BtMutSlice => MutSlice;
         header::BtScratch => Scratch;
         header::BtSliceSlice => SliceSlice;
+        header::BtOptionalSlice => OptionalSlice;
+        header::BtOptionalSliceMutSlice => OptionalSliceMutSlice;
         header::BtSizeMutSlice => SizeMutSlice;
         header::BtByteSequenceExtent => ByteSequenceExtent;
         header::BtU128 => U128;
@@ -350,6 +370,15 @@ fn every_mirror_has_its_header_type_layout() {
         header::BtRuntimeOptionalEra => RuntimeOptionalEra;
         header::BtExtrinsicPart => ExtrinsicPart;
         header::BtExtrinsicCursor => ExtrinsicCursor;
+        header::BtRuntimeHeaderView => RuntimeHeaderView;
+        header::BtRuntimeDigestItem => RuntimeDigestItem;
+        header::BtRuntimeDigestCursor => RuntimeDigestCursor;
+        header::BtGrandpaAuthoritySet => GrandpaAuthoritySet;
+        header::BtGrandpaTarget => GrandpaTarget;
+        header::BtGrandpaVerifiedJustification => GrandpaVerifiedJustification;
+        header::BtGrandpaVerifiedWarpProof => GrandpaVerifiedWarpProof;
+        header::BtSubtensorGrandpaAuthoritySet => SubtensorGrandpaAuthoritySet;
+        header::BtSubtensorGrandpaVerifiedWarpProof => SubtensorGrandpaVerifiedWarpProof;
         header::BtNetUid => NetUid;
         header::BtNetUidStorageIndex => NetUidStorageIndex;
         header::BtWeightConstraint => Constraint;
@@ -408,6 +437,10 @@ fn every_mirror_has_its_header_type_layout() {
         header::BtMlDsa44Signature => MlDsa44Signature;
         header::BtMlDsa44Tr => MlDsa44Tr;
         header::BtMlDsa44Mu => MlDsa44Mu;
+        header::BtMlDsa87PublicKey => MlDsa87PublicKey;
+        header::BtMlDsa87Signature => MlDsa87Signature;
+        header::BtMlDsa87Tr => MlDsa87Tr;
+        header::BtMlDsa87Mu => MlDsa87Mu;
         header::BtSlhDsaShake128sSeed => SlhDsaShake128sSeed;
         header::BtSlhDsaShake128sRandomness => SlhDsaShake128sRandomness;
         header::BtSlhDsaShake128sPublicKey => SlhDsaShake128sPublicKey;
@@ -646,6 +679,17 @@ fn authored_c_header_constants_and_core_structs_match_declarations() {
     assert_eq!(header::BT_EXTRINSIC_PART_SIGNATURE, 1);
     assert_eq!(header::BT_EXTRINSIC_PART_EXTENSION, 2);
     assert_eq!(header::BT_EXTRINSIC_PART_CALL, 3);
+
+    assert_eq!(header::BT_RUNTIME_DIGEST_OTHER, u32::from(DIGEST_OTHER));
+    assert_eq!(header::BT_RUNTIME_DIGEST_CONSENSUS, u32::from(DIGEST_CONSENSUS));
+    assert_eq!(header::BT_RUNTIME_DIGEST_SEAL, u32::from(DIGEST_SEAL));
+    assert_eq!(header::BT_RUNTIME_DIGEST_PRE_RUNTIME, u32::from(DIGEST_PRE_RUNTIME));
+    assert_eq!(
+        header::BT_RUNTIME_DIGEST_RUNTIME_ENVIRONMENT_UPDATED,
+        u32::from(DIGEST_RUNTIME_ENVIRONMENT_UPDATED)
+    );
+    assert_eq!(header::BT_RUNTIME_STATE_VERSION_V0, u32::from(STATE_VERSION_V0));
+    assert_eq!(header::BT_RUNTIME_STATE_VERSION_V1, u32::from(STATE_VERSION_V1));
 
     assert_eq!(header::BT_RPC_BLOCK_NUMBER_OR_HASH_NUMBER, 0);
     assert_eq!(header::BT_RPC_BLOCK_NUMBER_OR_HASH_HASH, 1);
@@ -983,11 +1027,133 @@ fn authored_c_header_constants_and_core_structs_match_declarations() {
         offset_of!(header::BtSubtensorExtrinsicBody, account),
         offset_of!(SubtensorExtrinsicBody, account)
     );
+
+    // Light-client & optional-slice field offsets.
+    assert_eq!(offset_of!(header::BtOptionalSlice, value), offset_of!(OptionalSlice, value));
+    assert_eq!(offset_of!(header::BtOptionalSlice, present), offset_of!(OptionalSlice, present));
+    assert_eq!(
+        offset_of!(header::BtOptionalSliceMutSlice, ptr),
+        offset_of!(OptionalSliceMutSlice, ptr)
+    );
+    assert_eq!(
+        offset_of!(header::BtOptionalSliceMutSlice, len),
+        offset_of!(OptionalSliceMutSlice, len)
+    );
+    assert_eq!(
+        offset_of!(header::BtRuntimeHeaderView, parent_hash),
+        offset_of!(RuntimeHeaderView, parent_hash)
+    );
+    assert_eq!(
+        offset_of!(header::BtRuntimeHeaderView, state_root),
+        offset_of!(RuntimeHeaderView, state_root)
+    );
+    assert_eq!(
+        offset_of!(header::BtRuntimeHeaderView, extrinsics_root),
+        offset_of!(RuntimeHeaderView, extrinsics_root)
+    );
+    assert_eq!(
+        offset_of!(header::BtRuntimeHeaderView, digest_bytes),
+        offset_of!(RuntimeHeaderView, digest_bytes)
+    );
+    assert_eq!(
+        offset_of!(header::BtRuntimeHeaderView, digest_offset),
+        offset_of!(RuntimeHeaderView, digest_offset)
+    );
+    assert_eq!(
+        offset_of!(header::BtRuntimeHeaderView, digest_count),
+        offset_of!(RuntimeHeaderView, digest_count)
+    );
+    assert_eq!(
+        offset_of!(header::BtRuntimeHeaderView, number),
+        offset_of!(RuntimeHeaderView, number)
+    );
+    assert_eq!(
+        offset_of!(header::BtRuntimeDigestItem, data),
+        offset_of!(RuntimeDigestItem, data)
+    );
+    assert_eq!(
+        offset_of!(header::BtRuntimeDigestItem, engine_id),
+        offset_of!(RuntimeDigestItem, engine_id)
+    );
+    assert_eq!(
+        offset_of!(header::BtRuntimeDigestItem, kind),
+        offset_of!(RuntimeDigestItem, kind)
+    );
+    assert_eq!(
+        offset_of!(header::BtGrandpaAuthoritySet, authorities_encoded),
+        offset_of!(GrandpaAuthoritySet, authorities_encoded)
+    );
+    assert_eq!(
+        offset_of!(header::BtGrandpaAuthoritySet, set_id),
+        offset_of!(GrandpaAuthoritySet, set_id)
+    );
+    assert_eq!(offset_of!(header::BtGrandpaTarget, hash), offset_of!(GrandpaTarget, hash));
+    assert_eq!(offset_of!(header::BtGrandpaTarget, number), offset_of!(GrandpaTarget, number));
+    assert_eq!(
+        offset_of!(header::BtGrandpaVerifiedJustification, round),
+        offset_of!(GrandpaVerifiedJustification, round)
+    );
+    assert_eq!(
+        offset_of!(header::BtGrandpaVerifiedJustification, precommit_count),
+        offset_of!(GrandpaVerifiedJustification, precommit_count)
+    );
+    assert_eq!(
+        offset_of!(header::BtGrandpaVerifiedJustification, target),
+        offset_of!(GrandpaVerifiedJustification, target)
+    );
+    assert_eq!(
+        offset_of!(header::BtGrandpaVerifiedWarpProof, next_set),
+        offset_of!(GrandpaVerifiedWarpProof, next_set)
+    );
+    assert_eq!(
+        offset_of!(header::BtGrandpaVerifiedWarpProof, last_header_encoded),
+        offset_of!(GrandpaVerifiedWarpProof, last_header_encoded)
+    );
+    assert_eq!(
+        offset_of!(header::BtGrandpaVerifiedWarpProof, fragment_count),
+        offset_of!(GrandpaVerifiedWarpProof, fragment_count)
+    );
+    assert_eq!(
+        offset_of!(header::BtGrandpaVerifiedWarpProof, is_finished),
+        offset_of!(GrandpaVerifiedWarpProof, is_finished)
+    );
+    assert_eq!(
+        offset_of!(header::BtSubtensorGrandpaAuthoritySet, authorities_encoded),
+        offset_of!(SubtensorGrandpaAuthoritySet, authorities_encoded)
+    );
+    assert_eq!(
+        offset_of!(header::BtSubtensorGrandpaAuthoritySet, set_id),
+        offset_of!(SubtensorGrandpaAuthoritySet, set_id)
+    );
+    assert_eq!(
+        offset_of!(header::BtSubtensorGrandpaAuthoritySet, legacy_format),
+        offset_of!(SubtensorGrandpaAuthoritySet, legacy_format)
+    );
+    assert_eq!(
+        offset_of!(header::BtSubtensorGrandpaVerifiedWarpProof, next_set),
+        offset_of!(SubtensorGrandpaVerifiedWarpProof, next_set)
+    );
+    assert_eq!(
+        offset_of!(header::BtSubtensorGrandpaVerifiedWarpProof, last_header_encoded),
+        offset_of!(SubtensorGrandpaVerifiedWarpProof, last_header_encoded)
+    );
+    assert_eq!(
+        offset_of!(header::BtSubtensorGrandpaVerifiedWarpProof, fragment_count),
+        offset_of!(SubtensorGrandpaVerifiedWarpProof, fragment_count)
+    );
+    assert_eq!(
+        offset_of!(header::BtSubtensorGrandpaVerifiedWarpProof, is_finished),
+        offset_of!(SubtensorGrandpaVerifiedWarpProof, is_finished)
+    );
+    assert_eq!(
+        offset_of!(header::BtSubtensorGrandpaVerifiedWarpProof, pq_activated),
+        offset_of!(SubtensorGrandpaVerifiedWarpProof, pq_activated)
+    );
 }
 
 #[test]
 fn opaque_c_carriers_and_size_macros_match_actual_storage() {
-    let pairs: [(&str, usize, usize); 91] = [
+    let pairs: [(&str, usize, usize); 96] = [
         ("SCALE_U128_BYTES", header::BT_SCALE_U128_BYTES as usize, U128_BYTES),
         ("SCALE_U256_BYTES", header::BT_SCALE_U256_BYTES as usize, U256_BYTES),
         ("SCALE_COMPACT_MAX_BYTES", header::BT_SCALE_COMPACT_MAX_BYTES as usize, MAX_ENCODED_BYTES),
@@ -1193,6 +1359,26 @@ fn opaque_c_carriers_and_size_macros_match_actual_storage() {
             bittensor_crypto::mldsa::ml44::MU_BYTES,
         ),
         (
+            "BT_CRYPTO_MLDSA87_PUBLIC_KEY_BYTES",
+            header::BT_CRYPTO_MLDSA87_PUBLIC_KEY_BYTES as usize,
+            bittensor_crypto::mldsa::ml87::PUBLIC_KEY_BYTES,
+        ),
+        (
+            "BT_CRYPTO_MLDSA87_SIGNATURE_BYTES",
+            header::BT_CRYPTO_MLDSA87_SIGNATURE_BYTES as usize,
+            bittensor_crypto::mldsa::ml87::SIGNATURE_BYTES,
+        ),
+        (
+            "BT_CRYPTO_MLDSA87_TR_BYTES",
+            header::BT_CRYPTO_MLDSA87_TR_BYTES as usize,
+            bittensor_crypto::mldsa::ml87::TR_BYTES,
+        ),
+        (
+            "BT_CRYPTO_MLDSA87_MU_BYTES",
+            header::BT_CRYPTO_MLDSA87_MU_BYTES as usize,
+            bittensor_crypto::mldsa::ml87::MU_BYTES,
+        ),
+        (
             "BT_CRYPTO_SLHDSA_SHAKE128S_SEED_BYTES",
             header::BT_CRYPTO_SLHDSA_SHAKE128S_SEED_BYTES as usize,
             bittensor_crypto::slhdsa::SEED_BYTES,
@@ -1387,6 +1573,11 @@ fn opaque_c_carriers_and_size_macros_match_actual_storage() {
             header::BT_SUBTENSOR_PQ_TRANSACTION_CONTEXT_BYTES as usize,
             bittensor_subtensor::pq_keys::PQ_TRANSACTION_CONTEXT.len(),
         ),
+        (
+            "BT_SUBTENSOR_GRANDPA_CONTEXT_BYTES",
+            header::BT_SUBTENSOR_GRANDPA_CONTEXT_BYTES as usize,
+            bittensor_subtensor::grandpa::GRANDPA_CONTEXT.len(),
+        ),
     ];
     for (name, c_value, rust_value) in pairs {
         assert_eq!(c_value, rust_value, "{name}");
@@ -1395,8 +1586,14 @@ fn opaque_c_carriers_and_size_macros_match_actual_storage() {
         CStr::from_bytes_with_nul(header::BT_SUBTENSOR_PQ_TRANSACTION_CONTEXT).unwrap().to_bytes(),
         bittensor_subtensor::pq_keys::PQ_TRANSACTION_CONTEXT
     );
+    assert_eq!(
+        CStr::from_bytes_with_nul(header::BT_SUBTENSOR_GRANDPA_CONTEXT).unwrap().to_bytes(),
+        bittensor_subtensor::grandpa::GRANDPA_CONTEXT
+    );
 
-    // Verify all 7 unified cursor/relation typedef sizes and alignments (align 8 across 32/64-bit).
+    // Verify all 8 unified cursor/relation typedef sizes and alignments (align 8 across 32/64-bit).
+    assert_eq!(size_of::<header::BtRuntimeDigestCursor>(), DIGEST_CURSOR_BYTES);
+    assert_eq!(align_of::<header::BtRuntimeDigestCursor>(), 8);
     assert_eq!(size_of::<header::BtValueCursor>(), VALUE_CURSOR_BYTES);
     assert_eq!(align_of::<header::BtValueCursor>(), 8);
     assert_eq!(size_of::<header::BtValueEncoderCursor>(), VALUE_ENCODER_CURSOR_BYTES);

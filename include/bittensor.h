@@ -98,8 +98,8 @@ extern "C" {
 
 #define BT_VERSION_MAJOR 0u
 #define BT_VERSION_MINOR 2u
-#define BT_VERSION_PATCH 1u
-#define BT_VERSION_STRING "0.2.1"
+#define BT_VERSION_PATCH 2u
+#define BT_VERSION_STRING "0.2.2"
 
 typedef uint8_t BtBool;
 #define BT_BOOL_FALSE 0u
@@ -227,6 +227,18 @@ typedef struct BtSliceSlice {
   const BtSlice *ptr;
   size_t len;
 } BtSliceSlice;
+
+/** Borrowed byte slice paired with a presence flag. */
+typedef struct BtOptionalSlice {
+  BtSlice value;
+  BtBool present;
+} BtOptionalSlice;
+
+/** Mutable slice of optional borrowed byte slices. */
+typedef struct BtOptionalSliceMutSlice {
+  BtOptionalSlice *ptr;
+  size_t len;
+} BtOptionalSliceMutSlice;
 
 /** Immutable slice of element lengths. */
 typedef struct BtSizeSlice {
@@ -1010,6 +1022,30 @@ typedef struct BtMlDsa44Mu {
   uint8_t bytes[BT_CRYPTO_MLDSA44_MU_BYTES];
 } BtMlDsa44Mu;
 
+#define BT_CRYPTO_MLDSA87_PUBLIC_KEY_BYTES 2592u
+
+#define BT_CRYPTO_MLDSA87_SIGNATURE_BYTES 4627u
+
+#define BT_CRYPTO_MLDSA87_TR_BYTES 64u
+
+#define BT_CRYPTO_MLDSA87_MU_BYTES 64u
+
+typedef struct BtMlDsa87PublicKey {
+  uint8_t bytes[BT_CRYPTO_MLDSA87_PUBLIC_KEY_BYTES];
+} BtMlDsa87PublicKey;
+
+typedef struct BtMlDsa87Signature {
+  uint8_t bytes[BT_CRYPTO_MLDSA87_SIGNATURE_BYTES];
+} BtMlDsa87Signature;
+
+typedef struct BtMlDsa87Tr {
+  uint8_t bytes[BT_CRYPTO_MLDSA87_TR_BYTES];
+} BtMlDsa87Tr;
+
+typedef struct BtMlDsa87Mu {
+  uint8_t bytes[BT_CRYPTO_MLDSA87_MU_BYTES];
+} BtMlDsa87Mu;
+
 #define BT_CRYPTO_SLHDSA_SHAKE128S_SEED_BYTES 48u
 
 #define BT_CRYPTO_SLHDSA_SHAKE128S_RANDOMNESS_BYTES 16u
@@ -1672,6 +1708,43 @@ BT_NODISCARD BT_API BtStatus
 bt_crypto_mldsa44_verify_mu(const BtMlDsa44Signature *signature,
                             const BtMlDsa44PublicKey *public_key,
                             const BtMlDsa44Mu *mu,
+                            BtScratch scratch);
+
+/** Returns the ML-DSA-87 verification scratch size in bytes (`9,216`). */
+BT_NODISCARD BT_API size_t
+bt_crypto_mldsa87_verify_scratch_len(void);
+
+/** Returns the ML-DSA-87 verification scratch alignment in bytes (`4`). */
+BT_NODISCARD BT_API size_t
+bt_crypto_mldsa87_verify_scratch_align(void);
+
+/** Computes `tr = SHAKE256(public_key, 64)` into `out_tr`. */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_mldsa87_compute_tr(const BtMlDsa87PublicKey *public_key,
+                             BtMlDsa87Tr *out_tr);
+
+/** Computes the FIPS 204 pure-mode message representative `mu` into `out_mu`. */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_mldsa87_compute_mu(const BtMlDsa87Tr *tr,
+                             BtSlice context,
+                             BtSlice message,
+                             BtMlDsa87Mu *out_mu);
+
+/** Verify an ML-DSA-87 signature over `context` and `message`.
+ *  Scratch requires `bt_crypto_mldsa87_verify_scratch_len()` bytes aligned to `bt_crypto_mldsa87_verify_scratch_align()`. */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_mldsa87_verify(const BtMlDsa87Signature *signature,
+                         const BtMlDsa87PublicKey *public_key,
+                         BtSlice context,
+                         BtSlice message,
+                         BtScratch scratch);
+
+/** Verify an ML-DSA-87 signature over a precomputed `mu` message representative.
+ *  Scratch requires `bt_crypto_mldsa87_verify_scratch_len()` bytes aligned to `bt_crypto_mldsa87_verify_scratch_align()`. */
+BT_NODISCARD BT_API BtStatus
+bt_crypto_mldsa87_verify_mu(const BtMlDsa87Signature *signature,
+                            const BtMlDsa87PublicKey *public_key,
+                            const BtMlDsa87Mu *mu,
                             BtScratch scratch);
 
 /** Derives an SLH-DSA-SHAKE-128s key pair from `*seed` (`SK.seed || SK.prf || PK.seed`). */
@@ -2750,6 +2823,49 @@ bt_metadata_storage_proof_verify(const BtH256 *state_root,
                                               BtSliceSlice proof_nodes,
                                               BtSlice *out_value);
 
+/** Writes the workspace bytes needed to index `node_count` proof nodes for multi-key verification. */
+BT_NODISCARD BT_API BtStatus
+bt_metadata_proof_index_workspace_len(size_t node_count,
+                                      size_t *out_len);
+
+/** Resolves the 32-byte root of the default child trie `child_storage_key` from `proof_nodes`
+ *  against `*state_root`. Returns `BT_STATUS_METADATA_STORAGE_ABSENT` when the child trie is
+ *  absent. */
+BT_NODISCARD BT_API BtStatus
+bt_metadata_child_storage_root_verify(const BtH256 *state_root,
+                                      BtSlice child_storage_key,
+                                      BtSliceSlice proof_nodes,
+                                      BtH256 *out_child_root);
+
+/** Verifies `key` inside default child trie `child_storage_key` from `proof_nodes` against
+ *  `*state_root` and borrows the matched value inside `proof_nodes` in `out_value`. */
+BT_NODISCARD BT_API BtStatus
+bt_metadata_child_storage_proof_verify(const BtH256 *state_root,
+                                       BtSlice child_storage_key,
+                                       BtSlice key,
+                                       BtSliceSlice proof_nodes,
+                                       BtSlice *out_value);
+
+/** Verifies every key in `keys` against `*state_root` using one proof index built in `workspace`.
+ *  `out_values.len` must equal `keys.len`. Writes `out_values` only after every key verifies. */
+BT_NODISCARD BT_API BtStatus
+bt_metadata_storage_proof_verify_many(const BtH256 *state_root,
+                                      BtSliceSlice keys,
+                                      BtSliceSlice proof_nodes,
+                                      BtScratch workspace,
+                                      BtOptionalSliceMutSlice out_values);
+
+/** Resolves default child trie `child_storage_key` once against `*state_root` using `workspace`
+ *  and verifies every key in `keys` into `out_values`. Returns `BT_STATUS_METADATA_STORAGE_ABSENT`
+ *  without modifying `out_values` when the child trie itself is absent. */
+BT_NODISCARD BT_API BtStatus
+bt_metadata_child_storage_proof_verify_many(const BtH256 *state_root,
+                                            BtSlice child_storage_key,
+                                            BtSliceSlice keys,
+                                            BtSliceSlice proof_nodes,
+                                            BtScratch workspace,
+                                            BtOptionalSliceMutSlice out_values);
+
 /** Starts `out_cursor` on the call `call`, written to `out`. */
 BT_NODISCARD BT_API BtStatus
 bt_metadata_value_encoder_cursor_call_init(
@@ -3122,6 +3238,134 @@ bt_runtime_signed_extrinsic_raw_encode(
     BtSlice signature,
     BtMutSlice out,
     size_t *out_written);
+
+typedef uint8_t BtRuntimeDigestKind;
+
+#define BT_RUNTIME_DIGEST_OTHER 0u
+
+#define BT_RUNTIME_DIGEST_CONSENSUS 4u
+
+#define BT_RUNTIME_DIGEST_SEAL 5u
+
+#define BT_RUNTIME_DIGEST_PRE_RUNTIME 6u
+
+#define BT_RUNTIME_DIGEST_RUNTIME_ENVIRONMENT_UPDATED 8u
+
+typedef uint8_t BtRuntimeStateVersion;
+
+#define BT_RUNTIME_STATE_VERSION_V0 0u
+
+#define BT_RUNTIME_STATE_VERSION_V1 1u
+
+/** Decoded view of a canonical Substrate block header. */
+typedef struct BtRuntimeHeaderView {
+  BtH256 parent_hash;
+  BtH256 state_root;
+  BtH256 extrinsics_root;
+  BtSlice digest_bytes;
+  size_t digest_offset;
+  size_t digest_count;
+  uint32_t number;
+} BtRuntimeHeaderView;
+
+/** One decoded Substrate header digest item borrowing the encoded header. */
+typedef struct BtRuntimeDigestItem {
+  BtSlice data;
+  uint8_t engine_id[4];
+  BtRuntimeDigestKind kind;
+} BtRuntimeDigestItem;
+
+/** Caller-owned copyable cursor over a validated header's digest items. */
+typedef struct BtRuntimeDigestCursor {
+  BT_ALIGN(8) uint8_t storage[40];
+} BtRuntimeDigestCursor;
+
+/** Classical Substrate GRANDPA authority set (`SCALE Vec<([u8; 32], u64)>` + `set_id`). */
+typedef struct BtGrandpaAuthoritySet {
+  BtSlice authorities_encoded;
+  uint64_t set_id;
+} BtGrandpaAuthoritySet;
+
+/** Finalized block hash and number proved by a GRANDPA justification. */
+typedef struct BtGrandpaTarget {
+  BtH256 hash;
+  uint32_t number;
+} BtGrandpaTarget;
+
+/** Verified outcome of a GRANDPA justification. */
+typedef struct BtGrandpaVerifiedJustification {
+  uint64_t round;
+  size_t precommit_count;
+  BtGrandpaTarget target;
+} BtGrandpaVerifiedJustification;
+
+/** Verified outcome of a classical GRANDPA warp-sync proof. */
+typedef struct BtGrandpaVerifiedWarpProof {
+  BtGrandpaAuthoritySet next_set;
+  BtSlice last_header_encoded;
+  size_t fragment_count;
+  BtBool is_finished;
+} BtGrandpaVerifiedWarpProof;
+
+/** Decodes a canonical Substrate block header into `out_header`. */
+BT_NODISCARD BT_API BtStatus
+bt_runtime_header_decode(BtSlice encoded,
+                         BtRuntimeHeaderView *out_header);
+
+/** Validates a canonical Substrate block header and writes its BLAKE2b-256 hash to `out_hash`. */
+BT_NODISCARD BT_API BtStatus
+bt_runtime_header_hash(BtSlice encoded,
+                       BtH256 *out_hash);
+
+/** Validates `encoded_header` and initializes `out_cursor` to iterate its digest items. */
+BT_NODISCARD BT_API BtStatus
+bt_runtime_header_digest_cursor_init(BtSlice encoded_header,
+                                     BtRuntimeDigestCursor *out_cursor);
+
+/** Advances `*cursor` by one digest item. Sets `*out_present` to `BT_BOOL_TRUE` when an item was
+ *  read, or `BT_BOOL_FALSE` when exhausted. */
+BT_NODISCARD BT_API BtStatus
+bt_runtime_digest_cursor_next(BtRuntimeDigestCursor *cursor,
+                              BtRuntimeDigestItem *out_item,
+                              BtBool *out_present);
+
+/** Computes Substrate's ordered `extrinsics_root` over `extrinsics` under `version` into `out_root`. */
+BT_NODISCARD BT_API BtStatus
+bt_runtime_extrinsics_root_compute(BtSliceSlice extrinsics,
+                                   BtRuntimeStateVersion version,
+                                   BtH256 *out_root);
+
+/** Verifies that `extrinsics` hash to `*expected_root` under `version`. Returns `BT_STATUS_OK` on
+ *  match or `BT_STATUS_CRYPTO_VERIFICATION_FAILED` on mismatch. */
+BT_NODISCARD BT_API BtStatus
+bt_runtime_extrinsics_root_verify(const BtH256 *expected_root,
+                                  BtSliceSlice extrinsics,
+                                  BtRuntimeStateVersion version);
+
+/** Writes the workspace bytes needed for classical GRANDPA verification into `out_len`. */
+BT_NODISCARD BT_API BtStatus
+bt_runtime_grandpa_workspace_len(size_t authority_count,
+                                 size_t ancestry_count,
+                                 size_t *out_len);
+
+/** Returns the required alignment in bytes of the classical GRANDPA workspace (`1`). */
+BT_NODISCARD BT_API size_t
+bt_runtime_grandpa_workspace_align(void);
+
+/** Verifies a classical Ed25519 `GrandpaJustification` against `*authority_set` using `workspace`. */
+BT_NODISCARD BT_API BtStatus
+bt_runtime_grandpa_justification_verify(BtSlice justification,
+                                        const BtGrandpaAuthoritySet *authority_set,
+                                        BtScratch workspace,
+                                        BtGrandpaVerifiedJustification *out_verified);
+
+/** Verifies a classical checkpoint-based `WarpSyncProof` starting at `*initial_set` using
+ *  `workspace`. Refuses unauthenticated `ForcedChange` digests. */
+BT_NODISCARD BT_API BtStatus
+bt_runtime_grandpa_warp_proof_verify(BtSlice warp_proof,
+                                     const BtGrandpaAuthoritySet *initial_set,
+                                     BtScratch workspace,
+                                     BtGrandpaVerifiedWarpProof *out_verified);
 
 /* ========================================================================= */
 /* 7. Subtensor Protocol                                                     */
@@ -4213,6 +4457,64 @@ bt_subtensor_pq_keys_extrinsic_mldsa44_encode(const BtSubtensorExtrinsicBody *bo
                                               const BtMlDsa44Signature *signature,
                                               BtMutSlice out,
                                               size_t *out_written);
+
+#define BT_SUBTENSOR_GRANDPA_CONTEXT "bittensor/consensus/grandpa/v1"
+
+#define BT_SUBTENSOR_GRANDPA_CONTEXT_BYTES 30u
+
+/** Subtensor GRANDPA authority set (`legacy_format = BT_BOOL_FALSE` for canonical `PqAuthorityId`
+ *  or `BT_BOOL_TRUE` for pre-PQ v498 raw 32-byte Ed25519 encoding). */
+typedef struct BtSubtensorGrandpaAuthoritySet {
+  BtSlice authorities_encoded;
+  uint64_t set_id;
+  BtBool legacy_format;
+} BtSubtensorGrandpaAuthoritySet;
+
+/** Verified outcome of a Subtensor post-quantum GRANDPA warp-sync proof. */
+typedef struct BtSubtensorGrandpaVerifiedWarpProof {
+  BtSubtensorGrandpaAuthoritySet next_set;
+  BtSlice last_header_encoded;
+  size_t fragment_count;
+  BtBool is_finished;
+  BtBool pq_activated;
+} BtSubtensorGrandpaVerifiedWarpProof;
+
+/** Returns the cryptographic scratch size in bytes for Subtensor PQ GRANDPA verification (`9,216`). */
+BT_NODISCARD BT_API size_t
+bt_subtensor_grandpa_scratch_len(void);
+
+/** Returns the cryptographic scratch alignment in bytes for Subtensor PQ GRANDPA (`4`). */
+BT_NODISCARD BT_API size_t
+bt_subtensor_grandpa_scratch_align(void);
+
+/** Writes the ancestry/voter workspace bytes needed for Subtensor GRANDPA verification. */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_grandpa_workspace_len(size_t authority_count,
+                                   size_t ancestry_count,
+                                   size_t *out_len);
+
+/** Returns the required alignment in bytes of the Subtensor GRANDPA workspace (`1`). */
+BT_NODISCARD BT_API size_t
+bt_subtensor_grandpa_workspace_align(void);
+
+/** Verifies a Subtensor GRANDPA justification (canonical or pre-PQ v498 legacy wire format)
+ *  against `*authority_set` using `crypto_scratch` and `workspace`. */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_grandpa_justification_verify(BtSlice justification,
+                                          const BtSubtensorGrandpaAuthoritySet *authority_set,
+                                          BtScratch crypto_scratch,
+                                          BtScratch workspace,
+                                          BtGrandpaVerifiedJustification *out_verified);
+
+/** Verifies a Subtensor checkpoint-based `WarpSyncProof` (canonical or pre-PQ v498 legacy wire
+ *  format) starting at `*initial_set` using `crypto_scratch` and `workspace`. Enforces PQ
+ *  anti-downgrade laws and refuses unauthenticated `ForcedChange` digests. */
+BT_NODISCARD BT_API BtStatus
+bt_subtensor_grandpa_warp_proof_verify(BtSlice warp_proof,
+                                       const BtSubtensorGrandpaAuthoritySet *initial_set,
+                                       BtScratch crypto_scratch,
+                                       BtScratch workspace,
+                                       BtSubtensorGrandpaVerifiedWarpProof *out_verified);
 
 /** Writes the storage index of mechanism `mecid` of subnet `netuid` to `out_index`. */
 BT_NODISCARD BT_API BtStatus

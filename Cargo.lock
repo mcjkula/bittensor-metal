@@ -8,7 +8,7 @@ version = "0.1.0"
 
 [[package]]
 name = "bench"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bittensor-crypto",
  "bittensor-evm",
@@ -28,7 +28,7 @@ dependencies = [
 
 [[package]]
 name = "bittensor-c"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bittensor-crypto",
  "bittensor-evm",
@@ -48,7 +48,7 @@ dependencies = [
 
 [[package]]
 name = "bittensor-crypto"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bittensor-scale",
  "bittensor-timing",
@@ -59,7 +59,7 @@ dependencies = [
 
 [[package]]
 name = "bittensor-evm"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bittensor-crypto",
  "bittensor-timing",
@@ -70,14 +70,14 @@ dependencies = [
 
 [[package]]
 name = "bittensor-link-root"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bittensor-c",
 ]
 
 [[package]]
 name = "bittensor-metadata"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bittensor-crypto",
  "bittensor-scale",
@@ -88,7 +88,7 @@ dependencies = [
 
 [[package]]
 name = "bittensor-node-subtensor"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bittensor-crypto",
  "bittensor-metadata",
@@ -101,7 +101,7 @@ dependencies = [
 
 [[package]]
 name = "bittensor-node-subtensor-c"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bittensor-c",
  "bittensor-crypto",
@@ -114,7 +114,7 @@ dependencies = [
 
 [[package]]
 name = "bittensor-rpc"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bittensor-crypto",
  "bittensor-scale",
@@ -124,7 +124,7 @@ dependencies = [
 
 [[package]]
 name = "bittensor-runtime"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bittensor-crypto",
  "bittensor-metadata",
@@ -137,7 +137,7 @@ dependencies = [
 
 [[package]]
 name = "bittensor-runtime-compile"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "allocators",
  "bittensor-metadata",
@@ -146,7 +146,7 @@ dependencies = [
 
 [[package]]
 name = "bittensor-runtime-compiler"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "allocators",
  "bittensor-crypto",
@@ -159,7 +159,7 @@ dependencies = [
 
 [[package]]
 name = "bittensor-scale"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "testing",
  "vectors",
@@ -167,7 +167,7 @@ dependencies = [
 
 [[package]]
 name = "bittensor-shield"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bittensor-crypto",
  "bittensor-metadata",
@@ -183,7 +183,7 @@ dependencies = [
 
 [[package]]
 name = "bittensor-subtensor"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bittensor-crypto",
  "bittensor-metadata",
@@ -198,7 +198,7 @@ dependencies = [
 
 [[package]]
 name = "bittensor-timelock"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bittensor-crypto",
  "bittensor-scale",
@@ -211,15 +211,15 @@ dependencies = [
 
 [[package]]
 name = "bittensor-timing"
-version = "0.2.1"
+version = "0.2.2"
 
 [[package]]
 name = "bittensor-weights"
-version = "0.2.1"
+version = "0.2.2"
 
 [[package]]
 name = "c_fixtures"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "allocators",
  "bittensor-metadata",
@@ -229,7 +229,7 @@ dependencies = [
 
 [[package]]
 name = "constant_time"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bittensor-crypto",
  "bittensor-shield",
@@ -239,14 +239,14 @@ dependencies = [
 
 [[package]]
 name = "constant_time_analyze"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "allocators",
 ]
 
 [[package]]
 name = "constant_time_c"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bittensor-timing",
  "constant_time",
@@ -255,7 +255,7 @@ dependencies = [
 
 [[package]]
 name = "constant_time_host"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "allocators",
  "constant_time",
@@ -263,14 +263,14 @@ dependencies = [
 
 [[package]]
 name = "constant_time_link_root"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "constant_time_c",
 ]
 
 [[package]]
 name = "measure"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "allocators",
  "bittensor-crypto",
@@ -278,7 +278,7 @@ dependencies = [
 
 [[package]]
 name = "pico2"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "allocators",
  "bittensor-crypto",
@@ -287,7 +287,7 @@ dependencies = [
 
 [[package]]
 name = "runtime_kat"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bittensor-c",
  "bittensor-crypto",
@@ -304,14 +304,14 @@ dependencies = [
 
 [[package]]
 name = "source_package"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "allocators",
 ]
 
 [[package]]
 name = "subtensor_metadata"
-version = "0.2.1"
+version = "0.2.2"
 
 [[package]]
 name = "testing"
@@ -322,7 +322,7 @@ dependencies = [
 
 [[package]]
 name = "vectors"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "subtensor_metadata",
 ]

@@ -246,14 +246,26 @@ pub(crate) fn w1_from_high_bits(poly: &Poly, output: &mut [u8; field::W1_POLY_BY
 }
 
 /// Patches the packed 4-bit `w1` output for `row` (`0..K`) at only the sparse hint positions from
-/// a previously validated 61-byte hint encoding.
+/// a previously validated 61-byte ML-DSA-65 hint encoding.
 pub(crate) fn apply_row_hints(
     poly: &Poly,
     encoded: &[u8; field::HINT_BYTES],
     row: usize,
     output: &mut [u8; field::W1_POLY_BYTES],
 ) {
-    let Some((positions, ends)) = encoded.split_first_chunk::<{ field::OMEGA }>() else { return };
+    apply_row_hints_slice(poly, encoded, field::OMEGA, row, output);
+}
+
+/// Patches the packed 4-bit `w1` output (`gamma2 = (q - 1) / 32`) for `row` at the sparse hint
+/// positions from a validated `omega + k`-byte hint slice.
+pub(crate) fn apply_row_hints_slice(
+    poly: &Poly,
+    encoded: &[u8],
+    omega: usize,
+    row: usize,
+    output: &mut [u8; field::W1_POLY_BYTES],
+) {
+    let Some((positions, ends)) = encoded.split_at_checked(omega) else { return };
     let start = match row.checked_sub(1) {
         Some(previous) => ends.get(previous).copied().map(usize::from).unwrap_or(0),
         None => 0,
@@ -297,19 +309,28 @@ pub(crate) const fn unpack_z_raw_pair(chunk: [u8; Z_PAIR_BYTES]) -> [u32; 2] {
 }
 
 /// Unpacks 640 bytes into a 256-coefficient `z` polynomial while checking `|z| < GAMMA1 - BETA`
-/// on the unsigned 20-bit encodings. Returns `false` if any coefficient is out of range.
-// reason: barrier keeping the 640-byte unpacking loop out of line across 5 verify columns.
-#[inline(never)]
+/// for ML-DSA-65. Returns `false` if any coefficient is out of range.
 pub(crate) fn unpack_z_checked(input: &[u8; field::Z_POLY_BYTES], output: &mut Poly) -> bool {
+    unpack_z_checked_with(input, Z_MIN_VALID, Z_VALID_SPAN, output)
+}
+
+/// Unpacks 640 bytes (`gamma1 = 2^19`, 20 bits per coefficient) into `output` while enforcing
+/// `min_valid <= v < min_valid + valid_span` on each encoded integer.
+// reason: barrier keeping the 640-byte unpacking loop out of line across verify columns.
+#[inline(never)]
+pub(crate) fn unpack_z_checked_with(
+    input: &[u8; field::Z_POLY_BYTES],
+    min_valid: u32,
+    valid_span: u32,
+    output: &mut Poly,
+) -> bool {
     let (pairs, _) = output.coefficients_mut().as_chunks_mut::<2>();
     let (chunks, _) = input.as_chunks::<Z_PAIR_BYTES>();
     // reason: 128 five-byte chunks unpack into 128 pairs of coefficients.
     for (pair, &chunk) in pairs.iter_mut().zip(chunks) {
         let [v0, v1] = unpack_z_raw_pair(chunk);
         // reason: `|GAMMA1 - v| < GAMMA1 - BETA` iff `BETA + 1 <= v <= 2 * GAMMA1 - BETA - 1`.
-        if v0.wrapping_sub(Z_MIN_VALID) >= Z_VALID_SPAN
-            || v1.wrapping_sub(Z_MIN_VALID) >= Z_VALID_SPAN
-        {
+        if v0.wrapping_sub(min_valid) >= valid_span || v1.wrapping_sub(min_valid) >= valid_span {
             return false;
         }
         // reason: `v0` and `v1` are in `[0, 2^20 - 1]`, so `GAMMA1 - v` fits `i32`.
@@ -321,17 +342,23 @@ pub(crate) fn unpack_z_checked(input: &[u8; field::Z_POLY_BYTES], output: &mut P
     true
 }
 
-/// Validates a 61-byte packed hint vector `h` against FIPS 204 Algorithm 21 (`HintBitUnpack`):
-/// cumulative ends are monotonic and `<= omega`, indices within each polynomial are strictly
-/// increasing, and every unused trailing byte before `omega` is zero.
+/// Validates a 61-byte packed ML-DSA-65 hint vector `h` against FIPS 204 Algorithm 21.
 pub(crate) fn validate_hints(encoded: &[u8; field::HINT_BYTES]) -> bool {
-    let Some((positions, ends)) = encoded.split_first_chunk::<{ field::OMEGA }>() else {
+    validate_hints_slice(encoded, field::OMEGA, field::K)
+}
+
+/// Validates an `(omega + rows)`-byte packed hint vector `h` against FIPS 204 Algorithm 21
+/// (`HintBitUnpack`): cumulative ends are monotonic and `<= omega`, indices within each
+/// polynomial are strictly increasing, and every unused trailing byte before `omega` is zero.
+pub(crate) fn validate_hints_slice(encoded: &[u8], omega: usize, rows: usize) -> bool {
+    if encoded.len() != omega.saturating_add(rows) {
         return false;
-    };
+    }
+    let Some((positions, ends)) = encoded.split_at_checked(omega) else { return false };
     let mut start: usize = 0;
     for &end_byte in ends {
         let end = usize::from(end_byte);
-        if end < start || end > field::OMEGA {
+        if end < start || end > omega {
             return false;
         }
         let Some(row_positions) = positions.get(start..end) else { return false };

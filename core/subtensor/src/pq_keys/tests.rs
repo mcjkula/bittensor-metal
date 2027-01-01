@@ -75,7 +75,6 @@ fn binding_payloads_and_h160_statements_match_exact_wire_formats() {
 #[test]
 fn subtensor_signature_all_nine_variants_round_trip_and_frame_extrinsic() {
     let account = [0x42; 32];
-    let other = [0x99; 32];
     let ed = [1_u8; 64];
     let sr = [2_u8; 64];
     let ec = [3_u8; 65];
@@ -123,7 +122,18 @@ fn subtensor_signature_all_nine_variants_round_trip_and_frame_extrinsic() {
         assert_eq!(written_xt, xt_len);
     }
 
-    // Mismatched signer, zero next commitment, and self-reused rolling commitments rejected.
+    assert_eq!(SubtensorSignature::decode(&[9]), Err(DecodeError::UnknownVariant));
+}
+
+#[test]
+fn subtensor_signature_rejects_signer_mismatch_and_invalid_rolling_commitments() {
+    let account = [0x42; 32];
+    let other = [0x99; 32];
+    let ml44_sig = Box::new([6_u8; ml44::SIGNATURE_BYTES]);
+    let p384_pk = [0x02_u8; p384::PUBLIC_KEY_BYTES];
+    let p384_sig = [8_u8; p384::SIGNATURE_BYTES];
+    let mut buffer = vec![0_u8; 9_000];
+
     let bad_signer = SubtensorSignature::PqMlDsa44 { signer: &other, signature: &ml44_sig };
     assert_eq!(
         signature::encode_signed_extrinsic(&account, &bad_signer, &[], &[], &mut buffer),
@@ -159,7 +169,6 @@ fn subtensor_signature_all_nine_variants_round_trip_and_frame_extrinsic() {
         signature::encode_signed_extrinsic(&account, &self_transition, &[], &[], &mut buffer),
         Err(EncodeError::InvalidCommitment)
     );
-    assert_eq!(SubtensorSignature::decode(&[9]), Err(DecodeError::UnknownVariant));
 
     // Complete non-minimal compact length reports `InvalidLength` rather than `UnexpectedEnd`.
     let mut non_minimal = vec![signature::TAG_PQ_ML_DSA_44];

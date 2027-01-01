@@ -103,7 +103,7 @@ pub(crate) struct UnwrappedExtension<'metadata> {
 }
 
 /// `BtSubtensor*` typedef and struct names defined in `include/bittensor.h`.
-pub(crate) const RESERVED_SUBTENSOR_TYPES: [&str; 36] = [
+pub(crate) const RESERVED_SUBTENSOR_TYPES: [&str; 38] = [
     "BtSubtensorCallPreimageCursor",
     "BtSubtensorCallPreimageInput",
     "BtSubtensorCallPreimageInputSlice",
@@ -116,6 +116,8 @@ pub(crate) const RESERVED_SUBTENSOR_TYPES: [&str; 36] = [
     "BtSubtensorFalcon1024SignerAddress",
     "BtSubtensorFalcon512SignerAddress",
     "BtSubtensorFalconRandomness",
+    "BtSubtensorGrandpaAuthoritySet",
+    "BtSubtensorGrandpaVerifiedWarpProof",
     "BtSubtensorHashedCommitment",
     "BtSubtensorHashedDescriptor",
     "BtSubtensorHashedMessageEnvelope",
@@ -143,7 +145,7 @@ pub(crate) const RESERVED_SUBTENSOR_TYPES: [&str; 36] = [
 ];
 
 /// `BT_SUBTENSOR_*` macros defined in `include/bittensor.h`.
-pub(crate) const RESERVED_SUBTENSOR_MACROS: [&str; 45] = [
+pub(crate) const RESERVED_SUBTENSOR_MACROS: [&str; 47] = [
     "BT_SUBTENSOR_CALL_PREIMAGE_RELATION_ALIGNMENT",
     "BT_SUBTENSOR_CALL_PREIMAGE_RELATION_BYTES",
     "BT_SUBTENSOR_DERIVATION_ROLE_TRANSACTION",
@@ -154,6 +156,8 @@ pub(crate) const RESERVED_SUBTENSOR_MACROS: [&str; 45] = [
     "BT_SUBTENSOR_FALCON1024_SIGNER_ADDRESS_BYTES",
     "BT_SUBTENSOR_FALCON512_SIGNER_ADDRESS_BYTES",
     "BT_SUBTENSOR_FALCON_RANDOMNESS_BYTES",
+    "BT_SUBTENSOR_GRANDPA_CONTEXT",
+    "BT_SUBTENSOR_GRANDPA_CONTEXT_BYTES",
     "BT_SUBTENSOR_H160_BIND_MESSAGE_BYTES",
     "BT_SUBTENSOR_H160_BIND_PQ_PAYLOAD_BYTES",
     "BT_SUBTENSOR_H160_COMMITMENT_BIND_MAX_BYTES",
@@ -192,7 +196,7 @@ pub(crate) const RESERVED_SUBTENSOR_MACROS: [&str; 45] = [
 ];
 
 /// `bt_subtensor_*` function names defined in `include/bittensor.h`.
-pub(crate) const RESERVED_SUBTENSOR_FUNCTIONS: [&str; 92] = [
+pub(crate) const RESERVED_SUBTENSOR_FUNCTIONS: [&str; 98] = [
     "bt_subtensor_call_preimage_cursor_next",
     "bt_subtensor_call_preimage_relation_containing_call_type_path_cursor_type_init",
     "bt_subtensor_call_preimage_relation_containing_call_value_cursor_init",
@@ -213,6 +217,12 @@ pub(crate) const RESERVED_SUBTENSOR_FUNCTIONS: [&str; 92] = [
     "bt_subtensor_falcon512_derive_seed",
     "bt_subtensor_falcon512_sign",
     "bt_subtensor_falcon512_verify",
+    "bt_subtensor_grandpa_justification_verify",
+    "bt_subtensor_grandpa_scratch_align",
+    "bt_subtensor_grandpa_scratch_len",
+    "bt_subtensor_grandpa_warp_proof_verify",
+    "bt_subtensor_grandpa_workspace_align",
+    "bt_subtensor_grandpa_workspace_len",
     "bt_subtensor_hashed_message_scratch_align",
     "bt_subtensor_hashed_message_scratch_len",
     "bt_subtensor_hashed_message_sign_ed25519",

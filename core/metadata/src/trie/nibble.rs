@@ -142,6 +142,96 @@ pub(crate) const fn byte_count(nibble_count: usize) -> usize {
     nibble_count.div_ceil(NIBBLES_PER_BYTE)
 }
 
+/// A storage key presented as nibbles of one slice or a concatenated `(prefix, suffix)` pair
+/// without copying or allocating.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct KeyNibbles<'bytes> {
+    /// Optional leading byte slice (for example `:child_storage:default:`).
+    prefix: &'bytes [u8],
+    /// Trailing key bytes.
+    suffix: &'bytes [u8],
+    /// Total number of nibbles (`2 * (prefix.len() + suffix.len())`).
+    len: usize,
+}
+
+impl<'bytes> KeyNibbles<'bytes> {
+    /// Returns the nibbles of a single storage key slice.
+    pub(crate) fn of_key(key: &'bytes [u8]) -> Result<Self, TrieError> {
+        let len = key.len().checked_mul(NIBBLES_PER_BYTE).ok_or(TrieError::Overflow)?;
+        Ok(Self { prefix: &[], suffix: key, len })
+    }
+
+    /// Returns the nibbles of `prefix || suffix` without allocating.
+    pub(crate) fn of_prefixed(
+        prefix: &'bytes [u8],
+        suffix: &'bytes [u8],
+    ) -> Result<Self, TrieError> {
+        let bytes = prefix.len().checked_add(suffix.len()).ok_or(TrieError::Overflow)?;
+        let len = bytes.checked_mul(NIBBLES_PER_BYTE).ok_or(TrieError::Overflow)?;
+        Ok(Self { prefix, suffix, len })
+    }
+
+    /// Returns the total number of nibbles.
+    pub(crate) const fn len(&self) -> usize {
+        self.len
+    }
+
+    /// Returns the nibble at `index`.
+    pub(crate) fn at(&self, index: usize) -> Result<u8, TrieError> {
+        if index >= self.len {
+            return Err(TrieError::Malformed);
+        }
+        let byte_index = index / NIBBLES_PER_BYTE;
+        let byte = match self.prefix.get(byte_index) {
+            Some(&value) => value,
+            None => {
+                let tail_index =
+                    byte_index.checked_sub(self.prefix.len()).ok_or(TrieError::Malformed)?;
+                *self.suffix.get(tail_index).ok_or(TrieError::Malformed)?
+            }
+        };
+        Ok(if index.is_multiple_of(NIBBLES_PER_BYTE) {
+            byte >> NIBBLE_BITS
+        } else {
+            byte & LOW_NIBBLE
+        })
+    }
+
+    /// Returns whether `self` starting at `offset` begins with `partial`, delegating to
+    /// [`Nibbles::matches_at`] whenever `partial` falls within one segment.
+    pub(crate) fn matches_at(
+        &self,
+        offset: usize,
+        partial: &Nibbles<'_>,
+    ) -> Result<bool, TrieError> {
+        let Some(rest) = self.len.checked_sub(offset) else { return Ok(false) };
+        if partial.len > rest {
+            return Ok(false);
+        }
+        if partial.len == 0 {
+            return Ok(true);
+        }
+        let prefix_nibbles = self.prefix.len().saturating_mul(NIBBLES_PER_BYTE);
+        if self.prefix.is_empty() || offset >= prefix_nibbles {
+            let tail = Nibbles::of_key(self.suffix)?;
+            return tail.matches_at(offset.saturating_sub(prefix_nibbles), partial);
+        }
+        if let Some(end) = offset.checked_add(partial.len)
+            && end <= prefix_nibbles
+        {
+            let head = Nibbles::of_key(self.prefix)?;
+            return head.matches_at(offset, partial);
+        }
+        for index in 0..partial.len {
+            let at = offset.checked_add(index).ok_or(TrieError::Malformed)?;
+            if self.at(at)? != partial.at(index)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

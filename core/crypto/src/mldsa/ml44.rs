@@ -18,7 +18,7 @@ mod ops;
 mod sample;
 #[cfg(test)]
 mod tests;
-mod verify;
+pub(crate) mod verify;
 
 /// Bytes of a key generation seed `xi`.
 pub const SEED_BYTES: usize = mldsa::SEED_BYTES;
