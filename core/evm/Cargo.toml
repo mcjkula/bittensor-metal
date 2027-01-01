@@ -1,11 +1,16 @@
 [package]
 name = "bittensor-evm"
 version.workspace = true
-description = "EVM transactions, RLP, H160 addresses and account association."
+description = "Zero-allocation EVM transactions (Legacy/2930/1559/7702), RLP, H160, and association."
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["bittensor", "evm", "rlp", "eip-1559", "no-std"]
+categories = ["no-std", "no-std::no-alloc", "encoding", "cryptography", "wasm"]
+publish = true
+include = ["Cargo.toml", "LICENSE", "README.md", "src/**"]
 
 [dependencies]
 bittensor-crypto.workspace = true

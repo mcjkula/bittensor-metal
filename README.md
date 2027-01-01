@@ -16,8 +16,9 @@ RFC-0078 proofs, and classical and post-quantum cryptography with **one**
 external dependency (`zeroize`), **zero** heap allocations, **zero** `unsafe`
 in protocol crates, and **zero** surviving panic paths at link time.
 
-It targets Linux, macOS, Windows, big-endian `s390x`, RISC-V, and Cortex-M33
-microcontrollers (including Raspberry Pi Pico 2 / RP2350), where a full
+It targets Linux, macOS, Windows, big-endian `s390x`, RISC-V, WebAssembly
+(`wasm32`), and Cortex-M33 microcontrollers (including Raspberry Pi Pico 2 /
+RP2350), where a full
 classical signing closure links in **155 KB** (**78 KB** for key derivation
 alone, **229 KB** for the complete classical union, with **0 B** of
 post-quantum or P-384 code retained when unused).
@@ -80,8 +81,8 @@ fn main() -> Result<(), Box<dyn core::error::Error>> {
 
 ```toml
 [dependencies]
-bittensor-crypto = { git = "https://github.com/shukuzo/bittensor-metal", tag = "v0.2.0" }
-bittensor-subtensor = { git = "https://github.com/shukuzo/bittensor-metal", tag = "v0.2.0" }
+bittensor-crypto = "0.2.1"
+bittensor-subtensor = "0.2.1"
 ```
 
 **C/C++:** download a prebuilt release archive (no Rust required) or build from
@@ -167,7 +168,7 @@ Every output buffer, scratch buffer, workspace, and cursor is caller-owned.
 | [`bittensor-runtime`](core/runtime) | Substrate extrinsic encoding/decoding, signing payloads, and eras |
 | [`bittensor-subtensor`](core/subtensor) | Weights, signing transactions, `pallet-pq-keys`, `SubtensorSignature`, authorization profiles, receiving addresses, call preimages, versioned orders, and EVM aliases |
 | [`bittensor-evm`](core/evm) | H160 conversion, account association, and Legacy / EIP-2930 / 1559 / 7702 transactions |
-| [`bittensor-rpc`](core/rpc) | JSON-RPC framing and `btauth/1` request signing |
+| [`bittensor-rpc`](core/rpc) | JSON-RPC framing and `btauth/1` payloads, headers, and verification |
 | [`bittensor-weights`](core/weight_types) | Shared `Uid` and `Weight` carriers |
 
 Supporting packages:
@@ -187,6 +188,7 @@ Supporting packages:
 | Cortex-M33 | Freestanding static libraries (soft-float and hard-float) |
 | Linux s390x | Big-endian static library |
 | RISC-V 32/64 | Freestanding static libraries (`riscv32imac`, `riscv64gc`) |
+| WebAssembly (`wasm32-unknown-unknown`) | `no_std` Rust crates |
 
 ## Documentation
 

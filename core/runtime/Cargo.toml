@@ -1,11 +1,16 @@
 [package]
 name = "bittensor-runtime"
 version.workspace = true
-description = "Substrate extrinsic construction and decoding, including Era."
+description = "Runtime-independent Substrate extrinsic construction, decoding, signing payloads, and Era."
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["bittensor", "substrate", "extrinsic", "runtime", "no-std"]
+categories = ["no-std", "no-std::no-alloc", "encoding", "embedded", "wasm"]
+publish = true
+include = ["Cargo.toml", "LICENSE", "README.md", "src/**"]
 
 [dependencies]
 bittensor-crypto.workspace = true

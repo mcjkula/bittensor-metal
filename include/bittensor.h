@@ -98,8 +98,8 @@ extern "C" {
 
 #define BT_VERSION_MAJOR 0u
 #define BT_VERSION_MINOR 2u
-#define BT_VERSION_PATCH 0u
-#define BT_VERSION_STRING "0.2.0"
+#define BT_VERSION_PATCH 1u
+#define BT_VERSION_STRING "0.2.1"
 
 typedef uint8_t BtBool;
 #define BT_BOOL_FALSE 0u

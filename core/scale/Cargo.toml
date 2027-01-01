@@ -1,11 +1,16 @@
 [package]
 name = "bittensor-scale"
 version.workspace = true
-description = "SCALE codec primitives: fixed-width integers, compact integers and sequences."
+description = "Zero-allocation SCALE codec primitives: integers, compact values, and sequences."
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["bittensor", "substrate", "scale", "codec", "no-std"]
+categories = ["no-std", "no-std::no-alloc", "encoding", "embedded", "wasm"]
+publish = true
+include = ["Cargo.toml", "LICENSE", "README.md", "src/**"]
 
 [dev-dependencies]
 testing.workspace = true

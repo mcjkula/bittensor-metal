@@ -1,11 +1,16 @@
 [package]
 name = "bittensor-subtensor"
 version.workspace = true
-description = "Subtensor weights, signing transactions, call preimages and versioned orders."
+description = "Subtensor weights, signing transactions, pallet-pq-keys, call preimages, and orders."
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["bittensor", "subtensor", "post-quantum", "substrate", "no-std"]
+categories = ["no-std", "no-std::no-alloc", "cryptography", "encoding", "wasm"]
+publish = true
+include = ["Cargo.toml", "LICENSE", "README.md", "src/**"]
 
 [dependencies]
 bittensor-crypto.workspace = true

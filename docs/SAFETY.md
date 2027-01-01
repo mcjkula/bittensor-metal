@@ -51,14 +51,19 @@ and redacts `fmt::Debug` (public-input verification scratches implement
 | BIP-39 mnemonic conversion | **Variable-time** | Word lookup and variable word lengths branch on secret words; pass a pre-derived mini-secret if a CT boundary is needed. |
 | Readable `VersionedOrder` | **Variable-time** | Decimal formatting can leak digit counts before publication. |
 
+**sr25519 soft derivation note:** sibling soft keys share a deterministic nonce
+seed derived from the parent nonce; signing still binds context, message,
+public key, and fresh caller entropy.
+
 ### AArch64 `dit` and `sb`
 
 `bittensor-timing` selects hardware `DIT` and `SB` at compile time when both
 target features `+dit` and `+sb` are enabled (default on Apple Silicon) and
 selects the portable compiler timing barrier when compiled without them (stock
-Linux arm64, Graviton2, Raspberry Pi 4/5), on non-AArch64 targets, or under
-Miri. A binary compiled with `+dit,+sb` executes those instructions
-unconditionally. To opt in on Linux arm64 CPUs with `FEAT_DIT`, export:
+Linux arm64, Graviton2, Raspberry Pi 4/5), on non-AArch64 targets, under Miri,
+or on WebAssembly. A binary compiled with `+dit,+sb` executes those
+instructions unconditionally. To opt in on Linux arm64 CPUs with `FEAT_DIT`,
+export:
 
 ```sh
 export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS='-C target-feature=+dit,+sb'
@@ -68,9 +73,16 @@ When active, the guard sets `DIT`, emits `SB`, holds an `#[inline(never)]`
 boundary so secret arithmetic cannot migrate past restoration, and restores
 prior state on return, error, or nesting.
 
-**sr25519 soft derivation note:** sibling soft keys share a deterministic nonce
-seed derived from the parent nonce; signing still binds context, message,
-public key, and fresh caller entropy.
+### WebAssembly (`wasm32`)
+
+On `wasm32-unknown-unknown`, `bittensor-timing` uses the volatile portable
+barrier (`barrier_portable`) and
+`core::sync::atomic::compiler_fence(Ordering::SeqCst)` without hardware
+`DIT`/`SB` or inline assembly. WebAssembly runtimes, linear memory, and JIT
+compilers do not provide constant-time execution or stack-wipe guarantees;
+`wasm32` builds are for public-input host operations (decoding, proof
+generation, transaction assembly, signature verification), not secret-key
+custody.
 
 ## Trust boundary
 
