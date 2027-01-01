@@ -2,6 +2,8 @@
 
 Constant-time selection, comparison, bounded stack wiping, and optimizer barriers for [Bittensor Metal](https://github.com/shukuzo/bittensor-metal).
 
+Independent MIT-licensed implementation from Bittensor Metal / Shukuzo.
+
 - `#![no_std]`, zero heap allocations, zero external dependencies
 - Supports Linux, macOS, Windows, `s390x`, RISC-V, Cortex-M33, and `wasm32-unknown-unknown`
 
@@ -9,7 +11,7 @@ Constant-time selection, comparison, bounded stack wiping, and optimizer barrier
 
 ```toml
 [dependencies]
-bittensor-timing = "0.2.1"
+bittensor-timing = "0.2.2"
 ```
 
 ## Usage

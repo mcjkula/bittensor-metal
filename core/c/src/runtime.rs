@@ -25,6 +25,9 @@ use crate::slice::{MutSlice, Slice};
 use crate::status::Status;
 
 pub mod construction;
+pub mod extrinsics_root;
+pub mod grandpa;
+pub mod header;
 pub mod mortality;
 pub mod signers;
 pub mod walk;

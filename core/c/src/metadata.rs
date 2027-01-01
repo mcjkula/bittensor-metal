@@ -12,6 +12,7 @@ pub mod proof_transaction;
 pub mod proof_value;
 pub mod query;
 pub mod storage;
+pub mod trie;
 pub mod value;
 pub mod walk;
 

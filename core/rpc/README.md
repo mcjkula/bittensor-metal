@@ -2,6 +2,8 @@
 
 Zero-allocation JSON-RPC 2.0 request/response framing and `btauth/1` signing payloads, HTTP headers, and verification for Subtensor nodes in [Bittensor Metal](https://github.com/shukuzo/bittensor-metal).
 
+Independent MIT-licensed implementation from Bittensor Metal / Shukuzo.
+
 - `#![no_std]`, `#![forbid(unsafe_code)]`, zero heap allocations
 - Supports Linux, macOS, Windows, `s390x`, RISC-V, Cortex-M33, and `wasm32-unknown-unknown`
 
@@ -9,7 +11,7 @@ Zero-allocation JSON-RPC 2.0 request/response framing and `btauth/1` signing pay
 
 ```toml
 [dependencies]
-bittensor-rpc = "0.2.1"
+bittensor-rpc = "0.2.2"
 ```
 
 ## Usage

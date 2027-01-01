@@ -122,7 +122,7 @@ fn every_declared_function_links_against_c_exports() {
 fn bindgen_ffi_signatures_match_c_exports_across_every_module() {
     // Pure constant-query exports (return usize and match the Rust size/align constants).
     let size_queries: [(&str, unsafe extern "C" fn() -> usize, extern "C" fn() -> usize, usize);
-        42] = [
+        48] = [
         (
             "bt_timelock_scratch_len",
             header::bt_timelock_scratch_len,
@@ -374,6 +374,42 @@ fn bindgen_ffi_signatures_match_c_exports_across_every_module() {
             header::bt_shield_call_max_bytes,
             bittensor_c::shield::bt_shield_call_max_bytes,
             bittensor_shield::ciphertext::MAX_CALL_BYTES,
+        ),
+        (
+            "bt_crypto_mldsa87_verify_scratch_len",
+            header::bt_crypto_mldsa87_verify_scratch_len,
+            bittensor_c::crypto::mldsa87::bt_crypto_mldsa87_verify_scratch_len,
+            bittensor_c::crypto::mldsa87::VERIFY_SCRATCH_BYTES,
+        ),
+        (
+            "bt_crypto_mldsa87_verify_scratch_align",
+            header::bt_crypto_mldsa87_verify_scratch_align,
+            bittensor_c::crypto::mldsa87::bt_crypto_mldsa87_verify_scratch_align,
+            bittensor_c::crypto::mldsa87::VERIFY_SCRATCH_ALIGNMENT,
+        ),
+        (
+            "bt_runtime_grandpa_workspace_align",
+            header::bt_runtime_grandpa_workspace_align,
+            bittensor_c::runtime::grandpa::bt_runtime_grandpa_workspace_align,
+            bittensor_runtime::grandpa::WORKSPACE_ALIGNMENT,
+        ),
+        (
+            "bt_subtensor_grandpa_scratch_len",
+            header::bt_subtensor_grandpa_scratch_len,
+            bittensor_c::subtensor::grandpa::bt_subtensor_grandpa_scratch_len,
+            bittensor_c::subtensor::grandpa::SCRATCH_BYTES,
+        ),
+        (
+            "bt_subtensor_grandpa_scratch_align",
+            header::bt_subtensor_grandpa_scratch_align,
+            bittensor_c::subtensor::grandpa::bt_subtensor_grandpa_scratch_align,
+            bittensor_c::subtensor::grandpa::SCRATCH_ALIGNMENT,
+        ),
+        (
+            "bt_subtensor_grandpa_workspace_align",
+            header::bt_subtensor_grandpa_workspace_align,
+            bittensor_c::subtensor::grandpa::bt_subtensor_grandpa_workspace_align,
+            bittensor_subtensor::grandpa::WORKSPACE_ALIGNMENT,
         ),
     ];
     for (name, header_fn, rust_fn, expected) in size_queries {
@@ -975,5 +1011,131 @@ fn bindgen_ffi_signatures_match_c_exports_across_every_module() {
             as unsafe extern "C" fn(_, _, _, _) -> _,
         bittensor_c::subtensor::pq_keys::extrinsic::bt_subtensor_pq_keys_extrinsic_slhdsa_encode
             as unsafe extern "C" fn(_, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_mldsa87_compute_tr",
+        header::bt_crypto_mldsa87_compute_tr as unsafe extern "C" fn(_, _) -> _,
+        bittensor_c::crypto::mldsa87::bt_crypto_mldsa87_compute_tr
+            as unsafe extern "C" fn(_, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_mldsa87_compute_mu",
+        header::bt_crypto_mldsa87_compute_mu as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::crypto::mldsa87::bt_crypto_mldsa87_compute_mu
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_mldsa87_verify",
+        header::bt_crypto_mldsa87_verify as unsafe extern "C" fn(_, _, _, _, _) -> _,
+        bittensor_c::crypto::mldsa87::bt_crypto_mldsa87_verify
+            as unsafe extern "C" fn(_, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_crypto_mldsa87_verify_mu",
+        header::bt_crypto_mldsa87_verify_mu as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::crypto::mldsa87::bt_crypto_mldsa87_verify_mu
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_metadata_proof_index_workspace_len",
+        header::bt_metadata_proof_index_workspace_len as unsafe extern "C" fn(_, _) -> _,
+        bittensor_c::metadata::trie::bt_metadata_proof_index_workspace_len
+            as unsafe extern "C" fn(_, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_metadata_child_storage_root_verify",
+        header::bt_metadata_child_storage_root_verify as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::metadata::trie::bt_metadata_child_storage_root_verify
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_metadata_child_storage_proof_verify",
+        header::bt_metadata_child_storage_proof_verify as unsafe extern "C" fn(_, _, _, _, _) -> _,
+        bittensor_c::metadata::trie::bt_metadata_child_storage_proof_verify
+            as unsafe extern "C" fn(_, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_metadata_storage_proof_verify_many",
+        header::bt_metadata_storage_proof_verify_many as unsafe extern "C" fn(_, _, _, _, _) -> _,
+        bittensor_c::metadata::trie::bt_metadata_storage_proof_verify_many
+            as unsafe extern "C" fn(_, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_metadata_child_storage_proof_verify_many",
+        header::bt_metadata_child_storage_proof_verify_many
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+        bittensor_c::metadata::trie::bt_metadata_child_storage_proof_verify_many
+            as unsafe extern "C" fn(_, _, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_runtime_header_decode",
+        header::bt_runtime_header_decode as unsafe extern "C" fn(_, _) -> _,
+        bittensor_c::runtime::header::bt_runtime_header_decode as unsafe extern "C" fn(_, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_runtime_header_hash",
+        header::bt_runtime_header_hash as unsafe extern "C" fn(_, _) -> _,
+        bittensor_c::runtime::header::bt_runtime_header_hash as unsafe extern "C" fn(_, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_runtime_header_digest_cursor_init",
+        header::bt_runtime_header_digest_cursor_init as unsafe extern "C" fn(_, _) -> _,
+        bittensor_c::runtime::header::bt_runtime_header_digest_cursor_init
+            as unsafe extern "C" fn(_, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_runtime_digest_cursor_next",
+        header::bt_runtime_digest_cursor_next as unsafe extern "C" fn(_, _, _) -> _,
+        bittensor_c::runtime::header::bt_runtime_digest_cursor_next
+            as unsafe extern "C" fn(_, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_runtime_extrinsics_root_compute",
+        header::bt_runtime_extrinsics_root_compute as unsafe extern "C" fn(_, _, _) -> _,
+        bittensor_c::runtime::extrinsics_root::bt_runtime_extrinsics_root_compute
+            as unsafe extern "C" fn(_, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_runtime_extrinsics_root_verify",
+        header::bt_runtime_extrinsics_root_verify as unsafe extern "C" fn(_, _, _) -> _,
+        bittensor_c::runtime::extrinsics_root::bt_runtime_extrinsics_root_verify
+            as unsafe extern "C" fn(_, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_runtime_grandpa_workspace_len",
+        header::bt_runtime_grandpa_workspace_len as unsafe extern "C" fn(_, _, _) -> _,
+        bittensor_c::runtime::grandpa::bt_runtime_grandpa_workspace_len
+            as unsafe extern "C" fn(_, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_runtime_grandpa_justification_verify",
+        header::bt_runtime_grandpa_justification_verify as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::runtime::grandpa::bt_runtime_grandpa_justification_verify
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_runtime_grandpa_warp_proof_verify",
+        header::bt_runtime_grandpa_warp_proof_verify as unsafe extern "C" fn(_, _, _, _) -> _,
+        bittensor_c::runtime::grandpa::bt_runtime_grandpa_warp_proof_verify
+            as unsafe extern "C" fn(_, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_grandpa_workspace_len",
+        header::bt_subtensor_grandpa_workspace_len as unsafe extern "C" fn(_, _, _) -> _,
+        bittensor_c::subtensor::grandpa::bt_subtensor_grandpa_workspace_len
+            as unsafe extern "C" fn(_, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_grandpa_justification_verify",
+        header::bt_subtensor_grandpa_justification_verify
+            as unsafe extern "C" fn(_, _, _, _, _) -> _,
+        bittensor_c::subtensor::grandpa::bt_subtensor_grandpa_justification_verify
+            as unsafe extern "C" fn(_, _, _, _, _) -> _,
+    );
+    assert_abi_matches(
+        "bt_subtensor_grandpa_warp_proof_verify",
+        header::bt_subtensor_grandpa_warp_proof_verify as unsafe extern "C" fn(_, _, _, _, _) -> _,
+        bittensor_c::subtensor::grandpa::bt_subtensor_grandpa_warp_proof_verify
+            as unsafe extern "C" fn(_, _, _, _, _) -> _,
     );
 }

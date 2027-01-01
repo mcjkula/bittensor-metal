@@ -18,6 +18,7 @@ use crate::wipe;
 mod field;
 mod keygen;
 pub mod ml44;
+pub mod ml87;
 mod pack;
 mod poly;
 mod sample;

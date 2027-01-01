@@ -42,7 +42,7 @@ mainnet spec `607` (`spec_version: 607`, `transaction_version: 3`,
 `542,765` B, `994` types, `32` pallets, `588` storage entries, `14`
 extensions, RFC-0078 digest
 `916027197bbc2040c9c723a2eac651e4899d59a8860f5f99659a6871a3cad752`), producing
-**2,278** generated C exports (**2,784** combined with the **506** base
+**2,278** generated C exports (**2,811** combined with the **533** base
 exports) and all **439** pallet calls in `bittensor-node-subtensor`.
 
 **C prefixes:** functions `bt_<stem>_*`, types `Bt<Stem>*`, macros

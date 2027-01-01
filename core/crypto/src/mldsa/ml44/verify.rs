@@ -3,7 +3,7 @@
 //! `SampleInBall`).
 
 use crate::hash::keccak::Shake256;
-use crate::mldsa::ml44::{self, VerifyScratch, codec};
+use crate::mldsa::ml44::{self, VerifyParts, VerifyScratch, codec};
 use crate::mldsa::{self, field, pack, sample};
 
 /// Bytes of `rho`.
@@ -21,13 +21,25 @@ pub(crate) fn with_context(
     signature: &[u8; ml44::SIGNATURE_BYTES],
     scratch: &mut VerifyScratch,
 ) -> bool {
+    let mut parts = scratch.parts_mut();
+    with_context_parts(public_key, context, message, signature, &mut parts)
+}
+
+/// Verifies pure-mode ML-DSA-44 `signature` using caller-supplied disjoint [`VerifyParts`].
+pub(crate) fn with_context_parts(
+    public_key: &[u8; ml44::PUBLIC_KEY_BYTES],
+    context: &[u8],
+    message: &[u8],
+    signature: &[u8; ml44::SIGNATURE_BYTES],
+    parts: &mut VerifyParts<'_>,
+) -> bool {
     let mut tr = [0_u8; ml44::TR_BYTES];
     ml44::compute_tr(public_key, &mut tr);
     let mut mu = [0_u8; ml44::MU_BYTES];
     if mldsa::compute_mu_public(&tr, context, message, &mut mu).is_err() {
         return false;
     }
-    from_mu(public_key, &mu, signature, scratch)
+    from_mu_parts(public_key, &mu, signature, parts)
 }
 
 /// Verifies ML-DSA-44 `signature` over precomputed `mu` under `public_key` with Subtensor
@@ -37,6 +49,17 @@ pub(crate) fn from_mu(
     mu: &[u8; ml44::MU_BYTES],
     signature: &[u8; ml44::SIGNATURE_BYTES],
     scratch: &mut VerifyScratch,
+) -> bool {
+    let mut parts = scratch.parts_mut();
+    from_mu_parts(public_key, mu, signature, &mut parts)
+}
+
+/// Verifies ML-DSA-44 `signature` over precomputed `mu` using caller-supplied [`VerifyParts`].
+pub(crate) fn from_mu_parts(
+    public_key: &[u8; ml44::PUBLIC_KEY_BYTES],
+    mu: &[u8; ml44::MU_BYTES],
+    signature: &[u8; ml44::SIGNATURE_BYTES],
+    parts: &mut VerifyParts<'_>,
 ) -> bool {
     let Some((rho, pk_t1)) = public_key.split_first_chunk::<SEED_32_BYTES>() else { return false };
     let Some((c_tilde, after_c)) = signature.split_first_chunk::<{ codec::C_TILDE_BYTES }>() else {
@@ -51,7 +74,6 @@ pub(crate) fn from_mu(
     if !codec::validate_hints(sig_hints) {
         return false;
     }
-    let parts = scratch.parts_mut();
     let (sig_z_chunks, _) = sig_z_bytes.as_chunks::<{ codec::Z_POLY_BYTES }>();
     // reason: `parts.z_hat` and `sig_z_chunks` both have `codec::RANK_L` (4) polynomials.
     for (z_poly, z_chunk) in parts.z_hat.iter_mut().zip(sig_z_chunks) {

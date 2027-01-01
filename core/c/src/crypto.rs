@@ -18,6 +18,7 @@ pub mod falcon;
 pub mod hkdf;
 pub mod mldsa;
 pub mod mldsa44;
+pub mod mldsa87;
 pub mod p384;
 pub mod slhdsa;
 pub mod sr25519;

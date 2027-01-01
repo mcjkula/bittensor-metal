@@ -2,6 +2,8 @@
 
 Zero-allocation Substrate Metadata V15/V16 decoding, zero-copy value cursors, typed encoding, storage proofs, and RFC-0078 metadata proofs for [Bittensor Metal](https://github.com/shukuzo/bittensor-metal).
 
+Independent MIT-licensed implementation from Bittensor Metal / Shukuzo.
+
 - `#![no_std]`, `#![forbid(unsafe_code)]`, zero heap allocations
 - Bounded nesting depth (64) and caller-owned workspace memory
 - Supports Linux, macOS, Windows, `s390x`, RISC-V, Cortex-M33, and `wasm32-unknown-unknown`
@@ -10,7 +12,7 @@ Zero-allocation Substrate Metadata V15/V16 decoding, zero-copy value cursors, ty
 
 ```toml
 [dependencies]
-bittensor-metadata = "0.2.1"
+bittensor-metadata = "0.2.2"
 ```
 
 ## Usage
@@ -35,7 +37,7 @@ pub fn open_metadata<'a>(
 - `query`, `registry`, `schema` — scale-info type resolution and lookups
 - `cursor`, `value` — zero-copy, copyable, depth-bounded SCALE value traversal
 - `encoder` — typed Metadata V16 value encoding
-- `storage`, `trie` — storage key construction and Merkle-Patricia storage proof verification
+- `storage`, `trie` — storage key construction and Merkle-Patricia main-trie, default child-trie, and multi-key storage proof verification
 - `proof` — RFC-0078 metadata proof generation, verification, and proof-backed value traversal
 
 ## Links

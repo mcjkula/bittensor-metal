@@ -148,5 +148,90 @@ int main(void) {
     }
   }
 
+  {
+    /* Light-client & ML-DSA-87 C11 smoke checks. */
+    if (bt_crypto_mldsa87_verify_scratch_len() != 9216u ||
+        bt_crypto_mldsa87_verify_scratch_align() != 4u ||
+        bt_runtime_grandpa_workspace_align() != 1u ||
+        bt_subtensor_grandpa_scratch_len() != 9216u ||
+        bt_subtensor_grandpa_scratch_align() != 4u ||
+        bt_subtensor_grandpa_workspace_align() != 1u ||
+        sizeof(BtRuntimeDigestCursor) != 40u) {
+      return 10;
+    }
+    BtMlDsa87PublicKey pk;
+    BtMlDsa87Tr tr;
+    BtMlDsa87Mu mu;
+    BtMlDsa87Signature sig;
+    BT_ALIGN(4) uint8_t ml87_scratch[9216];
+    memset(&pk, 0x11, sizeof(pk));
+    memset(&sig, 0, sizeof(sig));
+    if (bt_crypto_mldsa87_compute_tr(&pk, &tr) != BT_STATUS_OK ||
+        bt_crypto_mldsa87_compute_mu(
+            &tr,
+            (BtSlice){(const uint8_t *)BT_SUBTENSOR_GRANDPA_CONTEXT,
+                      BT_SUBTENSOR_GRANDPA_CONTEXT_BYTES},
+            (BtSlice){(const uint8_t *)"msg", 3u},
+            &mu) != BT_STATUS_OK ||
+        bt_crypto_mldsa87_verify_mu(
+            &sig, &pk, &mu, (BtScratch){ml87_scratch, sizeof(ml87_scratch)}) !=
+            BT_STATUS_CRYPTO_VERIFICATION_FAILED) {
+      return 11;
+    }
+  }
+
+  {
+    /* Header decode, hash, digest cursor, extrinsics_root, and GRANDPA workspace sizing. */
+    uint8_t header[109];
+    size_t pos = 0u;
+    memset(header + pos, 0x11, 32u); pos += 32u;
+    header[pos++] = (uint8_t)(7u << 2);
+    memset(header + pos, 0x22, 32u); pos += 32u;
+    memset(header + pos, 0x33, 32u); pos += 32u;
+    header[pos++] = (uint8_t)(1u << 2);
+    header[pos++] = BT_RUNTIME_DIGEST_CONSENSUS;
+    memcpy(header + pos, "FRNK", 4u); pos += 4u;
+    header[pos++] = (uint8_t)(3u << 2);
+    memcpy(header + pos, "abc", 3u); pos += 3u;
+
+    BtRuntimeHeaderView view;
+    BtH256 hdr_hash;
+    BtRuntimeDigestCursor cursor;
+    BtRuntimeDigestItem item;
+    BtBool present = BT_BOOL_FALSE;
+    if (bt_runtime_header_decode((BtSlice){header, pos}, &view) != BT_STATUS_OK ||
+        view.number != 7u || view.digest_count != 1u ||
+        bt_runtime_header_hash((BtSlice){header, pos}, &hdr_hash) != BT_STATUS_OK ||
+        bt_runtime_header_digest_cursor_init((BtSlice){header, pos}, &cursor) != BT_STATUS_OK ||
+        bt_runtime_digest_cursor_next(&cursor, &item, &present) != BT_STATUS_OK ||
+        present != BT_BOOL_TRUE || item.kind != BT_RUNTIME_DIGEST_CONSENSUS ||
+        memcmp(item.engine_id, "FRNK", 4u) != 0 || item.data.len != 3u ||
+        memcmp(item.data.ptr, "abc", 3u) != 0 ||
+        bt_runtime_digest_cursor_next(&cursor, &item, &present) != BT_STATUS_OK ||
+        present != BT_BOOL_FALSE) {
+      return 12;
+    }
+
+    const uint8_t ext[] = {0x01u, 0x02u, 0x03u};
+    const BtSlice exts[] = {{ext, sizeof(ext)}};
+    BtH256 ext_root;
+    if (bt_runtime_extrinsics_root_compute(
+            (BtSliceSlice){exts, 1u}, BT_RUNTIME_STATE_VERSION_V1, &ext_root) != BT_STATUS_OK ||
+        bt_runtime_extrinsics_root_verify(
+            &ext_root, (BtSliceSlice){exts, 1u}, BT_RUNTIME_STATE_VERSION_V1) != BT_STATUS_OK) {
+      return 13;
+    }
+
+    size_t idx_ws = 0u;
+    size_t grandpa_ws = 0u;
+    size_t subtensor_ws = 0u;
+    if (bt_metadata_proof_index_workspace_len(4u, &idx_ws) != BT_STATUS_OK || idx_ws == 0u ||
+        bt_runtime_grandpa_workspace_len(4u, 2u, &grandpa_ws) != BT_STATUS_OK ||
+        bt_subtensor_grandpa_workspace_len(4u, 2u, &subtensor_ws) != BT_STATUS_OK ||
+        grandpa_ws != subtensor_ws || grandpa_ws == 0u) {
+      return 14;
+    }
+  }
+
   return 0;
 }

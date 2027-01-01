@@ -340,26 +340,5 @@ pub(crate) fn apply_row_hints(
 
 /// Validates an 84-byte packed ML-DSA-44 hint vector `h` against FIPS 204 Algorithm 21.
 pub(crate) fn validate_hints(encoded: &[u8; HINT_BYTES]) -> bool {
-    let Some((positions, ends)) = encoded.split_first_chunk::<OMEGA>() else { return false };
-    let mut start: usize = 0;
-    for &end_byte in ends {
-        let end = usize::from(end_byte);
-        if end < start || end > OMEGA {
-            return false;
-        }
-        let Some(row_positions) = positions.get(start..end) else { return false };
-        for &[previous, next] in row_positions.array_windows::<2>() {
-            if previous >= next {
-                return false;
-            }
-        }
-        start = end;
-    }
-    let Some(trailing) = positions.get(start..) else { return false };
-    for &byte in trailing {
-        if byte != 0 {
-            return false;
-        }
-    }
-    true
+    crate::mldsa::pack::validate_hints_slice(encoded, OMEGA, K)
 }

@@ -18,6 +18,9 @@ const INDEX_ENTRY_BYTES: usize = node::HASH_BYTES;
 /// The alignment of a hash index in a workspace.
 pub const INDEX_ALIGNMENT: usize = align_of::<[u8; node::HASH_BYTES]>();
 
+/// Substrate default child-storage key prefix (`:child_storage:default:`).
+pub const DEFAULT_CHILD_STORAGE_KEY_PREFIX: &[u8] = b":child_storage:default:";
+
 /// Why a storage proof does not verify.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrieError {
@@ -68,6 +71,62 @@ impl fmt::Display for IndexError {
 }
 
 impl Error for IndexError {}
+
+/// Why a multi-key storage proof verification fails.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BatchError {
+    /// The output slice length does not match the number of keys.
+    OutputLengthMismatch,
+    /// Proof verification failed for the root or one of the keys.
+    Trie(TrieError),
+}
+
+impl From<TrieError> for BatchError {
+    fn from(source: TrieError) -> Self {
+        Self::Trie(source)
+    }
+}
+
+impl fmt::Display for BatchError {
+    // laws: unverified -- writes text through a trait object
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::OutputLengthMismatch => {
+                f.write_str("output slice length does not match key count")
+            }
+            Self::Trie(source) => source.fmt(f),
+        }
+    }
+}
+
+impl Error for BatchError {
+    // laws: unverified -- returns a trait object error source
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::OutputLengthMismatch => None,
+            Self::Trie(source) => Some(source),
+        }
+    }
+}
+
+/// Storage keys to verify in one batch against a trie proof.
+pub trait StorageKeys<'keys> {
+    /// Returns the number of keys.
+    fn count(&self) -> usize;
+
+    /// Returns the key at `index`.
+    fn key(&self, index: usize) -> Result<&'keys [u8], TrieError>;
+}
+
+impl<'keys> StorageKeys<'keys> for [&'keys [u8]] {
+    fn count(&self) -> usize {
+        self.len()
+    }
+
+    fn key(&self, index: usize) -> Result<&'keys [u8], TrieError> {
+        self.get(index).copied().ok_or(TrieError::InvalidProofNodeLengths)
+    }
+}
 
 /// The encoded nodes of a storage proof, in any order.
 pub trait ProofNodes<'bytes> {

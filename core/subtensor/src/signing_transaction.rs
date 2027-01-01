@@ -26,6 +26,7 @@ use bittensor_metadata::trie::{IndexError, Lookup, ProofIndex, ProofNodes};
 use bittensor_runtime::encoding::{self, EncodingError, GenesisError, SignedEncoding};
 use bittensor_runtime::era::{self, Era};
 use bittensor_runtime::extrinsic::{self, SigningScheme};
+use bittensor_runtime::header;
 use bittensor_runtime::message::{self, Payload, TransactionMessageError};
 use bittensor_runtime::sign::{self, VerifyError};
 use bittensor_runtime::signed::in_place::{self, InPlaceError, Placed};
@@ -69,18 +70,6 @@ const MORTAL_NAMES: RangeInclusive<usize> = 7..=9;
 
 /// The base of a mortal variant's index.
 const DECIMAL: u16 = 10;
-
-/// The digest item that carries opaque bytes.
-const DIGEST_OTHER: u8 = 0;
-
-/// The digest items that carry an engine id and bytes: consensus, seal and pre-runtime.
-const DIGEST_ENGINE: RangeInclusive<u8> = 4..=6;
-
-/// The digest item that marks a runtime environment update.
-const DIGEST_RUNTIME_ENVIRONMENT_UPDATED: u8 = 8;
-
-/// Bytes of a consensus engine id.
-const ENGINE_ID_BYTES: usize = 4;
 
 /// Hashes between the state root and the digest: the state root and the extrinsics root.
 const STATE_ROOT_DISTANCE: usize = 2;
@@ -1314,17 +1303,6 @@ impl<'tx, 'bytes> SigningTransaction<'tx, 'bytes> {
     }
 }
 
-/// A Substrate header up to its digest.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct DecodedHeader {
-    /// The block number.
-    number: u64,
-    /// The state root.
-    state_root: [u8; HASH_BYTES],
-    /// The offset of the digest.
-    digest_offset: usize,
-}
-
 impl MortalHeader {
     // laws: unverified -- reads leading hash array via core::slice::first_chunk
     /// Returns the parent hash of `encoded`.
@@ -1536,23 +1514,23 @@ pub fn validate_header<'bytes, L: Lookup<'bytes> + ?Sized>(
     if mortality.era == Era::Immortal {
         return Err(HeaderError::Malformed);
     }
-    let header = decode_header(encoded_header)?;
-    let mut block_hash = [0_u8; HASH_BYTES];
-    hash::blake2_256_public(encoded_header, &mut block_hash);
+    let header = header::Header::decode(encoded_header).map_err(malformed)?;
+    let block_hash = header.hash();
     if block_hash.as_slice() != mortality.implicit {
         return Err(HeaderError::BlockHashMismatch);
     }
-    let birth = mortality.era.birth(header.number).map_err(malformed)?;
-    if birth.birth != header.number {
+    let header_number = u64::from(header.number());
+    let birth = mortality.era.birth(header_number).map_err(malformed)?;
+    if birth.birth != header_number {
         return Err(HeaderError::EraBirthMismatch);
     }
-    let encoded = storage_value::lookup(&header.state_root, &LAST_RUNTIME_UPGRADE, proof)
+    let encoded = storage_value::lookup(header.state_root(), &LAST_RUNTIME_UPGRADE, proof)
         .map_err(HeaderError::InvalidUpgrade)?;
     let _: u32 = decode_last_runtime_upgrade(encoded, info)?;
     Ok(MortalHeader {
         block_hash,
-        digest_offset: header.digest_offset,
-        number: header.number,
+        digest_offset: header.digest_offset(),
+        number: header_number,
         period: birth.period,
     })
 }
@@ -1598,41 +1576,6 @@ fn mortal_name_is(name: &[u8], tag: u8) -> bool {
         value = value.saturating_mul(DECIMAL).saturating_add(u16::from(digit.wrapping_sub(b'0')));
     }
     value == u16::from(tag)
-}
-
-/// Reads a Substrate header up to its digest, whose items are complete and canonical.
-fn decode_header(encoded: &[u8]) -> Result<DecodedHeader, HeaderError> {
-    let (_parent, rest) = take::<HASH_BYTES>(encoded)?;
-    let (number, rest) = compact::decode::<u32>(rest).map_err(malformed)?;
-    let (state_root, rest) = take::<HASH_BYTES>(rest)?;
-    let (_extrinsics_root, rest) = take::<HASH_BYTES>(rest)?;
-    let digest_offset = encoded.len().saturating_sub(rest.len());
-    let (log_count, mut input) = sequence::decode_length(rest).map_err(malformed)?;
-    for _ in 0..log_count {
-        let (&tag, after_tag) = input.split_first().ok_or(HeaderError::Malformed)?;
-        input = match tag {
-            DIGEST_OTHER => bytes_after(after_tag)?,
-            engine if DIGEST_ENGINE.contains(&engine) => {
-                bytes_after(take::<ENGINE_ID_BYTES>(after_tag)?.1)?
-            }
-            DIGEST_RUNTIME_ENVIRONMENT_UPDATED => after_tag,
-            _ => return Err(HeaderError::Malformed),
-        };
-    }
-    if !input.is_empty() {
-        return Err(HeaderError::Malformed);
-    }
-    Ok(DecodedHeader { number: u64::from(number), state_root: *state_root, digest_offset })
-}
-
-/// Splits `N` bytes from the front of `input`.
-fn take<const N: usize>(input: &[u8]) -> Result<(&[u8; N], &[u8]), HeaderError> {
-    input.split_first_chunk::<N>().ok_or(HeaderError::Malformed)
-}
-
-/// Returns what follows the byte sequence that starts `input`.
-fn bytes_after(input: &[u8]) -> Result<&[u8], HeaderError> {
-    sequence::decode_bytes(input).map(|(_, rest)| rest).map_err(malformed)
 }
 
 /// Returns the spec version of the encoded `LastRuntimeUpgradeInfo` once it names the runtime
@@ -1761,66 +1704,6 @@ mod tests {
 
     use super::*;
 
-    /// A header's parent hash, number zero, state root and extrinsics root.
-    const PREFIX: [u8; 97] = [0; 97];
-
-    /// The runtime identity the upgrade test binds.
-    fn info() -> DigestFields<'static> {
-        DigestFields {
-            spec_version: 452,
-            spec_name: b"node-subtensor",
-            base58_prefix: 42,
-            decimals: 9,
-            token_symbol: b"TAO",
-        }
-    }
-
-    /// `PREFIX` followed by `digest`.
-    fn header(digest: &[u8]) -> Vec<u8> {
-        let mut encoded = Vec::from(PREFIX);
-        encoded.extend_from_slice(digest);
-        encoded
-    }
-
-    #[test]
-    fn substrate_header_digest_variants_require_canonical_complete_bytes() {
-        let digests: [&[u8]; 7] = [
-            &[0],
-            &[4, 0, 4, 0xFF],
-            &[4, 4, b'B', b'A', b'B', b'E', 4, 0xFF],
-            &[4, 5, b'B', b'A', b'B', b'E', 4, 0xFF],
-            &[4, 6, b'B', b'A', b'B', b'E', 4, 0xFF],
-            &[4, 8],
-            &[8, 0, 0, 8],
-        ];
-        for digest in digests {
-            let encoded = header(digest);
-            let decoded = decode_header(&encoded).unwrap();
-            assert_eq!(decoded.number, 0);
-            assert_eq!(decoded.digest_offset, PREFIX.len());
-            for length in 0..encoded.len() {
-                assert_eq!(decode_header(&encoded[..length]), Err(HeaderError::Malformed));
-            }
-            let mut trailing = encoded.clone();
-            trailing.push(0);
-            assert_eq!(decode_header(&trailing), Err(HeaderError::Malformed));
-        }
-        let mut unknown = header(&[4, 0]);
-        for tag in 0..=u8::MAX {
-            if matches!(tag, 0 | 4..=6 | 8) {
-                continue;
-            }
-            *unknown.last_mut().unwrap() = tag;
-            assert_eq!(decode_header(&unknown), Err(HeaderError::Malformed));
-        }
-        assert_eq!(decode_header(&header(&[1, 0])), Err(HeaderError::Malformed));
-        let mut too_large = Vec::from([0_u8; 32]);
-        too_large.extend_from_slice(&[7, 0, 0, 0, 0, 1]);
-        too_large.extend_from_slice(&[0; 64]);
-        too_large.push(0);
-        assert_eq!(decode_header(&too_large), Err(HeaderError::Malformed));
-    }
-
     #[test]
     fn last_runtime_upgrade_info_requires_canonical_complete_runtime_identity() {
         let mut encoded = Vec::from([0x11_u8, 0x07, 0x38]);
@@ -1869,6 +1752,17 @@ mod tests {
         }
     }
 
+    /// The runtime identity the upgrade test binds.
+    fn info() -> DigestFields<'static> {
+        DigestFields {
+            spec_version: 452,
+            spec_name: b"node-subtensor",
+            base58_prefix: 42,
+            decimals: 9,
+            token_symbol: b"TAO",
+        }
+    }
+
     #[test]
     fn a_header_record_reads_its_roots_and_digest() {
         let mut encoded = Vec::new();
@@ -1877,17 +1771,17 @@ mod tests {
         encoded.extend_from_slice(&[2; 32]);
         encoded.extend_from_slice(&[3; 32]);
         encoded.extend_from_slice(&[4, 8]);
-        let decoded = decode_header(&encoded).unwrap();
+        let decoded = header::Header::decode(&encoded).unwrap();
         let record = MortalHeader {
             block_hash: [0; HASH_BYTES],
-            digest_offset: decoded.digest_offset,
-            number: decoded.number,
+            digest_offset: decoded.digest_offset(),
+            number: u64::from(decoded.number()),
             period: 4,
         };
         assert_eq!(MortalHeader::parent_hash(&encoded), Some(&[1; 32]));
         assert_eq!(record.state_root(&encoded), Some([2; 32]));
         assert_eq!(record.extrinsics_root(&encoded), Some([3; 32]));
         assert_eq!(record.digest(&encoded), Some(&[4_u8, 8][..]));
-        assert_eq!(decoded.state_root, [2; 32]);
+        assert_eq!(decoded.state_root(), &[2; 32]);
     }
 }

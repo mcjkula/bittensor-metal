@@ -4,13 +4,12 @@
 //! ACVP ML-DSA-65 vectors.
 
 use bittensor_crypto::hash::keccak::Shake256;
-use bittensor_crypto::mldsa::ml44;
 use bittensor_crypto::mldsa::{
     self, ContextError, KeygenScratch, MU_BYTES, PUBLIC_KEY_BYTES, RND_BYTES, SECRET_KEY_BYTES,
     SEED_BYTES, SIGNATURE_BYTES, SignError, SignScratch, SigningKey, TR_BYTES, VerifyScratch,
-    VerifyingKey,
+    VerifyingKey, ml44, ml87,
 };
-use fips204::{ml_dsa_44, ml_dsa_65};
+use fips204::{ml_dsa_44, ml_dsa_65, ml_dsa_87};
 use fips204::traits::{KeyGen as _, SerDes as _, Signer as _, Verifier as _};
 use serde_json::Value;
 use testing::SplitMix64;
@@ -496,4 +495,138 @@ fn ml44_keygen_sign_verify_and_tamper_agree_bit_for_bit_with_fips204() {
             }
         }
     }
+}
+
+#[test]
+fn ml87_verify_and_tamper_agree_bit_for_bit_with_fips204() {
+    let mut random = SplitMix64::new(SEED ^ 0x87);
+    let mut verify_scratch = Box::new(ml87::VerifyScratch::EMPTY);
+
+    let max_ctx = [0x87_u8; 255];
+    let contexts: [&[u8]; 3] = [b"", b"bittensor/consensus/grandpa/v1", &max_ctx];
+
+    for draw in 0..16_usize {
+        let seed = match draw {
+            0 => [0_u8; mldsa::SEED_BYTES],
+            1 => [0xFF_u8; mldsa::SEED_BYTES],
+            _ => draw_array::<{ mldsa::SEED_BYTES }>(&mut random),
+        };
+        let (theirs_pk, theirs_sk) = ml_dsa_87::KG::keygen_from_seed(&seed);
+        let pk_bytes = theirs_pk.clone().into_bytes();
+        let mut ours_pk = ml87::VerifyingKey::ZERO;
+        ours_pk.fill(&pk_bytes);
+
+        let msg_len = match draw {
+            0 => 0,
+            1 => 1,
+            2 => 53,
+            3 => 136,
+            _ => usize::try_from(random.draw() % 256).unwrap(),
+        };
+        let message = draw_vec(&mut random, msg_len);
+        let ctx = contexts[draw % contexts.len()];
+        let mut tr = [0_u8; ml87::TR_BYTES];
+        ours_pk.tr(&mut tr);
+        let mut mu = [0_u8; ml87::MU_BYTES];
+        ml87::compute_mu(&tr, ctx, &message, &mut mu).unwrap();
+
+        let hedged_rnd = draw_array::<{ mldsa::RND_BYTES }>(&mut random);
+        for (is_det, rnd) in [(true, [0_u8; mldsa::RND_BYTES]), (false, hedged_rnd)] {
+            let theirs_sig = theirs_sk.try_sign_with_seed(&rnd, &message, ctx).unwrap();
+            assert!(theirs_pk.verify(&message, &theirs_sig, ctx));
+            assert!(theirs_pk.verify_mu(&mu, &theirs_sig));
+            assert!(ours_pk.verify(ctx, &message, &theirs_sig, &mut verify_scratch));
+            assert!(ours_pk.verify_mu(&mu, &theirs_sig, &mut verify_scratch));
+            assert!(verify_scratch.verify_ml87(&pk_bytes, ctx, &message, &theirs_sig));
+
+            if draw < 4 && is_det {
+                for offset in [0_usize, 63, 64, 2_000, 4_543, 4_544, 4_626] {
+                    let mut bad_sig = theirs_sig;
+                    bad_sig[offset] ^= 0x01;
+                    assert!(!ours_pk.verify(ctx, &message, &bad_sig, &mut verify_scratch));
+                    assert!(!theirs_pk.verify(&message, &bad_sig, ctx));
+                }
+                let mut bad_pk = pk_bytes;
+                bad_pk[draw * 700 % ml87::PUBLIC_KEY_BYTES] ^= 0x01;
+                assert!(!ml87::verify(&bad_pk, ctx, &message, &theirs_sig, &mut verify_scratch));
+                let mut bad_mu = mu;
+                bad_mu[draw] ^= 0x01;
+                assert!(!ours_pk.verify_mu(&bad_mu, &theirs_sig, &mut verify_scratch));
+                assert!(!ours_pk.verify(b"wrong-ctx", &message, &theirs_sig, &mut verify_scratch));
+                assert!(!ours_pk.verify(&[0_u8; 256], &message, &theirs_sig, &mut verify_scratch));
+            }
+        }
+    }
+}
+
+#[test]
+fn subtensor_grandpa_verifies_fips204_ml87_justification() {
+    use bittensor_subtensor::grandpa::{
+        self, GRANDPA_CONTEXT, PqGrandpaError, VerifyScratch as GrandpaScratch,
+        wire::{AuthorityFormat, ConsensusSchemeId, PqAuthorities},
+    };
+
+    let seed = [0x87_u8; mldsa::SEED_BYTES];
+    let (theirs_pk, theirs_sk) = ml_dsa_87::KG::keygen_from_seed(&seed);
+    let pk_bytes = theirs_pk.into_bytes();
+
+    // Canonical PqAuthorityList: Vec<(PqAuthorityId::Pq { MlDsa87, pk }, weight=1)>.
+    let mut auth_encoded = Vec::new();
+    auth_encoded.push(1 << 2);
+    auth_encoded.extend_from_slice(&[1, ConsensusSchemeId::MlDsa87 as u8]);
+    let mut pk_len = [0_u8; 5];
+    let n = bittensor_scale::compact::encode_into(
+        u128::from(u32::try_from(pk_bytes.len()).unwrap()),
+        &mut pk_len,
+    )
+    .unwrap();
+    auth_encoded.extend_from_slice(&pk_len[..n]);
+    auth_encoded.extend_from_slice(&pk_bytes);
+    auth_encoded.extend_from_slice(&1_u64.to_le_bytes());
+
+    let authorities = PqAuthorities::decode(&auth_encoded, AuthorityFormat::Canonical).unwrap();
+    assert!(authorities.is_pq_activated());
+    assert!(authorities.is_all_pq());
+
+    let round = 7_u64;
+    let set_id = 3_u64;
+    let target_hash = [0x42_u8; 32];
+    let target_number = 99_u32;
+
+    let mut msg = Vec::new();
+    msg.push(1);
+    msg.extend_from_slice(&target_hash);
+    msg.extend_from_slice(&target_number.to_le_bytes());
+    msg.extend_from_slice(&round.to_le_bytes());
+    msg.extend_from_slice(&set_id.to_le_bytes());
+    let sig_bytes = theirs_sk.try_sign_with_seed(&[0_u8; 32], &msg, GRANDPA_CONTEXT).unwrap();
+
+    // Encode GrandpaJustification with AuthoritySignature::Ml(sig_bytes) and PqAuthorityId::Pq.
+    let mut just = Vec::new();
+    just.extend_from_slice(&round.to_le_bytes());
+    just.extend_from_slice(&target_hash);
+    just.extend_from_slice(&target_number.to_le_bytes());
+    just.push(1 << 2);
+    just.extend_from_slice(&target_hash);
+    just.extend_from_slice(&target_number.to_le_bytes());
+    just.extend_from_slice(&[0xFF, 0xFF, ConsensusSchemeId::MlDsa87 as u8]);
+    just.extend_from_slice(&sig_bytes);
+    just.extend_from_slice(&auth_encoded[1..auth_encoded.len() - 8]);
+    just.push(0);
+
+    let mut scratch = Box::new(GrandpaScratch::EMPTY);
+    let mut ws = vec![0_u8; grandpa::workspace_len(1, 0).unwrap()];
+    let verified =
+        grandpa::verify_justification(&just, set_id, &authorities, &mut scratch, &mut ws).unwrap();
+    assert_eq!(verified.round, round);
+    assert_eq!(verified.target.hash, target_hash);
+    assert_eq!(verified.target.number, target_number);
+
+    let mut bad_just = just;
+    let sig_start = 8 + 32 + 4 + 1 + 32 + 4 + 3;
+    bad_just[sig_start] ^= 0x01;
+    assert_eq!(
+        grandpa::verify_justification(&bad_just, set_id, &authorities, &mut scratch, &mut ws),
+        Err(PqGrandpaError::InvalidSignature)
+    );
 }

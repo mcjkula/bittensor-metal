@@ -5,16 +5,16 @@ use super::*;
 #[test]
 fn decompose_44_matches_exact_definition_across_all_residues() {
     let gamma2 = codec::GAMMA2;
-    let two_gamma2 = 2 * gamma2;
-    for residue in 0..field::MODULUS {
+    let two_gamma2 = 2_i32 * gamma2;
+    for residue in 0_i32..field::MODULUS {
         let (r1, r0) = codec::decompose(residue);
-        assert!((0..=43).contains(&r1), "residue={residue} r1={r1}");
+        assert!((0_i32..=43_i32).contains(&r1), "residue={residue} r1={r1}");
         assert!((-gamma2..=gamma2).contains(&r0), "residue={residue} r0={r0}");
         let reconstructed = field::freeze(r1 * two_gamma2 + r0);
         assert_eq!(reconstructed, residue, "residue={residue} r1={r1} r0={r0}");
         assert_eq!(codec::use_hint(0, residue), r1);
         let hinted = codec::use_hint(1, residue);
-        assert!((0..=43).contains(&hinted), "residue={residue} hinted={hinted}");
+        assert!((0_i32..=43_i32).contains(&hinted), "residue={residue} hinted={hinted}");
     }
 }
 

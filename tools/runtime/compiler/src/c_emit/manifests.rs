@@ -34,7 +34,7 @@ pub(crate) fn c_manifest(
     writeln!(output, "[workspace]\n")?;
     writeln!(output, "[package]")?;
     writeln!(output, "name = \"{pkg}\"")?;
-    writeln!(output, "version = \"0.2.1\"")?;
+    writeln!(output, "version = \"0.2.2\"")?;
     writeln!(
         output,
         "description = \"Generated C exports for runtime {spec_name} from Metadata V16.\""
@@ -64,7 +64,7 @@ pub(crate) fn link_root_manifest(
     writeln!(output, "[workspace]\n")?;
     writeln!(output, "[package]")?;
     writeln!(output, "name = \"{pkg}\"")?;
-    writeln!(output, "version = \"0.2.1\"")?;
+    writeln!(output, "version = \"0.2.2\"")?;
     writeln!(output, "description = \"Generated static library root for runtime {spec_name}.\"")?;
     writeln!(output, "edition = \"2024\"")?;
     writeln!(output, "rust-version = \"1.100.0\"")?;

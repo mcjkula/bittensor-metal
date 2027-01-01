@@ -68,6 +68,13 @@ impl Poly {
         self.coefficients.fill(0_i32);
     }
 
+    /// Partially reduces every coefficient into `(-q, q)`.
+    pub(crate) fn reduce32(&mut self) {
+        for coeff in &mut self.coefficients {
+            *coeff = field::reduce32(*coeff);
+        }
+    }
+
     /// Applies the forward number-theoretic transform (FIPS 204 Algorithm 41) via four 2-layer
     /// fused radix-4 passes (half the memory passes of 8 radix-2 layers) with lazy reduction.
     ///
