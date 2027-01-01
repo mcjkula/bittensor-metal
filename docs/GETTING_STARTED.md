@@ -20,9 +20,9 @@ Depend on any subset of the ten core crates from crates.io:
 
 ```toml
 [dependencies]
-bittensor-crypto = "0.2.1"
-bittensor-runtime = "0.2.1"
-bittensor-subtensor = "0.2.1"
+bittensor-crypto = "0.2.2"
+bittensor-runtime = "0.2.2"
+bittensor-subtensor = "0.2.2"
 ```
 
 For a local checkout, use `path = "../bittensor-metal/core/<crate>"`.
@@ -77,7 +77,7 @@ under `lib-cortex-m33-soft-float/` and `lib-cortex-m33-hard-float/`.
 | macOS arm64 | `libbittensor_metal.a` | `libbittensor_metal.<version>.dylib` (`@rpath/libbittensor_metal.0.dylib`) |
 | Windows x86-64 | `bittensor_metal_static.lib` | Static only |
 
-Static and shared libraries export the exact same 506 C symbols.
+Static and shared libraries export the exact same 533 C symbols.
 
 ## Link from C/C++
 

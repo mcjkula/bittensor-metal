@@ -2,6 +2,8 @@
 
 MEV Shield ML-KEM-768 and XChaCha20-Poly1305 encryption, proof closure, and outer transaction binding for [Bittensor Metal](https://github.com/shukuzo/bittensor-metal).
 
+Independent MIT-licensed implementation from Bittensor Metal / Shukuzo.
+
 - `#![no_std]`, `#![forbid(unsafe_code)]`, zero heap allocations (`zeroize` is the only external dependency)
 - Enforces `pallet_shield` ciphertext bounds (`8,192` B call / `32,768` B carrier), key expiry, `MAX_SHIELD_ERA_PERIOD = 8`, and successor authority transitions
 - Supports Linux, macOS, Windows, `s390x`, RISC-V, Cortex-M33, and `wasm32-unknown-unknown` (`wasm32` builds are for public-input host work such as proof generation and transaction assembly, not constant-time secret-key custody; see [Safety](https://github.com/shukuzo/bittensor-metal/blob/main/docs/SAFETY.md#webassembly-wasm32))
@@ -10,7 +12,7 @@ MEV Shield ML-KEM-768 and XChaCha20-Poly1305 encryption, proof closure, and oute
 
 ```toml
 [dependencies]
-bittensor-shield = "0.2.1"
+bittensor-shield = "0.2.2"
 ```
 
 ## Usage

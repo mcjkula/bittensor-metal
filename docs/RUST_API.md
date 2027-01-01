@@ -18,7 +18,7 @@ Nothing allocates on the heap and nothing touches global state.
   writing partial outputs on invalid input.
 - **Flat modules:** `bittensor-runtime` exports its modules directly at the
   crate root (`cursor`, `encoding`, `era`, `extensions`, `extrinsic`,
-  `message`, `sign`, `signed`).
+  `extrinsics_root`, `grandpa`, `header`, `message`, `sign`, `signed`).
 - **Link isolation:** cryptographic schemes and authorization profiles live in
   separate modules with no shared dispatch table, so dead-code stripping drops
   unused algorithms completely.
@@ -151,17 +151,38 @@ When metadata is untrusted or too large for device RAM:
    `ValueCursor`, wrap in `bittensor_subtensor::signing_transaction` (and
    optionally `bittensor_shield::transaction`), sign, and encode in place.
 
+### Light-client verification
+
+All light-client verification runs `#![no_std]` and zero-allocation using
+caller-owned scratch and workspace buffers:
+
+- **Headers and `extrinsics_root` (`bittensor-runtime::{header, extrinsics_root}`):**
+  decode canonical Substrate block headers, iterate digest items zero-copy,
+  hash headers with BLAKE2b-256, and compute or verify ordered Patricia trie
+  `extrinsics_root` values (`StateVersion::{V0, V1}`).
+- **GRANDPA finality and warp sync (`bittensor-runtime::grandpa`, `bittensor-subtensor::grandpa`):**
+  verify classical Ed25519 justifications and checkpoint `WarpSyncProof`s in
+  `bittensor-runtime::grandpa`, or Subtensor `subtensor_pq_consensus`
+  justifications and warp proofs (`Ed25519`, `ML-DSA-44/65/87`,
+  `SLH-DSA-SHAKE-128s`, plus pre-PQ `v498` legacy format and PQ anti-downgrade
+  enforcement) in `bittensor-subtensor::grandpa`.
+- **Child-trie and multi-key storage proofs (`bittensor-metadata::trie`):**
+  resolve default child-trie roots (`verify::child_root`), verify single child
+  keys (`verify::child_proof_nodes`), and verify multiple main-trie or
+  child-trie keys against one indexed `ProofIndex` (`verify::proof_nodes_many`,
+  `verify::child_proof_nodes_many`).
+
 ## Crate map
 
 | Crate | Key modules |
 |---|---|
 | `bittensor-scale` | `compact`, `primitive`, `sequence`, `output` |
-| `bittensor-crypto` | `hash` (`blake2b`, `keccak`, `sha2`, `hmac`, `hkdf`, `twox`), `bip39`, `suri`, `ss58`, `account_ids`, `ed25519`, `sr25519`, `secp256k1`, `p384`, `mldsa` (ML-DSA-65 & `ml44`), `slhdsa`, `falcon` |
+| `bittensor-crypto` | `hash` (`blake2b`, `keccak`, `sha2`, `hmac`, `hkdf`, `twox`), `bip39`, `suri`, `ss58`, `account_ids`, `ed25519`, `sr25519`, `secp256k1`, `p384`, `mldsa` (ML-DSA-65, `ml44`, `ml87`), `slhdsa`, `falcon` |
 | `bittensor-timelock` | `quicknet`, `ibe`, `weights_tlock`, `bls12_381`, `aes_gcm` |
 | `bittensor-shield` | `kem` (ML-KEM-768), `aead` (XChaCha20-Poly1305), `ciphertext`, `proof`, `transaction` |
 | `bittensor-metadata` | `decode`, `query`, `cursor`, `value`, `encoder`, `storage`, `trie`, `proof`, `registry`, `schema` |
-| `bittensor-runtime` | `era`, `cursor`, `encoding`, `extensions`, `extrinsic`, `message`, `sign`, `signed` |
-| `bittensor-subtensor` | `pq_keys` (`sign`, `signature`), `authorization`, `signing_transaction`, `call_preimage`, `versioned_order`, `weights`, `evm_aliases`, `storage_value` |
+| `bittensor-runtime` | `era`, `cursor`, `encoding`, `extensions`, `extrinsic`, `header`, `extrinsics_root`, `grandpa`, `message`, `sign`, `signed` |
+| `bittensor-subtensor` | `pq_keys` (`sign`, `signature`), `grandpa`, `authorization`, `signing_transaction`, `call_preimage`, `versioned_order`, `weights`, `evm_aliases`, `storage_value` |
 | `bittensor-evm` | `h160`, `association`, `transaction`, `access_list`, `rlp` |
 | `bittensor-rpc` | `request`, `response`, `btauth`, `json` |
 | `bittensor-weights` | `Uid`, `Weight` |

@@ -2,6 +2,8 @@
 
 Zero-allocation Ethereum/Frontier primitives for Bittensor EVM in [Bittensor Metal](https://github.com/shukuzo/bittensor-metal): H160 conversion, account association, RLP, and Legacy / EIP-2930 / EIP-1559 / EIP-7702 transactions.
 
+Independent MIT-licensed implementation from Bittensor Metal / Shukuzo.
+
 - `#![no_std]`, `#![forbid(unsafe_code)]`, zero heap allocations (`zeroize` is the only external dependency)
 - Supports Linux, macOS, Windows, `s390x`, RISC-V, Cortex-M33, and `wasm32-unknown-unknown` (`wasm32` builds are for public-input host operations, not constant-time secret-key custody; see [Safety](https://github.com/shukuzo/bittensor-metal/blob/main/docs/SAFETY.md#webassembly-wasm32))
 
@@ -9,7 +11,7 @@ Zero-allocation Ethereum/Frontier primitives for Bittensor EVM in [Bittensor Met
 
 ```toml
 [dependencies]
-bittensor-evm = "0.2.1"
+bittensor-evm = "0.2.2"
 ```
 
 ## Usage

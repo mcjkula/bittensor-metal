@@ -2,6 +2,8 @@
 
 Zero-allocation SCALE codec primitives for [Bittensor Metal](https://github.com/shukuzo/bittensor-metal): fixed-width integers, canonical compact integers, byte strings, and UTF-8 sequences.
 
+Independent MIT-licensed implementation from Bittensor Metal / Shukuzo.
+
 - `#![no_std]`, `#![forbid(unsafe_code)]`, zero heap allocations, zero external dependencies
 - Supports Linux, macOS, Windows, `s390x`, RISC-V, Cortex-M33, and `wasm32-unknown-unknown`
 
@@ -9,7 +11,7 @@ Zero-allocation SCALE codec primitives for [Bittensor Metal](https://github.com/
 
 ```toml
 [dependencies]
-bittensor-scale = "0.2.1"
+bittensor-scale = "0.2.2"
 ```
 
 ## Usage

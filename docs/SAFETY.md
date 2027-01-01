@@ -44,7 +44,8 @@ and redacts `fmt::Debug` (public-input verification scratches implement
 | Ed25519 / sr25519 signing | Constant-time | Fixed-base tables, CT scalar ops; ZIP-215 public verification may vary with public inputs. |
 | secp256k1 / NIST P-384 ECDSA signing | Constant-time | Fixed limb schedule and 4-bit CT generator windows; RFC 6979 retries on invalid `k`/`r`/`s` as specified; canonical low-S enforced. |
 | ML-KEM-768 | Constant-time | Fixed-loop noise and polynomial arithmetic; matrix rejection sampling depends only on public `rho`. Implicit rejection uses branchless selection. |
-| ML-DSA-65 / ML-DSA-44 (FIPS 204) | Constant-time secret ops | Caller-owned scratch wiped on return and `Drop`; verification enforces Subtensor XOF bounds (`<= 894` B `RejNTTPoly`, `<= 221` B `SampleInBall`). |
+| ML-DSA-65 / ML-DSA-44 (FIPS 204) | Constant-time secret ops | Caller-owned signing and keygen scratch wiped on return and `Drop`; verification enforces Subtensor XOF bounds (`<= 894` B `RejNTTPoly`, `<= 221` B `SampleInBall`). |
+| ML-DSA-87 (FIPS 204) | Public-input verification | Verification only; caller-owned `VerifyScratch` implements explicit `Zeroize` and enforces Subtensor XOF bounds (`<= 894` B `RejNTTPoly`, `<= 221` B `SampleInBall`). |
 | SLH-DSA-SHAKE-128s (FIPS 205) | Constant-time secret ops | Fixed-step 15-hash WOTS+ signing with branchless digit capture, secret Keccak permutations, iterative zero-recursion treehash, dead-stack wipe. |
 | Falcon-512 / 1024 | Constant-time pure integer | Pure-integer CT IEEE-754 `fpr` (`0` FPU instructions, no `libm`); caller scratch wiped on return and `Drop`; mandatory post-sign verify self-check. |
 | XChaCha20-Poly1305 / AES-GCM / BLS12-381 | Constant-time secret ops | Tag verified with `bittensor_timing::eql` before writing plaintext. |
@@ -113,6 +114,15 @@ trust.
   detached-signed.
 - **`btauth/1`:** `"hashed"` and `"hashed-ed25519"` bind `138 B` `BTHMSG01`
   envelopes and reject post-quantum profiles.
+- **GRANDPA finality and warp sync:** justification verification checks
+  authority membership, duplicate-voter rejection, strict `> 2/3` supermajority
+  weight, ancestry hash-chain linkage, GHOST target agreement, and all precommit
+  signatures (classical Ed25519 or `subtensor_pq_consensus` PQ/legacy). Warp
+  sync advances only on `delay == 0` `ScheduledChange` digests, rejects
+  unauthenticated `ForcedChange` digests, and enforces Subtensor PQ
+  anti-downgrade laws. Finality verification starts from a caller-trusted
+  checkpoint authority set (`set_id`, encoded authority list) and does not
+  replace checkpoint distribution or equivocation detection across forks.
 - **Fail closed:** malformed input returns a named error—never a silent
   fallback or default value. Live-state checks (nonces, balances, rate limits)
   remain node dispatch checks.
