@@ -1,11 +1,16 @@
 [package]
 name = "bittensor-weights"
 version.workspace = true
-description = "The weight carriers that subtensor and timelock share."
+description = "Shared Subtensor neuron UID and weight types."
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["bittensor", "subtensor", "weights", "no-std", "embedded"]
+categories = ["no-std", "no-std::no-alloc", "embedded", "wasm"]
+publish = true
+include = ["Cargo.toml", "LICENSE", "README.md", "src/**"]
 
 [lints]
 workspace = true

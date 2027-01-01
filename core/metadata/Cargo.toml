@@ -1,11 +1,16 @@
 [package]
 name = "bittensor-metadata"
 version.workspace = true
-description = "Metadata V16 decoding, traversal, encoding and RFC-0078 proofs."
+description = "Zero-allocation Metadata V15/V16 decoding, cursors, typed encoding, and RFC-0078 proofs."
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["bittensor", "substrate", "metadata", "rfc-0078", "no-std"]
+categories = ["no-std", "no-std::no-alloc", "encoding", "parsing", "wasm"]
+publish = true
+include = ["Cargo.toml", "LICENSE", "README.md", "src/**"]
 
 [dependencies]
 bittensor-crypto.workspace = true

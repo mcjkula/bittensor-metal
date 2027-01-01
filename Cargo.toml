@@ -43,10 +43,11 @@ exclude = [
 ]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 rust-version = "1.100.0"
 license = "MIT"
+repository = "https://github.com/shukuzo/bittensor-metal"
 publish = false
 
 [workspace.dependencies]
@@ -54,23 +55,23 @@ allocators = { path = "tests/allocators" }
 bittensor-c = { path = "core/c" }
 constant_time = { path = "tools/release/constant_time" }
 constant_time_c = { path = "tools/release/constant_time_c" }
-bittensor-crypto = { path = "core/crypto" }
-bittensor-evm = { path = "core/evm" }
-bittensor-metadata = { path = "core/metadata" }
-bittensor-rpc = { path = "core/rpc" }
-bittensor-runtime = { path = "core/runtime" }
+bittensor-crypto = { version = "0.2.1", path = "core/crypto" }
+bittensor-evm = { version = "0.2.1", path = "core/evm" }
+bittensor-metadata = { version = "0.2.1", path = "core/metadata" }
+bittensor-rpc = { version = "0.2.1", path = "core/rpc" }
+bittensor-runtime = { version = "0.2.1", path = "core/runtime" }
 bittensor-runtime-compiler = { path = "tools/runtime/compiler" }
 bittensor-node-subtensor = { path = "tests/runtime/golden/subtensor/interface" }
 bittensor-node-subtensor-c = { path = "tests/runtime/golden/subtensor/c" }
-bittensor-scale = { path = "core/scale" }
-bittensor-shield = { path = "core/shield" }
-bittensor-subtensor = { path = "core/subtensor" }
+bittensor-scale = { version = "0.2.1", path = "core/scale" }
+bittensor-shield = { version = "0.2.1", path = "core/shield" }
+bittensor-subtensor = { version = "0.2.1", path = "core/subtensor" }
 subtensor_metadata = { path = "metadata" }
 testing = { path = "tests/testing" }
-bittensor-timelock = { path = "core/timelock" }
-bittensor-timing = { path = "core/timing" }
+bittensor-timelock = { version = "0.2.1", path = "core/timelock" }
+bittensor-timing = { version = "0.2.1", path = "core/timing" }
 vectors = { path = "tests/vectors" }
-bittensor-weights = { path = "core/weight_types" }
+bittensor-weights = { version = "0.2.1", path = "core/weight_types" }
 zeroize = { version = "1.9.1", default-features = false }
 
 # plainstyle:begin  The lint tables and profiles of PlainStyle, replaced by `plainstyle update`.

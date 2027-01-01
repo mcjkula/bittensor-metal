@@ -13,7 +13,7 @@ pub(crate) const SAMPLE_COUNT: usize = 31;
 const LIBRARY_NAME: &str = "Bittensor Metal";
 
 /// Package version emitted in JSON results.
-const LIBRARY_VERSION: &str = "0.2.0";
+const LIBRARY_VERSION: &str = "0.2.1";
 
 /// Toolchain version emitted in JSON results.
 const TOOLCHAIN_VERSION: &str = "rustc 1.100.0";

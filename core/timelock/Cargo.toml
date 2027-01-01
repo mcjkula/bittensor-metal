@@ -1,11 +1,16 @@
 [package]
 name = "bittensor-timelock"
 version.workspace = true
-description = "Drand timelock encryption over BLS12-381 with AES-GCM."
+description = "Drand quicknet timelock IBE over BLS12-381 with AES-GCM for Bittensor weights."
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["bittensor", "drand", "bls12-381", "timelock", "no-std"]
+categories = ["no-std", "no-std::no-alloc", "cryptography", "embedded", "wasm"]
+publish = true
+include = ["Cargo.toml", "LICENSE", "README.md", "src/**"]
 
 [dependencies]
 bittensor-crypto.workspace = true

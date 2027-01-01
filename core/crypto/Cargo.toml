@@ -1,11 +1,16 @@
 [package]
 name = "bittensor-crypto"
 version.workspace = true
-description = "Hashes, curves, signatures, mnemonics and account identifiers."
+description = "Classical and post-quantum cryptography, hashes, BIP-39, SURI, and SS58 for Bittensor."
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["bittensor", "sr25519", "ml-dsa", "slh-dsa", "no-std"]
+categories = ["no-std", "no-std::no-alloc", "cryptography", "embedded", "wasm"]
+publish = true
+include = ["Cargo.toml", "LICENSE", "README.md", "src/**"]
 
 [dependencies]
 bittensor-scale.workspace = true

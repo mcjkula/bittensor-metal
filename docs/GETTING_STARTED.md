@@ -16,16 +16,16 @@ C11/C++17 libraries.
 
 ## Use from Rust
 
-Depend on any subset of the ten core crates directly from Git:
+Depend on any subset of the ten core crates from crates.io:
 
 ```toml
 [dependencies]
-bittensor-crypto = { git = "https://github.com/shukuzo/bittensor-metal", tag = "v0.2.0" }
-bittensor-runtime = { git = "https://github.com/shukuzo/bittensor-metal", tag = "v0.2.0" }
-bittensor-subtensor = { git = "https://github.com/shukuzo/bittensor-metal", tag = "v0.2.0" }
+bittensor-crypto = "0.2.1"
+bittensor-runtime = "0.2.1"
+bittensor-subtensor = "0.2.1"
 ```
 
-For a local checkout, replace `git` / `tag` with `path = "../bittensor-metal/core/<crate>"`.
+For a local checkout, use `path = "../bittensor-metal/core/<crate>"`.
 
 To use statically typed Subtensor calls, storage keys, events, and extrinsic
 signers without a runtime `Metadata` workspace, generate the standalone

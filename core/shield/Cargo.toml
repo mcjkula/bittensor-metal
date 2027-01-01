@@ -1,11 +1,16 @@
 [package]
 name = "bittensor-shield"
 version.workspace = true
-description = "MEV Shield encryption: ML-KEM-768 and XChaCha20-Poly1305 transactions."
+description = "MEV Shield ML-KEM-768 and XChaCha20-Poly1305 encryption and transaction proofs."
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["bittensor", "mev-shield", "ml-kem", "xchacha20", "no-std"]
+categories = ["no-std", "no-std::no-alloc", "cryptography", "embedded", "wasm"]
+publish = true
+include = ["Cargo.toml", "LICENSE", "README.md", "src/**"]
 
 [dependencies]
 bittensor-crypto.workspace = true
